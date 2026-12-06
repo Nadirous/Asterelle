@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181429">
+  <title>Guide d’installation · Asterelle 0.4.0</title>
+  <style>
+    :root { color-scheme: light; color: #2b2339; background: #f7f4fc; font: 16px/1.65 system-ui, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body, h1, h2, p { margin: 0; }
+    .shell { width: min(100% - 36px, 940px); margin-inline: auto; }
+    header { color: #fcf8ff; background: radial-gradient(ellipse at 91% 31%, #4e3276 0%, transparent 58%), #181429; padding: 38px 0 42px; }
+    header .version { color: #d7bbef; margin-bottom: 4px; font-size: .92em; font-weight: 720; }
+    h1 { font-size: clamp(2.4rem, 8vw, 4.8rem); line-height: 1.05; letter-spacing: -.062em; }
+    header p { margin-top: 12px; color: #e1d3eb; }
+    .layout { display: grid; grid-template-columns: minmax(0, .35fr) minmax(0, 1fr); align-items: start; gap: 27px; padding-block: 36px 46px; }
+    nav { position: sticky; top: 16px; padding: 13px 15px; border: 1px solid #e4d8ed; border-radius: 12px; background: #fffdfd; }
+    nav a { display: block; padding-block: 4px; }
+    a { color: #5b3488; text-underline-offset: .2em; }
+    a:focus-visible, summary:focus-visible { outline: 3px solid #8e56cc; outline-offset: 3px; }
+    section + section { margin-top: 30px; padding-top: 24px; border-top: 1px solid #dfd5eb; }
+    h2 { font-size: 1.5rem; line-height: 1.22; letter-spacing: -.035em; margin-bottom: 10px; }
+    p + p, p + details, details + p { margin-top: 9px; }
+    ol, ul { padding-left: 1.6em; }
+    li + li { margin-top: 7px; }
+    code { background: #efe7f8; padding: 1px 5px; border-radius: 4px; font-size: .9em; overflow-wrap: anywhere; }
+    pre { max-width: 100%; padding: 12px; border: 1px solid #e4d8ed; border-radius: 8px; background: #fffdfd; white-space: pre-wrap; overflow-wrap: anywhere; }
+    pre code { background: none; padding: 0; }
+    details { border: 1px solid #e4d8ed; border-radius: 9px; padding: 9px 13px; background: #fffdfd; }
+    details + details { margin-top: 8px; }
+    summary { font-weight: 680; cursor: pointer; }
+    details p { padding: 8px 0 4px; }
+    @media (max-width: 690px) { .layout { grid-template-columns: 1fr; gap: 23px; padding-top: 24px; } nav { position: static; } }
+    @media print { :root, header { background: white; color: black; } header .version, header p { color: black; } nav { display: none; } .layout { display: block; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell">
+      <p class="version">Asterelle 0.4.0</p>
+      <h1>Guide d’installation</h1>
+      <p>Pour Windows 11 64 bits, sur processeur Intel ou AMD.</p>
+    </div>
+  </header>
+
+  <div class="shell layout">
+    <nav aria-label="Sommaire du guide">
+      <a href="#installer">Installer l’app</a>
+      <a href="#mise-a-jour">Passer de la 0.1 à la 0.4</a>
+      <a href="#coffre">Retrouver ses notes</a>
+      <a href="#portable">Version portable</a>
+      <a href="#depannage">Dépannage</a>
+      <a href="#integrite">Vérifier le ZIP</a>
+    </nav>
+
+    <main>
+      <section id="installer">
+        <h2>Installer Asterelle</h2>
+        <ol>
+          <li>Dans le dossier <strong>Téléchargements</strong>, fais un clic droit sur <code>Asterelle-0.4.0-Installation-Windows-x64.zip</code>, puis choisis <strong>Extraire tout</strong>.</li>
+          <li>Ouvre le dossier extrait. Tu y trouveras ce guide et <code>Asterelle-Setup-0.4.0-x64.exe</code>. Double-clique sur l’exécutable et laisse l’installation se terminer.</li>
+          <li>Ouvre le menu <strong>Démarrer</strong>, cherche <strong>Asterelle</strong> et lance l’app. La version s’affiche en bas à droite.</li>
+        </ol>
+      </section>
+
+      <section id="mise-a-jour">
+        <h2>Passer de la 0.1 à la 0.4</h2>
+        <p>Ferme Asterelle et lance l’installateur 0.4.0. Si la 0.1 a été installée dans <code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle</code> sur le même compte Windows, l’installateur y remplace les fichiers de l’application.</p>
+        <p>Si tu lançais la 0.1 depuis un dossier portable, utilise le raccourci du menu Démarrer créé par l’installateur 0.4.0.</p>
+      </section>
+
+      <section id="coffre">
+        <h2>Retrouver ses notes</h2>
+        <p>Dans Asterelle, clique sur le nom du coffre dans la barre du haut, puis choisis <strong>Ouvrir un dossier Markdown</strong>. Sélectionne le même dossier que dans l’ancienne version.</p>
+        <p>Si tu souhaites sauvegarder tes notes avant la mise à jour, copie le dossier de ton coffre. Pour sauvegarder aussi ton profil local, ferme Asterelle et copie le dossier <code>%APPDATA%&#92;asterelle</code>.</p>
+      </section>
+
+      <section id="portable">
+        <h2>Lancer la version portable</h2>
+        <p>Extrais tout le ZIP portable dans un dossier de ton choix. Ouvre le dossier extrait et lance <code>Asterelle.exe</code> depuis ce dossier. Garde avec lui les autres fichiers extraits. La version portable utilise le même profil Asterelle sur le même compte Windows.</p>
+      </section>
+
+      <section id="depannage">
+        <h2>Dépannage</h2>
+        <details open>
+          <summary>Le ZIP ou l’installateur refuse de s’ouvrir</summary>
+          <p>Vérifie que le téléchargement est terminé et que tu as extrait l’intégralité du ZIP. En cas d’erreur à l’extraction, télécharge une nouvelle copie depuis le launcher.</p>
+        </details>
+        <details open>
+          <summary>Windows affiche un avertissement</summary>
+          <p>L’installateur est non signé. Si SmartScreen signale un éditeur inconnu, vérifie que le ZIP vient du launcher et compare son empreinte SHA‑256 avec celle qui y est publiée.</p>
+        </details>
+        <details open>
+          <summary>Windows indique qu’un fichier est utilisé</summary>
+          <p>Ferme les fenêtres d’Asterelle et relance l’installateur. Si le message revient, redémarre le PC avant de réessayer.</p>
+        </details>
+        <details open>
+          <summary>Vérifier le type de processeur</summary>
+          <p>Dans Windows, ouvre <strong>Paramètres → Système → Informations système</strong> et regarde <strong>Type du système</strong>. Choisis ce ZIP si Windows indique un système 64 bits et un processeur x64.</p>
+        </details>
+      </section>
+
+      <section id="integrite">
+        <h2>Vérifier le ZIP téléchargé</h2>
+        <p>Dans le dossier où se trouve le ZIP, ouvre PowerShell et lance cette commande.</p>
+        <pre><code>Get-FileHash -LiteralPath ".&#92;Asterelle-0.4.0-Installation-Windows-x64.zip" -Algorithm SHA256</code></pre>
+        <p>Compare la valeur <strong>Hash</strong> avec celle du ZIP d’installation dans le fichier <code>SHA256SUMS-0.4.0.txt</code> du launcher.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

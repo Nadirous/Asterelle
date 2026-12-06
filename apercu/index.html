@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws://localhost:3000 ws://127.0.0.1:3000; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#f0eff5">
+  <title>Asterelle · Mon atelier</title>
+  <link rel="icon" href="./studio-mark.png">
+  <script type="module" crossorigin src="./assets/index-DVFBqJtq.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/atlas-3d-Bps3Njhj.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-B9bEPnMI.css">
+</head>
+<body>
+  <div id="app">
+    <button class="skip-workspace button" type="button" data-action="skip-workspace">Aller au contenu de l’espace</button>
+    <aside class="station-rail" aria-label="Navigation Asterelle">
+      <button class="brand" data-view="home" aria-label="Revenir à l’atelier">
+        <img src="./studio-mark.png" alt="" width="40" height="40"><strong>Asterelle</strong>
+      </button>
+      <button class="rail-create" data-action="new-project" data-symbol="plus" aria-label="Créer un projet" title="Créer un projet"><span>Créer un projet</span></button>
+      <nav class="tabs" aria-label="Espaces">
+        <button data-view="home" data-symbol="home" aria-label="Accueil" title="Accueil"><span>Accueil</span></button>
+        <button data-view="notes" data-symbol="file" aria-label="Notes" title="Notes"><span>Notes</span></button>
+        <button data-view="atlas" data-symbol="orbit" aria-label="Atlas" title="Atlas"><span>Atlas</span></button>
+        <button data-view="agenda" data-symbol="calendar" aria-label="Agenda" title="Agenda"><span>Agenda</span></button>
+        <button data-view="journal" data-symbol="book" aria-label="Journal" title="Journal"><span>Journal</span></button>
+        <button data-view="coworking" data-symbol="agents" aria-label="Coworking" title="Coworking"><span>Coworking</span></button>
+        <button data-view="assistant" data-symbol="sparkles" aria-label="Assistant" title="Assistant"><span>Assistant</span></button>
+        <button data-action="spaces" data-symbol="menu" aria-label="Espaces" title="Espaces"><span>Espaces</span></button>
+      </nav>
+      <div class="rail-footer">
+        <button class="rail-capture" data-action="capture" data-symbol="bolt" aria-label="Capture rapide" title="Capture rapide"><span>Capture rapide</span><kbd id="capture-key">Ctrl Alt N</kbd></button>
+      </div>
+    </aside>
+    <header class="topbar">
+      <button class="mobile-brand" data-view="home" aria-label="Revenir à l’atelier"><img src="./studio-mark.png" alt="" width="32" height="32"></button>
+      <div class="top-context"><span id="space-symbol" aria-hidden="true"></span><span id="space-title"></span></div>
+      <div class="top-actions">
+        <button class="toolbar-search" data-action="search" data-symbol="search" aria-label="Rechercher" title="Rechercher"><span>Rechercher</span><kbd>Ctrl K</kbd></button>
+        <button class="toolbar-vault" data-action="vault-menu" data-symbol="box" aria-label="Changer de coffre · Démonstration" title="Choisir un coffre"><span id="toolbar-vault">Démonstration</span></button>
+        <button class="icon-button library-toggle" data-action="toggle-sidebar" data-symbol="panel" title="Coffre Markdown" aria-label="Afficher le coffre" aria-controls="vault-browser" aria-expanded="false"></button>
+        <button class="icon-button inspector-toggle" data-action="toggle-inspector" data-symbol="panel" title="Informations" aria-label="Panneau d’informations" aria-controls="inspector" aria-expanded="false" hidden></button>
+        <button class="icon-button top-settings" data-action="settings" data-symbol="settings" title="Réglages" aria-label="Réglages"></button>
+        <button class="button top-export" data-action="export" data-symbol="download" aria-label="Exporter" title="Exporter"><span>Exporter</span></button>
+      </div>
+    </header>
+    <div class="shell">
+      <aside class="sidebar" id="vault-browser" aria-label="Coffre Markdown" hidden>
+        <div class="sidebar-top">
+          <div class="overline">COFFRE</div>
+          <button class="vault-select" data-action="vault-menu"><span class="vault-icon" data-symbol="box"></span><span class="vault-title"><strong id="vault-name">Démonstration</strong><small id="vault-meta">Markdown local</small></span><i data-symbol="chevrons"></i></button>
+          <button class="search-trigger" data-action="search" data-symbol="search"><span>Rechercher</span><kbd>Ctrl K</kbd></button>
+          <button class="button primary new-note" data-action="new" data-symbol="plus">Nouvelle note</button>
+        </div>
+        <div class="side-scroll">
+          <div class="side-heading"><span class="overline">DOSSIERS</span><button class="icon-button" title="Créer une note dans un dossier" aria-label="Créer une note dans un dossier" data-action="new" data-symbol="plus"></button></div>
+          <div id="folders"></div>
+          <div class="side-heading recent-heading"><span class="overline">NOTES RÉCENTES</span></div>
+          <div id="recent"></div>
+        </div>
+      </aside>
+      <main class="workspace" id="workspace" tabindex="-1">
+        <section id="atlas-view" class="view atlas-view" aria-label="Atlas des notes" hidden>
+          <div class="page-head atlas-head">
+            <h1>Cartographie</h1>
+            <p>Explorez les liens qui relient vos notes.</p>
+            <div class="segmented map-switch" aria-label="Projection">
+              <button data-action="space" data-symbol="orbit" aria-pressed="true">Univers</button>
+              <button data-action="brain" data-symbol="brain" aria-pressed="false">Cerveau</button>
+            </div>
+          </div>
+          <div class="map-frame">
+            <div class="map-stage">
+              <canvas id="map" aria-label="Carte 3D des notes. Utilisez la liste des dossiers pour ouvrir les notes au clavier."></canvas>
+              <div id="map-labels" aria-hidden="true"></div>
+              <div class="map-top"><span class="map-mode"><i></i><span id="projection-label">PROJECTION UNIVERS</span></span><button class="map-control" data-action="replay" data-symbol="play" title="Rejouer la croissance (G)" aria-label="Rejouer la croissance"></button></div>
+              <div id="map-empty" hidden></div>
+              <div class="map-bottom">
+                <div class="map-shortcuts"><span>Rotation par glisser</span><span>Molette pour zoomer</span></div>
+                <div class="map-tools" aria-label="Contrôles de la carte">
+                  <button class="map-control" data-action="map-detail" data-symbol="search" aria-label="Loupe de l’atlas" title="Loupe de l’atlas"></button>
+                  <button class="map-control" data-action="zoom-out" data-symbol="minus" aria-label="Dézoomer" title="Dézoomer"></button>
+                  <button class="map-control" data-action="zoom-in" data-symbol="plus" aria-label="Zoomer" title="Zoomer"></button>
+                  <button class="map-control" data-action="reset" data-symbol="target" aria-label="Recentrer" title="Recentrer"></button>
+                </div>
+              </div>
+            </div>
+            <div class="map-footer"><span id="map-count"></span><button class="text-button" data-action="replay" data-symbol="play">Rejouer la croissance <kbd>G</kbd></button></div>
+          </div>
+        </section>
+        <section id="content-view" class="view content-view" hidden></section>
+        <aside id="inspector" class="inspector" aria-label="Panneau d’informations" hidden></aside>
+      </main>
+    </div>
+    <footer class="statusbar"><span class="local-status"><i></i> Coffre local</span><span id="status-message" role="status" aria-live="polite"></span><span id="status-fps"></span><span id="app-version"></span></footer>
+    <dialog id="modal" aria-labelledby="modal-title"></dialog>
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+</body>
+</html>
