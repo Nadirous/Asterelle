@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#181429">
-  <title>Guide d’installation · Asterelle 0.4.1</title>
+  <title>Guide d’installation · Asterelle 0.4.2</title>
   <style>
     :root { color-scheme: light; color: #2b2339; background: #f7f4fc; font: 16px/1.65 system-ui, sans-serif; }
     *, *::before, *::after { box-sizing: border-box; }
@@ -38,7 +38,7 @@
 <body>
   <header>
     <div class="shell">
-      <p class="version">Asterelle 0.4.1</p>
+      <p class="version">Asterelle 0.4.2</p>
       <h1>Guide d’installation</h1>
       <p>Pour Windows 11 64 bits, sur processeur Intel ou AMD.</p>
     </div>
@@ -60,8 +60,8 @@
       <section id="installer">
         <h2>Installer Asterelle</h2>
         <ol>
-          <li>Dans le dossier <strong>Téléchargements</strong>, fais un clic droit sur <code>Asterelle-0.4.1-Installation-Windows-x64.zip</code>, puis choisis <strong>Extraire tout</strong>.</li>
-          <li>Ouvre le dossier extrait. Tu y trouveras ce guide et <code>Asterelle-Setup-0.4.1-x64.exe</code>. Double-clique sur l’exécutable et laisse l’installation se terminer.</li>
+          <li>Dans le dossier <strong>Téléchargements</strong>, fais un clic droit sur <code>Asterelle-0.4.2-Installation-Windows-x64.zip</code>, puis choisis <strong>Extraire tout</strong>.</li>
+          <li>Ouvre le dossier extrait. Tu y trouveras ce guide et <code>Asterelle-Setup-0.4.2-x64.exe</code>. Double-clique sur l’exécutable et laisse l’installation se terminer.</li>
           <li>Ouvre le menu <strong>Démarrer</strong>, cherche <strong>Asterelle</strong> et lance l’app. La version s’affiche en bas à droite.</li>
         </ol>
         <p>Les boutons latéraux <strong>Retour</strong> et <strong>Suivant</strong> de la souris suivent l’historique des espaces, des notes et des projets.</p>
@@ -69,14 +69,18 @@
 
       <section id="mise-a-jour">
         <h2>Passer de la 0.1 à la 0.4</h2>
-        <p>Ferme Asterelle et lance l’installateur 0.4.1. Si la 0.1 a été installée dans <code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle</code> sur le même compte Windows, l’installateur y remplace les fichiers de l’application.</p>
-        <p>Si tu lançais la 0.1 depuis un dossier portable, utilise le raccourci du menu Démarrer créé par l’installateur 0.4.1.</p>
+        <p>Ferme Asterelle et lance l’installateur 0.4.2. Si la 0.1 a été installée dans <code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle</code> sur le même compte Windows, l’installateur y remplace les fichiers de l’application.</p>
+        <p>Si tu lançais la 0.1 depuis un dossier portable, utilise le raccourci du menu Démarrer créé par l’installateur 0.4.2.</p>
       </section>
 
       <section id="coffre">
-        <h2>Retrouver ses notes</h2>
-        <p>Dans Asterelle, clique sur le nom du coffre dans la barre du haut, puis choisis <strong>Ouvrir un dossier Markdown</strong>. Sélectionne le même dossier que dans l’ancienne version.</p>
-        <p>Si tu souhaites sauvegarder tes notes avant la mise à jour, copie le dossier de ton coffre. Pour sauvegarder aussi ton profil local, ferme Asterelle et copie le dossier <code>%APPDATA%&#92;asterelle</code>.</p>
+        <h2>Où sont stockés tes fichiers ?</h2>
+        <ul>
+          <li><strong>Tes notes et projets</strong> sont dans le dossier que tu as ouvert. Clique sur son nom dans la barre du haut, puis sur <strong>Afficher le dossier actif</strong>. En mode démo, les fichiers sont dans <code>%APPDATA%&#92;Asterelle&#92;Démonstration</code>.</li>
+          <li><strong>Les réglages, brouillons et copies de récupération</strong> sont dans <code>%APPDATA%&#92;Asterelle</code>. Clique sur <strong>Ouvrir les données d’Asterelle</strong> pour y accéder.</li>
+          <li><strong>Le programme</strong> s’installe par défaut dans <code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle</code>.</li>
+        </ul>
+        <p>Pour retrouver tes notes après une mise à jour, ouvre le même dossier de notes. Pour une sauvegarde complète, ferme Asterelle et copie aussi le dossier de ses données.</p>
       </section>
 
       <section id="portable">
@@ -86,7 +90,12 @@
 
       <section id="claude-code">
         <h2>Connecter Claude Code</h2>
-        <p>Pour lancer des missions depuis le coworking, installe Claude Code sur ton PC et connecte <strong>ton propre compte</strong> dans son terminal. Asterelle utilise cette connexion et les limites de ton compte.</p>
+        <ol>
+          <li>Dans Asterelle pour Windows, ouvre <strong>Coworking → Configurer Claude Code</strong>.</li>
+          <li>Si Claude Code manque, clique sur <strong>Installer Claude Code</strong>. Si tu l’as déjà dans un autre dossier, ouvre <strong>Une autre installation ou besoin d’aide ?</strong> et choisis ton fichier <code>claude.exe</code>.</li>
+          <li>Clique sur <strong>Connecter mon compte</strong>, termine la connexion chez Claude dans ton navigateur, puis reviens dans Asterelle. Si Claude affiche un code, utilise <strong>Claude m’affiche un code</strong> dans Asterelle.</li>
+        </ol>
+        <p>Les missions utilisent ton propre compte Claude et ses limites.</p>
         <p>Dans Asterelle, clique sur <strong>Claude Code</strong>. Choisis un espace et un projet, puis prépare ta mission et confirme le dossier de travail. Le mode Éco démarre avec un budget estimé de 0,25 USD par session. Tu peux ajuster la limite avant d’envoyer ta première consigne.</p>
         <p><a href="https://code.claude.com/docs/en/setup">Installation officielle de Claude Code</a></p>
       </section>
@@ -120,8 +129,8 @@
       <section id="integrite">
         <h2>Vérifier le ZIP téléchargé</h2>
         <p>Dans le dossier où se trouve le ZIP, ouvre PowerShell et lance cette commande.</p>
-        <pre><code>Get-FileHash -LiteralPath ".&#92;Asterelle-0.4.1-Installation-Windows-x64.zip" -Algorithm SHA256</code></pre>
-        <p>Compare la valeur <strong>Hash</strong> avec celle du ZIP d’installation dans le fichier <code>SHA256SUMS-0.4.1.txt</code> du launcher.</p>
+        <pre><code>Get-FileHash -LiteralPath ".&#92;Asterelle-0.4.2-Installation-Windows-x64.zip" -Algorithm SHA256</code></pre>
+        <p>Compare la valeur <strong>Hash</strong> avec celle du ZIP d’installation dans le fichier <code>SHA256SUMS-0.4.2.txt</code> du launcher.</p>
       </section>
     </main>
   </div>
