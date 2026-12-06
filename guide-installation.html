@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#181429">
-  <title>Guide d’installation · Asterelle 0.4.0</title>
+  <title>Guide d’installation · Asterelle 0.4.1</title>
   <style>
     :root { color-scheme: light; color: #2b2339; background: #f7f4fc; font: 16px/1.65 system-ui, sans-serif; }
     *, *::before, *::after { box-sizing: border-box; }
@@ -38,7 +38,7 @@
 <body>
   <header>
     <div class="shell">
-      <p class="version">Asterelle 0.4.0</p>
+      <p class="version">Asterelle 0.4.1</p>
       <h1>Guide d’installation</h1>
       <p>Pour Windows 11 64 bits, sur processeur Intel ou AMD.</p>
     </div>
@@ -50,6 +50,8 @@
       <a href="#mise-a-jour">Passer de la 0.1 à la 0.4</a>
       <a href="#coffre">Retrouver ses notes</a>
       <a href="#portable">Version portable</a>
+      <a href="#claude-code">Connecter Claude Code</a>
+      <a href="#premiers-pas">Premiers pas</a>
       <a href="#depannage">Dépannage</a>
       <a href="#integrite">Vérifier le ZIP</a>
     </nav>
@@ -58,16 +60,17 @@
       <section id="installer">
         <h2>Installer Asterelle</h2>
         <ol>
-          <li>Dans le dossier <strong>Téléchargements</strong>, fais un clic droit sur <code>Asterelle-0.4.0-Installation-Windows-x64.zip</code>, puis choisis <strong>Extraire tout</strong>.</li>
-          <li>Ouvre le dossier extrait. Tu y trouveras ce guide et <code>Asterelle-Setup-0.4.0-x64.exe</code>. Double-clique sur l’exécutable et laisse l’installation se terminer.</li>
+          <li>Dans le dossier <strong>Téléchargements</strong>, fais un clic droit sur <code>Asterelle-0.4.1-Installation-Windows-x64.zip</code>, puis choisis <strong>Extraire tout</strong>.</li>
+          <li>Ouvre le dossier extrait. Tu y trouveras ce guide et <code>Asterelle-Setup-0.4.1-x64.exe</code>. Double-clique sur l’exécutable et laisse l’installation se terminer.</li>
           <li>Ouvre le menu <strong>Démarrer</strong>, cherche <strong>Asterelle</strong> et lance l’app. La version s’affiche en bas à droite.</li>
         </ol>
+        <p>Les boutons latéraux <strong>Retour</strong> et <strong>Suivant</strong> de la souris suivent l’historique des espaces, des notes et des projets.</p>
       </section>
 
       <section id="mise-a-jour">
         <h2>Passer de la 0.1 à la 0.4</h2>
-        <p>Ferme Asterelle et lance l’installateur 0.4.0. Si la 0.1 a été installée dans <code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle</code> sur le même compte Windows, l’installateur y remplace les fichiers de l’application.</p>
-        <p>Si tu lançais la 0.1 depuis un dossier portable, utilise le raccourci du menu Démarrer créé par l’installateur 0.4.0.</p>
+        <p>Ferme Asterelle et lance l’installateur 0.4.1. Si la 0.1 a été installée dans <code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle</code> sur le même compte Windows, l’installateur y remplace les fichiers de l’application.</p>
+        <p>Si tu lançais la 0.1 depuis un dossier portable, utilise le raccourci du menu Démarrer créé par l’installateur 0.4.1.</p>
       </section>
 
       <section id="coffre">
@@ -79,6 +82,19 @@
       <section id="portable">
         <h2>Lancer la version portable</h2>
         <p>Extrais tout le ZIP portable dans un dossier de ton choix. Ouvre le dossier extrait et lance <code>Asterelle.exe</code> depuis ce dossier. Garde avec lui les autres fichiers extraits. La version portable utilise le même profil Asterelle sur le même compte Windows.</p>
+      </section>
+
+      <section id="claude-code">
+        <h2>Connecter Claude Code</h2>
+        <p>Pour lancer des missions depuis le coworking, installe Claude Code sur ton PC et connecte <strong>ton propre compte</strong> dans son terminal. Asterelle utilise cette connexion et les limites de ton compte.</p>
+        <p>Dans Asterelle, clique sur <strong>Claude Code</strong>. Choisis un espace et un projet, puis prépare ta mission et confirme le dossier de travail. Le mode Éco démarre avec un budget estimé de 0,25 USD par session. Tu peux ajuster la limite avant d’envoyer ta première consigne.</p>
+        <p><a href="https://code.claude.com/docs/en/setup">Installation officielle de Claude Code</a></p>
+      </section>
+
+      <section id="premiers-pas">
+        <h2>Premiers pas</h2>
+        <p>Dans <strong>Mon atelier</strong>, choisis <strong>Nouveau projet</strong> si tu veux organiser un jeu, un dessin ou un devoir, ou <strong>Nouvelle note</strong> pour écrire une idée. Le bouton <strong>Premiers pas</strong> reste dans la barre du haut.</p>
+        <p>Pour retirer un fichier ou un projet, ouvre <strong>Fichiers</strong> depuis la page du projet, puis choisis <strong>Mettre à la corbeille</strong>. Tu peux récupérer ces éléments dans la corbeille Windows. La démo web a sa propre corbeille dans <strong>Premiers pas</strong>.</p>
       </section>
 
       <section id="depannage">
@@ -104,8 +120,8 @@
       <section id="integrite">
         <h2>Vérifier le ZIP téléchargé</h2>
         <p>Dans le dossier où se trouve le ZIP, ouvre PowerShell et lance cette commande.</p>
-        <pre><code>Get-FileHash -LiteralPath ".&#92;Asterelle-0.4.0-Installation-Windows-x64.zip" -Algorithm SHA256</code></pre>
-        <p>Compare la valeur <strong>Hash</strong> avec celle du ZIP d’installation dans le fichier <code>SHA256SUMS-0.4.0.txt</code> du launcher.</p>
+        <pre><code>Get-FileHash -LiteralPath ".&#92;Asterelle-0.4.1-Installation-Windows-x64.zip" -Algorithm SHA256</code></pre>
+        <p>Compare la valeur <strong>Hash</strong> avec celle du ZIP d’installation dans le fichier <code>SHA256SUMS-0.4.1.txt</code> du launcher.</p>
       </section>
     </main>
   </div>
