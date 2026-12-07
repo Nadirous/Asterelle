@@ -3,7 +3,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 
-export const atlasEffects={ bloom:.48,bloomScale:.42,grain:.013,vignette:.30,chromatic:.0013,exposure:1.04 };
+export const atlasEffects={ bloom:.68,bloomScale:.42,grain:.008,vignette:.22,chromatic:.0008,exposure:1.05 };
 
 export function galaxyPost(renderer,scene,camera,config=atlasEffects) {
   const target=new WebGLRenderTarget(1,1,{depthBuffer:false});

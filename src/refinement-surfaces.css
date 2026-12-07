@@ -79,3 +79,72 @@ dialog::backdrop { background:#21182c72; backdrop-filter:blur(8px); }
   box-shadow:inset 0 1px #fff3,0 8px 18px #68193039;
 }
 :root[data-theme=Velours] .studio-metric:nth-child(2) :is(h3,strong,p,span,svg) { color:inherit; }
+
+:root {
+  --frost: linear-gradient(143deg, #ffffffa6, #ffffff38 53%, #ffffff12);
+  --frost-edge: inset 0 1px 0 #fffffff0, inset 0 -1px 0 #ffffff60;
+  --frost-shadow: 0 15px 34px #2c19401d, 0 2px 6px #37284d16;
+}
+:root[data-appearance=night] {
+  --frost: linear-gradient(143deg, #e0ccff1f, #a788ca08 53%, #1b17291a);
+  --frost-edge: inset 0 1px 0 #e2c9ff37, inset 0 -1px 0 #dfc5ff10;
+  --frost-shadow: 0 12px 30px #130e2185, 0 2px 6px #150f214a;
+}
+body {
+  background-image:
+    radial-gradient(ellipse at 87% 14%, color-mix(in srgb,var(--violet) 80%,transparent), transparent 49%),
+    radial-gradient(ellipse at 42% 72%, color-mix(in srgb,var(--coral) 60%,transparent), transparent 55%),
+    radial-gradient(ellipse at 82% 94%, color-mix(in srgb,var(--peach) 76%,transparent), transparent 39%);
+}
+#app .topbar,
+.workshop :is(.studio-today,.studio-metric,.studio-project,.studio-recent,.studio-shortcut),
+.content-view :is(.note-folder,.project-card,.card:not(.agenda-day,.diary-streak)) {
+  box-shadow: var(--frost-edge), var(--frost-shadow);
+}
+.workshop .workshop-hero::after {
+  background: linear-gradient(132deg,#f3d9ff22,transparent 26%,transparent 73%,#eac0ff15);
+  box-shadow: inset 0 1px 0 #f0dbff70, inset 1px 0 0 #e6c6ff29;
+}
+.workshop .studio-today { --frost-tint:var(--mint); }
+.workshop .studio-project { --frost-tint:var(--tile); }
+.workshop :is(.studio-today,.studio-project) { background:var(--frost),var(--frost-tint); }
+.workshop .studio-project:hover { box-shadow:var(--frost-edge),0 13px 23px #39214d29; }
+.workshop :is(.studio-metric,.studio-recent,.studio-shortcut) { background:var(--frost),var(--panel); }
+.workshop .studio-metric:nth-child(1) { --frost-tint:var(--violet); }
+.workshop .studio-metric:nth-child(2) { --frost-tint:var(--ice); }
+.workshop .studio-metric:nth-child(3) { --frost-tint:var(--coral); }
+.workshop .studio-metric:nth-child(4) { --frost-tint:var(--mint); }
+@supports (backdrop-filter:blur(1px)) {
+  :root:not([data-contrast=true]) #app .topbar {
+    background:var(--frost),var(--glass-1);
+    backdrop-filter:blur(24px) saturate(155%);
+  }
+  :root:not([data-contrast=true]) .content-view :is(.note-folder,.project-card,.card:not(.agenda-day,.diary-streak)) {
+    background:var(--frost),var(--glass-1);
+    border-color:var(--glass-edge);
+    backdrop-filter:blur(16px) saturate(140%);
+  }
+  :root:not([data-contrast=true]) .workshop :is(.studio-metric,.studio-today,.studio-project,.studio-recent,.studio-shortcut) {
+    background:var(--frost),color-mix(in srgb,var(--frost-tint,var(--panel)) 57%,transparent);
+    border-color:var(--glass-edge);
+    backdrop-filter:blur(20px) saturate(155%);
+  }
+  :root:not([data-contrast=true]) .workshop .studio-today {
+    background-color:color-mix(in srgb,var(--mint) 78%,transparent);
+  }
+  :root[data-appearance=night]:not([data-contrast=true]) .workshop :is(.studio-metric,.studio-today,.studio-project,.studio-recent,.studio-shortcut) {
+    background-color:color-mix(in srgb,var(--frost-tint,var(--panel)) 87%,transparent);
+  }
+  :root:not([data-contrast=true]) :is(dialog,#toast) {
+    background:var(--frost),color-mix(in srgb,var(--panel) 82%,transparent);
+    backdrop-filter:blur(28px) saturate(145%);
+  }
+}
+:root[data-theme=Velours] .workshop .studio-metric:nth-child(2) {
+  background:linear-gradient(154deg,#a23a55,#7a1f35 67%,#631b2d);
+}
+:root[data-contrast=true] .workshop :is(.studio-metric,.studio-today,.studio-project,.studio-recent,.studio-shortcut),
+:root[data-contrast=true] .content-view :is(.note-folder,.project-card) {
+  background:var(--panel);
+}
+:root[data-contrast=true] .studio-today :is(.studio-today-head,.studio-free,li,.today-row,.studio-inline-action) { color:var(--text); }

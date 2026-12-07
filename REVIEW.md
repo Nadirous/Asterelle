@@ -39,3 +39,9 @@ Le relevé logiciel reste en dessous des 60 et 40 FPS demandés. Le relevé CPU 
 - La planche comparative a fait ressortir un Agenda et un Journal trop désaturés. Les fonds bleu et vert ont été rétablis, puis les quatre captures ont été reprises.
 - La suite web principale a réussi ses 20 parcours sans erreur JavaScript ou console de niveau erreur. La suite Electron a réussi ses 12 parcours, dont le guide, les boutons latéraux, l’IPC du coffre et l’écriture dans les notes existantes.
 - Les deux captures dans `captures/demarrage` montrent le halo d’ouverture. Le test vérifie l’effacement quand l’application est prête, aux deux tailles demandées.
+
+## Retouches 0.7.1
+
+Les captures d’Accueil et d’Atlas dans `captures/0.7.1/` reprennent les tailles 1440 × 900 et 1024 × 700. Comparées à `captures/apres/`, elles montrent davantage de couleur derrière les cartes, un bord plus lumineux et des constellations qui restent lisibles sur le nouveau fond. Le calque 2D reprend les mêmes repères et les mêmes couleurs que la scène WebGL.
+
+Le parcours Atlas a réussi avec WebGL logiciel puis en Canvas 2D. Il couvre les trois projections, la recherche, la loupe, les raccourcis, la chronologie, les filtres, le cinéma, les relais Assistant et Claude Code et les 20 sorties successives. Electron sous Linux a confirmé la présence de la barre intégrée, l’absence du menu permanent, la capture rapide au clavier et l’ouverture du menu de fenêtre. La suite de 97 tests et le build de production ont réussi. L’affichage des commandes sur Windows reste à vérifier sur cette plateforme.

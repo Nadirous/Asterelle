@@ -1,5 +1,11 @@
 # Changements
 
+## 0.7.1 — Barre de fenêtre, verre et Atlas
+
+- Barre de titre intégrée aux couleurs de l’atelier, avec les commandes de fenêtre du système et un menu Asterelle.
+- Panneaux en verre dépoli, reflets sur les bords et teintes pastel renforcées.
+- Atlas avec fond étoilé texturé, nébuleuses plus profondes, repères orbitaux rapprochés de leur constellation et liens mis en évidence à la sélection. Le rendu Canvas 2D reprend le fond, les halos et l’anneau.
+
 ## 0.5.0 — Finitions graphiques et Atlas Galaxie
 
 Intégré au checkout 0.7.0. Le numéro installé reste celui du produit.

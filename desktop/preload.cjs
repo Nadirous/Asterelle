@@ -6,6 +6,7 @@ const subscribe = name => listener => {
   return () => ipcRenderer.removeListener(name,wrapped);
 };
 contextBridge.exposeInMainWorld('asterelle',Object.freeze({
+  integratedTitle:process.argv.includes('--asterelle-integrated-title'),openWindowMenu:invoke('window:menu'),
   read:invoke('vault:read'), choose:invoke('vault:choose'), demo:invoke('vault:demo'), save:invoke('vault:save'),
   separateVault:invoke('vault:separate'), recoveryStatus:invoke('recovery:status'),
   backupStatus:invoke('backups:status'), backupConfigure:invoke('backups:configure'), backupNow:invoke('backups:now'),

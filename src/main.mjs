@@ -5,6 +5,7 @@ import './refinement.css';
 import './refinement-shell.css';
 import './refinement-surfaces.css';
 import './galaxy-atlas.css';
+import './desktop-title.css';
 import { collections, palettes } from './atlas.mjs';
 import { GalaxyAtlas } from './galaxy-atlas.mjs';
 import { icon, populate } from './icons.mjs';
@@ -93,6 +94,10 @@ const $=(selector,root=document)=>root.querySelector(selector);
 const e=escapeHtml;
 const native=!!window.asterelle;
 const bridge=window.asterelle || browserBridge();
+if(bridge.integratedTitle) {
+  document.documentElement.dataset.desktopTitle='true';
+  $('#desktop-titlebar').hidden=false;
+}
 const modal=$('#modal');
 const content=$('#content-view');
 const locale=new Intl.NumberFormat('fr');
@@ -338,6 +343,7 @@ function render() {
   $('#app').dataset.view=state.view;
   const [label,symbol]=viewContext[state.view];
   $('#space-title').textContent=preferences.getTitle(state.view)||label;
+  $('#desktop-context').textContent=$('#space-title').textContent;
   preferences.apply();
   $('#space-symbol').innerHTML=icon(symbol);
   $('#atlas-view').hidden=state.view!=='atlas';
@@ -757,6 +763,7 @@ function configureAtlas() {
   if(!atlas) return;
   const sessions=state.atlasAgents??coworking.snapshot.sessions;
   atlas.configure(atlasNotes(),state.index,state.theme,{rediscover:rediscoverCandidate()?.path,
+    groupColors:new Map(state.groups.map(({name,index})=>[name,groupColor(index)])),
     projects:state.notes.map(note=>projectFromPath(note.path)).filter(Boolean),
     agents:sessions.filter(session=>!session.closed).flatMap(session=>session.agents||[])});
   atlas.filter=state.filter;atlas.selected=state.selected;atlas.highlight=state.atlasHighlight;atlas.dirty=true;
@@ -1182,6 +1189,7 @@ function taskFromSelection() {
 }
 
 const actions={
+  'desktop-menu':()=>bridge.openWindowMenu?.().catch(report),
   'getting-started':showGettingStarted,
   'update-guide':()=>updateGuide.open(),
   'backup-studio':()=>backupStudio.open(),

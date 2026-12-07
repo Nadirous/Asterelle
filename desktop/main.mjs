@@ -211,10 +211,14 @@ function saveSettingsShortcut(next) {
 }
 
 function createWindow() {
+  const headless=app.commandLine.hasSwitch('headless')||app.commandLine.getSwitchValue('ozone-platform')==='headless';
+  const integratedTitle=process.platform==='win32'||process.platform==='linux'&&!headless;
   window = new BrowserWindow({
     width:1440,height:940,minWidth:760,minHeight:580,backgroundColor:'#f0eff5',title:'Asterelle',
+    ...(integratedTitle&&{titleBarStyle:'hidden',titleBarOverlay:{color:'#00000000',symbolColor:'#f5eaff',height:38},autoHideMenuBar:true}),
     icon:fileURLToPath(new URL('../dist/studio-mark.png',import.meta.url)),
-    webPreferences:{preload:fileURLToPath(new URL('./preload.cjs',import.meta.url)),sandbox:true,contextIsolation:true,nodeIntegration:false,spellcheck:true},
+    webPreferences:{preload:fileURLToPath(new URL('./preload.cjs',import.meta.url)),sandbox:true,contextIsolation:true,nodeIntegration:false,spellcheck:true,
+      additionalArguments:integratedTitle?['--asterelle-integrated-title']:[]},
   });
   const contents = window.webContents;
   contents.setWindowOpenHandler(()=>({action:'deny'}));
@@ -241,11 +245,28 @@ function createWindow() {
   window.on('minimize',()=>notify('window:visibility',false));
   window.on('restore',()=>notify('window:visibility',true));
   window.on('closed',()=>{claudeConnection.cancel(false);for(const task of chats.values()) task.abort();});
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
+  const menu=Menu.buildFromTemplate([
     {label:'Fichier',submenu:[{label:'Capture rapide',accelerator:'Ctrl+Shift+N',click:()=>notify('capture:open')},{role:'quit',label:'Quitter'}]},
     {label:'Édition',submenu:[{role:'undo',label:'Annuler'},{role:'redo',label:'Rétablir'},{role:'cut',label:'Couper'},{role:'copy',label:'Copier'},{role:'paste',label:'Coller'},{role:'selectAll',label:'Tout sélectionner'}]},
     {label:'Affichage',submenu:[{label:'Plein écran',accelerator:'F11',click:()=>window.setFullScreen(!window.isFullScreen())},{role:'zoomIn',label:'Agrandir'},{role:'zoomOut',label:'Réduire'},{role:'resetZoom',label:'Taille réelle'}]},
-  ]));
+  ]);
+  Menu.setApplicationMenu(menu);
+  if(integratedTitle) {
+    window.setMenu(null);
+    listen('window:menu',()=>menu.popup({window,x:10,y:38}));
+    contents.on('before-input-event',(event,input)=>{
+      if(input.type!=='keyDown'||input.isAutoRepeat||input.alt||input.meta) return;
+      if(input.key==='F11'&&!input.control&&!input.shift) {
+        event.preventDefault();window.setFullScreen(!window.isFullScreen());
+      } else if(input.control&&input.shift&&input.code==='KeyN') {
+        event.preventDefault();notify('capture:open');
+      } else if(input.control&&['+','=','-','0'].includes(input.key)) {
+        event.preventDefault();
+        const level=input.key==='0'?0:contents.getZoomLevel()+(input.key==='-'?-1:1);
+        contents.setZoomLevel(Math.min(3,Math.max(-3,level)));
+      }
+    });
+  }
   if (smoke) {
     contents.on('did-fail-load',()=>app.exit(1));
     contents.on('render-process-gone',()=>app.exit(1));

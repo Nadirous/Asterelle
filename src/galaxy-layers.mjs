@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {atlasMotion,seeded,vector} from './galaxy-model.mjs';
+import {atlasMotion,orbitPoint,seeded,vector} from './galaxy-model.mjs';
 
 const layoutVertex=`
   attribute vec3 destination;
@@ -112,11 +112,15 @@ export function veil(renderer,tint,center,radius,point,opacity=.29) {
       float fbm(vec2 p){float v=0.,a=.53;for(int k=0;k<4;k++){v+=a*noise(p);p=mat2(1.7,-1.15,1.15,1.7)*p+5.4;a*=.49;}return v;}
       void main(){
         vec2 p=uv0*2.-1.;
-        float n=fbm(p*3.1+vec2(2.6,salt));
+        float twist=fbm(p*2.7+vec2(2.6,salt));
+        float folds=fbm(p*5.2+vec2(twist*2.7,salt+twist*1.6));
+        float knots=fbm(p*12.+vec2(salt,folds));
         float d=dot(p,p);
-        float rim=(1.-smoothstep(.10,.99,d))*pow(n,.91);
-        float core=exp(-d*8.)*.36;
-        gl_FragColor=vec4(tint,alpha*opening*(rim*.54+core));
+        float rim=(1.-smoothstep(.06,1.,d))*(folds*.69+knots*.31);
+        float distance=(p.y+.26*p.x+.32*(twist-.5))*13.;
+        float lane=1.-.55*exp(-distance*distance);
+        float core=exp(-d*11.)*(.30+folds*.75);
+        gl_FragColor=vec4(mix(tint,vec3(.78,.68,.91),core*.33),alpha*opening*(rim*lane*.71+core));
         #include <colorspace_fragment>
       }`,
   });
@@ -143,22 +147,24 @@ export function veil(renderer,tint,center,radius,point,opacity=.29) {
 }
 
 export function orbit() {
-  const segments=144;
+  const segments=192;
   const positions=new Float32Array(segments*6);
   const colors=new Float32Array(segments*6);
-  const color=new T.Color('#a286cc');
+  const color=new T.Color('#c7a6fa');
   for(let i=0;i<segments;i++) {
+    const tick=i%12===0;
+    const light=.37+.46*(.5+.5*Math.sin(i/segments*Math.PI*4+.75))+(tick?.17:0);
     for(let j=0;j<2;j++) {
-      const angle=Math.PI*2*(i+j*.44)/segments;
-      const ox=6.9*Math.cos(angle),oy=3.12*Math.sin(angle);
-      positions.set([ox*Math.cos(.262)-oy*Math.sin(.262),ox*Math.sin(.262)+oy*Math.cos(.262),.8+.65*Math.sin(angle)],i*6+j*3);
-      colors.set([color.r,color.g,color.b],i*6+j*3);
+      const angle=Math.PI*2*(i+(tick?0:j*.53))/segments;
+      orbitPoint(angle,tick?1+j*.024:1).toArray(positions,i*6+j*3);
+      colors.set([color.r*light,color.g*light,color.b*light],i*6+j*3);
     }
   }
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.BufferAttribute(positions,3));
   geometry.setAttribute('color',new T.BufferAttribute(colors,3));
-  const ring=new T.LineSegments(geometry,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.37,depthWrite:false}));
+  const ring=new T.LineSegments(geometry,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.59,depthWrite:false}));
+  ring.renderOrder=2;
   ring.userData.segments=segments;
   return ring;
 }
@@ -190,7 +196,7 @@ function linePoint(edge,mode,t) {
 }
 
 export function filaments(rows,mode,arc) {
-  const segments=arc?5:1;
+  const segments=arc?7:1;
   const geometry=new T.BufferGeometry();
   const a=attributes(geometry,{position:3,destination:3,shade:3,rank:1,phase:1,alpha:1,emphasis:1},rows.length*segments*2);
   const first=new T.Color(),last=new T.Color(),color=new T.Color();
@@ -203,7 +209,7 @@ export function filaments(rows,mode,arc) {
       a.position.setXYZ(index,point.x,point.y,point.z);a.destination.setXYZ(index,point.x,point.y,point.z);
       color.copy(first).lerp(last,t);a.shade.setXYZ(index,color.r,color.g,color.b);
       a.rank.setX(index,Math.max(edge.a.rank,edge.b.rank));a.phase.setX(index,(edge.a.phase+edge.b.phase)*.5);
-      a.alpha.setX(index,arc?.15:.31/(1+d*.41));a.emphasis.setX(index,1);
+      a.alpha.setX(index,arc?.066:.23/(1+d*.41));a.emphasis.setX(index,1);
     }
   });
   const layer=new T.LineSegments(geometry,edgeMaterial());
