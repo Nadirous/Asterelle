@@ -8,7 +8,7 @@ import {GalaxyComets} from './galaxy-comets.mjs';
 const clamp=(value,min=0,max=1)=>Math.min(max,Math.max(min,value));
 const duration=atlasMotion;
 const clear=(root)=>{
-  root.traverse(node=>{node.geometry?.dispose();node.material?.dispose();});
+  root.traverse(node=>{node.geometry?.dispose();node.material?.dispose();node.userData.baked?.dispose();});
   root.clear();
 };
 
@@ -26,8 +26,13 @@ export class GalaxyAtlas {
       if(!this.context) throw Error('Canvas 2D indisponible');
       canvas.dataset.renderer='canvas2d';
     } else {
-      this.renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false});
+      const context=canvas.getContext('webgl2',{antialias:false,depth:false,stencil:false,powerPreference:'high-performance',alpha:false});
+      if(!context) throw Error('WebGL 2 indisponible');
+      this.renderer=new T.WebGLRenderer({canvas,context,antialias:false,powerPreference:'high-performance',alpha:false});
       canvas.dataset.renderer='webgl2';
+      const gl=this.renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
+      this.software=!!info&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+      canvas.dataset.gpu=this.software?'logiciel':'webgl';
       this.renderer.outputColorSpace=T.SRGBColorSpace;
       this.renderer.toneMapping=T.ACESFilmicToneMapping;
       this.effects=galaxyPost(this.renderer,this.scene,this.camera);
@@ -54,14 +59,14 @@ export class GalaxyAtlas {
       this.dust=pointLayer(dust,this.mode,{dust:true});this.dust.renderOrder=3;
       this.hubLayer=pointLayer(hubs.map((hub,i)=>({position:hub.position,color:hub.color,size:14,brightness:.9,phase:(i%11)/11})),this.mode);
       this.hubLayer.renderOrder=5;
-      this.stars=pointLayer(records,this.mode);this.stars.renderOrder=6;
+      this.stars=pointLayer(records,this.mode,{instances:true});this.stars.renderOrder=6;
       this.filaments=filaments(edges.filter(edge=>!edge.arc),this.mode,false);this.filaments.renderOrder=4;
       this.arcs=filaments(edges.filter(edge=>edge.arc),this.mode,true);this.arcs.renderOrder=4;
       this.hubStems=filaments(hubs.map(hub=>({arc:false,a:{color:hub.color,rank:-1,phase:0,positions:{galaxy:hub.position,space:hub.position,brain:hub.position}},
         b:{color:hub.color,rank:-1,phase:0,positions:hub.group.positions}})),'galaxy',false);
       this.hubStems.renderOrder=2;
-      this.veils=[veil('#62439d',vector(0,0,-1),6.6,8.2,.23),...groups.slice(0,5).map((group,i)=>{
-        const nebula=veil(group.color,group.positions[this.mode],group.scale*2.35,i*5.2,.26);
+      this.veils=[veil(this.renderer,'#62439d',vector(0,0,-1),6.6,8.2,.26),...groups.slice(0,5).map((group,i)=>{
+        const nebula=veil(this.renderer,group.color,group.positions[this.mode],group.scale*2.5,i*5.2,.32);
         nebula.userData.group=group;return nebula;
       })];
       this.graph.add(...this.veils,this.filaments,this.arcs,this.hubStems,this.dust,this.stars,this.hubLayer);
@@ -96,16 +101,24 @@ export class GalaxyAtlas {
 
   updateDensity() {
     if(!this.dust||!this.model.dust.length) return;
-    const count=this.power?20_000:(this.quality===0?60_000:this.quality===1?35_000:20_000);
-    const index=new Uint32Array(count);
-    for(let i=0;i<count;i++) index[i]=Math.round(i*this.model.dust.length/count);
-    this.dust.geometry.setIndex(new T.BufferAttribute(index,1));
+    const count=this.power||this.quality>0?20_000:60_000;
+    if(!this.dust.geometry.index) {
+      const index=new Uint32Array(this.model.dust.length);
+      // Draw the same fraction of each cluster at every quality level.
+      let end=0;
+      for(let offset=0;offset<3;offset++) for(let i=offset;i<index.length;i+=3) index[end++]=i;
+      this.dust.geometry.setIndex(new T.BufferAttribute(index,1));
+    }
+    this.dust.geometry.setDrawRange(0,Math.min(count,this.model.dust.length));
+    this.arcs.visible=this.quality<3;
+    this.canvas.dataset.quality=String(this.quality);
   }
 
   resize() {
     const width=this.canvas.clientWidth,height=this.canvas.clientHeight;
     if(!width||!height) return;
-    const ratio=Math.min(devicePixelRatio||1,2);
+    const maxRatio=this.software?.61:this.quality>=3?1:2;
+    const ratio=Math.min(devicePixelRatio||1,maxRatio);
     if(this.width===width&&this.height===height&&this.ratio===ratio) return;
     this.width=width;this.height=height;this.ratio=ratio;
     if(this.renderer) {this.renderer.setPixelRatio(ratio);this.renderer.setSize(width,height,false);}
@@ -393,18 +406,29 @@ export class GalaxyAtlas {
     if(!this.active||!this.visible||document.hidden||!this.width||!this.model) return;
     if(this.reducedMotion&&!this.dirty&&!force) return;
     if(this.power&&!force&&now-(this.last||0)<31) return;
+    const start=performance.now();
     const elapsed=Math.min(.09,(now-(this.last??now))/1000);this.last=now;
     this.frameState(now,elapsed);
     if(this.renderer) this.renderWebGL(now);else this.renderCanvas();
     this.updateLabels(now);this.dirty=false;
-    this.sampleFrame(now);
+    this.sampleFrame(now,performance.now()-start);
   }
 
-  sampleFrame(now) {
-    this.sampleStart??=now;this.samples=(this.samples??0)+1;
-    if(now-this.sampleStart<1100) return;
-    this.rate=Math.round(this.samples*1000/(now-this.sampleStart));
-    this.events.rate?.(this.rate);this.sampleStart=now;this.samples=0;
+  sampleFrame(now,work) {
+    this.sampleStart??=now;this.samples=(this.samples??0)+1;this.work=(this.work??0)+work;
+    const span=now-this.sampleStart;
+    if(span<1000) return;
+    this.rate=Math.round(this.samples*1000/span);
+    this.canvas.dataset.frameMs=(this.work/this.samples).toFixed(2);
+    this.events.rate?.(this.rate);this.sampleStart=now;this.samples=0;this.work=0;
+    if(this.power||this.reducedMotion||!this.renderer) return;
+    this.slow=this.rate<45?(this.slow??0)+span:0;
+    this.fast=this.rate>=55?(this.fast??0)+span:0;
+    const quality=clamp(this.quality+(this.slow>=2000?1:this.fast>=3300?-1:0),0,3);
+    if(quality===this.quality)return;
+    this.quality=quality;this.slow=this.fast=0;
+    this.updateDensity();this.resize();
+    this.effects.resize(this.width,this.height,this.ratio,this.quality);
   }
 
   captureViewport() {

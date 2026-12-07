@@ -48,13 +48,15 @@ function pointMaterial(dust=false) {
 }
 
 function attributes(geometry,fields,count) {
-  for(const [name,size] of Object.entries(fields)) geometry.setAttribute(name,new T.BufferAttribute(new Float32Array(count*size),size));
+  const Attribute=geometry.isInstancedBufferGeometry?T.InstancedBufferAttribute:T.BufferAttribute;
+  for(const [name,size] of Object.entries(fields)) geometry.setAttribute(name,new Attribute(new Float32Array(count*size),size));
   return geometry.attributes;
 }
 
-export function pointLayer(items,mode,{dust=false,ratio=1}={}) {
-  const geometry=new T.BufferGeometry();
+export function pointLayer(items,mode,{dust=false,ratio=1,instances=false}={}) {
+  const geometry=instances?new T.InstancedBufferGeometry():new T.BufferGeometry();
   const a=attributes(geometry,{position:3,destination:3,shade:3,radius:1,brightness:1,rank:1,phase:1,emphasis:1},items.length);
+  if(instances) {geometry.instanceCount=items.length;geometry.setDrawRange(0,1);}
   const pigment=new T.Color();
   items.forEach((row,i)=>{
     const at=row.positions?.[mode]||row.position;
@@ -97,9 +99,9 @@ export function ambientStars() {
   return layers;
 }
 
-export function veil(tint,center,radius,point,opacity=.29) {
+export function veil(renderer,tint,center,radius,point,opacity=.29) {
   const geometry=new T.PlaneGeometry(radius*2.7,radius*1.56);
-  const material=new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,
+  const baking=new T.ShaderMaterial({depthTest:false,depthWrite:false,
     uniforms:{tint:{value:new T.Color(tint)},salt:{value:point},opening:{value:1},alpha:{value:opacity}},
     vertexShader:`varying vec2 uv0; void main(){uv0=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
@@ -118,7 +120,24 @@ export function veil(tint,center,radius,point,opacity=.29) {
         #include <colorspace_fragment>
       }`,
   });
+  // Bake the four-octave fog once. Camera movement only samples the small texture.
+  const canvas=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,2);
+  screen.position.z=1;
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),baking);canvas.add(quad);
+  const target=new T.WebGLRenderTarget(160,96,{depthBuffer:false});
+  const old=renderer.getRenderTarget();
+  renderer.setRenderTarget(target);renderer.render(canvas,screen);renderer.setRenderTarget(old);
+  quad.geometry.dispose();baking.dispose();
+  const material=new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{mist:{value:target.texture},opening:{value:1}},
+    vertexShader:`varying vec2 uv0; void main(){uv0=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 uv0; uniform sampler2D mist; uniform float opening;
+      void main(){gl_FragColor=texture2D(mist,uv0);gl_FragColor.a*=opening;
+        #include <colorspace_fragment>
+      }`,
+  });
   const mesh=new T.Mesh(geometry,material);
+  mesh.userData.baked=target;
   mesh.position.copy(center);mesh.position.z-=1.1;mesh.renderOrder=1;
   return mesh;
 }

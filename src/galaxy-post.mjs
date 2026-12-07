@@ -11,7 +11,7 @@ export function galaxyPost(renderer,scene,camera,config=atlasEffects) {
   const base=new RenderPass(scene,camera);
   const originalClear=new Color();
   const output=new ShaderPass({
-    uniforms:{tDiffuse:{value:null},lights:{value:target.texture},texel:{value:new Vector2(1,1)},
+    uniforms:{tDiffuse:{value:null},lights:{value:null},texel:{value:new Vector2(1,1)},
       bloom:{value:config.bloom},grain:{value:config.grain},vignette:{value:config.vignette},
       chromatic:{value:config.chromatic},clock:{value:0}},
     vertexShader:`varying vec2 uv0; void main(){uv0=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -36,6 +36,7 @@ export function galaxyPost(renderer,scene,camera,config=atlasEffects) {
         gl_FragColor.rgb+=grain*(hash(gl_FragCoord.xy+floor(clock*18.)*7.)-.5);
       }`,
   });
+  output.uniforms.lights.value=target.texture;
   composer.addPass(base);composer.addPass(output);
   renderer.toneMappingExposure=config.exposure;
   return {
