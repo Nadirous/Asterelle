@@ -4,7 +4,7 @@ Site de téléchargement d’Asterelle pour Windows 11 x64. La page `index.html`
 
 ## Téléchargement
 
-La version 0.7.0 comprend un ZIP d’installation avec le guide hors ligne et un ZIP portable. Le fichier `SHA256SUMS-0.7.0.txt` contient leurs empreintes SHA-256. [Télécharger la version 0.7.0](https://github.com/Nadirous/Asterelle/releases/tag/v0.7.0)
+La version 0.7.1 comprend un ZIP d’installation avec le guide hors ligne et un ZIP portable. Le fichier `SHA256SUMS-0.7.1.txt` contient leurs empreintes SHA-256. [Télécharger la version 0.7.1](https://github.com/Nadirous/Asterelle/releases/tag/v0.7.1)
 
 Les licences des polices et des bibliothèques de la démo sont disponibles dans `licenses/`.
 
