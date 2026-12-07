@@ -2,6 +2,7 @@ import '@fontsource-variable/jetbrains-mono';
 import './style.css';
 import './atelier.css';
 import './refinement.css';
+import './refinement-shell.css';
 import { Atlas, collections, palettes } from './atlas.mjs';
 import { icon, populate } from './icons.mjs';
 import { brokenNoteLinks,dayKey,dayPath,escapeHtml,folderOf,fromDay,getJournal,indexNotes,markdown,relatedNotes,shiftDay,titleOf,unlinkedMentions,writeJournal } from './model.mjs';
@@ -279,6 +280,18 @@ function notePage() {
       '</strong><small>'+e(folderOf(note.path))+'</small></span></button>').join('')+'</details>':'')+'</div>';
 }
 
+const railTabs=$('.station-rail .tabs');
+function positionRailIndicator() {
+  const active=$('[aria-current=page]',railTabs);
+  railTabs.toggleAttribute('data-indicator',!!active);
+  railTabs.style.setProperty('--rail-visible',active?'1':'0');
+  if(!active) return;
+  for(const [name,value] of Object.entries({x:active.offsetLeft,y:active.offsetTop,width:active.offsetWidth,height:active.offsetHeight})) {
+    railTabs.style.setProperty('--rail-'+name,value+'px');
+  }
+}
+new ResizeObserver(positionRailIndicator).observe(railTabs);
+
 function render() {
   if(state.view!=='notes'||state.editor||!state.selected) noteReader.closeFocus();
   const home=state.view==='home';
@@ -300,6 +313,7 @@ function render() {
   for(const tab of document.querySelectorAll('.tabs [data-view]')) {
     if(tab.dataset.view===state.view) tab.setAttribute('aria-current','page'); else tab.removeAttribute('aria-current');
   }
+  positionRailIndicator();
   if(atlas) {
     atlas.active=state.view==='atlas';
     if(atlas.active) atlas.resize(); else $('#status-fps').textContent='';
