@@ -196,7 +196,7 @@ function linePoint(edge,mode,t) {
 }
 
 export function filaments(rows,mode,arc) {
-  const segments=arc?7:1;
+  const segments=arc?5:1;
   const geometry=new T.BufferGeometry();
   const a=attributes(geometry,{position:3,destination:3,shade:3,rank:1,phase:1,alpha:1,emphasis:1},rows.length*segments*2);
   const first=new T.Color(),last=new T.Color(),color=new T.Color();

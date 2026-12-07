@@ -203,6 +203,8 @@
     background:linear-gradient(156deg,#5a46776e,#28203d9e 51%,#221931aa),#1d152b64;
   }
   .map-hub-copy { backdrop-filter:none; }
+  :root:not([data-contrast=true]) #atlas-view:has(#map[data-gpu=logiciel][data-quality="3"])
+  :is(.map-switch,.atlas-assistant,.map-tools,.atlas-hover) { backdrop-filter:none; }
 }
 @media (max-width:660px) {
   #atlas-view .atlas-head { padding:12px 9px 10px; }

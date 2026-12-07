@@ -56,6 +56,7 @@ export class GalaxyAtlas {
 
   configure(notes,index,theme,extras={}) {
     clear(this.graph);
+    if(this.software&&notes.length>=1000) this.quality=3;
     this.model=galaxyModel(notes,index,theme,{...extras,flat:!!this.context});
     this.limit=notes.length;this.morph=1;this.morphStart=0;this.focused=null;this.hovered=null;this.tree=null;
     if(this.renderer) {
