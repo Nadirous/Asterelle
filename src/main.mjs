@@ -1,6 +1,7 @@
 import '@fontsource-variable/jetbrains-mono';
 import './style.css';
 import './atelier.css';
+import './refinement.css';
 import { Atlas, collections, palettes } from './atlas.mjs';
 import { icon, populate } from './icons.mjs';
 import { brokenNoteLinks,dayKey,dayPath,escapeHtml,folderOf,fromDay,getJournal,indexNotes,markdown,relatedNotes,shiftDay,titleOf,unlinkedMentions,writeJournal } from './model.mjs';

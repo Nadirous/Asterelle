@@ -1,0 +1,80 @@
+@font-face {
+  font-family: "Atelier Italique";
+  src: url("@fontsource-variable/fraunces/files/fraunces-latin-wght-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --title-italic: "Atelier Italique", Georgia, serif;
+  --glass-1: rgb(255 255 255 / .45);
+  --glass-2: rgb(255 255 255 / .62);
+  --glass-3: rgb(255 255 255 / .78);
+  --glass-blur-1: blur(20px);
+  --glass-blur-2: blur(32px);
+  --glass-blur-3: blur(40px) saturate(140%);
+  --glass-dark: rgb(27 23 41 / .70);
+  --glass-dark-edge: rgb(255 255 255 / .08);
+  --glass-edge: rgb(255 255 255 / .45);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / .60);
+  --shadow-sm: 0 1px 2px #1b17290f, 0 2px 8px #1b17290d;
+  --shadow-md: 0 8px 24px #1b172914, 0 2px 6px #1b17290a;
+  --shadow-lg: 0 24px 60px #1b172924;
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent),
+    0 8px 30px color-mix(in srgb, var(--accent) 25%, transparent);
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-io: cubic-bezier(.65,0,.35,1);
+  --spring: cubic-bezier(.34,1.4,.64,1);
+  --motion-fast: 120ms;
+  --motion-control: 200ms;
+  --motion-panel: 320ms;
+  --motion-scene: 600ms;
+  --motion-projection: 1200ms;
+  --type-hero: 64px;
+  --type-title: 44px;
+  --type-heading: 32px;
+  --type-section: 24px;
+  --type-lead: 18px;
+  --type-body: 15px;
+  --type-ui: 13px;
+  --type-caption: 11px;
+}
+
+:root[data-appearance=night] {
+  --glass-1: color-mix(in srgb, var(--panel) 76%, transparent);
+  --glass-2: color-mix(in srgb, var(--panel) 88%, transparent);
+  --glass-3: color-mix(in srgb, var(--panel) 94%, transparent);
+  --glass-edge: var(--glass-dark-edge);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / .08);
+  --shadow-md: 0 8px 24px #1b172980, 0 2px 6px #1b172953;
+}
+
+:where(button, input, textarea, select, summary, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:where(button):not(:disabled):active { scale: .98; }
+:where(button)[aria-busy=true] { cursor: progress; }
+:where(progress, .quantity, .stat-number, time) { font-variant-numeric: tabular-nums; }
+:where(button, a) { -webkit-tap-highlight-color: transparent; }
+
+.glass-surface {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-highlight), var(--shadow-sm);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .glass-surface {
+    background: var(--glass-2);
+    border-color: var(--glass-edge);
+    backdrop-filter: var(--glass-blur-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; --motion-control: 0ms; --motion-panel: 0ms; --motion-scene: 0ms; --motion-projection: 0ms; }
+  :where(button):not(:disabled):active { scale: 1; }
+}
