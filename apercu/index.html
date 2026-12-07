@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws://localhost:3000 ws://127.0.0.1:3000; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' ws://localhost:3000 ws://127.0.0.1:3000; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#f0eff5">
   <title>Asterelle · Mon atelier</title>
   <link rel="icon" href="./studio-mark.png">
-  <script type="module" crossorigin src="./assets/index-DZqNqNRH.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/atlas-3d-Bps3Njhj.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CX8kKyEi.css">
+  <script type="module" crossorigin src="./assets/index-ClC_5So_.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-DUjHZjTj.js">
+  <link rel="modulepreload" crossorigin href="./assets/atlas-3d-CWWMzKDb.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-2GsvF2J0.css">
 </head>
 <body>
+  <div id="start-overlay" aria-hidden="true"><img src="./studio-mark.png" alt=""><strong>Asterelle</strong><span></span></div>
   <div id="app">
     <button class="skip-workspace button" type="button" data-action="skip-workspace">Aller au contenu de l’espace</button>
     <aside class="station-rail" aria-label="Navigation Asterelle">
@@ -66,20 +68,29 @@
         <section id="atlas-view" class="view atlas-view" aria-label="Atlas des notes" hidden>
           <div class="page-head atlas-head">
             <h1>Cartographie</h1>
-            <p>Explorez les liens qui relient vos notes.</p>
+            <p id="atlas-breadcrumb" aria-live="polite">Galaxie</p>
             <div class="segmented map-switch" aria-label="Projection">
-              <button data-action="space" data-symbol="orbit" aria-pressed="true">Univers</button>
+              <button data-action="galaxy" data-symbol="sparkles" aria-pressed="true">Galaxie</button>
+              <button data-action="space" data-symbol="orbit" aria-pressed="false">Univers</button>
               <button data-action="brain" data-symbol="brain" aria-pressed="false">Cerveau</button>
             </div>
+            <button type="button" class="map-control atlas-cinema" data-action="atlas-cinema" data-symbol="play" title="Mode cinéma (C)" aria-label="Mode cinéma" aria-pressed="false"></button>
           </div>
           <div class="map-frame">
             <div class="map-stage">
-              <canvas id="map" aria-label="Carte 3D des notes. Utilisez la liste des dossiers pour ouvrir les notes au clavier."></canvas>
+              <canvas id="map" tabindex="0" aria-label="Carte des notes. Flèches pour naviguer, F pour centrer, Entrée pour ouvrir."></canvas>
               <div id="map-labels" aria-hidden="true"></div>
-              <div class="map-top"><span class="map-mode"><i></i><span id="projection-label">PROJECTION UNIVERS</span></span><button class="map-control" data-action="replay" data-symbol="play" title="Rejouer la croissance (G)" aria-label="Rejouer la croissance"></button></div>
+              <div id="atlas-hover" class="atlas-hover" aria-hidden="true" hidden></div>
+              <div class="map-top"><span class="map-mode"><i></i><span id="projection-label">PROJECTION GALAXIE</span></span><button class="map-control" data-action="replay" data-symbol="play" title="Rejouer la croissance (G)" aria-label="Rejouer la croissance"></button></div>
+              <button type="button" id="atlas-exit-cinema" class="map-control" data-action="atlas-cinema" hidden>Quitter le mode cinéma <kbd>Échap</kbd></button>
               <div id="map-empty" hidden></div>
               <div class="map-bottom">
-                <div class="map-shortcuts"><span>Rotation par glisser</span><span>Molette pour zoomer</span></div>
+                <div class="map-shortcuts"><button type="button" class="map-control" data-action="atlas-titles" aria-pressed="false">Masquer les titres <kbd>T</kbd></button><button type="button" class="map-control" data-action="search">Commandes <kbd>Ctrl K</kbd></button></div>
+                <form class="atlas-assistant" data-form="atlas-assistant">
+                  <label class="atlas-prompt"><span class="atlas-visually-hidden">Écris à l’assistant</span><input name="prompt" maxlength="1800" placeholder="Écris à l’assistant…" required></label>
+                  <button type="submit" class="map-control" data-symbol="send" aria-label="Préparer le message dans l’assistant"></button>
+                  <button type="submit" name="destination" value="claude" class="map-control" data-symbol="sparkles" title="Préparer une mission Claude Code" aria-label="Préparer une mission Claude Code depuis l’Atlas"></button>
+                </form>
                 <div class="map-tools" aria-label="Contrôles de la carte">
                   <button class="map-control" data-action="map-detail" data-symbol="search" aria-label="Loupe de l’atlas" title="Loupe de l’atlas"></button>
                   <button class="map-control" data-action="zoom-out" data-symbol="minus" aria-label="Dézoomer" title="Dézoomer"></button>
@@ -88,7 +99,7 @@
                 </div>
               </div>
             </div>
-            <div class="map-footer"><span id="map-count"></span><button class="text-button" data-action="replay" data-symbol="play">Rejouer la croissance <kbd>G</kbd></button></div>
+            <div class="map-footer"><div class="atlas-live"><span id="map-count"></span><span id="atlas-activity"></span></div><label class="atlas-timeline"><span>Chronologie</span><input id="atlas-time" type="range" min="0" max="0" value="0"><output id="atlas-time-label" for="atlas-time"></output></label><button class="text-button" data-action="replay" data-symbol="play">Rejouer la croissance <kbd>G</kbd></button></div>
           </div>
         </section>
         <section id="content-view" class="view content-view" hidden></section>
