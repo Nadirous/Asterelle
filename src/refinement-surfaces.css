@@ -1,0 +1,46 @@
+body {
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse at 86% 12%,color-mix(in srgb,var(--violet) 49%,transparent),transparent 51%),
+    radial-gradient(ellipse at 19% 34%,color-mix(in srgb,var(--coral) 35%,transparent),transparent 51%),
+    radial-gradient(ellipse at 72% 91%,color-mix(in srgb,var(--peach) 38%,transparent),transparent 55%);
+}
+:root[data-appearance=day][data-theme=Spectrum] body { background-color:#f0eff5; }
+body::before, body::after { content:""; position:fixed; z-index:-1; pointer-events:none; }
+body::before { inset:0; opacity:.03; background:url('./studio-assets/grain.png') repeat; }
+body::after { inset:-10%; background:radial-gradient(ellipse at 22% 28%,#dfbbee47,transparent 35%),radial-gradient(ellipse at 78% 79%,#f7c7af42,transparent 37%); animation:atelier-light 40s var(--ease-io) infinite alternate; }
+:root[data-appearance=night] body::after { opacity:.28; }
+@keyframes atelier-light { to { transform:translate(6%,-5%) scale(1.05); } }
+.card,.project-card,.note-folder,.studio-recent,.first-steps section {
+  box-shadow:var(--glass-highlight),var(--shadow-sm);
+}
+.note-paper { box-shadow:var(--shadow-md); border-radius:17px; }
+.note-header { box-shadow:var(--glass-highlight); }
+.event-row,.task-row { padding-block:9px; }
+.event-row small,.task-row small,.mood-bars { font-variant-numeric:tabular-nums; }
+.project-progress progress,.studio-project-progress progress { height:4px; }
+.dialog-close { border-radius:50%; }
+dialog { border-color:var(--line); box-shadow:var(--glass-highlight),var(--shadow-lg), 0 0 0 1px #1b172912; }
+dialog[open] { animation:atelier-dialog var(--motion-control) var(--ease-out) both; }
+dialog::backdrop { background:#21182c72; backdrop-filter:blur(8px); }
+@keyframes atelier-dialog { from { opacity:0; scale:.98; } to { opacity:1; scale:1; } }
+#toast { border-radius:999px; box-shadow:var(--glass-highlight),var(--shadow-md); }
+@supports (backdrop-filter:blur(1px)) {
+  .card,.project-card,.note-folder,.studio-recent,.first-steps section { background-color:var(--glass-3); }
+  dialog,#toast { background-color:color-mix(in srgb,var(--panel) 95%,transparent); backdrop-filter:var(--glass-blur-3); }
+}
+:root[data-contrast=true] .card,:root[data-contrast=true] dialog { background:var(--panel); }
+.view,.sidebar,.inspector,dialog { scrollbar-width:thin; }
+.empty { background:radial-gradient(ellipse at 93% 18%,var(--warm-bg),transparent 60%); }
+.empty::before { content:""; display:inline-block; width:12px; height:12px; margin-right:9px; vertical-align:middle; background:var(--accent); clip-path:polygon(50% 0,58% 40%,100% 50%,58% 60%,50% 100%,42% 60%,0 50%,42% 40%); }
+#start-overlay { position:fixed; z-index:12; inset:0; display:grid; place-content:center; justify-items:center; gap:14px; background:#1b1729; color:#f9f5ff; pointer-events:none; transition:opacity var(--motion-scene) var(--ease-out); }
+#start-overlay img { width:52px; height:52px; animation:atelier-star 1.2s ease-in-out infinite alternate; }
+#start-overlay strong { font:770 32px/1 var(--display); letter-spacing:-.05em; }
+#start-overlay span { width:92px; height:2px; margin-top:5px; background:#4d3e64; overflow:hidden; border-radius:50px; }
+#start-overlay span::before { content:""; display:block; width:52%; height:100%; background:#dcd0ff; animation:atelier-start .9s var(--ease-io) infinite alternate; }
+#start-overlay[data-ready] { opacity:0; }
+@keyframes atelier-star { from { filter:drop-shadow(0 0 4px #b084ff55); } to { filter:drop-shadow(0 0 20px #d4b8ffbd); } }
+@keyframes atelier-start { to { transform:translateX(92%); } }
+:root[data-motion=reduced] { --motion-fast:0ms; --motion-control:0ms; --motion-panel:0ms; --motion-scene:0ms; --motion-projection:0ms; }
+:root[data-motion=reduced] body::after,:root[data-motion=reduced] #start-overlay * { animation:none; }
+@media (prefers-reduced-motion:reduce) {body::after,#start-overlay * { animation:none; }}
+::view-transition-old(root),::view-transition-new(root) { animation-duration:200ms; animation-timing-function:var(--ease-out); }

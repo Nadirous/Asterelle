@@ -3,6 +3,7 @@ import './style.css';
 import './atelier.css';
 import './refinement.css';
 import './refinement-shell.css';
+import './refinement-surfaces.css';
 import { Atlas, collections, palettes } from './atlas.mjs';
 import { icon, populate } from './icons.mjs';
 import { brokenNoteLinks,dayKey,dayPath,escapeHtml,folderOf,fromDay,getJournal,indexNotes,markdown,relatedNotes,shiftDay,titleOf,unlinkedMentions,writeJournal } from './model.mjs';
@@ -1996,7 +1997,12 @@ void Promise.all([bridge.read(),bridge.settings(),bridge.recoveryStatus?.()]).th
     if(modal.open) modal.addEventListener('close',()=>showRecovery(true),{once:true});
     else showRecovery(true);
   } else state.recovering=false;
-}).catch(report);
+}).catch(report).finally(()=>{
+  const overlay=$('#start-overlay');
+  overlay.dataset.ready='';
+  overlay.addEventListener('transitionend',()=>overlay.remove(),{once:true});
+  setTimeout(()=>overlay.remove(),620);
+});
 setInterval(()=>{if(native&&!document.hidden)void readVault().catch(report);},2200);
 window.addEventListener('focus',()=>{if(native)void readVault().catch(report);});
 window.addEventListener('resize',()=>showPanels(preferences.values.panels[state.view]));
