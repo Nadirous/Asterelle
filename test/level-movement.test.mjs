@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeLevel, readLevel, writeLevel } from '../src/levels.mjs';
+import { levelCamera } from '../src/level-camera.mjs';
+import { levelJump } from '../src/level-jump.mjs';
+import { advanceRun, beginRun, cameraView, jumpAt, jumpHeight, tickRun } from '../src/level-runtime.mjs';
+
+test('La caméra suit après la zone neutre et serre les bords du décor',()=>{
+  const level=makeLevel(12,6,'quai');
+  level.camera=levelCamera({width:5,height:4,left:2,right:10,neutralWidth:3},level);
+  const scene=readLevel(writeLevel('# Quai',level));
+  const run=beginRun(scene,13);
+  assert.deepEqual(cameraView(scene,run),{x:1,y:0,width:5,height:4});
+  advanceRun(scene,run,'right');
+  advanceRun(scene,run,'right');
+  advanceRun(scene,run,'right');
+  assert.equal(cameraView(scene,run).x,1);
+  advanceRun(scene,run,'right');
+  assert.equal(cameraView(scene,run).x,2);
+  for(let i=0;i<5;i++) advanceRun(scene,run,'right');
+  assert.equal(cameraView(scene,run).x,5);
+  assert.deepEqual(cameraView(scene,null),{x:0,y:0,width:12,height:6});
+});
+
+test('Le saut franchit l’obstacle et rejoue une pression anticipée uniquement près du sol',()=>{
+  const level=makeLevel(8,6,'parcours');
+  level.jump=levelJump({height:26,rise:200,fall:220,buffer:120});
+  level.layers.walls[10]='hurdle';
+  const scene=readLevel(writeLevel('# Parcours',level));
+  const run=beginRun(scene,9);
+  advanceRun(scene,run,'right');
+  assert.equal(run.index,9);
+  assert.equal(jumpAt(scene,run),true);
+  assert.equal(run.pose.key,'jump');
+  tickRun(scene,run,70);
+  assert.equal(jumpAt(scene,run),false);
+  assert.ok(jumpHeight(scene.jump,run.elapsed)>9);
+  advanceRun(scene,run,'right');
+  assert.equal(run.index,11);
+  tickRun(scene,run,260);
+  assert.equal(jumpAt(scene,run),true);
+  assert.equal(jumpAt(scene,run),false);
+  tickRun(scene,run,145);
+  assert.equal(run.jumpMotion.start,420);
+  assert.ok(jumpHeight(scene.jump,run.elapsed-run.jumpMotion.start)>0);
+  assert.equal(jumpHeight(scene.jump,200),26);
+  tickRun(scene,run,380);
+  assert.equal(run.jumpMotion,null);
+  assert.equal(run.pose.key,'idle');
+});

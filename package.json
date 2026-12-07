@@ -1,0 +1,86 @@
+{
+  "name": "asterelle",
+  "version": "0.7.0",
+  "private": true,
+  "description": "Atelier de notes et cartographie Markdown",
+  "author": "Asterelle",
+  "type": "module",
+  "main": "desktop/main.mjs",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000 --strictPort",
+    "build": "vite build",
+    "desktop": "npm run build && electron .",
+    "test": "node --test --test-isolation=none test/*.test.mjs",
+    "test:ui": "node scripts/ui-test.mjs",
+    "package:win": "npm run build && electron-builder --win nsis zip --x64 --publish never",
+    "package:portable": "npm run build && electron-builder --win zip --x64 --publish never",
+    "package:unpacked": "npm run build && electron-builder --win dir --x64 --publish never",
+    "package:nsis-local": "node scripts/make-installer.mjs"
+  },
+  "build": {
+    "appId": "app.asterelle.desktop",
+    "productName": "Asterelle",
+    "asar": true,
+    "asarUnpack": [
+      "desktop/blender-import.py"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop/**/*",
+      "src/game-tests.mjs",
+      "!node_modules/@anthropic-ai/claude-agent-sdk-*/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "installerIcon": "desktop/asterelle.ico",
+      "uninstallerIcon": "desktop/asterelle.ico"
+    },
+    "compression": "normal",
+    "npmRebuild": false,
+    "extraFiles": [
+      {
+        "from": "licenses",
+        "to": "Licences"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "playwright-core": "^1.65.2",
+    "tesseract.js": "^7.0.0",
+    "three": "^0.187.0",
+    "vite": "^8.4.1",
+    "webm-muxer": "^5.1.4"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.337",
+    "@anthropic-ai/sdk": "1.17.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "luau-web": "1.5.1",
+    "zod": "4.6.7"
+  }
+}

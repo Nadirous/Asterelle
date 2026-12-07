@@ -1,0 +1,22 @@
+.game-release { max-width:1370px; margin:0 auto; display:grid; gap:12px; }
+.game-release-content { display:grid; gap:11px; }
+.release-copy.note-body { min-height:0; }
+.release-variants { display:grid; grid-template-columns:repeat(3,minmax(0,200px)); gap:9px; }
+.release-variants figure { display:grid; justify-items:start; gap:6px; margin:0; border:1px solid var(--line); padding:6px; border-radius:9px; }
+.release-variants canvas { width:100%; aspect-ratio:16/9; border-radius:6px; background:var(--panel-2); }
+.release-variants figcaption { font-weight:740; }
+.release-checklist,.release-items { list-style:none; margin:0; padding:0; }
+.release-checklist li { display:grid; grid-template-columns:28px minmax(0,1fr) max-content; align-items:center; gap:4px; padding:6px 0; border-top:1px solid var(--line-soft); }
+.release-checklist li strong { color:var(--muted); font-size:.9em; }
+.release-items li { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:8px; padding:9px 0; border-top:1px solid var(--line-soft); }
+.release-items li > div { flex:1 1 270px; min-width:0; overflow-wrap:anywhere; }
+.release-items p { white-space:pre-wrap; margin:4px 0; }
+.release-table { overflow:auto; }
+.release-table table { width:100%; border-collapse:collapse; text-align:left; }
+.release-table :is(td,th) { padding:7px; border-bottom:1px solid var(--line); }
+@media (max-width:560px) { .release-variants { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.release-audit { display:grid; gap:7px; }
+.release-audit div { padding:9px; border:1px solid var(--line); border-radius:8px; }
+.release-audit dt { font-weight:740; }
+.release-audit dd { margin:2px 0 0; color:var(--muted); }
+.release-announcement-preview { white-space:pre-wrap; overflow-wrap:anywhere; max-height:16rem; overflow:auto; background:var(--panel-2); padding:12px; border-radius:8px; }

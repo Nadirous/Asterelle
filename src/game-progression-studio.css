@@ -1,0 +1,6 @@
+.game-progression { max-width:1370px; margin:0 auto; display:grid; gap:12px; }
+.game-progression-content { display:grid; gap:11px; }
+.progression-simulation { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:8px; }
+.progression-results { display:grid; gap:5px; }
+.progression-bar { width:min(100%,440px); background:var(--panel-2); height:7px; border-radius:9px; overflow:hidden; }
+.progression-bar i { display:block; height:100%; min-width:2px; background:var(--accent); }

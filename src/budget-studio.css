@@ -1,0 +1,48 @@
+.budget-book{max-width:1250px;margin:0 auto 24px}
+.budget-heading,.budget-card>header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px}
+.budget-heading{margin-bottom:13px}
+.budget-heading h1{font:520 clamp(35px,6vw,65px)/1 var(--display);letter-spacing:-.06em}
+.budget-heading p{color:var(--muted);margin:5px 0 0;overflow-wrap:anywhere}
+.budget-month{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-bottom:12px}
+.budget-month .button{min-width:34px;padding:4px 8px;font-size:16px}
+.budget-card{margin-bottom:11px;min-width:0;padding:13px;overflow-wrap:anywhere}
+.budget-card>header{align-items:center;margin-bottom:8px}
+.budget-cash{background:linear-gradient(145deg,var(--warm-bg),var(--panel) 64%)}
+.budget-cash h2,.budget-card h2{margin:0;font:550 24px/1.12 var(--display)}
+.budget-columns{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:11px}
+.budget-columns>div{min-width:0}
+.budget-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0}
+.budget-metrics>div{padding:7px 9px;border-radius:6px;background:var(--panel)}
+.budget-metrics dt,.budget-week small,.budget-movement small,.budget-card th small{font-size:11px;color:var(--muted)}
+.budget-metrics dd{margin:4px 0 0;font:600 clamp(17px,2.4vw,25px)/1.2 var(--display);font-variant-numeric:tabular-nums}
+.budget-alert,.budget-simulation{border-radius:7px;background:var(--warm-bg);color:var(--accent);padding:6px 9px;margin:7px 0}
+.budget-reserve{margin:5px 0}
+.budget-card summary{cursor:pointer;color:var(--accent)}
+.budget-scroll{max-width:100%;overflow:auto}
+.budget-card table{width:100%;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.budget-card th,.budget-card td{padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.budget-card th:first-child{text-align:left;white-space:normal}
+.budget-card thead th{color:var(--muted);font-size:11px}
+.budget-card th small,.budget-movement small,.budget-weeks small{display:block;color:var(--muted)}
+.budget-card [data-negative=true]{color:var(--accent);font-weight:750}
+.budget-movements,.budget-weeks,.budget-lines{padding:0;margin:6px 0 0;list-style:none}
+.budget-movement,.budget-lines li,.budget-weeks li{border-top:1px solid var(--line);padding:7px 0;display:grid;align-items:baseline;gap:3px 8px}
+.budget-movement{grid-template-columns:minmax(0,1fr) max-content auto}
+.budget-weeks li{grid-template-columns:minmax(0,1fr) max-content}
+.budget-weeks small{grid-column:1;grid-row:2}
+.budget-weeks li>strong:last-child{grid-column:2;grid-row:1}
+.budget-lines li{grid-template-columns:1fr max-content}
+.budget-lines li>span{grid-column:1/-1}
+.budget-value{font-variant-numeric:tabular-nums;white-space:nowrap}
+.budget-value[data-kind=income]{color:var(--positive)}
+.budget-splits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+@media(max-width:980px){.budget-columns{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.budget-metrics,.budget-splits{grid-template-columns:minmax(0,1fr)}.budget-metrics>div{display:flex;justify-content:space-between;align-items:center;gap:5px}.budget-metrics dd{margin:0}}
+
+[data-finance-studio] nav .button[aria-pressed='true']{background:var(--accent);color:var(--on-accent,#171126)}
+.finance-entry{border:1px solid var(--line);border-radius:1rem;padding:10px 12px;min-width:0;}
+.finance-entry summary{cursor:pointer;font-weight:650;}
+.finance-entry dl{display:grid;grid-template-columns:minmax(8rem,min(30%,11rem)) minmax(0,1fr);gap:8px 12px;}
+.finance-entry dd,.finance-entry p{white-space:pre-wrap;overflow-wrap:anywhere;}
+.finance-entry dd{margin:0;}.finance-entry dt{color:var(--muted);}
+.finance-entry ol,.finance-entry ul{padding-left:1.35rem;}

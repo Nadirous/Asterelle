@@ -1,0 +1,23 @@
+.search-details{border-bottom:1px solid var(--line);margin:0 0 5px}
+.search-details summary{cursor:pointer;padding:7px 3px;color:var(--text);font-size:12px}
+.search-details[open] summary{color:var(--accent)}
+.search-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:7px 10px;padding:3px 4px 9px}
+.search-fields .field,#search-save .field{margin:0;min-width:0}
+.search-tag-field{grid-column:1/-1}
+.search-exact{display:flex;align-items:center;gap:5px;align-self:center;cursor:pointer}
+.search-exact input{accent-color:var(--accent)}
+.search-results:empty{min-height:0}
+.search-fields button{justify-self:end}
+#search-save{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin:5px 3px 8px}
+#search-save .field{flex:1}
+.search-mini-list,.search-link-list{list-style:none;padding:0;margin:0 0 6px}
+.search-mini-list li{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.search-mini-list button:first-child{text-align:left;overflow-wrap:anywhere}
+#search-history{max-height:23vh;overflow:auto}
+#search-info,.search-keys{margin:5px 0 0}
+.search-link-list li{padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.search-link-list button{max-width:100%;text-align:left;overflow-wrap:anywhere}
+.search-link-list ul{margin:3px 0;padding-left:22px;color:var(--muted)}
+.note-related{margin-top:12px;padding:5px 8px;border:1px solid var(--line);border-radius:8px}
+.note-related summary{cursor:pointer;padding:5px 2px;color:var(--accent)}
+@media(max-width:410px){.search-fields .field input[type=date]{padding:6px 3px}}

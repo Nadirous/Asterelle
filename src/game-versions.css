@@ -1,0 +1,14 @@
+.game-versions { max-width:1370px; margin:0 auto; display:grid; gap:12px; }
+.game-versions-layout { display:grid; grid-template-columns:minmax(205px,.8fr) minmax(0,2fr); gap:10px; align-items:start; }
+.versions-list ul,.versions-changes { list-style:none; margin:0; padding:0; }
+.versions-list ul { display:grid; gap:5px; }
+.versions-list .button { display:grid; justify-items:start; text-align:left; width:100%; padding:8px; overflow-wrap:anywhere; }
+.versions-list .button[aria-pressed=true] { border-color:var(--accent); background:var(--warm-bg); }
+.versions-list .button small,.versions-changes small { display:block; color:var(--muted); }
+.versions-head { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; }
+.versions-changes li { padding:7px 0; border-top:1px solid var(--line-soft); display:flex; align-items:center; flex-wrap:wrap; gap:6px; overflow-wrap:anywhere; }
+.versions-changes li div { flex:1 1 190px; }
+.versions-diff { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; overflow-wrap:anywhere; }
+.versions-diff pre { white-space:pre-wrap; max-height:50vh; overflow:auto; background:var(--panel-2); padding:7px; }
+#modal[data-mode=version-diff] { width:min(820px,calc(100vw - 24px)); }
+@media (max-width:660px) { .game-versions-layout,.versions-diff { grid-template-columns:minmax(0,1fr); } }

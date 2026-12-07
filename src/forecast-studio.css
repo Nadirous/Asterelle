@@ -1,0 +1,13 @@
+.forecast-studio { max-width:1370px; margin:auto; display:grid; gap:12px; }
+.forecast-table { overflow:auto; }
+.forecast-table table { width:100%; border-collapse:collapse; text-align:left; }
+.forecast-table th,.forecast-table td { min-width:90px; padding:7px; border-bottom:1px solid var(--line); vertical-align:top; }
+.forecast-table thead th { background:var(--panel-2); }
+.forecast-table tbody th { min-width:140px; }
+.forecast-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; }
+.forecast-deps { display:grid; gap:4px; border:1px solid var(--line); padding:7px 10px; border-radius:8px; }
+.forecast-bars,.forecast-criteria { list-style:none; margin:4px 0; padding:0; }
+.forecast-bars li { display:grid; grid-template-columns:minmax(90px,1fr) 4fr; align-items:center; gap:8px; margin:6px 0; }
+.forecast-bars li > div { position:relative; height:12px; background:var(--panel-2); border-radius:6px; }
+.forecast-bars i { position:absolute; border-radius:6px; height:100%; left:var(--start); width:var(--span); background:#63b096; }
+.forecast-bars i.critical { background:var(--accent); }

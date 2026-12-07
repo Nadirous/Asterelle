@@ -1,0 +1,301 @@
+﻿Ordre;ID;Domaine;Sous-domaine;Ajout proposé;Résultat attendu;État
+1;VS-10;Roblox et jeux;Propositions complémentaires;Rejouer un scénario;Enregistrer les étapes d’un test de jeu, le rejouer dans Studio et afficher le résultat accompagné des captures et de la console. L’étendre ensuite aux variantes mobile et multijoueur.;Vérifié avec services Studio simulés
+2;AST-0034;Jeux 2D;Interface et présentation du jeu;Infobulles de première partie;Déclencher une explication courte lors de la découverte d’une mécanique.;Vérifié en aperçu
+3;AST-0252;Vidéo, audio et photographie;Préparation de prises de vue;Liste de plans avec durée cible;Estimer la quantité d’images à enregistrer pour une séquence donnée.;Vérifié en aperçu
+4;AST-0266;Vidéo, audio et photographie;Montage vidéo;Marqueurs de révision horodatés;Revenir directement au moment commenté lors d’une revue du montage.;Vérifié en aperçu
+5;AST-0270;Vidéo, audio et photographie;Montage vidéo;Export de chapitres vidéo;Transmettre les repères de navigation dans un format compatible.;Vérifié en aperçu
+6;VS-14;Roblox et jeux;Propositions complémentaires;Travailler avec Blender;Ouvrir ou générer un modèle dans Blender depuis le projet. Afficher un aperçu tournant, l’échelle et le nombre de polygones, puis proposer l’export dans un format compatible.;Vérifié en local
+7;VS-15;Roblox et jeux;Propositions complémentaires;Préparer un modèle animé;Découper un modèle 3D en pièces et indiquer les parties mobiles. Montrer le résultat sur une courte animation avant l’export.;Vérifié en local
+8;VS-17;Roblox et jeux;Propositions complémentaires;Jouer un aperçu;Essayer une mécanique au clavier et revoir animations, effets, son ou caméra à vitesse réduite. Ouvrir le résultat depuis la fiche de la ressource.;Vérifié en local
+9;VS-13;Roblox et jeux;Propositions complémentaires;Créer les ressources manquantes;Depuis la même bibliothèque, demander une icône, une illustration, un modèle 3D, une musique ou un bruitage. Prévisualiser les variantes avant de les ranger dans le projet.;Vérifié en local
+10;VS-24;Roblox et jeux;Propositions complémentaires;Suivre la vie du jeu;Afficher les chiffres disponibles du jeu, par exemple là où les joueurs quittent le tutoriel, et rapprocher ces chiffres de la version et des retours de test.;Vérifié en aperçu
+11;VS-23;Roblox et jeux;Propositions complémentaires;Annoncer les mises à jour;Composer un brouillon d’annonce depuis la version du jeu, le prévisualiser et le publier dans un salon Discord choisi après confirmation.;Vérifié avec Discord simulé
+12;AST-0003;Jeux 2D;Édition de niveaux;Tuiles de raccord automatiques;Former des bords et des angles cohérents pendant la peinture.;Vérifié en aperçu
+13;AST-0011;Jeux 2D;Personnages et mouvements;Feuilles de sprites découpées;Importer des images en grille et nommer chaque image animée.;Vérifié en aperçu
+14;AST-0021;Jeux 2D;Règles et interactions;Événements de jeu par blocs;Associer une condition à une action sans écrire de script.;Vérifié en aperçu
+15;AST-0032;Jeux 2D;Interface et présentation du jeu;HUD à variables liées;Afficher le temps, les ressources et les objectifs en fonction de la partie.;Vérifié en aperçu
+16;AST-0042;Jeux 2D;Vérification et distribution;Ralentissement de la simulation;Observer un mouvement ou une interaction à une vitesse choisie.;Vérifié en aperçu
+17;AST-0004;Jeux 2D;Édition de niveaux;Tampons de motifs;Enregistrer un ensemble de cases et le réutiliser dans plusieurs niveaux.;Vérifié en aperçu
+18;AST-0012;Jeux 2D;Personnages et mouvements;Éditeur d’animations de sprites;Régler les poses, la cadence et les répétitions d’un personnage.;Vérifié en aperçu
+19;AST-0022;Jeux 2D;Règles et interactions;Variables locales et globales;Séparer les états du niveau, du personnage et de la partie.;Vérifié en aperçu
+20;AST-0035;Jeux 2D;Interface et présentation du jeu;Minimape 2D configurable;Afficher le trajet et les repères utiles avec un brouillard optionnel.;Vérifié en aperçu
+21;AST-0043;Jeux 2D;Vérification et distribution;Avance image par image du jeu;Isoler le moment précis où une animation ou une règle change.;Vérifié en aperçu
+22;AST-0010;Jeux 2D;Édition de niveaux;Caméra de niveau avec limites;Cadrer l’action sans montrer les zones hors du décor.;Vérifié en aperçu
+23;AST-0013;Jeux 2D;Personnages et mouvements;Machine d’états de personnage;Relier l’attente, la marche, le saut et les interactions par des conditions.;Vérifié en aperçu
+24;AST-0023;Jeux 2D;Règles et interactions;Interrupteurs reliés à des objets;Ouvrir une porte ou modifier une zone avec un déclencheur identifié.;Vérifié en aperçu
+25;AST-0036;Jeux 2D;Interface et présentation du jeu;Polices pixel importables;Utiliser des caractères personnalisés avec espacement et taille contrôlés.;Vérifié en aperçu
+26;AST-0044;Jeux 2D;Vérification et distribution;Relecture des entrées joueur;Reproduire une séquence de commandes qui déclenche un problème visuel.;Vérifié en aperçu
+27;AST-0015;Jeux 2D;Personnages et mouvements;Courbe de saut réglable;Ajuster la hauteur et le temps de montée avec un aperçu immédiat.;Vérifié en aperçu
+28;AST-0024;Jeux 2D;Règles et interactions;Plateformes mobiles à trajet;Faire suivre une trajectoire aux plateformes avec des arrêts réglables.;Vérifié en aperçu
+29;AST-0037;Jeux 2D;Interface et présentation du jeu;Panneaux d’interaction adaptatifs;Faire apparaître la commande adéquate selon le clavier ou la manette.;Vérifié en aperçu
+30;AST-0047;Jeux 2D;Vérification et distribution;Comparaison d’équilibrage;Tester plusieurs barèmes dans le même niveau et comparer les résultats.;Vérifié en aperçu
+31;AST-0016;Jeux 2D;Personnages et mouvements;Marge d’entrée après un saut;Rendre une commande légèrement anticipée plus tolérante dans un jeu de plateforme.;Vérifié en aperçu
+32;AST-0026;Jeux 2D;Règles et interactions;Inventaire à emplacements;Gérer ce que le joueur transporte et où les objets sont rangés.;Vérifié en aperçu
+33;AST-0038;Jeux 2D;Interface et présentation du jeu;Effets de particules 2D;Créer poussière, étincelles décoratives et traînées à partir d’un émetteur.;Vérifié en aperçu
+34;AST-0049;Jeux 2D;Vérification et distribution;Export Windows du jeu 2D;Assembler un dossier jouable avec les ressources nécessaires à sa distribution.;Vérifié en aperçu
+35;AST-0017;Jeux 2D;Personnages et mouvements;Caméra à zone neutre;Laisser le personnage bouger un peu avant de déplacer le cadre.;Vérifié en aperçu
+36;AST-0027;Jeux 2D;Règles et interactions;Minuteurs de manche;Lancer, suspendre ou réinitialiser une durée liée à un objectif.;Vérifié en aperçu
+37;AST-0039;Jeux 2D;Interface et présentation du jeu;Transitions entre écrans;Choisir une transition et régler précisément sa durée.;Vérifié en aperçu
+38;AST-0050;Jeux 2D;Vérification et distribution;Vérification des ressources du build;Lister les fichiers manquants et licences à inclure avant publication.;Vérifié en local
+39;AST-0018;Jeux 2D;Personnages et mouvements;Comportements de personnages non joueurs;Faire patrouiller un personnage ou le faire réagir à la proximité.;Vérifié en aperçu
+40;AST-0028;Jeux 2D;Règles et interactions;Barèmes de score;Attribuer des points aux actions et expliquer leur calcul après la partie.;Vérifié en aperçu
+41;AST-0019;Jeux 2D;Personnages et mouvements;Zones d’interaction dessinables;Délimiter l’espace où une action contextuelle devient disponible.;Vérifié en aperçu
+42;AST-0029;Jeux 2D;Règles et interactions;Collecte d’objets conditionnelle;Définir ce qui peut être ramassé selon l’état ou l’équipement du joueur.;Vérifié en aperçu
+43;AST-0020;Jeux 2D;Personnages et mouvements;Variantes de personnages;Partager les animations et changer l’apparence ou la vitesse d’une variante.;Vérifié en aperçu
+44;AST-0030;Jeux 2D;Règles et interactions;Commandes remappables pour le joueur;Changer les touches et boutons depuis les options du jeu créé.;Vérifié en aperçu
+45;AST-0051;Création 3D et prototypes;Construction des scènes;Éditeur de scène orthographique;Alterner entre vue de dessus, face et profil pour placer les objets.;Vérifié en aperçu
+46;AST-0061;Création 3D et prototypes;Apparence des mondes;Éditeur de matériaux à nœuds;Assembler couleurs, textures et masques dans un matériau réutilisable.;Vérifié en aperçu
+47;AST-0071;Création 3D et prototypes;Mouvement et simulation 3D;Squelettes et poses clés;Ajuster des poses sur une armature puis les ordonner dans le temps.;Vérifié en local
+48;AST-0081;Création 3D et prototypes;Prototypage et tests immersifs;Maquettes volumétriques annotées;Attacher des besoins et hypothèses aux volumes d’un prototype.;Vérifié en aperçu
+49;AST-0091;Création 3D et prototypes;Optimisation et partage 3D;Budget de polygones par scène;Surveiller le coût des modèles avant la mise en jeu.;Vérifié en aperçu
+50;AST-0052;Création 3D et prototypes;Construction des scènes;Primitives 3D paramétrables;Poser des volumes de départ en réglant leurs dimensions.;Vérifié en aperçu
+51;AST-0062;Création 3D et prototypes;Apparence des mondes;Bibliothèque d’éclairages par scène;Enregistrer et comparer différentes ambiances lumineuses.;Vérifié en aperçu
+52;AST-0072;Création 3D et prototypes;Mouvement et simulation 3D;Réutilisation d’animations de squelette;Transférer un mouvement vers une armature compatible.;Vérifié en local
+53;AST-0082;Création 3D et prototypes;Prototypage et tests immersifs;Zones de confort de déplacement;Repérer les couloirs trop étroits ou obstacles mal signalés.;Vérifié en aperçu
+54;AST-0092;Création 3D et prototypes;Optimisation et partage 3D;Niveaux de détail par distance;Basculer entre plusieurs maillages selon leur distance à la caméra.;Vérifié en aperçu
+55;AST-0053;Création 3D et prototypes;Construction des scènes;Accrochage aux faces et sommets;Assembler des objets précisément sans déplacer leurs axes à la main.;Vérifié en aperçu
+56;AST-0063;Création 3D et prototypes;Apparence des mondes;Transitions de ciel et lumière;Faire évoluer la scène en fonction d’une heure virtuelle.;Vérifié en aperçu
+57;AST-0073;Création 3D et prototypes;Mouvement et simulation 3D;Chemins navigables calculés;Définir où des personnages en scène peuvent se déplacer.;Vérifié en aperçu
+58;AST-0083;Création 3D et prototypes;Prototypage et tests immersifs;Sélection 3D accessible au clavier;Parcourir les objets et modifier leur sélection au clavier.;Vérifié en aperçu
+59;AST-0093;Création 3D et prototypes;Optimisation et partage 3D;Désactivation des objets hors champ;Limiter les objets affichés en préservant leur état de jeu.;Vérifié en aperçu
+60;AST-0054;Création 3D et prototypes;Construction des scènes;Instances de modèles réutilisables;Répercuter la correction d’un objet dans toutes ses instances.;Vérifié en aperçu
+61;AST-0064;Création 3D et prototypes;Apparence des mondes;Sondes de réflexion simplifiées;Prévisualiser la réflexion locale sur les surfaces d’un objet.;Vérifié en aperçu
+62;AST-0074;Création 3D et prototypes;Mouvement et simulation 3D;Gravité et friction par surface;Donner des réactions différentes aux sols, pentes et volumes mobiles.;Vérifié en aperçu
+63;AST-0084;Création 3D et prototypes;Prototypage et tests immersifs;Test de lisibilité en vue joueur;Évaluer la visibilité du texte et des repères au recul prévu.;Vérifié en aperçu
+64;AST-0094;Création 3D et prototypes;Optimisation et partage 3D;Atlas de textures pour la 3D;Regrouper des images pour réduire le nombre de textures chargées.;Vérifié en aperçu
+65;AST-0055;Création 3D et prototypes;Construction des scènes;Plans de coupe de scène;Masquer temporairement une partie du décor pour travailler à l’intérieur.;Vérifié en aperçu
+66;AST-0065;Création 3D et prototypes;Apparence des mondes;Aperçu de post-traitement;Ajuster contraste, brouillard et profondeur de champ en un seul endroit.;Vérifié en aperçu
+67;AST-0075;Création 3D et prototypes;Mouvement et simulation 3D;Contraintes articulaires visuelles;Tester l’amplitude des portes, leviers et objets pivotants.;Vérifié en local
+68;AST-0085;Création 3D et prototypes;Prototypage et tests immersifs;Vue de test à deux caméras;Comparer le résultat en jeu et la scène d’édition sur un même écran.;Vérifié en aperçu
+69;AST-0095;Création 3D et prototypes;Optimisation et partage 3D;Estimation de mémoire graphique;Calculer la place occupée par les volumes et textures importés.;Vérifié en aperçu
+70;AST-0056;Création 3D et prototypes;Construction des scènes;Import de modèles glTF;Préserver matériaux et hiérarchie des modèles compatibles.;Vérifié en aperçu
+71;AST-0066;Création 3D et prototypes;Apparence des mondes;Textures de terrain par pente;Appliquer des matériaux différents aux surfaces plates et aux pentes.;Vérifié en aperçu
+72;AST-0076;Création 3D et prototypes;Mouvement et simulation 3D;Déclencheurs spatiaux volumétriques;Lancer un effet quand un acteur traverse un volume défini.;Vérifié en aperçu
+73;AST-0086;Création 3D et prototypes;Prototypage et tests immersifs;Trajectoires de parcours enregistrées;Documenter le trajet d’un testeur sans enregistrer son écran.;Vérifié en aperçu
+74;AST-0096;Création 3D et prototypes;Optimisation et partage 3D;Détecteur de géométrie dupliquée;Identifier les modèles identiques qui augmentent le poids du projet.;Vérifié en aperçu
+75;AST-0057;Création 3D et prototypes;Construction des scènes;Outil de relief 3D;Sculpter le terrain et placer des repères topographiques dans la scène.;Vérifié en aperçu
+76;AST-0067;Création 3D et prototypes;Apparence des mondes;Remplissage d’ombres de contact;Voir si les objets semblent posés au sol dans le cadrage retenu.;Vérifié en aperçu
+77;AST-0077;Création 3D et prototypes;Mouvement et simulation 3D;Caméra troisième personne anti-obstacle;Rapprocher automatiquement la caméra quand un mur coupe sa trajectoire.;Vérifié en aperçu
+78;AST-0087;Création 3D et prototypes;Prototypage et tests immersifs;Notes de test ancrées en 3D;Lier une remarque à la position exacte où elle a été observée.;Vérifié en aperçu
+79;AST-0097;Création 3D et prototypes;Optimisation et partage 3D;Générateur de miniatures de modèles;Parcourir les ressources 3D à partir d’un rendu reconnaissable.;Vérifié en aperçu
+80;AST-0058;Création 3D et prototypes;Construction des scènes;Répartition de végétation;Distribuer des modèles de plantes selon une densité et un terrain.;Vérifié en aperçu
+81;AST-0068;Création 3D et prototypes;Apparence des mondes;Variantes saisonnières du décor;Changer les groupes d’objets et matériaux selon une saison choisie.;Vérifié en aperçu
+82;AST-0078;Création 3D et prototypes;Mouvement et simulation 3D;Contrôleur première personne réglable;Ajuster la sensibilité et la hauteur pour tester une scène à pied.;Vérifié en aperçu
+83;AST-0088;Création 3D et prototypes;Prototypage et tests immersifs;Contrôle de direction du regard;Évaluer si les repères importants attirent l’attention au bon endroit.;Vérifié en aperçu
+84;AST-0098;Création 3D et prototypes;Optimisation et partage 3D;Export glTF filtré par sélection;Partager des objets choisis sans inclure toute la scène.;Vérifié en aperçu
+85;AST-0059;Création 3D et prototypes;Construction des scènes;Spline de route et chemins;Construire un parcours continu à partir de points orientables.;Vérifié en aperçu
+86;AST-0069;Création 3D et prototypes;Apparence des mondes;Prévisualisation solaire par orientation;Vérifier d’où vient l’éclairage dans une scène orientée.;Vérifié en aperçu
+87;AST-0261;Vidéo, audio et photographie;Montage vidéo;Rognage de clips sur une timeline;Composer un montage en ajustant précisément les débuts et fins des plans.;Vérifié en aperçu
+88;AST-0262;Vidéo, audio et photographie;Montage vidéo;Pistes vidéo d’incrustation;Superposer titres, visuels ou images de contexte au plan principal.;Vérifié en aperçu
+89;AST-0263;Vidéo, audio et photographie;Montage vidéo;Médias de montage allégés;Travailler avec des copies légères avant export à partir des originaux.;Vérifié en aperçu
+90;AST-0264;Vidéo, audio et photographie;Montage vidéo;Montage à partir de la transcription;Couper un extrait vidéo en sélectionnant les paroles à retirer.;Vérifié en aperçu
+91;AST-0265;Vidéo, audio et photographie;Montage vidéo;Raccord multicaméra par synchronisation;Aligner plusieurs prises et basculer entre les angles.;Vérifié en aperçu
+92;AST-0267;Vidéo, audio et photographie;Montage vidéo;Comparaison de deux coupes d’une scène;Vérifier le rythme et la durée de variantes successives.;Vérifié en aperçu
+93;AST-0268;Vidéo, audio et photographie;Montage vidéo;Séquence de titres paramétrables;Créer des cartons cohérents avec des zones prévues pour les noms et dates.;Vérifié en aperçu
+94;AST-0269;Vidéo, audio et photographie;Montage vidéo;Sous-titres alignés sur la parole;Caler les mots et contrôler la vitesse de lecture.;Vérifié en aperçu
+95;AST-0251;Vidéo, audio et photographie;Préparation de prises de vue;Plan de tournage par lieu;Regrouper les plans qui partagent un décor afin de préparer une séance réaliste.;Vérifié en aperçu
+96;AST-0271;Vidéo, audio et photographie;Son et voix;Enregistrement audio multipiste;Enregistrer et isoler la voix et les autres sources par piste.;Vérifié avec entrées audio simulées
+97;AST-0281;Vidéo, audio et photographie;Photographie et traitement;Planche contact de photos;Trier des dizaines d’images à partir de miniatures regroupées.;Vérifié en aperçu
+98;AST-0291;Vidéo, audio et photographie;Sorties et diffusion audiovisuelle;Préréglages d’export vidéo par support;Retrouver rapidement dimensions, cadence et compression adaptées.;Vérifié en aperçu
+99;AST-0253;Vidéo, audio et photographie;Préparation de prises de vue;Feuilles de service générées;Rassembler horaires, contacts utiles et matériel pour une journée de tournage.;Vérifié en aperçu
+100;AST-0272;Vidéo, audio et photographie;Son et voix;Éditeur d’ondes sonores;Couper et recaler les prises en observant leur forme.;Vérifié en aperçu
+101;AST-0282;Vidéo, audio et photographie;Photographie et traitement;Comparaison de netteté à même échelle;Choisir entre plusieurs prises en comparant exactement la même zone.;Vérifié en aperçu
+102;AST-0292;Vidéo, audio et photographie;Sorties et diffusion audiovisuelle;File de rendus vidéo en série;Préparer plusieurs exports et suivre leur ordre d’exécution.;Vérifié en aperçu
+103;AST-0254;Vidéo, audio et photographie;Préparation de prises de vue;Repérage photo lié aux scènes;Attacher des images prises en amont et des indications d’accès à un décor.;Vérifié en aperçu
+104;AST-0273;Vidéo, audio et photographie;Son et voix;Fondus audio à formes réglables;Créer des transitions propres entre deux ambiances sonores.;Vérifié en aperçu
+105;AST-0283;Vidéo, audio et photographie;Photographie et traitement;Tri photo avec étoiles et couleurs;Distinguer les prises retenues, à revoir et à écarter.;Vérifié en aperçu
+106;AST-0293;Vidéo, audio et photographie;Sorties et diffusion audiovisuelle;Générateur de planche de photogrammes;Conserver des images de référence à intervalles choisis dans le montage.;Vérifié en aperçu
+107;AST-0255;Vidéo, audio et photographie;Préparation de prises de vue;Diagramme d’éclairage de plateau;Placer sources, diffuseurs et sujet sur un plan annoté.;Vérifié en aperçu
+108;AST-0274;Vidéo, audio et photographie;Son et voix;Nettoyage de bruit sur un extrait;Atténuer un bruit de fond choisi et comparer avec l’original.;Vérifié en aperçu
+109;AST-0284;Vidéo, audio et photographie;Photographie et traitement;Recadrage photo non destructif;Essayer plusieurs formats sans perdre le cadre original.;Vérifié en aperçu
+110;AST-0294;Vidéo, audio et photographie;Sorties et diffusion audiovisuelle;Jeu de niveaux audio avant export;Repérer un dépassement ou un passage trop bas avant diffusion.;Vérifié en aperçu
+111;AST-0256;Vidéo, audio et photographie;Préparation de prises de vue;Liste de matériel avec prêts;Savoir quel équipement doit être disponible et qui le rapporte.;Vérifié en aperçu
+112;AST-0275;Vidéo, audio et photographie;Son et voix;Mesure de sonie par piste;Ajuster les volumes en fonction d’une cible de diffusion choisie.;Vérifié en aperçu
+113;AST-0285;Vidéo, audio et photographie;Photographie et traitement;Balance des blancs avec échantillon;Reprendre la neutralité d’une couleur sélectionnée dans la photo.;Vérifié en aperçu
+114;AST-0295;Vidéo, audio et photographie;Sorties et diffusion audiovisuelle;Versions sous-titrées séparables;Produire une piste de sous-titres modifiable et une version inscrite dans l’image.;Vérifié en aperçu
+115;AST-0257;Vidéo, audio et photographie;Préparation de prises de vue;Recherche de plans par mot-clé;Retrouver un angle ou une prise marquée par une annotation.;Vérifié en aperçu
+116;AST-0277;Vidéo, audio et photographie;Son et voix;Boucles musicales à tempo partagé;Aligner plusieurs motifs sonores sur la même grille rythmique.;Vérifié en aperçu
+117;AST-0286;Vidéo, audio et photographie;Photographie et traitement;Masquage sélectif d’un ciel;Ajuster une zone de ciel en conservant les autres tons.;Vérifié en aperçu
+118;AST-0296;Vidéo, audio et photographie;Sorties et diffusion audiovisuelle;Contrôle de décalage entre son et image;Repérer un désalignement sur plusieurs repères mesurés.;Vérifié en aperçu
+119;AST-0258;Vidéo, audio et photographie;Préparation de prises de vue;Aperçu de cadrage avec marge sûre;Prévoir les éléments qui survivront à un recadrage horizontal ou vertical.;Vérifié en aperçu
+120;AST-0278;Vidéo, audio et photographie;Son et voix;Placements sonores dans l’espace;Positionner les sons à gauche, à droite ou sur une trajectoire.;Vérifié en aperçu
+121;AST-0287;Vidéo, audio et photographie;Photographie et traitement;Historique de retouches de photo;Revenir à une version antérieure et la comparer à l’état actuel.;Vérifié en aperçu
+122;AST-0157;Dessin et illustration;Traits et supports;Guides de perspective ajustables;Poser les directions d’un dessin avec un, deux ou trois points de fuite.;Vérifié en aperçu
+123;AST-0162;Dessin et illustration;Calques et retouches illustratives;Masques d’écrêtage pour dessin;Appliquer des couleurs uniquement à la silhouette d’un calque de base.;Vérifié en aperçu
+124;AST-0171;Dessin et illustration;Couleurs et ambiance;Palette extraite d’une référence;Prélever des tons d’une image et les rendre réutilisables.;Vérifié en aperçu
+125;AST-0181;Dessin et illustration;Composition et progression;Planches de miniatures de composition;Comparer rapidement plusieurs cadrages du même sujet.;Vérifié en aperçu
+126;AST-0192;Dessin et illustration;Export et réutilisation;Export d’illustration par tranches;Découper une toile en éléments prêts à être réutilisés.;Vérifié en aperçu
+127;AST-0159;Dessin et illustration;Traits et supports;Rotation de toile sans transformation;Dessiner sous un angle confortable en gardant l’orientation du document.;Vérifié en aperçu
+128;AST-0165;Dessin et illustration;Calques et retouches illustratives;Sélection au lasso avec mémorisation;Conserver une zone découpée pour la reprendre plus tard.;Vérifié en aperçu
+129;AST-0172;Dessin et illustration;Couleurs et ambiance;Variantes de palette côte à côte;Comparer plusieurs ambiances sur la même composition.;Vérifié en aperçu
+130;AST-0182;Dessin et illustration;Composition et progression;Fenêtre flottante de références;Garder une image de référence visible pendant le dessin.;Vérifié en aperçu
+131;AST-0193;Dessin et illustration;Export et réutilisation;Palette exportable au format ASE;Réutiliser ses nuanciers dans les logiciels compatibles.;Vérifié en aperçu
+132;AST-0160;Dessin et illustration;Traits et supports;Préréglages stylet par outil;Régler pression, inclinaison et geste du stylet selon l’outil utilisé.;Vérifié en aperçu
+133;AST-0166;Dessin et illustration;Calques et retouches illustratives;Transformation par maillage;Déformer localement une forme sans modifier tout le dessin.;Vérifié en aperçu
+134;AST-0174;Dessin et illustration;Couleurs et ambiance;Harmonies chromatiques guidées;Proposer des couleurs voisines ou complémentaires autour d’une teinte.;Vérifié en aperçu
+135;AST-0184;Dessin et illustration;Composition et progression;Silhouettes comparables;Vérifier la reconnaissance des objets et personnages à petite taille.;Vérifié en aperçu
+136;AST-0194;Dessin et illustration;Export et réutilisation;Rapport de tailles d’illustrations;Vérifier les dimensions attendues de plusieurs livrables liés.;Vérifié en aperçu
+137;AST-0167;Dessin et illustration;Calques et retouches illustratives;Symétrie par copie de sélection;Retourner une zone copiée pour créer une variante distincte.;Vérifié en aperçu
+138;AST-0175;Dessin et illustration;Couleurs et ambiance;Mélange de pigments sur une zone d’essai;Préparer plusieurs nuances avant de les poser sur le dessin.;Vérifié en aperçu
+139;AST-0185;Dessin et illustration;Composition et progression;Angles de référence enregistrés;Comparer des croquis du même objet vus sous différents angles.;Vérifié en aperçu
+140;AST-0201;Design graphique, animation et édition;Mise en page graphique;Plans de travail multiples;Créer dans un fichier plusieurs formats d’un même livrable.;Vérifié en aperçu
+141;AST-0211;Design graphique, animation et édition;Typographie et identité;Comparateur de couples de polices;Tester plusieurs associations sur les mêmes titres et paragraphes.;Vérifié en aperçu
+142;AST-0221;Design graphique, animation et édition;Animation et mouvement graphique;Images clés de position et d’opacité;Animer un élément selon des valeurs successives.;Vérifié en aperçu
+143;AST-0231;Design graphique, animation et édition;Édition et publications;Gabarits de pages recto verso;Contrôler marges intérieures et extérieures d’un document imprimé.;Vérifié en aperçu
+144;AST-0241;Design graphique, animation et édition;Fichiers et livrables visuels;Export PDF avec contrôles d’impression;Vérifier dimensions, fonds perdus et polices incorporées.;Vérifié en aperçu
+145;AST-0202;Design graphique, animation et édition;Mise en page graphique;Grille de colonnes personnalisée;Aligner les éléments d’une page sur une structure commune.;Vérifié en aperçu
+146;AST-0212;Design graphique, animation et édition;Typographie et identité;Échelle typographique partagée;Réutiliser des tailles cohérentes entre supports.;Vérifié en aperçu
+147;AST-0222;Design graphique, animation et édition;Animation et mouvement graphique;Courbes d’accélération visuelles;Ajuster le rythme d’une animation entre deux images clés.;Vérifié en aperçu
+148;AST-0232;Design graphique, animation et édition;Édition et publications;Chaînage de blocs de texte;Laisser un texte se prolonger dans plusieurs colonnes ou pages.;Vérifié en aperçu
+149;AST-0242;Design graphique, animation et édition;Fichiers et livrables visuels;Export SVG d’éléments vectoriels;Conserver les contours modifiables pour un autre support.;Vérifié en aperçu
+150;AST-0203;Design graphique, animation et édition;Mise en page graphique;Distribution précise des éléments;Répartir les objets selon des espacements constants.;Vérifié en aperçu
+151;AST-0213;Design graphique, animation et édition;Typographie et identité;Variables d’identité visuelle;Mettre à jour couleurs, styles de texte et marges depuis une fiche centrale.;Vérifié en aperçu
+152;AST-0223;Design graphique, animation et édition;Animation et mouvement graphique;Marqueurs de séquence animée;Repérer les moments où un texte entre ou sort.;Vérifié en aperçu
+153;AST-0233;Design graphique, animation et édition;Édition et publications;Sommaire paginé d’une publication;Générer les entrées de navigation à partir des titres de page.;Vérifié en aperçu
+154;AST-0243;Design graphique, animation et édition;Fichiers et livrables visuels;Emballeur de liens graphiques;Rassembler les fichiers référencés dont dépend un document.;Vérifié en aperçu
+155;AST-0204;Design graphique, animation et édition;Mise en page graphique;Repères intelligents d’alignement;Voir les lignes communes pendant le déplacement d’un élément.;Vérifié en aperçu
+156;AST-0311;Devoirs et apprentissage;Comprendre et s’entraîner;Aides progressives sur un exercice;Révéler une piste, puis un indice plus précis au rythme choisi.;Vérifié en aperçu
+157;AST-0321;Devoirs et apprentissage;Rédaction de travaux scolaires;Plan argumentatif à preuves liées;Associer chaque idée à des exemples ou aux documents qui l’appuient.;Vérifié en aperçu
+158;AST-0331;Devoirs et apprentissage;Supports pédagogiques;Import de pages de manuel annotables;Reprendre un exercice ou un schéma et écrire ses notes à côté.;Vérifié en aperçu et Electron
+159;AST-0342;Devoirs et apprentissage;Remise et suivi scolaire;Courbe de résultats par compétence;Voir si une compétence progresse sur plusieurs devoirs.;Vérifié en aperçu
+160;AST-0312;Devoirs et apprentissage;Comprendre et s’entraîner;Explication d’un raisonnement par étapes;Relier chaque transition à la règle ou à la notion qui la justifie.;Vérifié en aperçu
+161;AST-0322;Devoirs et apprentissage;Rédaction de travaux scolaires;Réécriture de passage en variante;Comparer deux formulations sans effacer le brouillon précédent.;Vérifié en aperçu
+162;AST-0332;Devoirs et apprentissage;Supports pédagogiques;Dictionnaire personnel par matière;Retrouver les définitions de cours avec des exemples courts.;Vérifié en aperçu
+163;AST-0343;Devoirs et apprentissage;Remise et suivi scolaire;Préparation de rendez-vous scolaire;Regrouper difficultés, travaux montrables et questions à poser.;Vérifié en aperçu
+164;AST-0314;Devoirs et apprentissage;Comprendre et s’entraîner;Contrôle de compréhension par reformulation;Comparer une explication personnelle aux idées essentielles du cours.;Vérifié en aperçu
+165;AST-0323;Devoirs et apprentissage;Rédaction de travaux scolaires;Contrôle d’équilibre des parties;Voir le volume de texte attribué à chaque partie du devoir.;Vérifié en aperçu
+166;AST-0333;Devoirs et apprentissage;Supports pédagogiques;Fiche de notion avec prérequis;Identifier les notions à maîtriser avant un nouveau chapitre.;Vérifié en aperçu
+167;AST-0346;Devoirs et apprentissage;Remise et suivi scolaire;Plans de groupe pour exposés;Distribuer parties, documents et répétitions entre participants.;Vérifié en aperçu
+168;AST-0315;Devoirs et apprentissage;Comprendre et s’entraîner;Fiche d’expérience avec observations;Séparer hypothèse, matériel, résultats et conclusion dans un exercice scientifique.;Vérifié en aperçu
+169;AST-0324;Devoirs et apprentissage;Rédaction de travaux scolaires;Signalement de termes répétés;Repérer les mots réutilisés trop souvent dans un même passage.;Vérifié en aperçu
+170;AST-0334;Devoirs et apprentissage;Supports pédagogiques;Cartes chronologiques d’histoire;Placer événements et périodes sur des échelles de temps comparables.;Vérifié en aperçu
+171;AST-0347;Devoirs et apprentissage;Remise et suivi scolaire;Carnet de temps passé par matière;Comparer le temps investi et la difficulté ressentie selon les cours.;Vérifié en aperçu
+172;AST-0316;Devoirs et apprentissage;Comprendre et s’entraîner;Collecteur d’exemples et de contre-exemples;Tester la frontière d’une définition avec des cas concrets.;Vérifié en aperçu
+173;AST-0353;Révisions et examens;Supports de mémorisation;Cartes à image masquée;Mémoriser les parties d’un schéma par occultations successives.;Vérifié en aperçu
+174;AST-0362;Révisions et examens;Planifier les révisions;Rattrapage de révision reportée;Répartir une file accumulée sur les prochains créneaux disponibles.;Vérifié en local
+175;AST-0371;Révisions et examens;Tester sa mémoire;Quiz à choix multiples;S’entraîner et expliquer pourquoi les autres propositions sont moins adaptées.;Vérifié en aperçu
+176;AST-0381;Révisions et examens;Préparer les épreuves;Simulation d’oral avec minuterie;Chronométrer les parties et noter les passages à raccourcir.;Vérifié en aperçu
+177;AST-0392;Révisions et examens;Observer la progression;Carte thermique des erreurs par thème;Localiser les notions qui concentrent les oublis ou confusions.;Vérifié en aperçu
+178;AST-0355;Révisions et examens;Supports de mémorisation;Cartes audio à deux faces;Alterner entre question, prononciation et orthographe.;Vérifié en aperçu
+179;AST-0363;Révisions et examens;Planifier les révisions;Planning de révisions lié aux examens;Distribuer les thèmes en fonction des échéances et de la maîtrise.;Vérifié en local
+180;AST-0373;Révisions et examens;Tester sa mémoire;Tests de rappel libre;Écrire tout ce qui revient sur un thème avant comparaison.;Vérifié en aperçu
+181;AST-0382;Révisions et examens;Préparer les épreuves;Questions de jury à préparer;Lister les objections et relances possibles après un exposé.;Vérifié en aperçu
+182;AST-0394;Révisions et examens;Observer la progression;Distinction entre oubli et confusion;Choisir une correction adaptée après avoir identifié le type d’erreur.;Vérifié en aperçu
+183;AST-0359;Révisions et examens;Supports de mémorisation;Cartes de vocabulaire en contexte;Associer chaque terme à une véritable phrase d’exemple.;Vérifié en aperçu
+184;AST-0364;Révisions et examens;Planifier les révisions;Objectif de révision par durée;Arrêter la session après le temps disponible plutôt qu’un nombre fixe de cartes.;Vérifié en local
+185;AST-0374;Révisions et examens;Tester sa mémoire;Révision par appariement;Relier définitions, mots ou dates corrects par paires.;Vérifié en aperçu
+186;AST-0383;Révisions et examens;Préparer les épreuves;Répartition du temps par exercice;Décider à l’avance du temps à consacrer à chaque partie.;Vérifié en aperçu
+187;AST-0395;Révisions et examens;Observer la progression;Graphe des acquis dans le temps;Comparer la progression et les rechutes sur plusieurs semaines.;Vérifié en aperçu
+188;AST-0366;Révisions et examens;Planifier les révisions;Calcul de couverture du programme;Voir quels chapitres ont reçu peu ou pas de rappels.;Vérifié en local
+189;AST-0601;Tâches, agenda et gestion de projets;Capturer et trier le travail;Boîte de réception à règles de tri;Proposer un dossier, une échéance ou une étiquette à partir d’un motif choisi.;Vérifié en aperçu
+190;AST-0612;Tâches, agenda et gestion de projets;Agenda et disponibilités;Rendez-vous qui se répètent avec exceptions;Modifier une occurrence sans changer toute la série.;Vérifié en aperçu
+191;AST-0621;Tâches, agenda et gestion de projets;Focalisation et routines;Minuterie de séance de travail;Mesurer une session liée à une tâche et enregistrer sa durée.;Vérifié en aperçu
+192;AST-0631;Tâches, agenda et gestion de projets;Piloter un projet;Tableau Kanban avec limites par colonne;Vérifier combien de tâches sont engagées à chaque étape.;Vérifié en aperçu
+193;AST-0641;Tâches, agenda et gestion de projets;Organiser plusieurs projets;Portefeuille de projets par objectif;Voir quels projets participent à chacun des objectifs définis.;Vérifié en aperçu
+194;AST-0613;Tâches, agenda et gestion de projets;Agenda et disponibilités;Fuseau horaire par événement;Vérifier les horaires de plusieurs participants selon leur localisation.;Vérifié en aperçu
+195;AST-0622;Tâches, agenda et gestion de projets;Focalisation et routines;Pauses de récupération réglables;Prévoir des interruptions avec des durées personnalisées.;Vérifié en aperçu
+196;AST-0632;Tâches, agenda et gestion de projets;Piloter un projet;Diagramme de Gantt interactif;Observer les durées, recouvrements et échéances sur une frise.;Vérifié en aperçu
+197;AST-0642;Tâches, agenda et gestion de projets;Organiser plusieurs projets;Capacité simultanée par semaine;Comparer le temps disponible et le total des engagements.;Vérifié en aperçu
+198;AST-0615;Tâches, agenda et gestion de projets;Agenda et disponibilités;Import d’agenda avec contrôle de doublons;Reprendre des événements en prévisualisant les collisions.;Vérifié en aperçu
+199;AST-0623;Tâches, agenda et gestion de projets;Focalisation et routines;Checklist d’ouverture de journée;Voir les préparatifs utiles avant de commencer à travailler.;Vérifié en aperçu
+200;AST-0633;Tâches, agenda et gestion de projets;Piloter un projet;Dépendances entre tâches;Signaler les actions bloquées et les étapes qui déclenchent la suite.;Vérifié en aperçu
+201;AST-0643;Tâches, agenda et gestion de projets;Organiser plusieurs projets;Dépendances entre projets;Repérer les résultats d’un projet dont un autre a besoin.;Vérifié en aperçu
+202;AST-0618;Tâches, agenda et gestion de projets;Agenda et disponibilités;Vue d’emploi du temps par catégories;Comparer les heures engagées pour études, travail et projets personnels.;Vérifié en aperçu
+203;AST-0624;Tâches, agenda et gestion de projets;Focalisation et routines;Checklist de clôture de journée;Mettre à jour tâches et rendez-vous avant de quitter son espace.;Vérifié en aperçu
+204;AST-0634;Tâches, agenda et gestion de projets;Piloter un projet;Calcul du chemin critique;Identifier les tâches dont le retard déplacerait la date finale.;Vérifié en aperçu
+205;AST-0644;Tâches, agenda et gestion de projets;Organiser plusieurs projets;Modèle de projet avec rôles;Démarrer un nouveau projet avec ses étapes et responsabilités habituelles.;Vérifié en aperçu
+206;AST-0701;Notes, données, documents et atlas;Approfondir les notes;Historique de versions d’une note;Comparer un état antérieur à la version actuelle et restaurer au besoin.;Vérifié en aperçu
+207;AST-0711;Notes, données, documents et atlas;Bases de données souples;Tables relationnelles sans code;Relier projets, personnes et ressources en conservant une fiche par élément.;Vérifié en aperçu
+208;AST-0721;Notes, données, documents et atlas;Explorer l’atlas autrement;Mise en évidence des voisins à deux liens;Afficher les notes reliées directement ou via une note intermédiaire.;Vérifié en aperçu
+209;AST-0731;Notes, données, documents et atlas;Composer des documents utiles;Bibliothèque de documents à sections réutilisables;Assembler des documents à partir de passages communs validés.;Vérifié en aperçu
+210;AST-0743;Notes, données, documents et atlas;Rechercher et réutiliser;Recherche dans les fichiers liés;Retrouver le texte indexé d’une pièce jointe qui accompagne une note.;Vérifié en aperçu
+211;AST-0702;Notes, données, documents et atlas;Approfondir les notes;Blocs de notes adressables;Créer un lien vers un paragraphe précis dans une note longue.;Vérifié en aperçu
+212;AST-0712;Notes, données, documents et atlas;Bases de données souples;Champs typés à validation;Éviter une date mal saisie ou une valeur hors de la liste attendue.;Vérifié en aperçu
+213;AST-0722;Notes, données, documents et atlas;Explorer l’atlas autrement;Création d’une carte à partir d’un filtre;Générer une vue 3D limitée aux notes d’un thème ou d’une période.;Vérifié en aperçu
+214;AST-0732;Notes, données, documents et atlas;Composer des documents utiles;Formulaires locaux exportables;Collecter des réponses structurées et les conserver dans le coffre.;Vérifié en aperçu
+215;AST-0746;Notes, données, documents et atlas;Rechercher et réutiliser;Regroupement des doublons de notes;Comparer des titres et textes proches avant de les rapprocher.;Vérifié en aperçu
+216;AST-0401;Recherche, lecture et écriture;Capturer des sources;Capture d’article pour lecture hors ligne;Conserver le texte utile et le lien de la page pour la consulter plus tard.;Vérifié en aperçu et Electron
+217;AST-0411;Recherche, lecture et écriture;Lire et comprendre;Vue de lecture sans distractions;Lire un document avec les outils de dessin et de gestion repliés.;Vérifié en aperçu
+218;AST-0421;Recherche, lecture et écriture;Structurer un texte;Mode plan hiérarchique déplaçable;Réordonner des sections et leurs sous-parties en une seule action.;Vérifié en aperçu
+219;AST-0431;Recherche, lecture et écriture;Vérifier et éditer;Liste des affirmations à vérifier;Repérer les énoncés laissés sans source ou contrôle.;Vérifié en aperçu
+220;AST-0441;Recherche, lecture et écriture;Diffuser et documenter;Export du manuscrit en EPUB;Préparer un fichier lisible sur une liseuse compatible.;Vérifié en aperçu
+221;AST-0402;Recherche, lecture et écriture;Capturer des sources;Bibliothèque locale de PDF;Classer les documents et chercher dans leurs titres et contenus indexés.;Vérifié en aperçu et Electron
+222;AST-0412;Recherche, lecture et écriture;Lire et comprendre;Contrôle de rythme de lecture;Répartir un texte long en segments à lire dans les créneaux disponibles.;Vérifié en aperçu
+223;AST-0422;Recherche, lecture et écriture;Structurer un texte;Brouillons à variantes par chapitre;Explorer plusieurs versions d’un chapitre et garder celle qui convient.;Vérifié en aperçu
+224;AST-0432;Recherche, lecture et écriture;Vérifier et éditer;Cohérence des noms et appellations;Vérifier que les mêmes personnes et lieux ne changent pas de nom sans raison.;Vérifié en aperçu
+225;AST-0442;Recherche, lecture et écriture;Diffuser et documenter;Export DOCX d’un brouillon structuré;Remettre un texte avec titres, citations et notes exploitables.;Vérifié en aperçu
+226;AST-0403;Recherche, lecture et écriture;Capturer des sources;Reconnaissance de texte des scans;Rendre le contenu d’une page numérisée recherchable.;Vérifié en aperçu et Electron
+227;AST-0413;Recherche, lecture et écriture;Lire et comprendre;Points d’arrêt de lecture annotés;Reprendre une page à l’endroit où l’on a cessé de lire.;Vérifié en aperçu
+228;AST-0451;Entrepreneuriat et validation;Comprendre un problème;Carte des problèmes clients;Regrouper frustrations, situations et conséquences observées.;Vérifié en aperçu
+229;AST-0462;Entrepreneuriat et validation;Tester une offre;Proposition de valeur par segment;Rédiger une promesse concrète pour chaque public étudié.;Vérifié en aperçu
+230;AST-0471;Entrepreneuriat et validation;Préparer le lancement;Plan de lancement par étapes;Associer les travaux, validations et responsabilités à chaque phase.;Vérifié en aperçu
+231;AST-0481;Entrepreneuriat et validation;Modèle d’activité;Canvas d’activité relié aux preuves;Associer partenaires, ressources et revenus à des éléments observés.;Vérifié en aperçu
+232;AST-0492;Entrepreneuriat et validation;Mesurer et apprendre;Suivi des premières cohortes clients;Voir les différences de comportement selon la période d’arrivée.;Vérifié en aperçu
+233;AST-0452;Entrepreneuriat et validation;Comprendre un problème;Fiche d’entretien exploratoire;Conserver les questions ouvertes et les réponses attribuées à leur source.;Vérifié en aperçu
+234;AST-0464;Entrepreneuriat et validation;Tester une offre;Maquette de page de préinscription;Tester une présentation et mesurer les demandes explicites.;Vérifié en aperçu
+235;AST-0472;Entrepreneuriat et validation;Préparer le lancement;Liste d’éléments d’un pilote;Définir les conditions de réussite du pilote et ses principaux blocages.;Vérifié en aperçu
+236;AST-0482;Entrepreneuriat et validation;Modèle d’activité;Carte des dépendances fournisseurs;Repérer les prestations qui reposent sur une seule source.;Vérifié en aperçu
+237;AST-0493;Entrepreneuriat et validation;Mesurer et apprendre;Carnet des décisions de prix;Garder le contexte et les mesures qui ont motivé un tarif.;Vérifié en aperçu
+238;AST-0453;Entrepreneuriat et validation;Comprendre un problème;Suivi du recrutement d’interviews;Savoir qui a accepté de participer et à quel moment le contacter.;Vérifié en aperçu
+239;AST-0558;Finances, gestion et administration;Budgets et trésorerie;Prévision de réserve pour échéances annuelles;Répartir une dépense connue sur plusieurs mois.;Vérifié en aperçu
+240;AST-0561;Finances, gestion et administration;Dépenses, recettes et pièces;Import de relevés CSV;Reprendre des transactions dans un format de colonnes configurable.;Vérifié en aperçu
+241;AST-0571;Finances, gestion et administration;Stocks et opérations;Fiches de stock à quantité minimale;Signaler les articles dont les réserves sont basses.;Vérifié en aperçu
+242;AST-0581;Finances, gestion et administration;Administration pratique;Calendrier des échéances administratives;Regrouper renouvellements, remises et formalités saisies.;Vérifié en aperçu
+243;AST-0591;Finances, gestion et administration;Contrats et fournisseurs;Bibliothèque de clauses internes;Centraliser des formulations validées et les documents où elles s’appliquent.;Vérifié en aperçu
+244;AST-0559;Finances, gestion et administration;Budgets et trésorerie;Budget d’activité en plusieurs monnaies;Afficher les montants par devise avec un taux saisi et sa date.;Vérifié en aperçu
+245;AST-0562;Finances, gestion et administration;Dépenses, recettes et pièces;Rapprochement de paiements et de lignes saisies;Associer une transaction aux opérations qui l’expliquent.;Vérifié en aperçu
+246;AST-0572;Finances, gestion et administration;Stocks et opérations;Journal des entrées et sorties de stock;Expliquer pourquoi une quantité a évolué.;Vérifié en aperçu
+247;AST-0582;Finances, gestion et administration;Administration pratique;Dossiers administratifs à pièces attendues;Vérifier quelles pièces restent à collecter pour un dossier.;Vérifié en aperçu
+248;AST-0592;Finances, gestion et administration;Contrats et fournisseurs;Fiches résumées de contrats;Retrouver dates clés, parties, engagements et fichier original.;Vérifié en aperçu
+249;AST-0563;Finances, gestion et administration;Dépenses, recettes et pièces;Fractionnement d’une transaction;Répartir un paiement entre plusieurs catégories ou projets.;Vérifié en aperçu
+250;AST-0573;Finances, gestion et administration;Stocks et opérations;Inventaire par emplacement;Identifier les articles présents dans un site ou un espace de rangement.;Vérifié en aperçu
+251;AST-0583;Finances, gestion et administration;Administration pratique;Profils de coordonnées d’activité;Réutiliser les informations de facturation et de contact validées.;Vérifié en aperçu
+252;AST-0501;Vente, marketing et relation client;Prospection et contacts;Fiches de prospects avec contexte;Retrouver l’origine d’un contact et la raison pour laquelle il est pertinent.;Vérifié en aperçu
+253;AST-0511;Vente, marketing et relation client;Campagnes et contenus;Calendrier de campagne par canal;Coordonner les publications en associant une date et un canal à chaque création.;Vérifié en aperçu
+254;AST-0521;Vente, marketing et relation client;Catalogue et vente;Fiche catalogue avec variantes;Ranger les tailles, couleurs et options sous un même produit.;Vérifié en aperçu
+255;AST-0531;Vente, marketing et relation client;Suivre les clients;Dossiers d’accueil par client;Regrouper les étapes, accès et documents nécessaires au démarrage.;Vérifié en aperçu
+256;AST-0541;Vente, marketing et relation client;Mesurer la vente;Entonnoir de conversion par canal;Comparer les passages d’une visite à une demande ou une vente.;Vérifié en aperçu
+257;AST-0502;Vente, marketing et relation client;Prospection et contacts;Pipeline d’opportunités personnalisable;Suivre les affaires à travers des étapes adaptées à l’activité.;Vérifié en aperçu
+258;AST-0512;Vente, marketing et relation client;Campagnes et contenus;Brief de contenu par audience;Relier objectif, ton, format et appel à l’action d’un support.;Vérifié en aperçu
+259;AST-0522;Vente, marketing et relation client;Catalogue et vente;Générateur de devis modulaire;Assembler des lignes, quantités et conditions approuvées pour une proposition.;Vérifié en aperçu
+260;AST-0651;Prévisions, scénarios, risques et décisions;Définir les hypothèses;Registre d’hypothèses datées;Relier une prévision à ses données de départ et à leur date.;Vérifié en aperçu
+261;AST-0661;Prévisions, scénarios, risques et décisions;Comparer des futurs possibles;Scénarios optimiste, central et prudent;Calculer les résultats de plusieurs jeux d’hypothèses en parallèle.;Vérifié en aperçu
+262;AST-0671;Prévisions, scénarios, risques et décisions;Prévoir le temps et la capacité;Estimation de tâche à trois points;Calculer une durée à partir d’un cas favorable, habituel et défavorable.;Vérifié en aperçu
+263;AST-0681;Prévisions, scénarios, risques et décisions;Détecter les risques;Registre des risques évaluables;Relier risque, probabilité, effet et action prévue.;Vérifié en aperçu
+264;AST-0691;Prévisions, scénarios, risques et décisions;Prendre et revoir une décision;Matrice de critères pondérés;Évaluer chaque option avec des critères et poids modifiables.;Vérifié en aperçu
+265;AST-0652;Prévisions, scénarios, risques et décisions;Définir les hypothèses;Niveaux de confiance par hypothèse;Indiquer ce qui est bien établi et ce qui reste incertain.;Vérifié en aperçu
+266;AST-0662;Prévisions, scénarios, risques et décisions;Comparer des futurs possibles;Comparateur de scénarios à objectifs multiples;Observer coûts, délais et résultats d’options qui ne se classent pas pareil.;Vérifié en aperçu
+267;AST-0672;Prévisions, scénarios, risques et décisions;Prévoir le temps et la capacité;Simulation de retard sur un planning;Visualiser les conséquences d’un retard sur plusieurs jalons.;Vérifié en aperçu
+268;AST-0751;Collaboration et travail d’équipe;Accès et espaces de travail;Droits par rôle dans un espace partagé;Attribuer consultation, contribution et administration selon le rôle.;Vérifié en local
+269;AST-0761;Collaboration et travail d’équipe;Écriture et revue collective;Commentaires attachés à un bloc;Discuter d’une section en gardant le paragraphe concerné.;Vérifié en aperçu
+270;AST-0771;Collaboration et travail d’équipe;Réunions et décisions;Ordre du jour collaboratif;Laisser les participants proposer les sujets avant la réunion.;Vérifié en aperçu
+271;AST-0781;Collaboration et travail d’équipe;Distribuer et suivre le travail;Matrice des responsabilités par livrable;Indiquer qui produit, approuve, conseille et reçoit l’information.;Vérifié en aperçu
+272;AST-0791;Collaboration et travail d’équipe;Transmission et vie collective;Guide d’accueil d’un nouveau membre;Regrouper contacts, méthodes et premières étapes.;Vérifié en aperçu
+273;AST-0752;Collaboration et travail d’équipe;Accès et espaces de travail;Partage de dossier avec date de fin;Ouvrir des documents pour une durée précise.;Vérifié en local
+274;AST-0762;Collaboration et travail d’équipe;Écriture et revue collective;Fils de commentaires résolus;Clôturer une discussion et retrouver sa décision plus tard.;Vérifié en aperçu
+275;AST-0772;Collaboration et travail d’équipe;Réunions et décisions;Fiche de préparation de séance;Rassembler informations préalables, questions et documents utiles.;Vérifié en aperçu
+276;AST-0782;Collaboration et travail d’équipe;Distribuer et suivre le travail;Mise en file des demandes internes;Donner une visibilité sur l’ordre de traitement des demandes d’équipe.;Vérifié en aperçu
+277;AST-0792;Collaboration et travail d’équipe;Transmission et vie collective;FAQ d’équipe à réponses validées;Retrouver une réponse approuvée avec sa date de mise à jour.;Vérifié en aperçu
+278;AST-0801;Coworking, IA et automatisation;Dialogues et sources;Conversations séparées par projet;Retrouver les échanges dans le contexte où ils ont été menés.;Vérifié avec fournisseurs simulés
+279;AST-0818;Coworking, IA et automatisation;Faire évoluer le coworking;Relecture visuelle d’une session terminée;Rejouer les déplacements à partir d’un relevé opt-in des états.;Vérifié avec session Claude simulée
+280;AST-0822;Coworking, IA et automatisation;Préparer les agents;Partage explicite d’un dossier de travail;Sélectionner de quelles ressources une tâche d’agent peut partir.;Vérifié en local
+281;AST-0831;Coworking, IA et automatisation;Automatiser les routines;Scénarios d’automatisation par blocs;Associer un déclencheur et des actions avec un aperçu lisible.;Vérifié en local
+282;AST-0841;Coworking, IA et automatisation;Contrôler la qualité et les permissions;Comparaison d’un résultat avec un jeu de tests;Vérifier des réponses IA sur des cas choisis à l’avance.;Vérifié avec fournisseurs simulés
+283;AST-0802;Coworking, IA et automatisation;Dialogues et sources;Réponse IA comparée entre fournisseurs;Comparer deux résultats obtenus avec le même contexte choisi.;Vérifié avec fournisseurs simulés
+284;AST-0823;Coworking, IA et automatisation;Préparer les agents;Boîte de demandes par agent;Classer les demandes en préparation, à confirmer et envoyées.;Vérifié avec session Claude simulée
+285;AST-0832;Coworking, IA et automatisation;Automatiser les routines;Simulation d’un scénario sans exécution;Voir les changements qu’une routine proposerait.;Vérifié en local
+286;AST-0842;Coworking, IA et automatisation;Contrôler la qualité et les permissions;Note de provenance sur un contenu assisté;Retrouver le fournisseur et le contexte d’une proposition enregistrée.;Vérifié avec fournisseurs simulés
+287;AST-0803;Coworking, IA et automatisation;Dialogues et sources;Réglage de longueur par réponse;Indiquer la taille souhaitée pour éviter une réponse difficile à parcourir.;Vérifié avec fournisseurs simulés
+288;AST-0851;Vie quotidienne et projets personnels;Maison et famille;Inventaire du matériel de la maison;Retrouver la quantité et l’emplacement des objets recensés.;Vérifié en aperçu
+289;AST-0861;Vie quotidienne et projets personnels;Repas et achats;Planning de repas par semaine;Répartir recettes et jours selon l’organisation du foyer.;Vérifié en aperçu
+290;AST-0871;Vie quotidienne et projets personnels;Voyages et déplacements;Itinéraire de voyage par étape;Regrouper dates, trajets, hébergements et activités dans l’ordre prévu.;Vérifié en aperçu
+291;AST-0881;Vie quotidienne et projets personnels;Loisirs et progression;Liste de livres en cours ou à lire;Retrouver ce qui a été commencé et ce qu’on souhaite ouvrir ensuite.;Vérifié en aperçu
+292;AST-0911;Accessibilité et confort d’usage;Contrôler l’interface autrement;Navigation clavier systématique;Atteindre et utiliser chaque commande importante sans souris.;Vérifié en aperçu
+293;AST-0921;Accessibilité et confort d’usage;Restituer l’information;Lecture audio d’une note choisie;Écouter un texte en gardant le paragraphe correspondant visible.;Vérifié avec synthèse locale simulée
+294;AST-0934;Accessibilité et confort d’usage;Travailler à son rythme;Indicateurs neutres sans classement social;Suivre ses propres progrès grâce à des repères personnels.;Vérifié en aperçu
+295;AST-0941;Accessibilité et confort d’usage;Inclusion et choix personnels;Interface traduisible par fichiers de langue;Adapter les libellés aux langues choisies et vérifier leur couverture.;Vérifié en aperçu
+296;AST-0952;Plateforme, sécurité et intégrations;Utiliser Asterelle sur le bureau;Plusieurs fenêtres avec coffres distincts;Garder deux projets visibles sans mélanger leurs fichiers.;Vérifié dans Electron
+297;AST-0961;Plateforme, sécurité et intégrations;Préserver les données;Sauvegardes automatiques chiffrées;Créer des copies vérifiables dont l’accès reste protégé.;Vérifié en local
+298;AST-0971;Plateforme, sécurité et intégrations;Interopérabilité des fichiers;Synchronisation locale avec dossiers externes;Gérer les conflits quand un dossier est mis à jour sur plusieurs appareils.;Vérifié dans Electron
+299;AST-0981;Plateforme, sécurité et intégrations;Connecteurs et extensions;Liaison calendrier avec autorisation renouvelable;Consulter des événements via une connexion explicite qui se renouvelle.;Vérifié avec Google simulé
+300;AST-0991;Plateforme, sécurité et intégrations;Fiabilité et contrôle;Mode récupération après fermeture imprévue;Retrouver les brouillons et opérations incomplètes au redémarrage.;Vérifié dans Electron

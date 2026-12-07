@@ -1,0 +1,63 @@
+.homework-book{max-width:1180px;margin:0 auto 24px}
+.homework-heading,.homework-identity>header,.homework-section>header,.homework-evidence li>header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.homework-heading{align-items:flex-end;margin-bottom:14px}
+.homework-heading h1{font:520 clamp(35px,6vw,65px)/1 var(--display);letter-spacing:-.06em}
+.homework-heading p{color:var(--muted);margin:5px 0 0;overflow-wrap:anywhere}
+.homework-layout{display:grid;grid-template-columns:235px minmax(0,1fr);align-items:start;gap:12px}
+.homework-content{display:grid;gap:8px;min-width:0}
+.homework-card{min-width:0;padding:13px;overflow-wrap:anywhere}
+.homework-identity,.homework-empty{background:linear-gradient(145deg,var(--warm-bg),var(--panel) 64%)}
+.homework-card h2{margin:0;font:550 clamp(23px,3vw,34px)/1.15 var(--display)}
+.homework-empty p,.homework-rail p{margin-top:7px;color:var(--muted)}
+.homework-rail>select{display:block;width:100%;margin:4px 0}
+.homework-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0 0}
+.homework-info div{min-width:0;background:var(--panel);padding:6px;border-radius:6px}
+.homework-info dt,.homework-item small,.homework-rail small,.homework-evidence time{font-size:11px;color:var(--muted)}
+.homework-info dd{margin:2px 0 0;font-weight:650}
+.homework-panel summary,.homework-workload summary{cursor:pointer;color:var(--accent);font-weight:700}
+.homework-panel summary{font-family:var(--display);font-size:19px}
+.homework-panel[open]>summary{margin-bottom:8px}
+.homework-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
+.homework-work-list,.homework-week-list,.homework-week-list ul,.homework-list,.homework-evidence{list-style:none;padding:0;margin:6px 0}
+.homework-work-list li+li{margin-top:3px}
+.homework-select{display:block;width:100%;text-align:left;color:var(--text);padding:6px;overflow-wrap:anywhere}
+.homework-select small,.homework-item small,.homework-week-list small{display:block;color:var(--muted)}
+.homework-select[aria-pressed=true]{background:var(--warm-bg);color:var(--accent)}
+.homework-workload{margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
+.homework-week-list>li,.homework-evidence>li{padding:7px 0;border-top:1px solid var(--line)}
+.homework-week-list h3,.homework-section h3{margin:0;font-size:13px}
+.homework-week-list>li>span{display:block;color:var(--muted);margin-top:2px}
+.homework-week-list li small{margin-left:6px}
+.homework-section{margin-top:7px;padding-top:7px;border-top:1px solid var(--line)}
+.homework-section>header{margin-bottom:4px}
+.homework-item{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:start;gap:6px;padding:5px 0}
+.homework-item+.homework-item{border-top:1px solid var(--line)}
+.homework-item .tick{padding:0}
+.homework-indicator{color:var(--muted);text-align:center}
+.homework-checks{display:grid;gap:6px}
+.homework-checks label{display:flex;align-items:baseline;gap:6px;overflow-wrap:anywhere}
+.homework-checks input{accent-color:var(--accent);flex:none}
+.homework-method{border-bottom:1px solid var(--line);padding:7px 2px}
+.homework-method summary{cursor:pointer;color:var(--accent);font-weight:650}
+.homework-method ol{margin:6px 0 2px;padding-left:23px}
+.homework-method li+li{margin-top:5px}
+@media(max-width:670px){.homework-layout{grid-template-columns:minmax(0,1fr)}.homework-info{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.homework-practice-list { display:grid; gap:5px; }
+.homework-practice-list li p,.homework-lab dd,.homework-variants p { white-space:pre-wrap; overflow-wrap:anywhere; }
+.homework-practice-list progress { display:block; width:min(240px,100%); }
+.homework-variants { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:9px; }
+.homework-variants article { padding:8px; border:1px solid var(--line); border-radius:8px; }
+.homework-lab dt { font-weight:700; }
+.homework-lab dd { margin:2px 0 6px; }
+
+[data-school-journal] nav .button[aria-pressed='true']{background:var(--accent);color:var(--on-accent,#171126)}
+.school-entry,.school-score{border:1px solid var(--line);border-radius:1rem;padding:.8rem 1rem;margin:0}
+.school-entry summary{cursor:pointer;font-weight:650}
+.school-entry dl{display:grid;grid-template-columns:minmax(8rem,1fr) 2fr;gap:.45rem .8rem}
+.school-entry dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.school-entry dt,.school-study-totals small{opacity:.75}
+.school-timeline,.school-study-totals{display:grid;gap:.6rem;list-style:none;padding:0;margin:0}
+.school-timeline li>div{position:relative;height:.5rem;background:var(--line);border-radius:1rem;margin-top:.3rem}
+.school-timeline li i{position:absolute;height:100%;width:max(.35rem,var(--range));left:min(var(--position),calc(100% - .35rem));background:var(--accent);border-radius:1rem}
+.school-study-totals li{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:baseline}
+.school-score svg{color:var(--accent);width:min(100%,36rem);height:auto;display:block}

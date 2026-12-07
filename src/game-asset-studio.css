@@ -1,0 +1,30 @@
+.game-assets { max-width:1370px; margin:0 auto; display:grid; gap:12px; }
+.asset-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:16px 20px; border:1px solid var(--line); border-radius:15px; color:var(--mint-ink); background:var(--mint); }
+.asset-header h1 { font:790 clamp(30px,4vw,48px)/1 var(--display); letter-spacing:-.05em; }
+.asset-header p { margin-top:5px; }
+.asset-filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) max-content; gap:8px; align-items:end; }
+.asset-filters .field { min-width:0; }
+.asset-results { display:grid; gap:9px; }
+.asset-group h2 { font-size:20px; }
+.asset-group-head { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+.asset-list { list-style:none; margin:0; padding:0; }
+.asset-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding:8px 0; border-top:1px solid var(--line-soft); overflow-wrap:anywhere; }
+.asset-row > div:first-child { flex:1 1 270px; }
+.asset-row strong { margin-bottom:3px; }
+.asset-row small { display:block; color:var(--muted); }
+.asset-tags,.asset-row-actions { display:flex; flex-wrap:wrap; gap:5px; }
+.asset-tags span { display:inline-block; border-radius:6px; padding:2px 6px; background:var(--panel-2); color:var(--muted); font-size:12px; }
+.asset-warning { width:fit-content; padding:2px 6px; border-radius:5px; background:var(--peach); color:var(--peach-ink); }
+.asset-preview { width:100%; max-height:57vh; object-fit:contain; }
+@media (max-width:1040px) { .asset-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:545px) { .asset-filters { grid-template-columns:minmax(0,1fr); } }
+.resource-fields,.resource-variants { display:grid; gap:9px; }
+.resource-fields { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.resource-variants { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.resource-variant { display:grid; align-content:start; gap:8px; min-width:0; }
+.resource-variant h3 { margin:0; }
+.resource-media img { display:block; width:100%; max-height:190px; object-fit:contain; border-radius:7px; }
+.resource-media audio { display:block; width:100%; }
+.resource-media .scene-picture { height:180px; }
+.resource-media .scene-picture canvas { width:100%; height:100%; min-height:0; display:block; }
+@media (max-width:640px) { .resource-fields,.resource-variants { grid-template-columns:minmax(0,1fr); } }

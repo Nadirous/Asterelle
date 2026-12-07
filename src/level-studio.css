@@ -1,0 +1,78 @@
+.level-studio { max-width:1100px; margin:0 auto 24px; }
+.level-header { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:15px; margin:0 0 16px; }
+.level-header h1 { font:520 clamp(36px,6vw,65px)/1 var(--display); letter-spacing:-.06em; }
+.level-header p { color:var(--muted); font-size:13px; margin:5px 0 0; overflow-wrap:anywhere; }
+.level-header > div { min-width:0; }
+.level-head-actions,.level-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.level-select { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
+.level-select label { font-weight:750; }
+.level-select select { width:min(340px,100%); min-width:0; }
+.level-empty { padding:20px; border:1px solid var(--line); border-radius:12px; color:var(--muted); }
+.level-layout { display:grid; grid-template-columns:220px minmax(0,1fr); align-items:start; gap:13px; }
+.level-controls,.level-work { min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:13px; }
+.level-controls { display:grid; gap:11px; }
+.level-controls .field { margin:0; gap:5px; }
+.level-palette { display:grid; gap:5px; }
+.level-palette button { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; border:1px solid var(--line-soft); border-radius:7px; padding:4px 7px; text-align:left; }
+.level-palette button:hover { background:var(--panel-2); }
+.level-palette button[aria-pressed=true] { border-color:var(--accent); background:var(--warm-bg); }
+.level-palette i { flex:0 0 21px; height:21px; border:1px solid #fff4; border-radius:4px; background:var(--tile-color); }
+.level-palette small { display:block; font-size:10px; color:var(--muted); }
+.level-check { display:flex; gap:6px; align-items:center; font-size:12px; color:var(--muted); }
+.level-seed summary,.level-checks summary { cursor:pointer; padding-block:4px; color:var(--accent); }
+.level-seed .field { margin:5px 0 7px; }
+.level-seed .button { min-height:30px; }
+.level-hint { margin:6px 0; padding:8px 11px; border-radius:8px; background:var(--warm-bg); color:var(--text); }
+.level-minimap { width:min(155px,100%); height:auto; margin:9px 0; border-radius:6px; image-rendering:pixelated; }
+.level-replay { margin:8px 0; align-items:end; }
+.level-replay [role=status] { padding-bottom:7px; color:var(--muted); font-size:.8rem; }
+.level-logic-actions { margin:5px 0 7px; }
+.level-logic-list ul { padding:0; list-style:none; }
+.level-logic-list li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px; }
+.level-inventory { display:flex; flex-wrap:wrap; gap:5px; margin:7px 0; }
+.level-inventory [aria-pressed=true] { border-color:var(--accent); background:var(--warm-bg); }
+.level-toolbar { margin-bottom:10px; }
+.level-toolbar .button { font-size:11px; min-height:32px; }
+.level-frame { --level-max-height:610px; display:flex; justify-content:center; min-width:0; background:#141522; border:1px solid var(--line-soft); border-radius:10px; padding:7px; }
+.level-frame canvas { display:block; width:min(100%,calc(var(--level-max-height)*var(--level-ratio,1))); height:auto; image-rendering:pixelated; touch-action:none; }
+.level-frame canvas[role=application] { outline-offset:3px; }
+.level-work #level-help { margin-top:9px; }
+.level-work #level-status { min-height:1.55em; margin-top:4px; color:var(--muted); font:500 11px/1.5 var(--mono); overflow-wrap:anywhere; }
+.level-directions { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+.level-checks { border-top:1px solid var(--line); margin-top:10px; padding-top:5px; }
+.level-checks ul { margin:3px 0 6px; padding-left:19px; color:var(--muted); }
+.level-routes { border-top:1px solid var(--line); margin-top:10px; padding-top:5px; }
+.level-routes summary { cursor:pointer; padding-block:4px; color:var(--accent); }
+.level-routes p { margin:4px 0 8px; }
+.level-route-form { margin:8px 0 12px; padding:10px; border:1px solid var(--line); border-radius:9px; background:var(--warm-bg); }
+.level-route-form h3 { margin:0 0 8px; }
+.level-route-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); align-items:end; gap:7px; }
+.level-route-fields .field { margin:0; }
+.level-route-fields .button { width:fit-content; white-space:normal; }
+.level-network { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:8px; }
+.level-node { border:1px solid var(--line); border-radius:9px; padding:7px 9px; min-width:0; overflow-wrap:anywhere; }
+.level-node h3 { margin:0 0 4px; }
+.level-node ul { padding:0; margin:0; list-style:none; }
+.level-node li { display:grid; grid-template-columns:max-content auto minmax(0,1fr); align-items:center; gap:4px; border-top:1px solid var(--line-soft); }
+.level-node li > .icon { width:13px; color:var(--accent); }
+.level-node li small,.level-node li > span { color:var(--muted); }
+.level-node li > .route-broken { color:var(--accent); }
+@media(max-width:750px){
+  .level-layout { grid-template-columns:minmax(0,1fr); }
+  .level-controls { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .level-palette { grid-column:1/-1; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); }
+  .level-frame { --level-max-height:420px; }
+}
+.level-sprite-list ul { display:grid; gap:4px; padding:0; margin:4px 0; list-style:none; }
+.level-sprite-list li { display:flex; flex-wrap:wrap; align-items:center; gap:6px; justify-content:space-between; }
+.sprite-sheet-preview { display:block; image-rendering:pixelated; max-width:100%; max-height:220px; background:var(--panel-2); }
+.sprite-frame-names { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:6px; max-height:48vh; overflow:auto; }
+.sprite-clip-work { display:grid; grid-template-columns:auto 1fr; gap:12px; }
+.sprite-clip-work canvas { border:1px solid var(--line); background:var(--panel-2); border-radius:8px; }
+.sprite-frame-order { margin:0; padding-inline-start:1.75rem; max-height:150px; overflow:auto; }
+.sprite-frame-order li button { margin-inline-start:.35rem; }
+.level-camera-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; }
+.jump-preview { display:block; width:100%; height:auto; border-radius:8px; }
+.level-platform-items { list-style:none; margin:4px 0; padding:0; }
+.level-platform-items li { display:flex; flex-wrap:wrap; gap:5px; justify-content:space-between; }
+.level-font-sample.game-custom-font,.level-work.game-custom-font :is(#level-help,#level-hud,#level-status,#level-run-hint,#level-score,#level-interaction,#level-inventory button) { font-family:var(--game-font,monospace); font-size:var(--game-size); letter-spacing:var(--game-spacing); }

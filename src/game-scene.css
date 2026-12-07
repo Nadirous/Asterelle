@@ -1,0 +1,56 @@
+.game-scene { max-width:1370px; margin:auto; display:grid; gap:12px; }
+.game-scene .asset-header { margin:0; }
+.scene-layout { display:grid; grid-template-columns:minmax(0,2.4fr) minmax(240px,1fr); gap:12px; align-items:start; }
+.scene-stage,.scene-tools { min-width:0; display:grid; gap:10px; }
+.scene-stage .field-line,.scene-triple { align-items:end; }
+.scene-picture { position:relative; overflow:hidden; background:#272d44; border-radius:12px; }
+.scene-picture canvas { display:block; width:100%; min-height:270px; aspect-ratio:16/10; cursor:grab; }
+.scene-picture canvas:active { cursor:grabbing; }
+.scene-camera-labels { position:absolute; inset:auto 8px 8px; display:grid; grid-template-columns:1fr 1fr; gap:10px; pointer-events:none; }
+.scene-camera-labels span { justify-self:start; background:#211b37; color:#f6eeff; border:1px solid #6c6089; border-radius:9px; padding:4px 10px; }
+.scene-list,.scene-note-list { margin:0; padding:0; list-style:none; }
+.scene-list { max-height:430px; overflow:auto; }
+.scene-list li { display:flex; gap:7px; align-items:center; margin-bottom:5px; }
+.scene-list button { flex:1; min-width:0; text-align:left; background:var(--panel-2); border:1px solid var(--line); padding:7px 10px; border-radius:8px; overflow-wrap:anywhere; }
+.scene-list button[aria-pressed=true] { border-color:var(--accent); background:var(--violet); color:var(--violet-ink); }
+.scene-list input[type=checkbox],.scene-check input[type=checkbox] { width:16px; height:16px; }
+.scene-check { display:flex; gap:6px; align-items:center; padding:6px 0; }
+.scene-triple,.scene-extras { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.scene-triple { border:1px solid var(--line); border-radius:10px; padding:8px; }
+.scene-triple legend { padding:0 6px; font-size:.78rem; font-weight:700; }
+.scene-color input { min-height:39px; }
+.scene-figures { margin:0; display:flex; flex-wrap:wrap; gap:9px; }
+.scene-figures div { background:var(--panel-2); padding:7px 10px; border-radius:8px; }
+.scene-figures dt,.scene-note-list small { font-size:.74rem; color:var(--muted); }
+.scene-figures dd { margin:0; font-weight:750; }
+.scene-note-list li { display:grid; justify-items:start; border-bottom:1px solid var(--line); padding:5px 0; }
+.scene-brief { margin:0 0 6px; }
+.scene-brief dd { margin-left:0; }
+.scene-brief dt { font-weight:700; }
+.scene-motion { border-top:1px solid var(--line); padding-top:7px; }
+.scene-motion summary { cursor:pointer; font-weight:740; }
+.scene-motion > .field-line,.scene-motion > .motion-content { margin:8px 0; }
+.motion-content { display:grid; gap:7px; }
+.motion-joints,.motion-keys { list-style:none; padding:0; margin:0; display:grid; gap:5px; }
+.motion-joints li,.motion-keys li { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:4px 7px; border-radius:7px; background:var(--panel-2); }
+.motion-joints small,.motion-track output { color:var(--muted); }
+.motion-track { display:flex; align-items:end; gap:8px; }
+.motion-track > label { flex:1; }
+.motion-track output { min-width:5rem; padding:8px 0; font:500 .8rem var(--mono); }
+.scene-thumbnails { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:6px 0; }
+.scene-thumbnails button { min-width:0; flex-direction:column; padding:4px; overflow-wrap:anywhere; }
+.scene-thumbnails img { width:100%; aspect-ratio:3/2; object-fit:contain; border-radius:5px; }
+@media (max-width:950px) { .scene-extras { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:730px) { .scene-layout,.scene-extras { grid-template-columns:minmax(0,1fr); } }
+.scene-walk { margin-top:8px; }
+.scene-walk summary { font-weight:700; cursor:pointer; padding:4px 0; }
+.scene-walk .field-line { margin-block:5px; }
+.scene-walk [data-walk-route] .field { flex:1 1 95px; }
+.scene-picture canvas[tabindex="0"] { touch-action:none; }
+.terrain-editor-layout { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:9px; }
+.terrain-map { display:block; width:100%; height:auto; border-radius:9px; cursor:crosshair; }
+[data-terrain-tab][aria-pressed=true] { background:var(--violet); color:var(--violet-ink); }
+.material-nodes { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:7px; }
+.material-nodes fieldset { display:grid; gap:6px; border:1px solid var(--line); border-radius:8px; min-width:0; }
+[data-material-form] canvas { background:var(--panel-2); border:1px solid var(--line); border-radius:8px; }
+.scene-atlas-preview { display:block; max-width:100%; max-height:220px; object-fit:contain; }

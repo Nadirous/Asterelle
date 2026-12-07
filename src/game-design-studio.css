@@ -1,0 +1,18 @@
+.game-design { max-width:1370px; margin:0 auto; display:grid; gap:12px; }
+.game-design-content { display:grid; gap:11px; }
+.design-list { padding:0; margin:0; list-style:none; }
+.design-record,.design-list li { display:flex; flex-wrap:wrap; align-items:start; justify-content:space-between; gap:8px; padding:9px 0; border-top:1px solid var(--line); }
+.design-record > div:first-child,.design-list li > div:first-child { flex:1 1 270px; min-width:0; }
+.design-card dl { display:grid; gap:5px; }
+.design-card dl > div { display:grid; grid-template-columns:minmax(125px,25%) minmax(0,1fr); gap:7px; }
+.design-card dd { margin:0; overflow-wrap:anywhere; white-space:pre-wrap; }
+.design-card dt { color:var(--muted); font-size:.9em; }
+.design-actions { display:flex; flex-wrap:wrap; gap:4px; }
+.design-active { color:var(--mint-ink); background:var(--mint); border-radius:6px; padding:3px 6px; }
+.design-sequence { display:grid; gap:13px; }
+.design-sequence li { position:relative; border:1px solid var(--line); border-radius:9px; padding:8px; }
+.design-sequence li + li::before { content:"↓"; position:absolute; left:14px; top:-17px; color:var(--accent); }
+.design-loop-return { display:flex; align-items:center; gap:5px; color:var(--muted); }
+.design-form { display:grid; gap:9px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.design-form label:has(textarea) { grid-column:1/-1; }
+@media (max-width:570px) { .design-form,.design-card dl > div { grid-template-columns:minmax(0,1fr); } }

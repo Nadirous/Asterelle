@@ -1,0 +1,46 @@
+const paths = {
+  home:'<path d="m3 10 9-7 9 7v10H3z M9 20v-6h6v6"/>',
+  agents:'<circle cx="9" cy="8" r="3"/><path d="M3 19v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m1-14a3 3 0 0 1 0 6m1 2a4 4 0 0 1 4 4v2"/>',
+  copy:'<rect x="7" y="7" width="13" height="13" rx="2"/><path d="M16 7V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h2"/>',
+  trash:'<path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 3v7m4-7v7"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 3 3v1m0 3h.01"/>',
+  orbit:'<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-38 12 12)"/>',
+  file:'<path d="M7 3h7l4 4v14H7z M14 3v5h5 M10 13h5 M10 17h5"/>',
+  book:'<path d="M5 5a2 2 0 0 1 2-2h12v17H7a2 2 0 0 1-2-2z M5 17a2 2 0 0 1 2-2h12 M9 7h6"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>',
+  sparkles:'<path d="m12 2 2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6zM20 3v4m-2-2h4M5 19v3m-1.5-1.5h3"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="m10 3-.8 2.5L7 6.8 4.5 6 3 8.6l1.9 1.8v3.2L3 15.4 4.5 18l2.5-.8 2.2 1.3.8 2.5h3l.8-2.5 2.2-1.3 2.5.8 1.5-2.6-1.9-1.8v-3.2L20 8.6 18.5 6l-2.5.8-2.2-1.3L13 3z"/>',
+  download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+  menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
+  box:'<path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9zM3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
+  chevrons:'<path d="m9 9 3-3 3 3m-6 6 3 3 3-3"/>',
+  search:'<circle cx="10.5" cy="10.5" r="5.6"/><path d="m15 15 4 4"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  minus:'<path d="M5 12h14"/>',
+  bolt:'<path d="m13 2-8 12h6l-1 8 9-12h-6z"/>',
+  brain:'<path d="M12 5c-1-3-5-3-6 1-2 0-3 4-2 6-2 2 0 6 2 6 0 4 5 4 6 1V5Zm0 0c1-3 5-3 6 1 2 0 3 4 2 6 2 2 0 6-2 6 0 4-5 4-6 1M6 6v3m12-3v3M4 12l3 2m13-2-3 2"/>',
+  play:'<path d="m8 5 12 7-12 7z"/>',
+  target:'<circle cx="12" cy="12" r="6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
+  arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  upRight:'<path d="M6 18 18 6M8 6h10v10"/>',
+  chevron:'<path d="m9 6 6 6-6 6"/>',
+  'chevron-up':'<path d="m6 15 6-6 6 6"/>',
+  'chevron-down':'<path d="m6 9 6 6 6-6"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9H3z"/>',
+  clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+  link:'<path d="m10 14 4-4m-5 6-2 2a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 6a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-2 2"/>',
+  shuffle:'<path d="M3 7h4c4 0 6 10 10 10h4m-4-4 4 4-4 4M3 17h4c1.7 0 2.5-1 3.3-2.4m3-5C14.3 8 15.3 7 17 7h4m-4-4 4 4-4 4"/>',
+  close:'<path d="m6 6 12 12M18 6 6 18"/>',
+  panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+  mic:'<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/>',
+  volume:'<path d="M3 10v4h4l5 4V6l-5 4zM16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/>',
+  paperclip:'<path d="m9 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l9-9"/>',
+  send:'<path d="m3 3 18 9-18 9 3-9zm3 9h15"/>',
+  check:'<path d="m5 12 4 4 10-10"/>',
+};
+export const icon = name => '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||'')+'</svg>';
+export function populate(root = document) {
+  for (const element of root.querySelectorAll('[data-symbol]')) {
+    if (!element.querySelector(':scope > svg')) element.insertAdjacentHTML('afterbegin',icon(element.dataset.symbol));
+  }
+}
