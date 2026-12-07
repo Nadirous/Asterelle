@@ -4,7 +4,9 @@ import './atelier.css';
 import './refinement.css';
 import './refinement-shell.css';
 import './refinement-surfaces.css';
-import { Atlas, collections, palettes } from './atlas.mjs';
+import './galaxy-atlas.css';
+import { collections, palettes } from './atlas.mjs';
+import { GalaxyAtlas } from './galaxy-atlas.mjs';
 import { icon, populate } from './icons.mjs';
 import { brokenNoteLinks,dayKey,dayPath,escapeHtml,folderOf,fromDay,getJournal,indexNotes,markdown,relatedNotes,shiftDay,titleOf,unlinkedMentions,writeJournal } from './model.mjs';
 import { browserBridge,store } from './storage.mjs';
@@ -96,7 +98,7 @@ const content=$('#content-view');
 const locale=new Intl.NumberFormat('fr');
 const themePref=store.read('theme','Spectrum');
 const state={
-  view:'home', mode:'space', theme:Object.hasOwn(palettes,themePref)?themePref:'Spectrum',power:store.read('power',false),
+  view:'home', mode:'galaxy', theme:Object.hasOwn(palettes,themePref)?themePref:'Spectrum',power:store.read('power',false),
   vault:null,index:indexNotes([]),notes:[],groups:[],night:newPocket(),settings:{tokens:[],shortcut:'',secure:false},
   drafts:new Map(), expanded:new Set(), journalEdits:{}, project:'', activeProject:'', robloxSlot:'', selected:null, editor:false, filter:'', busy:false,
 };
@@ -211,6 +213,7 @@ function rightPanel() {
     const network=state.atlasHighlight;
     target.innerHTML='<div class="overline">DANS CET ATLAS</div><h2>Constellations</h2>'+
       (state.atlasMap?'<p>'+e(state.atlasMap.name)+' · '+atlasNotes().length+' notes</p>'+button('atlas-clear-map','Afficher tout l’atlas','orbit'):'<p>Un dossier par constellation. Une étoile par note.</p>')+
+      (state.atlasSelection&&noteByPath(state.atlasSelection)?atlasPreview(noteByPath(state.atlasSelection)):'')+
       button('notes-organizer-global','Cartes filtrées et outils des notes','book')+
       (network?'<section class="inspector-section"><h3>Voisins de '+e(titleOf(network.keys().next().value))+'</h3>'+ 
         [1,2].map(distance=>'<h4>'+distance+(distance===1?' lien':' liens')+'</h4>'+[...network].filter(([,depth])=>depth===distance).map(([path])=>
@@ -235,14 +238,36 @@ function rightPanel() {
   }
 }
 
+const atlasProjections={galaxy:'Galaxie',space:'Univers',brain:'Cerveau'};
+const atlasDate=new Intl.DateTimeFormat('fr',{day:'numeric',month:'short',year:'numeric'});
+const atlasExcerpt=note=>note.text.split('\n').map(line=>line.replace(/^[\s#>*-]+/,'')).filter(line=>line&&line!==titleOf(note.path)).slice(0,2).join(' ').slice(0,190);
+function atlasPreview(note) {
+  return '<section class="atlas-note-preview"><h3>'+e(titleOf(note.path))+'</h3><p>'+e(atlasExcerpt(note)||folderOf(note.path))+'</p>'+
+    '<button type="button" class="button" data-note="'+e(note.path)+'">'+icon('file')+' Ouvrir</button></section>';
+}
+function atlasHover(row,hit) {
+  const panel=$('#atlas-hover');panel.hidden=!row;
+  if(!row)return;
+  const date=row.note.modified>0?atlasDate.format(row.note.modified):'';
+  panel.innerHTML='<strong>'+e(row.title)+'</strong><div class="atlas-meta">'+e(row.group.name)+(date?' · '+e(date):'')+' · '+row.linked.size+' liens</div><p>'+e(atlasExcerpt(row.note))+'</p>';
+  const inner=$('#map');
+  panel.style.transform='translate('+Math.max(4,Math.min(inner.clientWidth-panel.offsetWidth-7,hit.x+10))+'px,'+
+    Math.max(75,Math.min(inner.clientHeight-panel.offsetHeight-44,hit.y+14))+'px)';
+}
 function atlasLabels() {
-  $('#projection-label').textContent=state.mode==='brain'?'PROJECTION CERVEAU':'PROJECTION UNIVERS';
-  $('[data-action=space]').setAttribute('aria-pressed',String(state.mode==='space'));
-  $('[data-action=brain]').setAttribute('aria-pressed',String(state.mode==='brain'));
-  $('#map-count').innerHTML='<strong>'+locale.format(state.notes.length)+'</strong> notes &nbsp;·&nbsp; <strong>'+locale.format(state.index.edges.length)+'</strong> liens &nbsp;·&nbsp; <strong>'+locale.format(state.groups.length)+'</strong> dossiers';
+  $('#projection-label').textContent='PROJECTION '+atlasProjections[state.mode].toUpperCase();
+  for(const mode of Object.keys(atlasProjections)) $('[data-action='+mode+']').setAttribute('aria-pressed',String(state.mode===mode));
+  const selected=noteByPath(state.atlasSelection);
+  $('#atlas-breadcrumb').textContent=[atlasProjections[state.mode],selected&&folderOf(selected.path)||state.filter,selected&&titleOf(selected.path)].filter(Boolean).join(' / ');
+  const notes=atlas?.model?.records.length??state.notes.length;
+  const links=atlas?.model?.edges.length??state.index.edges.length;
+  const groups=atlas?.model?.groups.length??state.groups.length;
+  $('#map-count').innerHTML='<strong>'+locale.format(notes)+'</strong> notes &nbsp;·&nbsp; <strong>'+locale.format(links)+'</strong> liens &nbsp;·&nbsp; <strong>'+locale.format(groups)+'</strong> dossiers';
+  const activity=state.notes.filter(note=>note.modified>Date.now()-86_400_000).length;
+  $('#atlas-activity').textContent='Coffre local'+(activity?' · '+activity+' aujourd’hui':'');
   const empty=$('#map-empty');
-  empty.hidden=atlas && state.notes.length>0;
-  empty.textContent=atlas?'Créez ou ouvrez une note pour peupler l’atlas.':'La 3D est indisponible sur cet appareil. Vous pouvez parcourir vos notes dans la liste des dossiers.';
+  empty.hidden=!!atlas&&notes>0;
+  empty.textContent=atlas?'Créez ou ouvrez une note pour peupler l’atlas.':'La carte est indisponible. Retrouve tes notes depuis le coffre.';
 }
 
 function notePage() {
@@ -311,6 +336,7 @@ function render() {
   $('#space-symbol').innerHTML=icon(symbol);
   $('#atlas-view').hidden=state.view!=='atlas';
   content.hidden=state.view==='atlas';
+  if(state.view==='atlas'&&!atlas) mountAtlas();
   for(const tab of document.querySelectorAll('.tabs [data-view]')) {
     if(tab.dataset.view===state.view) tab.setAttribute('aria-current','page'); else tab.removeAttribute('aria-current');
   }
@@ -523,6 +549,7 @@ function restoreView(event) {
 
 function setView(view,remember=true) {
   if(!Object.hasOwn(viewContext,view)) return;
+  if(state.view==='atlas'&&view!=='atlas') unmountAtlas();
   if(state.view==='coworking' && view!=='coworking') coworking.unmount();
   if(state.view==='montage' && view!=='montage') montageStudio.unmount();
   if(state.view==='scene3d' && view!=='scene3d') gameSceneStudio.unmount();
@@ -547,6 +574,7 @@ function openProject(path) {
 
 function prepareClaudeMission() {
   if(modal.open) close();
+  if(state.view==='atlas') atlas?.comet?.(state.atlasSelection);
   if(state.view==='coworking') {coworking.prepareMission();return;}
   const view=state.view;
   const note=view==='notes'&&noteByPath(state.selected);
@@ -580,6 +608,7 @@ function rebuild(snapshot,{initial=false}={}) {
     state.expanded.clear();
     state.filter='';
     state.atlasMap=null;state.atlasHighlight=null;
+    state.atlasSelection=null;
     state.selected=null;
     state.editor=false;
     state.journalEdits={};
@@ -603,6 +632,11 @@ function rebuild(snapshot,{initial=false}={}) {
   search.refresh();
   state.groups=collections(state.notes);
   configureAtlas();
+  if(atlas&&!different&&changed) {
+    const revisions=new Map(before.map(note=>[note.path,note.rev]));
+    const modified=snapshot.notes.find(note=>revisions.get(note.path)!==note.rev);
+    if(modified) atlas.comet?.(modified.path);
+  }
   sidebar();
   if(snapshot.warnings?.length) say(snapshot.warnings[0]+(snapshot.warnings.length>1?' …':''));
   if(state.view==='notes' && $('#editor')===document.activeElement && !state.drafts.get(state.selected)?.conflict && !different) rightPanel();
@@ -703,8 +737,66 @@ function setTheme() {
 function atlasNotes() {return state.atlasMap?notesByFilter(state.notes,state.atlasMap):state.notes;}
 function configureAtlas() {
   if(!atlas) return;
-  atlas.configure(atlasNotes(),state.index,state.theme);
+  const sessions=state.atlasAgents??coworking.snapshot.sessions;
+  atlas.configure(atlasNotes(),state.index,state.theme,{rediscover:rediscoverCandidate()?.path,
+    projects:state.notes.map(note=>projectFromPath(note.path)).filter(Boolean),
+    agents:sessions.filter(session=>!session.closed).flatMap(session=>session.agents||[])});
   atlas.filter=state.filter;atlas.selected=state.selected;atlas.highlight=state.atlasHighlight;atlas.dirty=true;
+  if(state.atlasSelection&&!atlas.model.byPath.has(state.atlasSelection)) state.atlasSelection=null;
+}
+
+function mountAtlas() {
+  const events={select:path=>chooseAtlasNote(path),open:openNote,hover:atlasHover,
+    rate:rate=>$('#status-fps').textContent=rate?rate+' i/s':'',timeline:(value,note)=>{
+      const control=$('#atlas-time');control.max=String(atlas?.model?.records.length??value);control.value=String(value);
+      $('#atlas-time-label').textContent=note?.created>0?atlasDate.format(note.created):'';
+    },introFinished:()=>atlas?.comet?.()};
+  try {atlas=new GalaxyAtlas($('#map'),$('#map-labels'),events);}
+  catch {try {atlas=new GalaxyAtlas(replaceAtlasCanvas(),$('#map-labels'),events,{flat:true});} catch {return;}}
+  atlas.power=state.power;atlas.reduceMotion(preferences.reduced);atlas.setMode(state.mode);
+  atlas.setTitles(!!state.atlasTitlesHidden);
+  configureAtlas();atlas.play();
+  if(state.atlasSelection) atlas.focus(state.atlasSelection);
+}
+
+function replaceAtlasCanvas() {
+  const old=$('#map'),fresh=old.cloneNode(false);
+  delete fresh.dataset.renderer;fresh.removeAttribute('style');fresh.removeAttribute('title');
+  old.replaceWith(fresh);return fresh;
+}
+
+function unmountAtlas() {
+  if(state.atlasCinema) toggleCinema(false);
+  atlas?.dispose();if(atlas) replaceAtlasCanvas();
+  atlas=null;
+}
+
+function chooseAtlasNote(path,focus=false,keyboard=false) {
+  if(!atlas?.model?.byPath.has(path)) {
+    if(!noteByPath(path)) return;
+    state.atlasMap=null;state.filter='';configureAtlas();
+  }
+  state.atlasSelection=path;
+  atlas.selected=path;atlas.dirty=true;
+  if(focus) atlas.focus(path);
+  if(!keyboard&&$('#inspector').hidden) preferences.setPanel('inspector',true);
+  atlasLabels();rightPanel();
+}
+
+function resetAtlasFocus() {
+  state.atlasSelection=null;
+  if(atlas) {atlas.selected=null;atlas.reset();}
+  atlasLabels();rightPanel();
+}
+
+function toggleCinema(value=!state.atlasCinema) {
+  state.atlasCinema=value;
+  $('#app').dataset.cinema=String(value);
+  $('[data-action=atlas-cinema]').setAttribute('aria-pressed',String(value));
+  $('#atlas-exit-cinema').hidden=!value;
+  for(const selector of ['.station-rail','.topbar','.map-switch','.map-bottom','.map-footer','#inspector']) $(selector).inert=value;
+  atlas?.setCinema(value);
+  (value?$('#atlas-exit-cinema'):$('[data-action=atlas-cinema]')).focus();
 }
 
 function rediscoverCandidate(random=false) {
@@ -976,7 +1068,7 @@ function mapDetail() {
   const image=atlas.captureViewport();
   const slider=(key,label,min,max,value)=>'<label class="field">'+e(label)+'<input type="range" min="'+min+'" max="'+max+
     '" value="'+value+'" data-map-detail="'+key+'"></label>';
-  show('map-detail','Loupe de l’atlas','<div class="map-detail-frame"><img src="'+e(image)+'" alt="Zone agrandie de la carte des notes"></div>'+
+  show('map-detail','Loupe de l’atlas',button('atlas-find','Trouver et centrer une note','target')+'<div class="map-detail-frame"><img src="'+e(image)+'" alt="Zone agrandie de la carte des notes"></div>'+
     '<div class="map-detail-controls">'+slider('x','Position horizontale',0,100,50)+slider('y','Position verticale',0,100,50)+
     slider('zoom','Grossissement (%)',125,350,175)+'</div>',false);
   const preview=modal.querySelector('.map-detail-frame img');
@@ -1081,6 +1173,15 @@ const actions={
   preferences:()=>preferences.open(),
   'skip-workspace':()=>$('#workspace').focus(),
   'map-detail':mapDetail,
+  'atlas-find':()=>{search.open();state.atlasFind=true;},
+  'atlas-cinema':()=>toggleCinema(),
+  'atlas-titles':()=>{
+    state.atlasTitlesHidden=!state.atlasTitlesHidden;
+    atlas?.setTitles(state.atlasTitlesHidden);
+    const toggle=$('[data-action=atlas-titles]');
+    toggle.setAttribute('aria-pressed',String(state.atlasTitlesHidden));
+    toggle.innerHTML=(state.atlasTitlesHidden?'Afficher':'Masquer')+' les titres <kbd>T</kbd>';
+  },
   spaces:chooseSpaces, 'open-space':setView, 'new-project':newProject,
   'open-project':openProject,
   'project-levels':()=>{if(projectFromPath(state.activeProject)?.type==='game') setView('levels');},
@@ -1205,9 +1306,9 @@ const actions={
     button('open-folder','Ouvrir les données d’Asterelle','folder','button','data-value="profile"'):'')+'</div>'),
   choose:()=>switchVault('choose'), demo:()=>switchVault('demo'),
   folder:name=>{if(state.expanded.has(name))state.expanded.delete(name);else state.expanded.add(name);sidebar();[...document.querySelectorAll('.folder-row')].find(row=>row.dataset.value===name)?.focus();},
-  filter:name=>{state.filter=state.filter===name?'':name;if(atlas){atlas.filter=state.filter;atlas.dirty=true;}rightPanel();[...document.querySelectorAll('.legend-row')].find(row=>row.dataset.value===name)?.focus();},
-  space:()=>setMode('space'),brain:()=>setMode('brain'),
-  'zoom-out':()=>atlas?.magnify(1/1.26),'zoom-in':()=>atlas?.magnify(1.26),reset:()=>atlas?.reset(),
+  filter:name=>{state.filter=state.filter===name?'':name;if(atlas){atlas.filter=state.filter;atlas.dirty=true;atlas.tree=null;}atlasLabels();rightPanel();[...document.querySelectorAll('.legend-row')].find(row=>row.dataset.value===name)?.focus();},
+  galaxy:()=>setMode('galaxy'),space:()=>setMode('space'),brain:()=>setMode('brain'),
+  'zoom-out':()=>atlas?.magnify(1/1.26),'zoom-in':()=>atlas?.magnify(1.26),reset:resetAtlasFocus,
   replay:()=>{setView('atlas');atlas?.play();toast('Chronologie en cours');},
   surprise:()=>{const note=rediscoverCandidate(true);if(note) openNote(note.path);else toast('Aucune autre note à redécouvrir.');},
   edit:()=>{state.editor=!state.editor;render();if(state.editor)$('#editor')?.focus();},
@@ -1805,6 +1906,9 @@ document.addEventListener('click',event=>{
   if(planner){void Promise.resolve().then(()=>taskPlanner.act(planner,node)).catch(report);return;}
   if(view){if(modal.open) close();setView(view);return;}
   if(note){
+    if(state.atlasFind&&modal.open&&modal.dataset.mode==='search'&&state.view==='atlas') {
+      state.atlasFind=false;close();chooseAtlasNote(note,true);$('#map').focus();return;
+    }
     close();openNote(note);
     if(node.dataset.noteBlock) {
       const block=document.getElementById('note-block-'+node.dataset.noteBlock);
@@ -1824,6 +1928,22 @@ document.addEventListener('submit',event=>{
   const type=node.dataset.form;
   if(!type) return;
   event.preventDefault();
+  if(type==='atlas-assistant') {
+    const prompt=String(new FormData(node).get('prompt')||'').trim();
+    if(!prompt) return;
+    node.reset();
+    if(event.submitter?.value==='claude') {
+      const note=state.atlasSelection;
+      atlas?.comet?.(note);
+      setView('coworking');coworking.prepareMission({view:'atlas',projectPath:projectContaining(note||'')?.path||'',notePath:note||''});
+      $('#cowork-mission-goal').value=prompt;
+      $('#cowork-mission-goal').dispatchEvent(new Event('input',{bubbles:true}));
+    } else {
+      setView('assistant');assistant.prompt=prompt;
+      const field=$('#ai-prompt');field.value=prompt;field.focus();
+    }
+    return;
+  }
   const task=['chat','fact','assistant-case','assistant-audit'].includes(type)?()=>assistant.submit(node):
     ['study-card','study-intervals','study-import','study-catch-up','study-exam'].includes(type)?()=>studyStudio.saveForm(type,new FormData(node)):
     ['drawing-label','drawing-export'].includes(type)?()=>drawingStudio.saveForm(type,new FormData(node)):
@@ -1854,6 +1974,7 @@ document.addEventListener('change',event=>{
   if(state.view==='assistant')assistant.change(target);
   if(state.view==='coworking')coworking.change(target);
 });
+$('#atlas-time').addEventListener('input',event=>atlas?.setTimeline(Number(event.target.value)));
 content.addEventListener('pointermove',event=>{
   if(state.view!=='home'||preferences.reduced||event.pointerType!=='mouse') return;
   const entry=event.target.closest('.studio-project,.workshop-hero');
@@ -1878,6 +1999,11 @@ document.addEventListener('keydown',event=>{
   if(command&&event.key.toLowerCase()==='k') {event.preventDefault();search.open();return;}
   if(command&&event.altKey&&event.key.toLowerCase()==='n'){event.preventDefault();capture();return;}
   if(modal.open)return;
+  if(state.view==='atlas'&&event.key==='Escape'&&(state.atlasCinema||state.atlasSelection)) {
+    event.preventDefault();
+    if(state.atlasCinema) toggleCinema(false);else resetAtlasFocus();
+    return;
+  }
   if(event.key==='F6') {event.preventDefault();focusNextArea(event.shiftKey);return;}
   if(event.key==='Escape'&&$('#app').classList.contains('reading-focus')) {event.preventDefault();noteReader.closeFocus();return;}
   if(command&&event.key.toLowerCase()==='s'&&state.view==='notes'&&state.selected) {
@@ -1889,10 +2015,24 @@ document.addEventListener('keydown',event=>{
   if(shortcut){event.preventDefault();void Promise.resolve().then(()=>actions[shortcut]()).catch(report);return;}
   if(event.key==='Escape'&&!$('.sidebar').hidden){preferences.setPanel('library',false);$('.library-toggle').focus();return;}
   if(editing||command||event.altKey)return;
+  if(state.view==='atlas') {
+    const key=event.key.toLowerCase();
+    if(['1','2','3'].includes(key)) {event.preventDefault();setMode(['galaxy','space','brain'][Number(key)-1]);return;}
+    if(key==='t'||key==='c') {event.preventDefault();actions[key==='t'?'atlas-titles':'atlas-cinema']();return;}
+    if(key==='f'&&state.atlasSelection) {event.preventDefault();atlas?.focus(state.atlasSelection);return;}
+    if(event.target.id==='map'&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) {
+      event.preventDefault();
+      const path=atlas?.adjacent(state.atlasSelection,event.key==='ArrowLeft'||event.key==='ArrowUp'?-1:1);
+      if(path) chooseAtlasNote(path,false,true);
+      return;
+    }
+    if(event.target.id==='map'&&key==='enter'&&state.atlasSelection) {event.preventDefault();openNote(state.atlasSelection);return;}
+  }
   if(event.code==='Space'&&state.view==='atlas'&&!event.target.closest?.('button')){event.preventDefault();setMode(state.mode==='space'?'brain':'space');}
   if(event.key.toLowerCase()==='g'){event.preventDefault();actions.replay();}
 });
 modal.addEventListener('cancel',()=>exportJob?.abort());
+modal.addEventListener('close',()=>{state.atlasFind=false;});
 const updateGuide=new UpdateGuide({modal,show,close,storage:store});
 const backupStudio=new BackupStudio({modal,show,bridge});
 const languagePacks=new LanguagePacks({modal,show,store,exportFile:(name,text)=>bridge.exportFile('json',name+'.json',textBytes(text))});
@@ -1973,15 +2113,12 @@ const portfolioStudio=new PortfolioStudio({modal,show,close,choices:()=>state.no
 });
 bridge.onCapture?.(capture);
 bridge.onVisibility?.(visible=>{if(atlas)atlas.visible=visible;});
+bridge.onAgents?.(snapshot=>{state.atlasAgents=snapshot.sessions;});
 populate();
 languagePacks.start(document.body);
 window.addEventListener('popstate',restoreView);
 document.body.insertAdjacentHTML('beforeend',visionFilters);
 $('#app-version').textContent='v'+version;
-try {
-  atlas=new Atlas($('#map'),$('#map-labels'),openNote,rate=>$('#status-fps').textContent=rate?rate+' i/s':'');
-  atlas.power=state.power;
-} catch { $('#map').hidden=true; }
 document.documentElement.dataset.appearance=store.read('appearance','day')==='night'?'night':'day';
 setTheme();
 render();
