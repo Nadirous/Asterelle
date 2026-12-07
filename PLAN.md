@@ -15,3 +15,5 @@ On conserve les couleurs et les repères d’Asterelle, ses formats de données,
 | Finitions | Export et aide locale, états de thème | Introduire Velours, rendre visibles démarrage et préférences, corriger la régression si un comparatif échoue, tester l’interface et actualiser la démo |
 
 Les comparatifs utilisent le même coffre, la même langue et les mêmes tailles. Les notes de REVIEW.md distinguent observation et contrôle non réalisable dans cet environnement.
+
+Après visionnage de Dashboard V63, renforcer le reflet du démarrage dans le violet nuit et réserver la finition sable/bordeaux à Velours. Dans ce thème, une seule carte d’activité plus sombre donne un point de lecture à la rangée de statistiques. Les sources et la position des widgets restent les mêmes.

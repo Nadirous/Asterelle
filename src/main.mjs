@@ -126,6 +126,7 @@ const viewContext={
 };
 const workspaceViews=new Set(['home','notes','atlas','agenda','journal','assistant','coworking']);
 let atlas;
+let atlasMount;
 const pendingComets=[];
 function signalAtlas(path) {
   if(atlas?.mode==='galaxy') atlas.comet(path);
@@ -272,7 +273,7 @@ function atlasLabels() {
   $('#atlas-activity').textContent='Coffre local'+(activity?' · '+activity+' aujourd’hui':'');
   const empty=$('#map-empty');
   empty.hidden=!!atlas&&notes>0;
-  empty.textContent=atlas?'Créez ou ouvrez une note pour peupler l’atlas.':'La carte est indisponible. Retrouve tes notes depuis le coffre.';
+  empty.textContent=atlas?'Créez ou ouvrez une note pour peupler l’atlas.':atlasMount?'Ouverture de l’Atlas…':'La carte est indisponible. Retrouve tes notes depuis le coffre.';
 }
 
 function notePage() {
@@ -341,7 +342,7 @@ function render() {
   $('#space-symbol').innerHTML=icon(symbol);
   $('#atlas-view').hidden=state.view!=='atlas';
   content.hidden=state.view==='atlas';
-  if(state.view==='atlas'&&!atlas) mountAtlas();
+  if(state.view==='atlas'&&!atlas) queueAtlasMount();
   for(const tab of document.querySelectorAll('.tabs [data-view]')) {
     if(tab.dataset.view===state.view) tab.setAttribute('aria-current','page'); else tab.removeAttribute('aria-current');
   }
@@ -569,6 +570,18 @@ function setView(view,remember=true) {
   if(remember) rememberView();
 }
 
+let viewTransition;
+function navigate(view) {
+  if(preferences.reduced||view===state.view||view==='atlas'||state.view==='atlas') {setView(view);return;}
+  if(document.startViewTransition&&!native) {
+    viewTransition?.skipTransition();
+    viewTransition=document.startViewTransition(()=>setView(view));
+    return;
+  }
+  setView(view);
+  content.animate([{opacity:.63},{opacity:1}],{duration:200,easing:'ease-out'});
+}
+
 function openProject(path) {
   if(!projectFromPath(path) || !noteByPath(path)) {toast('Ce projet n’est plus disponible.');return;}
   search.opened(path);
@@ -767,6 +780,19 @@ function mountAtlas() {
   if(state.atlasSelection) atlas.focus(state.atlasSelection);
 }
 
+function queueAtlasMount() {
+  if(atlasMount) return;
+  $('#map').setAttribute('aria-busy','true');
+  atlasMount=requestAnimationFrame(()=>{
+    atlasMount=requestAnimationFrame(()=>{
+      atlasMount=0;
+      if(state.view==='atlas'&&!atlas) mountAtlas();
+      $('#map').removeAttribute('aria-busy');
+      atlasLabels();
+    });
+  });
+}
+
 function replaceAtlasCanvas() {
   const old=$('#map'),fresh=old.cloneNode(false);
   delete fresh.dataset.renderer;fresh.removeAttribute('style');fresh.removeAttribute('title');
@@ -774,6 +800,9 @@ function replaceAtlasCanvas() {
 }
 
 function unmountAtlas() {
+  cancelAnimationFrame(atlasMount);
+  atlasMount=0;
+  $('#map').removeAttribute('aria-busy');
   if(state.atlasCinema) toggleCinema(false);
   atlas?.dispose();if(atlas) replaceAtlasCanvas();
   atlas=null;
@@ -783,6 +812,9 @@ function chooseAtlasNote(path,focus=false,keyboard=false) {
   if(!atlas?.model?.byPath.has(path)) {
     if(!noteByPath(path)) return;
     state.atlasMap=null;state.filter='';configureAtlas();
+  }
+  if(focus&&state.filter&&atlas.model.byPath.get(path)?.group.name!==state.filter) {
+    state.filter='';atlas.filter='';atlas.tree=null;
   }
   state.atlasSelection=path;
   atlas.selected=path;atlas.dirty=true;
@@ -1912,7 +1944,7 @@ document.addEventListener('click',event=>{
   const {view,note,action,value,task,taskPath,assistant:ai,agentAction,agentId,planner}=node.dataset;
   if(agentAction){void coworking.action(agentAction,agentId);return;}
   if(planner){void Promise.resolve().then(()=>taskPlanner.act(planner,node)).catch(report);return;}
-  if(view){if(modal.open) close();setView(view);return;}
+  if(view){if(modal.open) close();navigate(view);return;}
   if(note){
     if(state.atlasFind&&modal.open&&modal.dataset.mode==='search'&&state.view==='atlas') {
       state.atlasFind=false;close();chooseAtlasNote(note,true);$('#map').focus();return;

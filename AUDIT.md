@@ -1,6 +1,6 @@
 # Audit d’Asterelle avant la finition graphique
 
-Base locale 0.7.0. Vite produit un module statique. `index.html` impose `script-src 'self'` et les polices sont locales. Le shell est piloté par `src/main.mjs`, les styles transversaux par `style.css`, `atelier.css`, `preferences.css` et `workshop.css`. Les studios ont leurs CSS dédiés. `data-appearance` contrôle jour/nuit et `data-theme` contrôle la palette. Le dossier `captures/avant` conserve les repères visuels du shell aux deux tailles demandées.
+Base locale 0.7.0. Vite produit un module statique. `index.html` impose `script-src 'self'` et les polices sont locales. Le shell est piloté par `src/main.mjs`, les styles transversaux par `style.css`, `atelier.css`, `preferences.css` et `workshop.css`. Les studios ont leurs CSS dédiés. `data-appearance` contrôle jour/nuit et `data-theme` contrôle la palette. Le dossier `captures/avant` conserve les repères visuels du shell et des ateliers de projet aux deux tailles demandées.
 
 ## Écrans et vérifications à conserver
 
@@ -22,3 +22,5 @@ Base locale 0.7.0. Vite produit un module statique. `index.html` impose `script-
 `src/atlas.mjs` construit le chunk `atlas-3d` avec Three. Il emploie trois groupes (`world`, `ambient`, `cameraGroup`), une caméra perspective et des `Points` à `ShaderMaterial` pour le fond, les étoiles et la poussière. Les traits sont en `LineSegments` et les orbites en `LineLoop`. Ce checkout n’emploie pas `InstancedMesh` dans l’Atlas. L’inspecteur est généré par `rightPanel()` et les noms des dossiers sont des éléments DOM projetés dans `#map-labels`. Le picking linéaire et les buffers par frame pendant le morph sont les principales cibles de performance. L’export WebM partage les méthodes historiques du rendu Atlas. Il conserve son moteur et son cadrage.
 
 Le shell, le clavier, les médias et le CSS des différents studios sont inventoriés dans cette base locale. Les images d’inspiration nommées dans le brief n’étaient pas présentes parmi les fichiers accessibles. Les critères décrits servent de référence visuelle.
+
+Le premier enregistrement fourni ensuite montre Dashboard V63. Le vitrage chaud, le filet brillant des cartes et le fondu autour d’un point de lumière sont des références visuelles. Les références relevées concernent le vitrage, la lumière et le rythme de la révélation. Le second enregistrement dépasse la limite de transfert de 32 Mio de cet environnement.

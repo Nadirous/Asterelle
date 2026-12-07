@@ -94,3 +94,9 @@
 #app .station-rail,#app .topbar,#app .statusbar,#atlas-view .atlas-head,#atlas-view .map-top,#atlas-view .map-bottom,#atlas-view .map-footer { transition:opacity var(--motion-panel) var(--ease-io); }
 #app[data-cinema=true] #atlas-view .atlas-head,#app[data-cinema=true] .map-top,#app[data-cinema=true] .map-bottom,#app[data-cinema=true] .map-footer { visibility:visible; }
 #app[data-cinema=true] #atlas-view .atlas-head *,#app[data-cinema=true] .map-top *,#app[data-cinema=true] .map-bottom *,#app[data-cinema=true] .map-footer * { pointer-events:none; }
+
+#atlas-view .map-shortcuts { padding:0; border:0; background:none; }
+#app[data-view=atlas] #inspector .legend-row:focus-visible,#atlas-view :is(button,input,canvas):focus-visible { outline:2px solid #e5ceff;outline-offset:2px; }
+@media (max-width:790px) {
+  #app[data-view=atlas] #inspector:not([hidden]) { display:block;position:absolute;inset:79px 4px 70px auto;width:min(220px,74vw);z-index:7; }
+}

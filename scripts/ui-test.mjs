@@ -235,9 +235,10 @@ if(!process.argv.includes('--native-only')) {
     });
     await test('Atlas, six constellations après création d’un projet, Canvas WebGL',async()=>{
       await page.locator('.legend-row').last().waitFor();
+      await page.locator('#map[data-renderer]').waitFor();
       assert.equal(await page.locator('.legend-row').count(),6);
       assert.equal(await page.locator('#map-empty').isVisible(),false);
-      await page.locator('#map-labels .map-label').last().waitFor();
+      await page.locator('#map-labels .map-label:visible').first().waitFor();
       await page.waitForTimeout(600);
       await capture(page,'01-atlas');
     });
@@ -258,6 +259,9 @@ if(!process.argv.includes('--native-only')) {
       });
       assert.ok(star,'au moins une étoile peut être sélectionnée');
       await page.mouse.click(star.x,star.y);
+      const preview=page.locator('#inspector .atlas-note-preview');
+      await preview.getByRole('heading',{name:star.title,exact:true}).waitFor();
+      await preview.getByRole('button',{name:'Ouvrir',exact:true}).click();
       await waitNote(page,star.title);
       await tab(page,'Atlas').click();
       await page.locator('.legend-row').first().click();

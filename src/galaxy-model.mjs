@@ -40,8 +40,12 @@ function particlePositions(group,index,count,random,dust) {
   const depth=(random()-.5)*group.scale;
   const galaxy=group.positions.galaxy.clone().add(vector(radius*Math.cos(phi)*1.25,radius*Math.sin(phi)*.66,depth));
   const space=group.positions.space.clone().add(vector(radius*Math.cos(angle)*1.18,radius*Math.sin(angle)*.64,depth));
-  const brain=group.positions.brain.clone().multiplyScalar(.69+.40*random())
-    .add(vector(radius*Math.cos(angle)*.36,radius*Math.sin(angle)*.33,Math.sin(angle)*(.28+radius*.55)));
+  const theta=group.brainAngle+(random()-.5)*Math.min(1.7,7.8/group.total);
+  const surface=.31+.69*Math.sqrt(random());
+  const folds=1+.040*Math.sin(13*theta+surface*14)+.026*Math.cos(23*theta-surface*9);
+  const brainX=4.3*Math.cos(theta)*surface*folds;
+  const brainY=2.53*Math.sin(theta)*surface*folds+.17-Math.max(0,brainX)*.10;
+  const brain=vector(brainX,brainY,Math.sin(angle)*(.20+1.48*Math.sqrt(1-surface*surface)));
   return {galaxy,space,brain};
 }
 
@@ -56,6 +60,8 @@ export function galaxyModel(notes,index,theme,extras={}) {
   groups.forEach((group,i)=>{
     const {name}=group;
     group.color=palette[i%palette.length];
+    group.total=groups.length;
+    group.brainAngle=groups.length===5?[2.6,1.25,0,3.8,5.08][i]:turn*i/groups.length+.33;
     group.positions=Object.fromEntries(projections.map(mode=>[mode,positionFor(i,groups.length,mode)]));
     group.scale=Math.min(1.05,Math.max(.23,5.7/groups.length));
     group.dustStart=dust.length;

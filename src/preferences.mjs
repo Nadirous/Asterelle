@@ -17,7 +17,7 @@ const sounds={soft:'Note douce',clear:'Note aiguë',low:'Note grave'};
 const marks={circle:'Cercle',diamond:'Losange',square:'Carré',triangle:'Triangle'};
 const outlines={circle:'inset(0 round 50%)',diamond:'polygon(50% 0,100% 50%,50% 100%,0 50%)',
   square:'inset(0 round 12%)',triangle:'polygon(50% 0,100% 100%,0 100%)'};
-const palettes={Spectrum:'Spectrum',Mono:'Mono',Aurora:'Aurora',Gold:'Gold',Ice:'Ice'};
+const palettes={Spectrum:'Spectrum',Mono:'Mono',Aurora:'Aurora',Gold:'Gold',Ice:'Ice',Velours:'Velours'};
 const shortcuts={search:'Ouvrir la recherche',capture:'Ouvrir la capture rapide',new:'Créer une note',preferences:'Ouvrir la personnalisation'};
 const modifiers=['Ctrl','Alt','Shift'];
 const reserved=new Set(['Ctrl+Alt+N','Ctrl+Shift+N']);

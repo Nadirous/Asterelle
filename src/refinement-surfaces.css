@@ -25,9 +25,11 @@ dialog::backdrop { background:#21182c72; backdrop-filter:blur(8px); }
 @keyframes atelier-dialog { from { opacity:0; scale:.98; } to { opacity:1; scale:1; } }
 #toast { border-radius:999px; box-shadow:var(--glass-highlight),var(--shadow-md); }
 @supports (backdrop-filter:blur(1px)) {
-  .card,.project-card,.note-folder,.studio-recent,.first-steps section { background-color:var(--glass-3); }
+  .card:not(.agenda-day,.diary-streak),.project-card,.note-folder,.studio-recent,.first-steps section { background-color:var(--glass-3); }
   dialog,#toast { background-color:color-mix(in srgb,var(--panel) 95%,transparent); backdrop-filter:var(--glass-blur-3); }
 }
+.agenda-day { background:linear-gradient(150deg,color-mix(in srgb,var(--ice) 93%,var(--panel)),var(--ice)); }
+.diary-streak { background:linear-gradient(150deg,color-mix(in srgb,var(--mint) 93%,var(--panel)),var(--mint)); }
 :root[data-contrast=true] .card,:root[data-contrast=true] dialog { background:var(--panel); }
 .view,.sidebar,.inspector,dialog { scrollbar-width:thin; }
 .empty { background:radial-gradient(ellipse at 93% 18%,var(--warm-bg),transparent 60%); }
@@ -44,3 +46,36 @@ dialog::backdrop { background:#21182c72; backdrop-filter:blur(8px); }
 :root[data-motion=reduced] body::after,:root[data-motion=reduced] #start-overlay * { animation:none; }
 @media (prefers-reduced-motion:reduce) {body::after,#start-overlay * { animation:none; }}
 ::view-transition-old(root),::view-transition-new(root) { animation-duration:200ms; animation-timing-function:var(--ease-out); }
+
+:root[data-theme=Velours] {
+  --rail:#341621; --rail-text:#fff3ec; --rail-muted:#ecd1d6; --rail-line:#693548;
+  --rail-active:#f2c5cf; --rail-active-ink:#441c2a;
+  --bg:#201317; --panel:#2f1e23; --panel-2:#3e282d; --warm-bg:#49262f;
+  --accent:#f6bac8; --accent-ink:#441c2a; --text:#fff4ec; --muted:#e3c2c6; --quiet:#d7aaaf;
+}
+:root[data-theme=Velours][data-appearance=day] {
+  --bg:#f4e9dc; --panel:#fff8ef; --panel-2:#f6e8df; --paper:#fffbf6; --sidebar:#f2e4dd;
+  --accent:#7a1f35; --accent-ink:#fff5ee; --warm-bg:#f3d9dc; --text:#39212b; --muted:#624653; --quiet:#77525b;
+  --line:#dfc8c0; --line-soft:#ead6cb;
+}
+:root[data-theme=Velours] .station-rail { background:linear-gradient(164deg,#7a1f35,var(--rail) 68%); }
+:root[data-theme=Velours] .station-rail .rail-create { background:linear-gradient(153deg,#a23a55,#7a1f35); box-shadow:inset 0 1px #fff4,0 5px 15px #ae537350; }
+:root[data-theme=Velours] .studio-vault-pill { color:#fff1ef; }
+
+/* The reveal follows the star while the app loads. The ready state keeps the same fade duration. */
+#start-overlay {
+  background:radial-gradient(ellipse at 50% 46%,#4a2d6259 0%,#2d20418f 18%,transparent 42%),#1b1729;
+}
+:root[data-theme=Velours][data-appearance=day] {
+  --glass-1:rgb(255 246 234 / .45);
+  --glass-2:rgb(255 247 238 / .62);
+  --glass-3:rgb(255 248 240 / .78);
+  --glass-edge:rgb(255 243 231 / .78);
+}
+:root[data-theme=Velours] .studio-metric:nth-child(2) {
+  background:linear-gradient(154deg,#a23a55,#7a1f35 67%,#631b2d);
+  color:#fff5ee;
+  border-color:#fff1e97a;
+  box-shadow:inset 0 1px #fff3,0 8px 18px #68193039;
+}
+:root[data-theme=Velours] .studio-metric:nth-child(2) :is(h3,strong,p,span,svg) { color:inherit; }

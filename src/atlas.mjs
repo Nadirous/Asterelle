@@ -7,6 +7,7 @@ export const palettes = {
   Aurora:['#66f3ce','#77e8a4','#7e9ef6','#b9f08f','#bea6fb','#7df0f4'],
   Gold:['#f5d399','#e59a62','#f0b968','#f8e0ae','#dc977a','#e9c27c'],
   Ice:['#8bd9ec','#9cbfff','#c8bcff','#e1eaff','#91a3e3','#a0e9fa'],
+  Velours:['#a7d6ba','#aebcf4','#d6a5e1','#efb486','#f094b0','#ead1ad'],
 };
 const layouts = [
   [-4.6,2.1,0.4,1.08,-0.25],

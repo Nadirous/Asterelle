@@ -53,12 +53,14 @@ export class GalaxyAtlas {
     clear(this.graph);
     this.model=galaxyModel(notes,index,theme,{...extras,flat:!!this.context});
     this.limit=notes.length;this.morph=1;this.morphStart=0;this.focused=null;this.hovered=null;this.tree=null;
-    this.positionStamp=performance.now();
     if(this.renderer) {
       const {records,dust,hubs,edges,groups}=this.model;
       this.dust=pointLayer(dust,this.mode,{dust:true});this.dust.renderOrder=3;
       this.hubLayer=pointLayer(hubs.map((hub,i)=>({position:hub.position,color:hub.color,size:14,brightness:.9,phase:(i%11)/11})),this.mode);
       this.hubLayer.renderOrder=5;
+      this.cores=pointLayer(groups.map((group,index)=>({positions:group.positions,color:group.color,
+        size:18*group.scale+4,brightness:.95,phase:(index%9)/9,group})),this.mode);
+      this.cores.renderOrder=5;
       this.stars=pointLayer(records,this.mode,{instances:true});this.stars.renderOrder=6;
       this.filaments=filaments(edges.filter(edge=>!edge.arc),this.mode,false);this.filaments.renderOrder=4;
       this.arcs=filaments(edges.filter(edge=>edge.arc),this.mode,true);this.arcs.renderOrder=4;
@@ -69,7 +71,7 @@ export class GalaxyAtlas {
         const nebula=veil(this.renderer,group.color,group.positions[this.mode],group.scale*2.5,i*5.2,.32);
         nebula.userData.group=group;return nebula;
       })];
-      this.graph.add(...this.veils,this.filaments,this.arcs,this.hubStems,this.dust,this.stars,this.hubLayer);
+      this.graph.add(...this.veils,this.filaments,this.arcs,this.hubStems,this.dust,this.cores,this.stars,this.hubLayer);
       this.updateDensity();
     }
     this.setupLabels();this.key='';this.dirty=true;this.resize();
@@ -117,7 +119,7 @@ export class GalaxyAtlas {
   resize() {
     const width=this.canvas.clientWidth,height=this.canvas.clientHeight;
     if(!width||!height) return;
-    const maxRatio=this.software?.61:this.quality>=3?1:2;
+    const maxRatio=this.software?(this.quality>=3?.48:.64):this.quality>=3?1:2;
     const ratio=Math.min(devicePixelRatio||1,maxRatio);
     if(this.width===width&&this.height===height&&this.ratio===ratio) return;
     this.width=width;this.height=height;this.ratio=ratio;
@@ -209,7 +211,7 @@ export class GalaxyAtlas {
     if(mode===this.mode) return;
     this.interact();this.previousMode=this.mode;this.mode=mode;
     if(this.stars) {
-      retarget(this.stars,mode,this.morph);retarget(this.dust,mode,this.morph);
+      retarget(this.stars,mode,this.morph);retarget(this.dust,mode,this.morph);retarget(this.cores,mode,this.morph);
       retargetFilaments(this.filaments,mode,this.morph);retargetFilaments(this.arcs,mode,this.morph);
     }
     this.morph=this.reducedMotion?1:0;this.morphStart=performance.now();this.dirty=true;this.tree=null;
@@ -308,6 +310,7 @@ export class GalaxyAtlas {
       place(hub.element,this.project(hub.position),birth*(this.filter&&this.filter!==hub.group.name?.32:.93),'hub');
     }
     for(const group of groups) {
+      if(this.mode==='galaxy'&&this.zoom<.82) {if(group.element) group.element.hidden=true;continue;}
       const center=group.positions[this.previousMode||this.mode].clone().lerp(group.positions[this.mode],smooth(this.morph));
       place(group.element,this.project(center),(this.filter&&this.filter!==group.name?.30:far?.76:1)*smooth(this.opening),'folder');
     }
@@ -331,6 +334,9 @@ export class GalaxyAtlas {
       hit?(hit.linked.has(row.note.path)?1.24:.25):1;
     for(const row of this.model.records) this.stars.geometry.attributes.emphasis.setX(row.index,brightness(row));
     this.stars.geometry.attributes.emphasis.needsUpdate=true;
+    const cores=this.cores.geometry.attributes.emphasis;
+    this.cores.userData.items.forEach(({group},i)=>cores.setX(i,this.filter&&this.filter!==group.name||hit&&hit.group!==group?.23:1));
+    cores.needsUpdate=true;
     const a=this.dust.geometry.attributes.emphasis;
     this.model.dust.forEach((row,i)=>a.setX(i,this.filter&&row.group.name!==this.filter?.16:hit&&row.group!==hit.group?.25:1));
     a.needsUpdate=true;
@@ -346,7 +352,7 @@ export class GalaxyAtlas {
 
   renderWebGL(now) {
     this.amplify();
-    for(const layer of [...this.background,this.stars,this.dust,this.hubLayer]) {
+    for(const layer of [...this.background,this.stars,this.dust,this.hubLayer,this.cores]) {
       const u=layer.material.uniforms;
       u.clock.value=now/1000;u.morph.value=this.morph;u.ratio.value=this.ratio;
       u.motion.value=this.reducedMotion?0:1;u.limit.value=this.visibleCount;
@@ -373,7 +379,8 @@ export class GalaxyAtlas {
       mesh.material.uniforms.opening.value=smooth(clamp(this.opening/.43))*(this.filter&&group&&group.name!==this.filter?.34:1);
     }
     this.comets.update(now,this.ratio,this.camera.aspect);
-    this.effects.render(now,this.reducedMotion,this.power);
+    if(this.power||this.software&&this.quality>=3) this.renderer.render(this.scene,this.camera);
+    else this.effects.render(now,this.reducedMotion,false);
   }
 
   renderCanvas() {
