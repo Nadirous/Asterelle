@@ -2,6 +2,7 @@ import * as T from 'three';
 import {icon} from './icons.mjs';
 import {atlasMotion,easeFocus,galaxyModel,nearestStar,screenTree,smooth,vector} from './galaxy-model.mjs';
 import {ambientStars,filaments,openingAt,orbit,pointLayer,retarget,retargetFilaments,veil} from './galaxy-layers.mjs';
+import {galaxyPost} from './galaxy-post.mjs';
 
 const clamp=(value,min=0,max=1)=>Math.min(max,Math.max(min,value));
 const duration=atlasMotion;
@@ -28,6 +29,7 @@ export class GalaxyAtlas {
       canvas.dataset.renderer='webgl2';
       this.renderer.outputColorSpace=T.SRGBColorSpace;
       this.renderer.toneMapping=T.ACESFilmicToneMapping;
+      this.effects=galaxyPost(this.renderer,this.scene,this.camera);
       this.background=ambientStars();this.ambient.add(...this.background);
       this.ring=orbit();this.world.add(this.ring);
     }
@@ -108,7 +110,7 @@ export class GalaxyAtlas {
     else {this.canvas.width=Math.round(width*ratio);this.canvas.height=Math.round(height*ratio);}
     this.camera.aspect=width/height;
     this.baseDistance=19.8*Math.max(1,1.14/this.camera.aspect);
-    this.camera.updateProjectionMatrix();this.resizeEffects?.();this.dirty=true;
+    this.camera.updateProjectionMatrix();this.effects?.resize(width,height,ratio,this.quality);this.dirty=true;
   }
 
   bindInput() {
@@ -347,7 +349,7 @@ export class GalaxyAtlas {
       }
       mesh.material.uniforms.opening.value=smooth(clamp(this.opening/.43))*(this.filter&&group&&group.name!==this.filter?.34:1);
     }
-    if(this.drawEffects) this.drawEffects(now); else this.renderer.render(this.scene,this.camera);
+    this.effects.render(now,this.reducedMotion,this.power);
   }
 
   renderCanvas() {
@@ -402,7 +404,7 @@ export class GalaxyAtlas {
   dispose() {
     this.active=false;
     cancelAnimationFrame(this.handle);this.observer.disconnect();this.controller.abort();
-    this.disposeEffects?.();
+    this.effects?.dispose();
     clear(this.scene);this.renderer?.dispose();this.renderer?.forceContextLoss();
     this.labels.replaceChildren();this.events.hover?.(null);this.events.rate?.(0);
   }
