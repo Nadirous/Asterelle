@@ -320,7 +320,7 @@ function render() {
   }
   if(home) {
     const expanded=$('.workshop-more')?.open;
-    content.innerHTML=workshopView(taskNotes(),eventsBetween(itemsFor(state.vault?.key),dayKey(),dayKey()));
+    content.innerHTML=workshopView(taskNotes(),eventsBetween(itemsFor(state.vault?.key),dayKey(),dayKey()),state.index.edges);
     if(expanded && $('.workshop-more')) $('.workshop-more').open=true;
   }
   if(project) {
@@ -1853,6 +1853,24 @@ document.addEventListener('change',event=>{
   if(state.view==='assistant')assistant.change(target);
   if(state.view==='coworking')coworking.change(target);
 });
+content.addEventListener('pointermove',event=>{
+  if(state.view!=='home'||preferences.reduced||event.pointerType!=='mouse') return;
+  const entry=event.target.closest('.studio-project,.workshop-hero');
+  if(!entry) return;
+  const rect=entry.getBoundingClientRect();
+  const x=(event.clientX-rect.left)/rect.width-.5;
+  const y=(event.clientY-rect.top)/rect.height-.5;
+  entry.style.setProperty('--tilt-x',(-y*4)+'deg');
+  entry.style.setProperty('--tilt-y',(x*4)+'deg');
+  entry.style.setProperty('--art-x',(x*13)+'px');
+  entry.style.setProperty('--art-y',(y*13)+'px');
+});
+content.addEventListener('pointerout',event=>{
+  const entry=event.target.closest?.('.studio-project,.workshop-hero');
+  if(!entry||entry.contains(event.relatedTarget)) return;
+  for(const property of ['--tilt-x','--tilt-y','--art-x','--art-y']) entry.style.removeProperty(property);
+});
+
 document.addEventListener('keydown',event=>{
   const editing=event.target.matches?.('input,textarea,select,[contenteditable=true]');
   const command=event.ctrlKey||event.metaKey;
