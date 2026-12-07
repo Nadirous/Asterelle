@@ -126,6 +126,11 @@ const viewContext={
 };
 const workspaceViews=new Set(['home','notes','atlas','agenda','journal','assistant','coworking']);
 let atlas;
+const pendingComets=[];
+function signalAtlas(path) {
+  if(atlas?.mode==='galaxy') atlas.comet(path);
+  else if(pendingComets.length<3&&!pendingComets.includes(path)) pendingComets.push(path);
+}
 let toastTimer;
 let exportJob;
 let inboxTime=0;
@@ -574,7 +579,7 @@ function openProject(path) {
 
 function prepareClaudeMission() {
   if(modal.open) close();
-  if(state.view==='atlas') atlas?.comet?.(state.atlasSelection);
+  signalAtlas(state.atlasSelection);
   if(state.view==='coworking') {coworking.prepareMission();return;}
   const view=state.view;
   const note=view==='notes'&&noteByPath(state.selected);
@@ -632,10 +637,10 @@ function rebuild(snapshot,{initial=false}={}) {
   search.refresh();
   state.groups=collections(state.notes);
   configureAtlas();
-  if(atlas&&!different&&changed) {
+  if(!different&&changed) {
     const revisions=new Map(before.map(note=>[note.path,note.rev]));
     const modified=snapshot.notes.find(note=>revisions.get(note.path)!==note.rev);
-    if(modified) atlas.comet?.(modified.path);
+    if(modified) signalAtlas(modified.path);
   }
   sidebar();
   if(snapshot.warnings?.length) say(snapshot.warnings[0]+(snapshot.warnings.length>1?' …':''));
@@ -750,7 +755,10 @@ function mountAtlas() {
     rate:rate=>$('#status-fps').textContent=rate?rate+' i/s':'',timeline:(value,note)=>{
       const control=$('#atlas-time');control.max=String(atlas?.model?.records.length??value);control.value=String(value);
       $('#atlas-time-label').textContent=note?.created>0?atlasDate.format(note.created):'';
-    },introFinished:()=>atlas?.comet?.()};
+    },introFinished:()=>{
+      atlas?.comet();
+      for(const path of pendingComets.splice(0,2)) atlas?.comet(path);
+    }};
   try {atlas=new GalaxyAtlas($('#map'),$('#map-labels'),events);}
   catch {try {atlas=new GalaxyAtlas(replaceAtlasCanvas(),$('#map-labels'),events,{flat:true});} catch {return;}}
   atlas.power=state.power;atlas.reduceMotion(preferences.reduced);atlas.setMode(state.mode);
@@ -1934,7 +1942,7 @@ document.addEventListener('submit',event=>{
     node.reset();
     if(event.submitter?.value==='claude') {
       const note=state.atlasSelection;
-      atlas?.comet?.(note);
+      pendingComets.push(note);if(pendingComets.length>3) pendingComets.shift();
       setView('coworking');coworking.prepareMission({view:'atlas',projectPath:projectContaining(note||'')?.path||'',notePath:note||''});
       $('#cowork-mission-goal').value=prompt;
       $('#cowork-mission-goal').dispatchEvent(new Event('input',{bubbles:true}));

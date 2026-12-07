@@ -3,6 +3,7 @@ import {icon} from './icons.mjs';
 import {atlasMotion,easeFocus,galaxyModel,nearestStar,screenTree,smooth,vector} from './galaxy-model.mjs';
 import {ambientStars,filaments,openingAt,orbit,pointLayer,retarget,retargetFilaments,veil} from './galaxy-layers.mjs';
 import {galaxyPost} from './galaxy-post.mjs';
+import {GalaxyComets} from './galaxy-comets.mjs';
 
 const clamp=(value,min=0,max=1)=>Math.min(max,Math.max(min,value));
 const duration=atlasMotion;
@@ -32,6 +33,7 @@ export class GalaxyAtlas {
       this.effects=galaxyPost(this.renderer,this.scene,this.camera);
       this.background=ambientStars();this.ambient.add(...this.background);
       this.ring=orbit();this.world.add(this.ring);
+      this.comets=new GalaxyComets(this.world);
     }
     this.reset();
     this.observer=new ResizeObserver(()=>this.resize()); this.observer.observe(canvas);
@@ -205,6 +207,14 @@ export class GalaxyAtlas {
     this.intro=this.reducedMotion?0:performance.now();this.dirty=true;
   }
 
+  comet(path) {
+    if(!this.comets||this.reducedMotion||this.power||this.mode!=='galaxy') return;
+    const row=this.model?.byPath.get(path)||this.model?.byPath.get(this.selected)||this.model?.records.find(item=>item.color==='#f5b860')||this.model?.records[0];
+    if(!row)return;
+    const hub=this.model.hubs.find(item=>item.group===row.group);
+    if(hub) this.comets.send(hub.position,row.positions.galaxy);
+  }
+
   setTimeline(value) {this.limit=value;this.events.timeline?.(value,this.model?.order[value-1]);this.dirty=true;this.tree=null;}
 
   setTitles(value) {this.hideTitles=value;this.labels.hidden=value;this.dirty=true;}
@@ -212,7 +222,7 @@ export class GalaxyAtlas {
   reduceMotion(value) {
     if(value===this.reducedMotion) return;
     this.reducedMotion=value;this.dirty=true;
-    if(value) {this.intro=0;this.morph=1;}
+    if(value) {this.intro=0;this.morph=1;this.comets?.clear();}
   }
 
   setCinema(value) {this.cinema=value;this.leaveHover();this.interact();this.dirty=true;}
@@ -349,6 +359,7 @@ export class GalaxyAtlas {
       }
       mesh.material.uniforms.opening.value=smooth(clamp(this.opening/.43))*(this.filter&&group&&group.name!==this.filter?.34:1);
     }
+    this.comets.update(now,this.ratio,this.camera.aspect);
     this.effects.render(now,this.reducedMotion,this.power);
   }
 
@@ -405,6 +416,7 @@ export class GalaxyAtlas {
     this.active=false;
     cancelAnimationFrame(this.handle);this.observer.disconnect();this.controller.abort();
     this.effects?.dispose();
+    this.comets?.clear();
     clear(this.scene);this.renderer?.dispose();this.renderer?.forceContextLoss();
     this.labels.replaceChildren();this.events.hover?.(null);this.events.rate?.(0);
   }
