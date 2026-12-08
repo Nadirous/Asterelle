@@ -3,7 +3,8 @@ import { readFile, lstat, readdir, realpath } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, join, extname, resolve, relative, sep, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Vault, atomicWrite, makeDemo, validatePath } from './vault.mjs';
+import { Vault, atomicWrite, makeBundledVault, makeDemo, validatePath } from './vault.mjs';
+import courseLibrary from './smartuniv.json' with {type:'json'};
 import { AgentMonitor } from './agent-monitor.mjs';
 import { ClaudeDesk } from './claude-desk.mjs';
 import { ClaudeConnection } from './claude-connection.mjs';
@@ -109,15 +110,17 @@ function bindShortcut(next) {
   shortcut = next;
 }
 
-async function changeVault(pick) {
+async function changeVault(source) {
   if (opening) return null;
   opening = true;
   try {
     let candidate = demo;
-    if (pick) {
+    if (source==='choose') {
       const result = await dialog.showOpenDialog(window,{properties:['openDirectory'],title:'Ouvrir un coffre Markdown'});
       if (result.canceled) return null;
       candidate = await Vault.open(result.filePaths[0],recovery);
+    } else if(source==='courses') {
+      candidate=await makeBundledVault(join(data,courseLibrary.name),recovery,courseLibrary.notes,'.asterelle-smartuniv');
     }
     const snapshot = await candidate.snapshot();
     if(candidate.root!==vault.root) roblox.stopVault(vault.root);
@@ -299,7 +302,8 @@ else {
       const snapshot = await current.snapshot();
       return {...snapshot,demo:current===demo};
     });
-    listen('vault:choose',()=>changeVault(true));
+    listen('vault:choose',()=>changeVault('choose'));
+    listen('vault:courses',()=>changeVault('courses'));
     listen('vault:separate',async()=>{
       const selected=await dialog.showOpenDialog(window,{title:'Ouvrir un autre coffre dans une nouvelle fenêtre',properties:['openDirectory']});
       if(selected.canceled) return null;
@@ -348,7 +352,7 @@ else {
     });
     listen('calendar-oauth:list',day=>calendarOAuth.list(day));
     listen('calendar-oauth:disconnect',()=>calendarOAuth.disconnect());
-    listen('vault:demo',()=>changeVault(false));
+    listen('vault:demo',()=>changeVault('demo'));
     listen('vault:save',(key,path,text,rev)=>{
       const target = vault;
       if (key!==target.root) throw new Error('Le coffre actif a changé.');

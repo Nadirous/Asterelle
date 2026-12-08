@@ -246,16 +246,21 @@ export class Vault {
 
 }
 
-export async function makeDemo(folder,recovery) {
+export async function makeBundledVault(folder,recovery,notes,markerName) {
   await fs.mkdir(folder,{recursive:true});
   const vault = await Vault.open(folder,recovery);
-  vault.demo=true;
-  const marker = path.join(folder,'.asterelle-demo');
+  const marker = path.join(folder,markerName);
   if (await fs.stat(marker).catch(()=>null)) return vault;
-  for (const note of demoNotes) {
+  for (const note of notes) {
     const file = await vault.securePath(note.path,true);
     await fs.writeFile(file,note.text,{flag:'wx'}).then(()=>fs.utimes(file,new Date(note.created),new Date(note.modified))).catch(error=>{if(error.code!=='EEXIST') throw error;});
   }
   await atomicWrite(marker,'1');
+  return vault;
+}
+
+export async function makeDemo(folder,recovery) {
+  const vault=await makeBundledVault(folder,recovery,demoNotes,'.asterelle-demo');
+  vault.demo=true;
   return vault;
 }

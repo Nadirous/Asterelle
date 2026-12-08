@@ -12,6 +12,7 @@ import { icon, populate } from './icons.mjs';
 import { brokenNoteLinks,dayKey,dayPath,escapeHtml,folderOf,fromDay,getJournal,indexNotes,markdown,relatedNotes,shiftDay,titleOf,unlinkedMentions,writeJournal } from './model.mjs';
 import { browserBridge,store } from './storage.mjs';
 import { demoNotes } from '../desktop/demo.mjs';
+import courseLibrary from '../desktop/smartuniv.json' with {type:'json'};
 import { Assistant, serviceNames } from './assistant.mjs';
 import { agendaView,itemsFor,journalView,newPocket } from './productivity.mjs';
 import { renderVideo } from './video.mjs';
@@ -748,7 +749,15 @@ async function switchVault(command) {
   state.busy=true;
   try {
     const result=await bridge[command]();
-    if(result){close();rebuild({...result,demo:command==='demo'});setView(state.view==='home'?'home':'atlas',false);rememberView(true);}
+    if(result) {
+      close();
+      rebuild({...result,demo:command==='demo'});
+      if(command==='courses') {
+        if(noteByPath(courseLibrary.index)) openNote(courseLibrary.index);
+        else setView('notes',false);
+      } else setView(state.view==='home'?'home':'atlas',false);
+      rememberView(true);
+    }
   } finally {state.busy=false;}
 }
 
@@ -1349,10 +1358,10 @@ const actions={
   },
   'project-mission':prepareClaudeMission,
   'claude-mission':prepareClaudeMission,
-  'vault-menu':()=>show('vault','Dossiers de notes','<div class="dialog-body"><p>Les notes et projets sont dans le dossier actif. Les réglages de l’app sont dans les données d’Asterelle.</p>'+button('choose','Ouvrir un dossier Markdown','folder')+button('demo','Démonstration','orbit')+(native?button('open-folder','Afficher le dossier actif','folder','button','data-value="vault"')+
+  'vault-menu':()=>show('vault','Dossiers de notes','<div class="dialog-body"><p>Les notes et projets sont dans le dossier actif. Les réglages de l’app sont dans les données d’Asterelle.</p>'+button('choose','Ouvrir un dossier Markdown','folder')+button('courses',courseLibrary.name,'book')+button('demo','Démonstration','orbit')+(native?button('open-folder','Afficher le dossier actif','folder','button','data-value="vault"')+
     button('separate-vault','Ouvrir un autre coffre dans une nouvelle fenêtre','panel')+button('sync-vault','Relire le dossier depuis le disque','clock')+
     button('open-folder','Ouvrir les données d’Asterelle','folder','button','data-value="profile"'):'')+'</div>'),
-  choose:()=>switchVault('choose'), demo:()=>switchVault('demo'),
+  choose:()=>switchVault('choose'), courses:()=>switchVault('courses'), demo:()=>switchVault('demo'),
   folder:name=>{if(state.expanded.has(name))state.expanded.delete(name);else state.expanded.add(name);sidebar();[...document.querySelectorAll('.folder-row')].find(row=>row.dataset.value===name)?.focus();},
   filter:name=>{state.filter=state.filter===name?'':name;if(atlas){atlas.filter=state.filter;atlas.dirty=true;atlas.tree=null;}atlasLabels();rightPanel();[...document.querySelectorAll('.legend-row')].find(row=>row.dataset.value===name)?.focus();},
   galaxy:()=>setMode('galaxy'),space:()=>setMode('space'),brain:()=>setMode('brain'),
