@@ -8,6 +8,7 @@ import './galaxy-atlas.css';
 import './desktop-title.css';
 import { collections, palettes } from './atlas.mjs';
 import { GalaxyAtlas } from './galaxy-atlas.mjs';
+import { MusicDock } from './music-dock.mjs';
 import { icon, populate } from './icons.mjs';
 import { brokenNoteLinks,dayKey,dayPath,escapeHtml,folderOf,fromDay,getJournal,indexNotes,markdown,relatedNotes,shiftDay,titleOf,unlinkedMentions,writeJournal } from './model.mjs';
 import { browserBridge,store } from './storage.mjs';
@@ -101,6 +102,8 @@ if(bridge.integratedTitle) {
 }
 const modal=$('#modal');
 const content=$('#content-view');
+const music=new MusicDock($('#music-dock'),$('[data-action=music]'),store,
+  link=>bridge.openAssetLink?bridge.openAssetLink(link):window.open(link,'_blank','noopener,noreferrer'));
 const locale=new Intl.NumberFormat('fr');
 const themePref=store.read('theme','Spectrum');
 const state={
@@ -801,7 +804,10 @@ function mountAtlas(flat=false) {
     },
     rate:rate=>$('#status-fps').textContent=rate?rate+' i/s':'',timeline:(value,note)=>{
       const control=$('#atlas-time');control.max=String(atlas?.model?.records.length??value);control.value=String(value);
-      $('#atlas-time-label').textContent=note?.created>0?atlasDate.format(note.created):'';
+      const date=note?.created>0?atlasDate.format(note.created):'';
+      $('#atlas-time-label').textContent=date||'Avant les notes';
+      control.setAttribute('aria-valuetext',locale.format(value)+(value===1?' note':' notes')+(date?' · '+date:''));
+      $('#atlas-time-empty').hidden=!!value||!atlas?.model?.records.length;
     },introFinished:()=>{
       atlas?.comet();
       for(const path of pendingComets.splice(0,2)) atlas?.comet(path);
@@ -853,6 +859,9 @@ function chooseAtlasNote(path,focus=false,keyboard=false) {
   if(focus&&state.filter&&atlas.model.byPath.get(path)?.group.name!==state.filter) {
     state.filter='';atlas.filter='';atlas.tree=null;
   }
+  if(!focus&&atlas.focused?.note.path!==path) {
+    atlas.focused=null;atlas.flight=null;
+  }
   if(!keyboard) atlas.keyboard=null;
   state.atlasSelection=path;
   atlas.selected=path;atlas.dirty=true;
@@ -868,6 +877,7 @@ function resetAtlasFocus() {
 }
 
 function toggleCinema(value=!state.atlasCinema) {
+  if(value) music.hide(false);
   state.atlasCinema=value;
   $('#app').dataset.cinema=String(value);
   $('[data-action=atlas-cinema]').setAttribute('aria-pressed',String(value));
@@ -1220,6 +1230,7 @@ function taskFromSelection() {
 }
 
 const actions={
+  music:()=>music.toggle(),
   'desktop-menu':()=>bridge.openWindowMenu?.().catch(report),
   'getting-started':showGettingStarted,
   'update-guide':()=>updateGuide.open(),
@@ -1386,7 +1397,19 @@ const actions={
   choose:()=>switchVault('choose'), courses:()=>switchVault('courses'), demo:()=>switchVault('demo'),
   'note-support':()=>bridge.noteSupport(state.vault.key,state.selected),
   folder:name=>{if(state.expanded.has(name))state.expanded.delete(name);else state.expanded.add(name);sidebar();[...document.querySelectorAll('.folder-row')].find(row=>row.dataset.value===name)?.focus();},
-  filter:name=>{state.filter=state.filter===name?'':name;if(atlas){atlas.filter=state.filter;atlas.dirty=true;atlas.tree=null;}atlasLabels();rightPanel();[...document.querySelectorAll('.legend-row')].find(row=>row.dataset.value===name)?.focus();},
+  filter:name=>{
+    const origin=document.activeElement;
+    state.filter=state.filter===name?'':name;
+    if(atlas) {
+      atlas.filter=state.filter;atlas.dirty=true;atlas.tree=null;atlas.leaveHover();
+      const selection=atlas.model.byPath.get(state.atlasSelection);
+      if(state.filter&&selection&&selection.group.name!==state.filter) {
+        state.atlasSelection=null;atlas.selected=null;atlas.reset();
+      }
+    }
+    atlasLabels();rightPanel();
+    if(origin?.classList.contains('legend-row')) [...document.querySelectorAll('.legend-row')].find(row=>row.dataset.value===name)?.focus();
+  },
   galaxy:()=>setMode('galaxy'),space:()=>setMode('space'),brain:()=>setMode('brain'),
   'zoom-out':()=>atlas?.magnify(1/1.26),'zoom-in':()=>atlas?.magnify(1.26),reset:resetAtlasFocus,
   replay:()=>{setView('atlas');atlas?.play();toast('Chronologie en cours');},
@@ -2054,7 +2077,12 @@ document.addEventListener('change',event=>{
   if(state.view==='assistant')assistant.change(target);
   if(state.view==='coworking')coworking.change(target);
 });
-$('#atlas-time').addEventListener('input',event=>atlas?.setTimeline(Number(event.target.value)));
+$('#atlas-time').addEventListener('input',event=>{
+  if(!atlas) return;
+  const limit=Number(event.target.value);
+  atlas.setTimeline(limit);
+  if(atlas.model.byPath.get(state.atlasSelection)?.rank>=limit) resetAtlasFocus();
+});
 content.addEventListener('pointermove',event=>{
   if(state.view!=='home'||preferences.reduced||event.pointerType!=='mouse') return;
   const entry=event.target.closest('.studio-project,.workshop-hero');

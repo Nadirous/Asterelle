@@ -1,0 +1,29 @@
+.music-dock {
+  position:fixed; z-index:12; inset:auto 20px 36px auto; width:min(402px,calc(100vw - 28px));
+  max-height:calc(100dvh - 106px); overflow:auto; padding:16px; border-radius:20px;
+  color:#f8edff; background:radial-gradient(ellipse at 98% 0%,#663e83 0%,transparent 60%),#21182f;
+  border:1px solid #a68aca80; box-shadow:inset 0 1px #e6d3ff55,0 20px 58px #1b172963;
+  scrollbar-width:thin;
+}
+.music-dock :is(header,.music-now-actions) { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.music-dock h2 { margin:0; color:inherit; font:750 27px/1.1 var(--display); }
+.music-dock p { margin:8px 0 12px; color:#ddccec; font-size:12px; }
+.music-dock form { display:grid; gap:8px; }
+.music-dock form .button { justify-self:start; }
+.music-dock .field { gap:3px; margin:0; color:#f8edff; font-size:12px; }
+.music-dock .field input { width:100%; min-width:0; padding:8px; color:#fff; background:#1b1429; border:1px solid #927ca6; border-radius:8px; }
+.music-dock .field input::placeholder { color:#bba8cb; }
+.music-dock .icon-button,.music-now-actions .button { color:#f5e8ff; background:#312142; border:1px solid #b89ace64; }
+.music-status:empty { display:none; }
+.music-favorites { padding:0; margin:12px 0 0; list-style:none; max-height:190px; overflow:auto; }
+.music-favorites li { display:flex; align-items:center; gap:6px; margin-bottom:5px; }
+.music-favorite { display:flex; align-items:center; gap:8px; flex:1; min-width:0; padding:6px 9px; text-align:left; color:#f5e8ff; background:#302340; border:1px solid #b89ace43; border-radius:9px; }
+.music-favorite:hover { background:#563976; }
+.music-favorite span { display:grid; min-width:0; }
+.music-favorite strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.music-favorite small,.music-placeholder { color:#d5bfe6; font-size:11px; }
+.music-player iframe { width:100%; border:0; border-radius:12px; background:#1b1429; }
+.music-now { margin-top:10px; }
+.music-now-actions { margin-top:5px; }
+.music-loaded { box-shadow:inset 0 -2px var(--accent); }
+@media (max-width:660px) { .music-dock { right:10px; bottom:28px; } }

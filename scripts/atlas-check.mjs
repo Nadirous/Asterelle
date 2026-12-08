@@ -87,8 +87,18 @@ try {
     const result=page.getByRole('option').filter({hasText:'Optique'}).first();await result.click();
     await page.locator('.atlas-note-preview').getByRole('heading',{name:'Optique',exact:true}).waitFor();
     assert.match(await page.locator('#atlas-breadcrumb').textContent(),/Galaxie \/ Études \/ Optique/);
+    const montage=page.locator('.legend-row').filter({hasText:'Montage'});
+    await montage.click();
+    assert.equal(await page.locator('.atlas-note-preview').count(),0);
+    assert.equal(await page.locator('#atlas-breadcrumb').textContent(),'Galaxie / Montage');
+    await button(page,'Trouver une note dans l’Atlas').click();
+    await page.locator('#query').fill('Optique');
+    await page.getByRole('option').filter({hasText:'Optique'}).first().click();
+    assert.equal(await montage.getAttribute('aria-pressed'),'false');
     await page.locator('#atlas-time').evaluate(control=>{control.value='0';control.dispatchEvent(new Event('input',{bubbles:true}));});
     assert.equal(await page.locator('#atlas-time').inputValue(),'0');
+    assert.equal(await page.locator('.atlas-note-preview').count(),0);
+    assert.equal(await page.locator('#atlas-time-empty').isVisible(),true);
     await button(page,'Loupe de l’atlas').click();
     await button(page,'Trouver et centrer une note').click();
     await page.locator('#query').fill('Optique');

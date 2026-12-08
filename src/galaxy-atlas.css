@@ -214,7 +214,14 @@
   :is(.topbar,#inspector) { backdrop-filter:none; }
 }
 body:has(#atlas-view:not([hidden]))::after { animation-play-state:paused; }
+.atlas-top-tools { display:flex; gap:5px; }
+#atlas-time-empty {
+  position:absolute; inset:50% 12px auto; margin:0;
+  text-align:center; color:var(--text); pointer-events:none; z-index:2;
+}
+#app[data-cinema=true] #atlas-time-empty { visibility:hidden; }
 @media (max-width:660px) {
+  .atlas-top-tools button span { display:none; }
   #atlas-view .atlas-head { padding:12px 9px 10px; }
   #atlas-view .atlas-head h1 { font-size:19px; }
   #atlas-view .map-top { top:67px;left:9px;right:9px; }

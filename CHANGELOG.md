@@ -1,5 +1,10 @@
 # Changements
 
+## En préparation
+
+- L’Atlas permet de rechercher et centrer une note directement depuis la carte. Les filtres et la chronologie libèrent la sélection quand l’étoile disparaît.
+- Le bouton Musique ouvre un lecteur réductible et des favoris locaux pour les titres, albums et playlists Apple Music, Spotify et Deezer. L’ouverture dans le service est disponible depuis chaque lecteur.
+
 ## 0.7.1 — Barre de fenêtre, verre et Atlas
 
 - Barre de titre intégrée aux couleurs de l’atelier, avec les commandes de fenêtre du système et un menu Asterelle.

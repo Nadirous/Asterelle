@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' ws://localhost:3000 ws://127.0.0.1:3000; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' ws://localhost:3000 ws://127.0.0.1:3000; frame-src https://open.spotify.com https://embed.music.apple.com https://widget.deezer.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#f0eff5">
   <title>Asterelle · Mon atelier</title>
   <link rel="icon" href="/studio-mark.png">
@@ -41,6 +41,7 @@
       <div class="top-actions">
         <button class="toolbar-search" data-action="search" data-symbol="search" aria-label="Rechercher" title="Rechercher"><span>Rechercher</span><kbd>Ctrl K</kbd></button>
         <button class="button toolbar-claude" data-action="claude-mission" data-symbol="sparkles" aria-label="Préparer une mission Claude Code" title="Préparer une mission Claude Code"><span>Claude Code</span></button>
+        <button class="icon-button" data-action="music" data-symbol="music" aria-label="Musique" title="Musique" aria-controls="music-dock" aria-expanded="false"></button>
         <button class="toolbar-vault" data-action="vault-menu" data-symbol="box" aria-label="Changer de coffre · Démonstration" title="Choisir un coffre"><span id="toolbar-vault">Démonstration</span></button>
         <button class="icon-button library-toggle" data-action="toggle-sidebar" data-symbol="panel" title="Coffre Markdown" aria-label="Afficher le coffre" aria-controls="vault-browser" aria-expanded="false"></button>
         <button class="icon-button inspector-toggle" data-action="toggle-inspector" data-symbol="panel" title="Informations" aria-label="Panneau d’informations" aria-controls="inspector" aria-expanded="false" hidden></button>
@@ -81,9 +82,10 @@
               <canvas id="map" tabindex="0" aria-label="Carte des notes. Flèches pour naviguer, F pour centrer, Entrée pour ouvrir."></canvas>
               <div id="map-labels"></div>
               <div id="atlas-hover" class="atlas-hover" aria-hidden="true" hidden></div>
-              <div class="map-top"><span class="map-mode"><i></i><span id="projection-label">PROJECTION GALAXIE</span></span><button class="map-control" data-action="replay" data-symbol="play" title="Rejouer la croissance (G)" aria-label="Rejouer la croissance"></button></div>
+              <div class="map-top"><span class="map-mode"><i></i><span id="projection-label">PROJECTION GALAXIE</span></span><div class="atlas-top-tools"><button class="map-control" data-action="atlas-find" data-symbol="target" aria-label="Trouver une note dans l’Atlas" title="Trouver et centrer une note"><span>Trouver une note</span></button><button class="map-control" data-action="replay" data-symbol="play" title="Rejouer la croissance (G)" aria-label="Rejouer la croissance"></button></div></div>
               <button type="button" id="atlas-exit-cinema" class="map-control" data-action="atlas-cinema" hidden>Quitter le mode cinéma <kbd>Échap</kbd></button>
               <div id="map-empty" hidden></div>
+              <p id="atlas-time-empty" hidden>Avance la chronologie pour faire apparaître les notes.</p>
               <div class="map-bottom">
                 <div class="map-shortcuts"><button type="button" class="map-control" data-action="atlas-titles" aria-pressed="false">Masquer les titres <kbd>T</kbd></button><button type="button" class="map-control" data-action="search">Commandes <kbd>Ctrl K</kbd></button></div>
                 <form class="atlas-assistant" data-form="atlas-assistant">
@@ -107,6 +109,22 @@
       </main>
     </div>
     <footer class="statusbar"><span class="local-status"><i></i> Coffre local</span><span id="status-message" role="status" aria-live="polite"></span><span id="status-fps"></span><span id="app-version"></span></footer>
+    <aside id="music-dock" class="music-dock" aria-labelledby="music-title" hidden>
+      <header><h2 id="music-title" tabindex="-1">Musique</h2><button class="icon-button" type="button" data-music="hide" data-symbol="minus" aria-label="Réduire le lecteur" title="Réduire le lecteur"></button></header>
+      <p>Colle un lien Apple Music, Spotify ou Deezer pour garder tes morceaux, albums et playlists.</p>
+      <form>
+        <label class="field">Lien partagé<input type="url" name="url" required maxlength="500" placeholder="https://…" autocomplete="off"></label>
+        <label class="field">Nom du favori (facultatif)<input name="title" maxlength="100" placeholder="À écouter en travaillant"></label>
+        <button class="button primary" type="submit" data-symbol="plus">Ajouter aux favoris</button>
+      </form>
+      <p class="music-status" role="status"></p>
+      <ul class="music-favorites" aria-label="Favoris musicaux"></ul>
+      <section class="music-now" aria-label="Lecteur de musique" hidden>
+        <div class="music-player"></div>
+        <div class="music-now-actions"><button class="button" type="button" data-music="external">Ouvrir dans le service</button><button class="button" type="button" data-music="stop">Arrêter</button></div>
+        <p>Selon le service et ton abonnement, le lecteur peut proposer un extrait. Pour le titre complet, ouvre-le dans le service.</p>
+      </section>
+    </aside>
     <dialog id="modal" aria-labelledby="modal-title"></dialog>
     <div id="toast" role="status" aria-live="polite" hidden></div>
   </div>
