@@ -151,3 +151,17 @@ code { overflow-wrap: anywhere; color: #4e3077; font-size: .84em; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }
+
+.windows-download { border:1px solid #c9afe573; color:var(--cream); background:#ffffff0b; font-weight:740; line-height:1.25; }
+.windows-download:hover { background:#ffffff17; }
+.windows-download small { display:block; margin-top:3px; color:var(--muted); font-weight:500; }
+.intro .upgrade { display:block; width:fit-content; }
+.intro .upgrade + .upgrade { margin-top:8px; }
+.try-section { padding-block:40px 30px; background:#f0eaf8; }
+.try-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:12px; list-style:none; margin:0; padding:0; }
+.try-grid li { display:flex; }
+.try-grid a { flex:1; display:grid; align-content:start; gap:4px; padding:14px; border:1px solid #dfd4eb; border-radius:12px; background:#fffdfd; text-decoration:none; }
+.try-grid a:hover { border-color:#8963b5; background:#faf5ff; }
+.try-grid strong { font-family:var(--serifless-display); font-size:1.02rem; color:#4e3077; }
+.try-grid span,.try-section p { color:#534866; font-size:.91rem; }
+.try-section p { margin-top:14px; }
