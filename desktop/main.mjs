@@ -1,5 +1,6 @@
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, net, safeStorage, shell } from 'electron';
 import { readFile, lstat, readdir, realpath } from 'node:fs/promises';
+import { watch } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, join, extname, resolve, relative, sep, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -63,6 +64,9 @@ let discordPlan=null;
 let publishingDiscord=false;
 let window;
 let vault;
+let vaultWatcher;
+let vaultNotice;
+let unavailableRoot='';
 let demo;
 let settings = {};
 let shortcut = '';
@@ -98,6 +102,24 @@ function notify(channel,data) {
   if (window && !window.isDestroyed()) window.webContents.send(channel,data);
 }
 
+function watchVault() {
+  vaultWatcher?.close();
+  clearTimeout(vaultNotice);
+  const current=vault;
+  try {
+    vaultWatcher=watch(current.root,{recursive:true,persistent:false},()=>{
+      if(vault!==current) return;
+      clearTimeout(vaultNotice);
+      vaultNotice=setTimeout(()=>notify('vault:changed',current.root),180);
+    });
+    const watcher=vaultWatcher;
+    watcher.on('error',()=>watcher.close());
+  } catch {
+    // The renderer also refreshes on focus and periodically for unwatched drives.
+    vaultWatcher=undefined;
+  }
+}
+
 function bindShortcut(next) {
   if (next===shortcut) return;
   if (next && !globalShortcut.register(next,()=>{
@@ -125,6 +147,8 @@ async function changeVault(source) {
     const snapshot = await candidate.snapshot();
     if(candidate.root!==vault.root) roblox.stopVault(vault.root);
     vault = candidate;
+    unavailableRoot='';
+    watchVault();
     settings.root = vault===demo ? null : vault.root;
     await persist();
     return snapshot;
@@ -247,7 +271,7 @@ function createWindow() {
   window.on('hide',()=>notify('window:visibility',false));
   window.on('minimize',()=>notify('window:visibility',false));
   window.on('restore',()=>notify('window:visibility',true));
-  window.on('closed',()=>{claudeConnection.cancel(false);for(const task of chats.values()) task.abort();});
+  window.on('closed',()=>{vaultWatcher?.close();clearTimeout(vaultNotice);claudeConnection.cancel(false);for(const task of chats.values()) task.abort();});
   const menu=Menu.buildFromTemplate([
     {label:'Fichier',submenu:[{label:'Capture rapide',accelerator:'Ctrl+Shift+N',click:()=>notify('capture:open')},{role:'quit',label:'Quitter'}]},
     {label:'Édition',submenu:[{role:'undo',label:'Annuler'},{role:'redo',label:'Rétablir'},{role:'cut',label:'Couper'},{role:'copy',label:'Copier'},{role:'paste',label:'Coller'},{role:'selectAll',label:'Tout sélectionner'}]},
@@ -295,12 +319,16 @@ else {
     await runRecovery.start();
     demo = await makeDemo(join(data,'Démonstration'),recovery);
     const second=process.argv.find(value=>value.startsWith('--asterelle-secondary-vault='))?.slice('--asterelle-secondary-vault='.length);
-    if (second||settings.root) { try { vault = await Vault.open(second||settings.root,recovery); } catch { vault = demo; } }
+    if (second||settings.root) {
+      try { vault = await Vault.open(second||settings.root,recovery); }
+      catch { vault = demo;unavailableRoot=second||settings.root; }
+    }
     else vault = demo;
-    listen('vault:read',async()=>{
+    watchVault();
+    listen('vault:read',async knownRevision=>{
       const current = vault;
-      const snapshot = await current.snapshot();
-      return {...snapshot,demo:current===demo};
+      const snapshot = await current.snapshot(knownRevision);
+      return snapshot&&current===vault?{...snapshot,demo:current===demo,unavailableRoot}:null;
     });
     listen('vault:choose',()=>changeVault('choose'));
     listen('vault:courses',()=>changeVault('courses'));

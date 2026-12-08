@@ -53,6 +53,20 @@ test('A01 — la démo peut être modifiée sans être réinitialisée',async t=
   assert.equal((await (await makeDemo(folder,recovery)).snapshot()).notes[0].text,'Brouillon de démo');
 });
 
+test('Un coffre inchangé ne renvoie pas son contenu, les éditions externes changent sa révision',async t=>{
+  const {root,vault}=await fixture(t);
+  const file=join(root,'Cours.md');
+  await writeFile(file,'# Cours\n');
+  const before=await vault.snapshot();
+  assert.equal(await vault.snapshot(before.revision),null);
+  await writeFile(file,'# Cours corrigé\n');
+  const after=await vault.snapshot(before.revision);
+  assert.equal(after.notes[0].text,'# Cours corrigé\n');
+  assert.notEqual(after.revision,before.revision);
+  await rm(file);
+  assert.deepEqual((await vault.snapshot(after.revision)).notes,[]);
+});
+
 test('A02/A03 — conserve le BOM et les retours CRLF d’une note modifiée',async t=>{
   const {root,vault}=await fixture(t);
   const file=join(root,'origin.md');

@@ -54,7 +54,9 @@ function editorBytes(old, text) {
 
 export class Vault {
   static async open(folder, recovery) {
-    return new Vault(await fs.realpath(folder), recovery);
+    const root=await fs.realpath(folder);
+    if(!(await fs.lstat(root)).isDirectory()) throw new Error('Choisis un dossier qui contient tes fichiers Markdown.');
+    return new Vault(root,recovery);
   }
 
   constructor(root, recovery) {
@@ -101,7 +103,7 @@ export class Vault {
     } catch { return {}; }
   }
 
-  async snapshot() {
+  async snapshot(knownRevision) {
     const notes = [];
     const warnings = [];
     const latest = new Map();
@@ -136,7 +138,12 @@ export class Vault {
     await walk(this.root);
     this.cache = latest;
     notes.sort((a,b)=>a.path.localeCompare(b.path,'fr'));
-    return { name:path.basename(this.root), key:this.root, notes, warnings, daily:await this.dailySettings() };
+    const daily=await this.dailySettings();
+    const hash=createHash('sha256').update(this.root).update(JSON.stringify([daily,warnings]));
+    for (const note of notes) hash.update(JSON.stringify([note.path,note.rev,note.modified,note.created]));
+    const snapshotRevision=hash.digest('hex');
+    if(snapshotRevision===knownRevision) return null;
+    return { name:path.basename(this.root), key:this.root, notes, warnings, daily, revision:snapshotRevision };
   }
 
   save(relative,text,expected) {
