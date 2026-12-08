@@ -706,7 +706,11 @@ if(!process.argv.includes('--native-only')) {
       await get('Monter').click();
       const blend=page.getByLabel('Fusion',{exact:true});
       await blend.selectOption('multiply');
-      assert.deepEqual(await pixelAt(canvas,20,20),[34,34,20,255]);
+      const multiplied=await pixelAt(canvas,20,20);
+      assert.equal(multiplied[3],255);
+      // Canvas compositing may round the color channels differently across renderers.
+      assert.ok([34,34,20].every((expected,index)=>Math.abs(multiplied[index]-expected)<=1),
+        'La fusion doit multiplier les trois composantes des calques.');
       await blend.selectOption('source-over');
       await page.getByLabel('Reflets',{exact:true}).uncheck();
       assert.deepEqual(await pixelAt(canvas,20,20),blue);
