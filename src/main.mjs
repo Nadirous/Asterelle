@@ -292,6 +292,7 @@ function notePage() {
   const draft=state.drafts.get(note.path);
   const title=e(titleOf(note.path));
   const body=draft?.text??note.text;
+  const support=state.vault?.crea&&body.includes('<!-- support-crea -->');
   const related=state.editor?[]:relatedNotes(body===note.text?note:{...note,text:body},state.notes);
   const project=projectContaining(note.path);
   const projectLink=project && noteByPath(project.path) ?
@@ -312,13 +313,16 @@ function notePage() {
     (native&&existing?button('manage','Gérer','settings','button ghost'):'')+
     (existing?button('ask-trash','Mettre à la corbeille','trash','button ghost'):'')+'</div></header>'+
     warning+(state.editor?'<label class="field">Texte Markdown<textarea class="editor" id="editor" spellcheck="true" aria-label="Texte Markdown">'+e(body)+'</textarea></label>':
-    '<article class="card note-body">'+(markdown(body,(text,wiki)=>state.index.resolve(text,note.path,wiki))||'<p class="muted">Note vide.</p>')+'</article>')+
+    '<article class="card note-body">'+(support?button('crea-support','Ouvrir le support illustré','file'):'')+
+    (markdown(body,(text,wiki)=>state.index.resolve(text,note.path,wiki))||'<p class="muted">Note vide.</p>')+'</article>')+
     (related.length?'<details class="note-related"><summary>Notes sur le même sujet</summary>'+related.map(note=>
       '<button class="result-row" type="button" data-note="'+e(note.path)+'">'+icon('file')+'<span><strong>'+e(titleOf(note.path))+
       '</strong><small>'+e(folderOf(note.path))+'</small></span></button>').join('')+'</details>':'')+'</div>';
 }
 
 const railTabs=$('.station-rail .tabs');
+const creaTab=$('[data-action=crea]',railTabs);
+creaTab.hidden=!bridge.crea;
 function positionRailIndicator() {
   const active=$('[aria-current=page]',railTabs);
   railTabs.toggleAttribute('data-indicator',!!active);
@@ -343,15 +347,17 @@ function render() {
   const homework=state.view==='homework';
   $('#app').dataset.view=state.view;
   const [label,symbol]=viewContext[state.view];
-  $('#space-title').textContent=preferences.getTitle(state.view)||label;
+  const readingCrea=state.view==='notes'&&state.vault?.crea;
+  $('#space-title').textContent=readingCrea?'Créa':preferences.getTitle(state.view)||label;
   $('#desktop-context').textContent=$('#space-title').textContent;
   preferences.apply();
   $('#space-symbol').innerHTML=icon(symbol);
   $('#atlas-view').hidden=state.view!=='atlas';
   content.hidden=state.view==='atlas';
   if(state.view==='atlas'&&!atlas) queueAtlasMount();
-  for(const tab of document.querySelectorAll('.tabs [data-view]')) {
-    if(tab.dataset.view===state.view) tab.setAttribute('aria-current','page'); else tab.removeAttribute('aria-current');
+  for(const tab of railTabs.querySelectorAll('[data-view],[data-action=crea]')) {
+    const active=readingCrea?tab===creaTab:tab.dataset.view===state.view;
+    if(active) tab.setAttribute('aria-current','page'); else tab.removeAttribute('aria-current');
   }
   positionRailIndicator();
   if(atlas) {
@@ -752,8 +758,9 @@ async function switchVault(command) {
     if(result) {
       close();
       rebuild({...result,demo:command==='demo'});
-      if(command==='courses') {
-        if(noteByPath(courseLibrary.index)) openNote(courseLibrary.index);
+      if(command==='courses'||command==='crea') {
+        const index=command==='crea'?'Sommaire Créa.md':courseLibrary.index;
+        if(noteByPath(index)) openNote(index);
         else setView('notes',false);
       } else setView(state.view==='home'?'home':'atlas',false);
       rememberView(true);
@@ -1361,7 +1368,8 @@ const actions={
   'vault-menu':()=>show('vault','Dossiers de notes','<div class="dialog-body"><p>Les notes et projets sont dans le dossier actif. Les réglages de l’app sont dans les données d’Asterelle.</p>'+button('choose','Ouvrir un dossier Markdown','folder')+button('courses',courseLibrary.name,'book')+button('demo','Démonstration','orbit')+(native?button('open-folder','Afficher le dossier actif','folder','button','data-value="vault"')+
     button('separate-vault','Ouvrir un autre coffre dans une nouvelle fenêtre','panel')+button('sync-vault','Relire le dossier depuis le disque','clock')+
     button('open-folder','Ouvrir les données d’Asterelle','folder','button','data-value="profile"'):'')+'</div>'),
-  choose:()=>switchVault('choose'), courses:()=>switchVault('courses'), demo:()=>switchVault('demo'),
+  choose:()=>switchVault('choose'), courses:()=>switchVault('courses'), crea:()=>switchVault('crea'), demo:()=>switchVault('demo'),
+  'crea-support':()=>bridge.creaSupport(state.vault.key,state.selected),
   folder:name=>{if(state.expanded.has(name))state.expanded.delete(name);else state.expanded.add(name);sidebar();[...document.querySelectorAll('.folder-row')].find(row=>row.dataset.value===name)?.focus();},
   filter:name=>{state.filter=state.filter===name?'':name;if(atlas){atlas.filter=state.filter;atlas.dirty=true;atlas.tree=null;}atlasLabels();rightPanel();[...document.querySelectorAll('.legend-row')].find(row=>row.dataset.value===name)?.focus();},
   galaxy:()=>setMode('galaxy'),space:()=>setMode('space'),brain:()=>setMode('brain'),

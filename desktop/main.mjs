@@ -110,24 +110,36 @@ function bindShortcut(next) {
   shortcut = next;
 }
 
+async function chooseVaultFolder(title) {
+  const result=await dialog.showOpenDialog(window,{properties:['openDirectory'],title});
+  return result.canceled?null:Vault.open(result.filePaths[0],recovery);
+}
+
 async function changeVault(source) {
   if (opening) return null;
   opening = true;
   try {
     let candidate = demo;
     if (source==='choose') {
-      const result = await dialog.showOpenDialog(window,{properties:['openDirectory'],title:'Ouvrir un coffre Markdown'});
-      if (result.canceled) return null;
-      candidate = await Vault.open(result.filePaths[0],recovery);
+      candidate=await chooseVaultFolder('Ouvrir un coffre Markdown');
     } else if(source==='courses') {
       candidate=await makeBundledVault(join(data,courseLibrary.name),recovery,courseLibrary.notes,'.asterelle-smartuniv');
+    } else if(source==='crea') {
+      try {
+        candidate=await Vault.open(settings.creaRoot||join(data,'Cours Créa'),recovery);
+      } catch(error) {
+        if(error.code!=='ENOENT') throw error;
+        candidate=await chooseVaultFolder('Choisir le dossier des cours Créa');
+      }
     }
+    if(!candidate) return null;
     const snapshot = await candidate.snapshot();
     if(candidate.root!==vault.root) roblox.stopVault(vault.root);
     vault = candidate;
+    if(source==='crea') settings.creaRoot=candidate.root;
     settings.root = vault===demo ? null : vault.root;
     await persist();
-    return snapshot;
+    return {...snapshot,crea:candidate.root===settings.creaRoot};
   } finally { opening = false; }
 }
 
@@ -300,10 +312,20 @@ else {
     listen('vault:read',async()=>{
       const current = vault;
       const snapshot = await current.snapshot();
-      return {...snapshot,demo:current===demo};
+      return {...snapshot,demo:current===demo,crea:current.root===settings.creaRoot};
     });
     listen('vault:choose',()=>changeVault('choose'));
     listen('vault:courses',()=>changeVault('courses'));
+    listen('vault:crea',()=>changeVault('crea'));
+    listen('vault:crea-support',async(root,path)=>{
+      const current=vault;
+      if(root!==current.root||root!==settings.creaRoot) throw new Error('Ouvre le coffre Créa.');
+      const relative=validatePath(path).replace(/\.md$/i,'.pdf');
+      const file=await current.securePath(relative,false,false);
+      if(current!==vault||!(await lstat(file)).isFile()) throw new Error('Le support illustré est introuvable.');
+      const error=await shell.openPath(file);
+      if(error) throw new Error(error);
+    });
     listen('vault:separate',async()=>{
       const selected=await dialog.showOpenDialog(window,{title:'Ouvrir un autre coffre dans une nouvelle fenêtre',properties:['openDirectory']});
       if(selected.canceled) return null;
