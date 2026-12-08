@@ -1,6 +1,13 @@
 # Changements
 
-## En préparation
+## 0.7.2 — Reprise du travail et Atlas
+
+- L’accueil propose de reprendre le dernier projet. Sa fiche met en avant la prochaine tâche, la dernière note ouverte et l’atelier principal. Les outils avancés sont regroupés.
+- Les notes proposent de créer un lien Markdown en choisissant la note cible, puis de rejoindre l’étoile correspondante. Le navigateur de l’Atlas reste centré sur les notes.
+- Le Coworking présente les travaux actifs, les autorisations et les résultats. Roblox indique l’étape de liaison et de test. L’Assistant et le Montage indiquent comment commencer.
+- L’export WebM repose sur la scène Galaxie et utilise un rendu Canvas 2D quand WebGL est indisponible.
+- Le bureau détecte les changements du coffre et évite de transmettre le contenu d’un instantané inchangé. Un coffre introuvable est signalé sur l’accueil.
+- Le guide de mise à jour ouvre directement les parcours proposés. L’installateur prépare une nouvelle version dans son propre dossier avant de mettre à jour le raccourci.
 
 - L’Atlas permet de rechercher et centrer une note directement depuis la carte. Les filtres et la chronologie libèrent la sélection quand l’étoile disparaît.
 - Le bouton Musique ouvre un lecteur réductible et des favoris locaux pour les titres, albums et playlists Apple Music, Spotify et Deezer. L’ouverture dans le service est disponible depuis chaque lecteur.

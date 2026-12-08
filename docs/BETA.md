@@ -1,5 +1,13 @@
 # Bêta commune d’Asterelle
 
+## Vérification de la 0.7.2
+
+Les essais Electron sous Linux couvrent le guide de mise à jour, les boutons latéraux, l’autosauvegarde, la reprise d’une note après redémarrage et l’actualisation après une écriture externe. Un ancien profil de test a rouvert le même coffre et conservé les octets de ses notes. Quand ce dossier a ensuite été retiré du profil de test, l’accueil a signalé le repli vers la démonstration.
+
+Le parcours Roblox relie le plugin Luau exporté à l’application par HTTP. Il exécute un scénario avec marche, saut et attente, vérifie les refus et lit le rapport, la console et la capture. L’émulation tactile et le comportement des deux joueurs dans Roblox Studio restent à vérifier sur Windows.
+
+Pour valider la livraison Windows, installe la bêta précédente dans un profil de test, crée une note et un projet Roblox, puis ferme Asterelle. Lance l’installateur 0.7.2 et ouvre Asterelle depuis le menu Démarrer. Vérifie la version dans la barre d’état, le même dossier de notes, un nouveau lien dans l’Atlas et la récupération d’un brouillon. Relie une place de test pour contrôler la préparation du module et le résultat du scénario dans Roblox Studio.
+
 Le 5 décembre 2026, les 1 025 idées du classeur `Asterelle-Propositions-a-valider.xlsx` ont été validées. Le [catalogue](catalogue-valide.csv) reprend leurs identifiants et leurs critères pour l’implémentation et les essais. Les lignes `VS` reprennent les propositions établies à partir de la documentation officielle de VibeStarter. Les sources et les liens vers les idées associées figurent dans le catalogue.
 
 La bêta Windows x64 à remettre aux testeurs doit réunir l’ensemble du périmètre et s’accompagner d’un ZIP d’installation et d’un ZIP portable. La 0.3.0 reste disponible pendant le développement. Les essais doivent vérifier l’ouverture d’un ancien coffre, les parcours principaux au clavier, la sauvegarde, le coworking, les formats exportés et les intégrations sur les environnements compatibles.

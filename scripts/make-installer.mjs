@@ -6,10 +6,11 @@ const compiler=process.env.MAKENSIS || 'makensis';
 const packageInfo=JSON.parse(await fs.readFile(new URL('../package.json',import.meta.url),'utf8'));
 const version=packageInfo.version;
 if(!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Une version numérique à trois segments est attendue.');
-const root=resolve('release/win-unpacked');
+const release=resolve(process.env.ASTERELLE_PACKAGE_DIR||'release');
+const root=join(release,'win-unpacked');
 const icon=resolve('desktop/asterelle.ico');
-const output=resolve('release/Asterelle-Setup-'+version+'-x64.exe');
-const nsi=resolve('release/asterelle-installer.nsi');
+const output=join(release,'Asterelle-Setup-'+version+'-x64.exe');
+const nsi=join(release,'asterelle-installer.nsi');
 const escaped = value=>value.replaceAll('$','$$').replaceAll('"','$\\"');
 const directories=[], files=[];
 async function crawl(dir='',windows='') {
@@ -39,28 +40,55 @@ LoadLanguageFile "\${NSISDIR}\\Contrib\\Language files\\French.nlf"
 Page instfiles
 UninstPage uninstConfirm
 UninstPage instfiles
+Var StageDir
+Var ReleaseDir
 
 Section "Asterelle"
   SetShellVarContext current
   SetRegView 64
-  SetOutPath "$INSTDIR"
+  StrCpy $ReleaseDir "$INSTDIR\\Versions\\${version}"
+  IfFileExists "$ReleaseDir\\install-complete.dat" installed
+  ClearErrors
+  CreateDirectory "$INSTDIR\\Versions"
+  IfErrors failed
+  GetTempFileName $StageDir "$INSTDIR\\Versions"
+  IfErrors failed
+  Delete "$StageDir"
+  SetOutPath "$StageDir"
   SetOverwrite on
   ClearErrors
   File /r "${escaped(root)}${process.platform==='win32'?'\\':'/'}*"
   IfErrors failed
-  WriteUninstaller "$INSTDIR\\Désinstaller Asterelle.exe"
+  WriteUninstaller "$StageDir\\Désinstaller Asterelle.exe"
+  IfErrors failed
+  FileOpen $0 "$StageDir\\install-complete.dat" w
+  IfErrors failed
+  FileWrite $0 "${version}"
+  FileClose $0
+  SetOutPath "$INSTDIR"
+  ClearErrors
+  Rename "$StageDir" "$ReleaseDir"
+  IfErrors failed
+  StrCpy $StageDir ""
+  installed:
+  SetOutPath "$ReleaseDir"
   CreateDirectory "$SMPROGRAMS\\Asterelle"
-  CreateShortcut "$SMPROGRAMS\\Asterelle\\Asterelle.lnk" "$INSTDIR\\Asterelle.exe"
+  CreateShortcut "$SMPROGRAMS\\Asterelle\\Asterelle.lnk" "$ReleaseDir\\Asterelle.exe"
+  IfFileExists "$DESKTOP\\Asterelle.lnk" 0 +2
+  CreateShortcut "$DESKTOP\\Asterelle.lnk" "$ReleaseDir\\Asterelle.exe"
   WriteRegStr HKCU "${registry}" "DisplayName" "Asterelle"
   WriteRegStr HKCU "${registry}" "DisplayVersion" "${version}"
-  WriteRegStr HKCU "${registry}" "DisplayIcon" "$INSTDIR\\Asterelle.exe"
-  WriteRegStr HKCU "${registry}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "${registry}" "UninstallString" '"$INSTDIR\\Désinstaller Asterelle.exe"'
+  WriteRegStr HKCU "${registry}" "DisplayIcon" "$ReleaseDir\\Asterelle.exe"
+  WriteRegStr HKCU "${registry}" "InstallLocation" "$ReleaseDir"
+  WriteRegStr HKCU "${registry}" "UninstallString" '"$ReleaseDir\\Désinstaller Asterelle.exe"'
   WriteRegDWORD HKCU "${registry}" "NoModify" 1
   WriteRegDWORD HKCU "${registry}" "NoRepair" 1
   Goto done
   failed:
-    MessageBox MB_ICONSTOP "Fermez Asterelle puis relancez l'installation."
+    SetOutPath "$INSTDIR"
+    StrCmp $StageDir "" +2
+    RMDir /r "$StageDir"
+    MessageBox MB_ICONSTOP "La mise à jour n'a pas été installée. L'ancienne version est toujours disponible."
     SetErrorLevel 1
     Abort
   done:
@@ -69,13 +97,18 @@ SectionEnd
 Section "Uninstall"
   SetShellVarContext current
   SetRegView 64
+  ReadRegStr $0 HKCU "${registry}" "InstallLocation"
+  StrCmp $0 "$INSTDIR" 0 removeFiles
   Delete "$SMPROGRAMS\\Asterelle\\Asterelle.lnk"
   RMDir "$SMPROGRAMS\\Asterelle"
+  Delete "$DESKTOP\\Asterelle.lnk"
+  DeleteRegKey HKCU "${registry}"
+  removeFiles:
 ${files.map(file=>'  Delete "$INSTDIR\\'+escaped(file)+'"').join('\n')}
+  Delete "$INSTDIR\\install-complete.dat"
   Delete "$INSTDIR\\Désinstaller Asterelle.exe"
 ${directories.map(file=>'  RMDir "$INSTDIR\\'+escaped(file)+'"').join('\n')}
   RMDir "$INSTDIR"
-  DeleteRegKey HKCU "${registry}"
 SectionEnd
 `;
 await fs.writeFile(nsi,source);
