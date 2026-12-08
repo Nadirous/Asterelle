@@ -1,7 +1,8 @@
 import { AgentActivity,phaseLabels } from '../desktop/agent-state.mjs';
 import { beginOfficeTrace, officeFrame, traceSnapshot } from './cowork-trace.mjs';
 import { CoworkRoutineStudio, routineMarkup } from './cowork-routine-studio.mjs';
-import floorPlan from './coworking-assets/plan.png';
+import floorPlan from './coworking-assets/grand-bureau.webp';
+import { floorWidth, floorHeight, OfficeCamera, officeControls } from './cowork-office.mjs';
 import { escapeHtml } from './model.mjs';
 import { icon } from './icons.mjs';
 import { store } from './storage.mjs';
@@ -9,22 +10,22 @@ import { durationLabel, groupAgentEvents, observedPeriods, toolLabels } from './
 import './coworking.css';
 
 const e=escapeHtml;
-const entrance=[216,339];
+const entrance={point:[720,901],approach:[[503,523],[503,845],[720,845]]};
 const work=[
-  [89,152],[181,152],[273,152],[365,152],
-  [89,259],[181,259],[273,259],[365,259],
-  [478,99],[525,99],[478,155],[525,155],
-];
+  [240,389,144],[550,389,442],[849,389,747],[345,389,443],
+  [650,389,748],[950,389,1054],[249,224,145],[351,224,442],
+  [552,224,442],[651,224,748],[845,224,748],[947,224,1055],
+].map(([x,y,aisle])=>({point:[x,y],approach:y<300?[[aisle,523],[aisle,189],[x,189]]:[[x,523]]}));
 const lounge=[
-  [458,270],[485,270],[510,270],[555,269],
-  [455,297],[479,297],[503,297],[560,297],
-  [467,328],[492,328],[519,328],[545,328],
-];
+  [1124,821],[1159,804],[1212,792],[1309,819],
+  [1251,771],[1354,819],[1399,859],[1278,870],
+  [1145,879],[1218,901],[1310,911],[1397,916],
+].map(([x,y])=>({point:[x,y],approach:[[943,523],[943,784],[1088,784],[1088,y]]}));
 const meeting=[
-  [478,99],[525,99],[478,155],[525,155],
-  [447,110],[559,111],[447,147],[560,145],
-  [468,171],[492,171],[518,171],[545,171],
-];
+  [1244,260],[1304,259],[1368,259],[1414,247],
+  [1187,237],[1198,270],[1234,167],[1294,162],
+  [1360,166],[1424,186],[1450,220],[1450,251],
+].map(([x,y])=>({point:[x,y],approach:[[1062,523],[1062,253],[1163,254],[1163,y]]}));
 const sharedActivities=new Set(['Délégation à un sous-agent','Message à un agent','Présentation du plan']);
 const peoplePerRoom=work.length;
 const clock=new Intl.DateTimeFormat('fr',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -84,16 +85,14 @@ function pointFor(agent) {
   if(agent.phase==='tool' && sharedActivities.has(agent.detail)) return meeting[seat];
   return work[seat];
 }
-const xPercent = x => x/6;
-const yPercent = y => y/3.7;
+const xPercent = x => x*100/floorWidth;
+const yPercent = y => y*100/floorHeight;
 const transformPoint = ([x,y])=>({left:xPercent(x)+'%',top:yPercent(y)+'%'});
 
 function walkPoints(from,to) {
-  if (from[0]===to[0] && from[1]===to[1]) return [];
-  const hall = ([x,y])=>x>432 ? [405,y<187?146:248] : [x,y<198?181:292];
-  const a=hall(from);
-  const b=hall(to);
-  return [from,a,[a[0],199],[b[0],199],b,to].filter(([x,y],i,list)=>!i || x!==list[i-1][0] || y!==list[i-1][1]);
+  if(from===to) return [];
+  return [from.point,...from.approach.toReversed(),...to.approach,to.point]
+    .filter(([x,y],i,list)=>!i||x!==list[i-1][0]||y!==list[i-1][1]);
 }
 
 export class Coworking {
@@ -153,13 +152,19 @@ export class Coworking {
       '<div class="segmented cowork-mode" aria-label="Source de l’activité">'+action('live','En direct','bolt','')+
       action('demo','Démonstration','play','')+'</div></header>'+
       '<div class="cowork-link" id="cowork-link" aria-label="Liaison Claude Code"></div>'+
-      '<div class="cowork-overview" id="cowork-overview" aria-label="Suivi de la mission"></div>'+
-      '<div id="cowork-requests"></div>'+mission+'<div class="cowork-layout"><section class="cowork-office" aria-label="Plan du coworking"><div class="cowork-toolbar"><div id="cowork-session"></div><div id="cowork-room"></div>'+
+      '<div id="cowork-requests"></div><div class="cowork-layout"><section class="cowork-office" aria-label="Plan du coworking"><div class="cowork-toolbar"><div id="cowork-session"></div><div id="cowork-room"></div>'+
+      action('new-mission','Donner une mission','sparkles','button ghost')+
       '<button class="text-button" type="button" data-agent-action="fold" aria-controls="cowork-floor"></button></div>'+
       '<div class="cowork-office-label" id="cowork-office-label"></div><div id="cowork-minimap"></div>'+
-      '<div class="cowork-floor" id="cowork-floor"><img class="cowork-plan" src="'+e(floorPlan)+'" alt="Plan avec des bureaux partagés, une salle de réunion et un coin pause" width="1200" height="740">'+
-      '<div class="cowork-characters" id="cowork-characters"></div><div class="cowork-empty" id="cowork-empty"></div></div>'+
+      '<div class="cowork-stage" id="cowork-stage">'+officeControls()+
+      '<div class="cowork-floor" id="cowork-floor" role="region" aria-label="Plan interactif du bureau" aria-describedby="cowork-camera-help" tabindex="0">'+
+      '<div class="cowork-scene-field"><div class="cowork-scene"><img class="cowork-plan" src="'+e(floorPlan)+
+      '" alt="Un atelier avec trois îlots de bureaux, une salle de réunion, un studio, un jardin d’hiver, un accueil et un salon" width="'+floorWidth+'" height="'+floorHeight+'" draggable="false">'+
+      '<div class="cowork-characters" id="cowork-characters"></div></div></div></div>'+
+      '<p class="cowork-camera-help" id="cowork-camera-help">Zoome avec + ou −, puis glisse ou utilise les flèches pour te déplacer.</p></div>'+
+      '<div class="cowork-empty" id="cowork-empty"></div>'+
       '<div class="cowork-legend" id="cowork-legend"></div><section class="cowork-team"><div class="cowork-panel-heading"><h2>Équipe</h2><span id="cowork-count"></span></div><div id="cowork-roster" class="cowork-roster"></div></section></section>'+
+      '<div class="cowork-workbench"><div class="cowork-overview" id="cowork-overview" aria-label="Suivi de la mission"></div>'+mission+'</div>'+
       '<aside class="cowork-side" aria-label="Commandes et activité"><div id="cowork-desk"></div>'+
       '<section class="cowork-activity cowork-log"><div class="cowork-panel-heading"><h2>Activité</h2><div id="cowork-reset"></div></div>'+
       '<label class="cowork-filter">Filtrer l’activité<select id="cowork-filter">'+Object.entries(activityFilters).map(([id,filter])=>
@@ -173,6 +178,7 @@ export class Coworking {
       '<details class="cowork-comparison" id="cowork-replays"><summary>Relecture des déplacements</summary><div id="cowork-replay-tools"></div></details>'+
       routineMarkup;
     this.characters.clear();
+    this.camera=new OfficeCamera(this.root.querySelector('#cowork-stage'));
     this.root.querySelector('.cowork-layout').addEventListener('keydown',event=>this.navigate(event));
     this.desk.mount(this.root.querySelector('#cowork-desk'));
     this.updateMission();
@@ -206,6 +212,7 @@ export class Coworking {
   }
 
   unmount() {
+    this.camera.destroy();
     this.desk.unmount();
     this.missionGoal=this.root.querySelector('#cowork-mission-goal')?.value ?? this.missionGoal;
     this.editingTemplate=null;
@@ -302,6 +309,7 @@ export class Coworking {
     fold.textContent=this.folded?'Déplier le plan':'Replier le plan';
     fold.setAttribute('aria-expanded',String(!this.folded));
     select('#cowork-floor').hidden=this.folded;
+    select('#cowork-stage').hidden=this.folded;
     setMarkup(select('#cowork-office-label'),session?'<strong>'+e(session.project)+' · '+e(this.roomName(session,this.room))+
       '</strong>'+action('office','Nommer le bureau','','text-button'):'');
     setMarkup(select('#cowork-minimap'),rooms>1?this.minimap(session,roster,rooms):'');
@@ -421,12 +429,12 @@ export class Coworking {
       const name=this.roomName(session,index);
       const count=actors.length+' agent'+(actors.length===1?'':'s');
       const markers=actors.map(agent=>{
-        const [x,y]=pointFor(agent);
+        const [x,y]=pointFor(agent).point;
         return '<i class="cowork-dot phase-'+agent.phase+'" style="left:'+xPercent(x)+'%;top:'+yPercent(y)+'%"></i>';
       }).join('');
       return '<button class="cowork-map-room" type="button" data-agent-action="room" data-agent-id="'+index+'" aria-pressed="'+
         (this.room===index)+'" aria-label="'+e(name+' · '+count)+'"><span class="cowork-map-thumb"><img src="'+e(floorPlan)+
-        '" alt="" width="1200" height="740">'+markers+'</span><span>'+e(name)+'</span><small>'+count+'</small></button>';
+        '" alt="" width="'+floorWidth+'" height="'+floorHeight+'">'+markers+'</span><span>'+e(name)+'</span><small>'+count+'</small></button>';
     }).join('')+'</div>';
   }
 
@@ -519,10 +527,10 @@ export class Coworking {
       const points=walkPoints(avatar.position,next);
       if(points.length) {
         avatar.walk?.cancel();
-        Object.assign(element.style,transformPoint(next));
+        Object.assign(element.style,transformPoint(next.point));
         if(!this.quiet() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           const distance=points.reduce((length,[x,y],i)=>i?length+Math.hypot(x-points[i-1][0],y-points[i-1][1]):0,0);
-          avatar.walk=element.animate(points.map(transformPoint),{duration:Math.min(1650,450+distance*1.7),easing:'ease-in-out'});
+          avatar.walk=element.animate(points.map(transformPoint),{duration:Math.min(2450,400+distance*.7),easing:'ease-in-out'});
         }
         avatar.position=next;
       }
@@ -598,6 +606,7 @@ export class Coworking {
         if(agent) {
           this.agentId=this.agentId===agent.id?null:agent.id;
           this.room=Math.floor(agent.slot/peoplePerRoom);
+          if(this.agentId&&this.camera.level>0) this.camera.center(pointFor(agent).point);
         }
       } else if(name==='show-requests') {
         if(this.currentSession()?.id===this.desk.state.sessionId&&this.desk.state.requests.length) { this.desk.focusPermission();return; }

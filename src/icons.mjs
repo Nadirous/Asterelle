@@ -17,6 +17,8 @@ const paths = {
   search:'<circle cx="10.5" cy="10.5" r="5.6"/><path d="m15 15 4 4"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   minus:'<path d="M5 12h14"/>',
+  expand:'<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
+  collapse:'<path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/>',
   bolt:'<path d="m13 2-8 12h6l-1 8 9-12h-6z"/>',
   brain:'<path d="M12 5c-1-3-5-3-6 1-2 0-3 4-2 6-2 2 0 6 2 6 0 4 5 4 6 1V5Zm0 0c1-3 5-3 6 1 2 0 3 4 2 6 2 2 0 6-2 6 0 4-5 4-6 1M6 6v3m12-3v3M4 12l3 2m13-2-3 2"/>',
   play:'<path d="m8 5 12 7-12 7z"/>',
