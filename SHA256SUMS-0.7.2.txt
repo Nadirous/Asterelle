@@ -1,0 +1,2 @@
+93a519b9237e178220326ccb6c8ce206a1ec15bdfba1c422d2966eb7aad817c5  Asterelle-0.7.2-Installation-Windows-x64.zip
+a61d60ac7ef0191d80adfbcd2e6e4ecd010c645f3c5cae4dd80a3a136495ebe7  Asterelle-0.7.2-Windows-x64-portable.zip
