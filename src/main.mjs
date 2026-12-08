@@ -2272,6 +2272,33 @@ const portfolioStudio=new PortfolioStudio({modal,show,close,choices:()=>state.no
     await saveNew(target,text);
   },
 });
+
+function openPublicDemo() {
+  if(native) return;
+  const entry=new URLSearchParams(location.search).get('essai');
+  switch(entry) {
+    case 'atlas':
+      setView('atlas',false);
+      break;
+    case 'notes':
+      state.selected=noteByPath('Études/Optique.md')?.path??null;
+      setView('notes',false);
+      break;
+    case 'coworking':
+      setView('coworking',false);
+      void coworking.action('demo');
+      break;
+    case 'roblox':
+      setView('home',false);
+      newProject('roblox');
+      break;
+    case 'musique':
+      setView('home',false);
+      music.toggle();
+      break;
+  }
+}
+
 bridge.onCapture?.(capture);
 bridge.onVisibility?.(visible=>{if(atlas)atlas.visible=visible;});
 bridge.onAgents?.(snapshot=>{state.atlasAgents=snapshot.sessions;});
@@ -2289,6 +2316,7 @@ void Promise.all([bridge.read(),bridge.settings(),bridge.recoveryStatus?.()]).th
   state.recovering=!!recovery?.crashed;
   rebuild(snapshot,{initial:true});
   if(state.view==='home'&&preferences.values.start!=='home') setView(preferences.values.start,false);
+  openPublicDemo();
   rememberView(true);
   if(native) updateGuide.firstLaunch();
   if(state.recovering&&state.drafts.size) {
