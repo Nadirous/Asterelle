@@ -72,7 +72,17 @@ export function addProjectTask(text,title,due,meta) {
     (/^[-*+] +\[[ xX]\] /.test(rest)?'':newline)+rest;
 }
 
-export function projectPage(project,notes,drafts,{focus=false,index=0,brief=false,excluded=new Set()}={}) {
+const projectEntrances={
+  game:['project-levels','Atelier 2D','panel'],
+  roblox:['project-roblox','Atelier Roblox Studio','play'],
+  study:['project-study','Cartes de révision','book'],
+  art:['project-drawing','Atelier de dessin','panel'],
+  business:['project-business','Tester mon idée','book'],
+  planning:['project-portfolio','Portefeuille de projets','target'],
+  video:['project-montage','Ouvrir le montage','play'],
+};
+
+export function projectPage(project,notes,drafts,{focus=false,index=0,brief=false,excluded=new Set(),recent=[]}={}) {
   const back='<button class="text-button project-back" data-view="home">'+icon('chevron')+' Mon atelier</button>';
   if(!project || !notes.some(note=>note.path===project.path)) {
     return '<div class="project-page">'+back+'<h1>Projet indisponible</h1><p>Le fichier principal est introuvable dans ce coffre.</p></div>';
@@ -103,21 +113,25 @@ export function projectPage(project,notes,drafts,{focus=false,index=0,brief=fals
   const notesList=related.filter(note=>note.path!==project.path && !excluded.has(note.path) && (project.type!=='game'||!levelNote(project,note))
     && (project.type!=='study'||note.path!==studyPath(project)) && (project.type!=='art'||!drawingNote(project,note)))
     .sort((a,b)=>b.modified-a.modified || a.path.localeCompare(b.path,'fr'));
+  const lastNote=recent.find(path=>notesList.some(note=>note.path===path));
+  const entrance=projectEntrances[project.type];
+  const next=pending[0];
   const [symbol,tone]=projectStyle[project.type];
   return '<div class="project-page" data-tone="'+tone+'">'+back+
-    '<header class="project-heading"><span class="project-emblem">'+icon(symbol)+'</span><div><p>'+e(project.label)+'</p><h1>'+e(project.title)+'</h1></div></header><nav class="project-actions" aria-label="Outils du projet">'+
-    (project.type==='game'?'<button class="button primary" data-action="project-levels">'+icon('panel')+' Atelier 2D</button>':'')+
+    '<header class="project-heading"><span class="project-emblem">'+icon(symbol)+'</span><div><p>'+e(project.label)+'</p><h1>'+e(project.title)+'</h1></div></header>'+
+    '<section class="project-resume" aria-label="Reprendre le projet"><div><h2>Reprendre le projet</h2>'+
+    (next?'<p>À faire ensuite <strong>'+e(next.label)+'</strong></p>':'<p>'+(tasks.length?'Toutes les tâches sont terminées.':'Choisis la première action à faire.')+'</p>')+'</div>'+
+    '<div class="field-line">'+(lastNote?'<button type="button" class="button primary" data-note="'+e(lastNote)+'">'+icon('file')+' Reprendre '+e(titleOf(lastNote))+'</button>':'')+
+    (entrance?'<button class="button'+(lastNote?'':' primary')+'" data-action="'+entrance[0]+'">'+icon(entrance[2])+' '+entrance[1]+'</button>':'')+
+    (!entrance&&!lastNote?'<button class="button primary" data-note="'+e(project.path)+'">'+icon('book')+' Ouvrir la fiche du projet</button>':'')+
+    '<button class="button" data-action="project-files">'+icon('folder')+' Fichiers</button>'+
+    '<button class="button" data-action="project-mission">'+icon('agents')+' Préparer une mission</button></div></section>'+
+    '<details class="project-more-tools"><summary>Autres outils du projet</summary><nav class="project-actions" aria-label="Outils du projet">'+
     (project.type==='game'?'<button class="button" data-action="project-engine">'+icon('play')+' Ouvrir dans un moteur de jeu</button>':'')+
-    (project.type==='roblox'?'<button class="button primary" data-action="project-roblox">'+icon('play')+' Atelier Roblox Studio</button>':'')+
     (['game','roblox'].includes(project.type)?'<button class="button" data-action="project-scene3d">'+icon('box')+' Ouvrir la scène 3D</button>':'')+
-    (project.type==='study'?'<button class="button primary" data-action="project-study">'+icon('book')+' Cartes de révision</button>':'')+
     (project.type==='study'?'<button class="button" data-action="project-homework">'+icon('file')+' Suivre les devoirs</button>':'')+
-    (project.type==='art'?'<button class="button primary" data-action="project-drawing">'+icon('panel')+' Atelier de dessin</button>':'')+
     (project.type==='art'?'<button class="button" data-action="project-layout">'+icon('file')+' Mise en page</button>':'')+
-    (project.type==='business'?'<button class="button primary" data-action="project-business">'+icon('book')+' Tester mon idée</button>':'')+
     (project.type==='business'?'<button class="button" data-action="project-stock">'+icon('box')+' Gérer les stocks</button>':'')+
-    (project.type==='planning'?'<button class="button primary" data-action="project-portfolio">'+icon('target')+' Portefeuille de projets</button>':'')+
-    (project.type==='video'?'<button class="button primary" data-action="project-montage">'+icon('play')+' Ouvrir le montage</button>':'')+
     '<button class="button" data-action="project-budget">'+icon('file')+' Ouvrir le budget</button>'+
     '<button class="button" data-action="project-forecast">'+icon('target')+' Prévoir le projet</button>'+
     '<button class="button" data-action="project-taskboard">'+icon('check')+' Tableau des tâches</button>'+
@@ -125,11 +139,10 @@ export function projectPage(project,notes,drafts,{focus=false,index=0,brief=fals
     '<button class="button" data-action="project-assistant">'+icon('sparkles')+' Conversation du projet</button>'+
     '<button class="button" data-action="project-team">'+icon('agents')+' Travail d’équipe</button>'+
     '<button class="button" data-action="project-share">'+icon('link')+' Inviter dans ce projet</button>'+
-    '<button class="button" data-action="project-mission">'+icon('agents')+' Préparer une mission</button>'+
-    '<button class="button" data-action="project-files">'+icon('folder')+' Fichiers</button></nav>'+
+    '</nav>'+
     (['game','roblox'].includes(project.type)?'<nav class="project-game-tools" aria-label="Outils du jeu">'+gameTools.map(([title,rows])=>
       '<section class="project-game-group"><h2>'+e(title)+'</h2>'+rows.map(([id,label,symbol])=>
-        '<button class="text-button project-game-tool" data-action="project-'+id+'">'+icon(symbol)+'<span>'+e(label)+'</span>'+icon('chevron')+'</button>').join('')+'</section>').join('')+'</nav>':'')+
+        '<button class="text-button project-game-tool" data-action="project-'+id+'">'+icon(symbol)+'<span>'+e(label)+'</span>'+icon('chevron')+'</button>').join('')+'</section>').join('')+'</nav>':'')+'</details>'+
     '<div class="project-columns'+(focus?' project-focus':'')+'"><section class="project-card" aria-labelledby="project-tasks-title"><div class="project-card-head">'+
     '<h2 id="project-tasks-title">Tâches</h2><div class="field-line">'+
     '<button class="text-button" data-action="project-focus" aria-pressed="'+focus+'">Une tâche à la fois</button>'+

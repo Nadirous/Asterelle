@@ -79,13 +79,16 @@ export class Assistant {
     const compare=this.compare&&this.compare!==provider?this.compare:'';
     const projectOptions={'':'Conversation générale',...Object.fromEntries(this.projects().map(row=>[row.path,row.title]))};
     const otherProviders={'':'Une seule réponse',...Object.fromEntries(Object.entries(names).filter(([id])=>id!==provider))};
-    return '<div class="assistant"><header class="assistant-heading"><span>'+icon('sparkles')+'</span><div><h1>Assistant</h1><p>Votre historique et vos faits sont conservés sur cet appareil.</p></div></header><div class="assistant-layout">'+
+    return '<div class="assistant"><header class="assistant-heading"><span>'+icon('sparkles')+'</span><div><h1>Assistant</h1><p>Pose une question et choisis les notes à joindre.</p></div></header><div class="assistant-layout">'+
       '<section class="card assistant-chat" aria-label="Conversation"><div class="field-line"><label class="field">Conversation<select id="ai-conversation" aria-label="Conversation"'+
       (this.job?' disabled':'')+'>'+choiceMap(projectOptions,this.project)+'</select></label><label class="field">Fournisseur<select id="ai-provider">'+providerOptions(provider)+'</select></label><label class="field">Modèle<input id="ai-model" value="'+e(models[provider]||'')+'" placeholder="Identifiant du modèle" list="ai-models"></label><datalist id="ai-models"></datalist>'+
       button('test','Tester')+button('settings','Clés')+'</div><p class="small-copy" id="ai-network">'+(provider==='ollama'?'Ollama sur 127.0.0.1:11434.':'Le bouton Envoyer transmet votre message et le contexte sélectionné à '+names[provider]+'. L’API peut être facturée séparément.')+'</p>'+
       '<div class="field-line" style="margin-top:11px"><input class="control" id="chat-search" value="'+e(this.query)+'" placeholder="Rechercher dans l’historique" aria-label="Rechercher dans l’historique">'+button('export','Markdown','download')+'</div>'+
       '<div class="messages" role="log" aria-label="Conversation">'+(results.length?results.map(item=>'<div class="message '+item.role+'"><strong>'+e(item.role==='user'?'VOUS':item.provider||'ASSISTANT')+'</strong>'+e(item.text)+
-        (item.provenance?'<details><summary>Origine de la réponse</summary><p class="small-copy">'+e(provenanceText(item.provenance))+'</p></details>':'')+'</div>').join(''):'<p class="small-copy">Aucun message à afficher.</p>')+
+        (item.provenance?'<details><summary>Origine de la réponse</summary><p class="small-copy">'+e(provenanceText(item.provenance))+'</p></details>':'')+'</div>').join(''):
+        this.query?'<p class="small-copy">Aucun message ne correspond à cette recherche.</p>':
+        '<section class="workbench-start"><h2>Commencer une conversation</h2><p>Écris ta question ci-dessous. Pour confier un travail sur un projet, prépare une mission dans le Coworking.</p>'+
+        '<button class="button" type="button" data-action="claude-mission">'+icon('agents')+' Préparer une mission</button></section>')+
       (inScope?'<div class="message"><strong>'+e(names[this.jobProvider]||names[provider])+'</strong><span id="stream-text">'+e(this.latest || 'En attente…')+'</span></div>':'')+'</div>'+
       '<details '+(this.contextOpen?'open':'')+' id="ai-context"><summary>Contexte à envoyer ('+(this.choices.notes.size+this.choices.facts.size+(this.choices.history?1:0))+')</summary><div class="section-stack" style="padding:10px 0">'+
       '<label><input id="include-history" type="checkbox" '+(this.choices.history?'checked':'')+'> Inclure les 20 derniers messages</label>'+

@@ -271,7 +271,7 @@ export function writeJournal(text, record) {
   return text+(text.endsWith('\n\n')?'':text.endsWith('\n')?'\n':'\n\n')+section+'\n';
 }
 
-export function markdown(text,resolve = ()=>null) {
+export function markdown(text,resolve = ()=>null,{title}={}) {
   const inline = raw => {
     let output = '';
     let start = 0;
@@ -294,6 +294,7 @@ export function markdown(text,resolve = ()=>null) {
   let fence = '', list = '', output = '';
   for (const [i,rawLine] of text.replace(/<!--[^]*?(?:-->|$)/g,value=>value.replace(/[^\n]/g,'')).split('\n').entries()) {
     let line=rawLine.replace(/\r$/,'');
+    if(i===0&&title&&line==='# '+title) continue;
     const marker = line.match(/^\s*(```|~~~)/)?.[1];
     if (marker) {
       if (list) { output+='</'+list+'>'; list=''; }

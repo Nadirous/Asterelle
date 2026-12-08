@@ -10,7 +10,7 @@ import { collections, palettes } from './atlas.mjs';
 import { GalaxyAtlas } from './galaxy-atlas.mjs';
 import { MusicDock } from './music-dock.mjs';
 import { icon, populate } from './icons.mjs';
-import { brokenNoteLinks,dayKey,dayPath,escapeHtml,folderOf,fromDay,getJournal,indexNotes,markdown,relatedNotes,shiftDay,titleOf,unlinkedMentions,writeJournal } from './model.mjs';
+import { brokenNoteLinks,dayKey,dayPath,escapeHtml,folderOf,fromDay,getJournal,indexNotes,linksIn,markdown,relatedNotes,shiftDay,titleOf,unlinkedMentions,writeJournal } from './model.mjs';
 import { browserBridge,store } from './storage.mjs';
 import { demoNotes } from '../desktop/demo.mjs';
 import courseLibrary from '../desktop/smartuniv.json' with {type:'json'};
@@ -305,6 +305,7 @@ function notePage() {
     '<div class="field-line">'+button('recover-copy','Enregistrer sous une autre note','plus')+button('show-disk','Afficher la version du disque','file')+'</div></div>';
   return '<div class="note-paper">'+projectLink+'<header class="note-header"><span class="note-folder-mark">'+icon('file')+'</span><div class="breadcrumb">'+icon('folder')+' '+e(folderOf(note.path))+'</div><h1>'+title+'</h1><div class="note-toolbar">'+
     button('edit',state.editor?'Aperçu':'Modifier','file',state.editor?'button ghost':'button primary')+
+    (existing?button('note-link','Lier une note','link','button ghost')+button('note-atlas','Voir dans l’Atlas','orbit','button ghost'):'')+
     (draft?.manual||state.editor&&preferences.values.keepDraft?button('save-note','Enregistrer dans le coffre','check','button primary'):'')+
     button('new','Nouvelle note','plus','button note-create-compact')+
     (!state.editor&&existing?button('manuscript','Atelier du manuscrit','book','button ghost'):'')+
@@ -317,7 +318,7 @@ function notePage() {
     (existing?button('ask-trash','Mettre à la corbeille','trash','button ghost'):'')+'</div></header>'+
     warning+(state.editor?'<label class="field">Texte Markdown<textarea class="editor" id="editor" spellcheck="true" aria-label="Texte Markdown">'+e(body)+'</textarea></label>':
     '<article class="card note-body">'+(support?button('note-support','Ouvrir le support illustré','file'):'')+
-    (markdown(body,(text,wiki)=>state.index.resolve(text,note.path,wiki))||'<p class="muted">Note vide.</p>')+'</article>')+
+    (markdown(body,(text,wiki)=>state.index.resolve(text,note.path,wiki),{title:titleOf(note.path)})||'<p class="muted">Note vide.</p>')+'</article>')+
     (related.length?'<details class="note-related"><summary>Notes sur le même sujet</summary>'+related.map(note=>
       '<button class="result-row" type="button" data-note="'+e(note.path)+'">'+icon('file')+'<span><strong>'+e(titleOf(note.path))+
       '</strong><small>'+e(folderOf(note.path))+'</small></span></button>').join('')+'</details>':'')+'</div>';
@@ -365,11 +366,17 @@ function render() {
   }
   if(home) {
     const expanded=$('.workshop-more')?.open;
-    content.innerHTML=workshopView(taskNotes(),eventsBetween(itemsFor(state.vault?.key),dayKey(),dayKey()),state.index.edges);
+    const lastProject=search.recentPaths().map(path=>projectFromPath(path)||projectContaining(path)).find(project=>project&&noteByPath(project.path));
+    const missing=state.vault?.unavailableRoot;
+    const notice=missing?'<section class="workbench-start missing-vault" role="status"><h2>Dossier de notes indisponible</h2>'+
+      '<p>La démonstration est ouverte. Retrouve ton dossier de notes pour reprendre ton travail.</p><p><code>'+e(missing)+'</code></p>'+
+      button('choose','Ouvrir mon dossier','folder','button primary')+'</section>':'';
+    content.innerHTML=notice+workshopView(taskNotes(),eventsBetween(itemsFor(state.vault?.key),dayKey(),dayKey()),state.index.edges,lastProject);
     if(expanded && $('.workshop-more')) $('.workshop-more').open=true;
   }
   if(project) {
     const expanded=$('#project-finished')?.open;
+    const toolsOpen=$('.project-more-tools',content)?.open;
     const focused=content.contains(document.activeElement)?document.activeElement?.dataset:null;
     const active=projectFromPath(state.activeProject);
     const excluded=active?.type==='video'?new Set([montagePath(active)]):active&&['game','roblox'].includes(active.type)?projectToolNotes(active):new Set();
@@ -377,7 +384,8 @@ function render() {
     if(active?.type==='business') excluded.add(inventoryPath(active));
     if(active?.type==='art') excluded.add(designPath(active));
     if(active?.type==='planning') excluded.add(portfolioPath(active));
-    content.innerHTML=projectPage(active,state.notes,state.drafts,{...projectFocus(),brief:preferences.values.detail==='brief',excluded});
+    content.innerHTML=projectPage(active,state.notes,state.drafts,{...projectFocus(),brief:preferences.values.detail==='brief',excluded,recent:search.recentPaths()});
+    if(toolsOpen&&$('.project-more-tools',content)) $('.project-more-tools',content).open=true;
     const finished=$('#project-finished');
     if(expanded && finished) finished.open=true;
     if(focused?.task!==undefined){
@@ -622,6 +630,38 @@ function openNote(path,edit=false) {
   if(edit) $('#editor')?.focus();
 }
 
+function showNoteInAtlas(path) {
+  if(!noteByPath(path)) return;
+  state.atlasMap=null;state.atlasHighlight=null;state.filter='';
+  state.atlasSelection=path;
+  configureAtlas(true);setView('atlas');
+  if(atlas) chooseAtlasNote(path,true);
+  $('#map').focus({preventScroll:true});
+}
+
+function linkCurrentNote() {
+  const path=state.selected,key=state.vault?.key;
+  if(!noteByPath(path)) return;
+  search.open({title:'Lier une note',exclude:path,onPick:async target=>{
+    const note=noteByPath(path);
+    if(!note||state.vault?.key!==key||!noteByPath(target)) return;
+    close();
+    const draft=state.drafts.get(path);
+    if(draft?.conflict) {toast('Résous le conflit de la note avant d’y ajouter un lien.');return;}
+    const text=draft?.text??note.text;
+    if(linksIn({...note,text},state.index.resolve).some(link=>link.to?.path===target)) {toast('Cette note est déjà liée.');return;}
+    const encoded='/'+target.split('/').map(encodeURIComponent).join('/');
+    const title=titleOf(target).replace(/[\[\]|]/g,'');
+    const newline=text.includes('\r\n')?'\r\n':'\n';
+    const separation=text.endsWith(newline+newline)?'':text.endsWith(newline)?newline:newline+newline;
+    const updated=text+(text?separation:'')+'[['+encoded+'|'+title+']]'+newline;
+    stage(path,updated,!!draft?.manual||state.editor&&preferences.values.keepDraft);
+    if(state.editor) render();
+    try {await flush(path);if(!state.drafts.get(path)?.conflict) toast('Lien ajouté.');}
+    catch(error) {report(error);}
+  }});
+}
+
 function rebuild(snapshot,{initial=false}={}) {
   if(!snapshot) return;
   const previous=state.vault;
@@ -734,7 +774,10 @@ async function readVault() {
     await refreshing;
     if(state.busy) return;
   }
-  const promise=bridge.read().then(snapshot=>{if(!state.busy) rebuild(snapshot);});
+  const key=state.vault?.key;
+  const promise=bridge.read(state.vault?.revision).then(snapshot=>{
+    if(!state.busy&&key===state.vault?.key) rebuild(snapshot);
+  });
   refreshing=promise;
   try {await promise;} finally {if(refreshing===promise) refreshing=false;}
 }
@@ -771,14 +814,16 @@ function setTheme() {
 }
 
 function atlasNotes() {return state.atlasMap?notesByFilter(state.notes,state.atlasMap):state.notes;}
+function atlasExtras() {
+  const sessions=state.atlasAgents??coworking.snapshot.sessions;
+  return {rediscover:rediscoverCandidate()?.path,groupColors:new Map(state.groups.map(({name,index})=>[name,groupColor(index)])),
+    projects:state.notes.map(note=>projectFromPath(note.path)).filter(Boolean),
+    agents:sessions.filter(session=>!session.closed).flatMap(session=>session.agents||[])};
+}
 function configureAtlas(reset=false) {
   if(!atlas) return;
   if(reset) {atlas.reset();atlas.limit=undefined;}
-  const sessions=state.atlasAgents??coworking.snapshot.sessions;
-  atlas.configure(atlasNotes(),state.index,state.theme,{rediscover:rediscoverCandidate()?.path,
-    groupColors:new Map(state.groups.map(({name,index})=>[name,groupColor(index)])),
-    projects:state.notes.map(note=>projectFromPath(note.path)).filter(Boolean),
-    agents:sessions.filter(session=>!session.closed).flatMap(session=>session.agents||[])});
+  atlas.configure(atlasNotes(),state.index,state.theme,atlasExtras());
   if(state.atlasSelection&&!atlas.model.byPath.has(state.atlasSelection)) state.atlasSelection=null;
   atlas.filter=state.filter;atlas.selected=state.atlasSelection;atlas.highlight=state.atlasHighlight;atlas.dirty=true;
 }
@@ -837,9 +882,12 @@ function queueAtlasMount() {
 
 function replaceAtlasCanvas() {
   const old=$('#map'),fresh=old.cloneNode(false);
+  const focused=document.activeElement===old;
   for(const name of ['renderer','gpu','quality','frameMs']) delete fresh.dataset[name];
   fresh.removeAttribute('style');fresh.removeAttribute('title');
-  old.replaceWith(fresh);return fresh;
+  old.replaceWith(fresh);
+  if(focused) fresh.focus({preventScroll:true});
+  return fresh;
 }
 
 function unmountAtlas() {
@@ -915,6 +963,7 @@ function searchCommands(query) {
     ['new','Nouvelle note','écrire créer document page'],
     ['new-project','Nouveau projet','démarrer un jeu Roblox dessin révision activité'],
     ['capture','Capture rapide','noter idée pense-bête mémo inbox'],
+    ['music','Musique','écouter playlist Spotify Deezer Apple Music'],
     ['surprise','Redécouvrir une note','hasard aléatoire souvenir'],
     ['replay','Rejouer la croissance','animation historique évolution'],
     ['settings','Réglages','paramètres configurer options'],
@@ -983,7 +1032,8 @@ function showGettingStarted() {
     '<section><h3>Demander de l’aide à Claude Code</h3><p>Dans le Coworking, ouvre la configuration pour connecter ton propre compte Claude Code.</p>'+button('claude-mission','Préparer une mission','sparkles','button','aria-label="Préparer une mission Claude Code"')+'</section>'+
     '<section><h3>Retirer un projet ou un fichier</h3><p>Dans un projet, ouvre Fichiers pour trouver la corbeille. Dans une note, utilise Mettre à la corbeille.</p>'+
     (bridge.trashEntries?button('demo-trash','Corbeille de la démo','trash','button','aria-label="Ouvrir la corbeille de la démo"'):'<p>Récupère les éléments depuis la corbeille Windows.</p>')+'</section></div>'+
-    (native?'<div class="dialog-actions">'+button('open-folder','Ouvrir les données d’Asterelle','folder','button','data-value="profile"')+'</div>':''),false);
+    (native?'<div class="field-line">'+button('open-folder','Afficher mes fichiers Markdown','folder','button','data-value="vault"')+
+      button('recovery-mode','Retrouver un brouillon','clock')+button('backup-studio','Sauvegardes chiffrées','box')+'</div>':''),false);
 }
 
 function showRecovery(unexpected=false) {
@@ -1149,7 +1199,7 @@ async function settings() {
 }
 
 function exportDialog() {
-  show('export','Exporter la carte','<p>Un rendu image par image à 60 images/s au format WebM.</p><form data-form="video"><div class="field-line"><label class="field">Format<select name="format"><option>16:9</option><option>1:1</option><option>9:16</option></select></label><label class="field">Scène<select name="scene"><option value="space">Univers en orbite</option><option value="brain">Cerveau en orbite</option><option value="morph">Univers vers cerveau</option><option value="growth">Chronologie</option></select></label></div><div class="field-line"><label class="field">Durée<select name="seconds"><option value="3">3 secondes</option><option value="6">6 secondes</option><option value="10">10 secondes</option></select></label><label class="field">Source<select name="source"><option value="current">Coffre actuel</option><option value="demo">Démonstration</option></select></label></div><progress id="video-progress" aria-label="Progression du rendu vidéo" value="0" max="1" hidden></progress><p id="video-status" class="small-copy" role="status"></p><div class="dialog-actions"><button class="button primary" type="submit">'+icon('download')+' Rendre la vidéo</button></div></form>');
+  show('export','Exporter la carte','<p>Exporte le rendu de l’Atlas Galaxie à 60 images/s au format WebM.</p><form data-form="video"><div class="field-line"><label class="field">Format<select name="format"><option>16:9</option><option>1:1</option><option>9:16</option></select></label><label class="field">Scène<select name="scene"><option value="galaxy">Galaxie en orbite</option><option value="space">Univers en orbite</option><option value="brain">Cerveau en orbite</option><option value="morph">Univers vers cerveau</option><option value="growth">Chronologie</option></select></label></div><div class="field-line"><label class="field">Durée<select name="seconds"><option value="3">3 secondes</option><option value="6">6 secondes</option><option value="10">10 secondes</option></select></label><label class="field">Source<select name="source"><option value="current">Coffre actuel</option><option value="demo">Démonstration</option></select></label></div><progress id="video-progress" aria-label="Progression du rendu vidéo" value="0" max="1" hidden></progress><p id="video-status" class="small-copy" role="status"></p><div class="dialog-actions"><button class="button primary" type="submit">'+icon('download')+' Rendre la vidéo</button></div></form>');
 }
 function mapDetail() {
   if(!atlas?.active) throw new Error('Ouvre l’atlas pour examiner une zone de la carte.');
@@ -1263,7 +1313,9 @@ const actions={
   preferences:()=>preferences.open(),
   'skip-workspace':()=>$('#workspace').focus(),
   'map-detail':mapDetail,
-  'atlas-find':()=>{search.open();state.atlasFind=true;},
+  'atlas-find':()=>search.open({title:'Trouver une étoile',onPick:path=>{close();chooseAtlasNote(path,true);$('#map').focus();}}),
+  'note-atlas':()=>showNoteInAtlas(state.selected),
+  'note-link':linkCurrentNote,
   'atlas-cinema':()=>toggleCinema(),
   'atlas-titles':()=>{
     state.atlasTitlesHidden=!state.atlasTitlesHidden;
@@ -1716,7 +1768,9 @@ const forms={
     const wasActive=atlas?.active;
     if(atlas) atlas.active=false;
     try {
-      const transfer=await renderVideo({notes:form.get('source')==='demo'?demoNotes:state.notes,palette:state.theme,format:form.get('format'),scene:form.get('scene'),seconds:Number(form.get('seconds')),signal:controller.signal,progress:(frame,total)=>{
+      const demo=form.get('source')==='demo';
+      const transfer=await renderVideo({notes:demo?demoNotes:atlasNotes(),palette:state.theme,extras:demo?undefined:atlasExtras(),
+        flat:!!atlas?.context,format:form.get('format'),scene:form.get('scene'),seconds:Number(form.get('seconds')),signal:controller.signal,progress:(frame,total)=>{
         progress.value=frame/total;
         const percent=Math.floor(frame/total*100);
         if(percent>=spoken+10&&percent<100) {spoken=percent;status.textContent='Rendu en cours · '+percent+' %';}
@@ -2009,9 +2063,6 @@ document.addEventListener('click',event=>{
   if(planner){void Promise.resolve().then(()=>taskPlanner.act(planner,node)).catch(report);return;}
   if(view){if(modal.open) close();navigate(view);return;}
   if(note){
-    if(state.atlasFind&&modal.open&&modal.dataset.mode==='search'&&state.view==='atlas') {
-      state.atlasFind=false;close();chooseAtlasNote(note,true);$('#map').focus();return;
-    }
     close();openNote(note);
     if(node.dataset.noteBlock) {
       const block=document.getElementById('note-block-'+node.dataset.noteBlock);
@@ -2140,8 +2191,10 @@ document.addEventListener('keydown',event=>{
   if(event.code==='Space'&&state.view==='atlas'&&!event.target.closest?.('button')){event.preventDefault();setMode(state.mode==='space'?'brain':'space');}
 });
 modal.addEventListener('cancel',()=>exportJob?.abort());
-modal.addEventListener('close',()=>{state.atlasFind=false;});
 const updateGuide=new UpdateGuide({modal,show,close,storage:store});
+modal.addEventListener('guide-action',event=>{
+  if(Object.hasOwn(actions,event.detail)) void Promise.resolve().then(()=>actions[event.detail]()).catch(report);
+});
 const backupStudio=new BackupStudio({modal,show,bridge});
 const languagePacks=new LanguagePacks({modal,show,store,exportFile:(name,text)=>bridge.exportFile('json',name+'.json',textBytes(text))});
 const personalProgress=new PersonalProgress({modal,show,store,context:()=>state.vault?.key,measures:()=>({
@@ -2248,6 +2301,11 @@ void Promise.all([bridge.read(),bridge.settings(),bridge.recoveryStatus?.()]).th
   overlay.addEventListener('transitionend',()=>overlay.remove(),{once:true});
   setTimeout(()=>overlay.remove(),620);
 });
-setInterval(()=>{if(native&&!document.hidden)void readVault().catch(report);},2200);
-window.addEventListener('focus',()=>{if(native)void readVault().catch(report);});
+if(native) {
+  const refresh=()=>{if(state.vault&&!document.hidden) void readVault().catch(report);};
+  bridge.onVaultChange?.(root=>{if(root===state.vault?.key) refresh();});
+  setInterval(refresh,30_000);
+  window.addEventListener('focus',refresh);
+  document.addEventListener('visibilitychange',refresh);
+}
 window.addEventListener('resize',()=>showPanels(preferences.values.panels[state.view]));

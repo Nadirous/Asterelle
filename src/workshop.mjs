@@ -67,7 +67,7 @@ function metric(label,total,dates,date) {
     '<p><span>'+variation.format(change)+'</span> sur 7 jours</p></section>'};
 }
 
-export function workshopView(notes,events=[],edges=[]) {
+export function workshopView(notes,events=[],edges=[],lastProject) {
   const sorted=[...notes].sort((a,b)=>b.modified-a.modified||a.path.localeCompare(b.path,'fr'));
   const projects=sorted.map(note=>projectFromPath(note.path)).filter(Boolean);
   const projectPaths=new Set(projects.map(project=>project.path));
@@ -99,7 +99,8 @@ export function workshopView(notes,events=[],edges=[]) {
     '<div class="studio-main"><section class="workshop-hero">'+
     '<div class="workshop-art" aria-hidden="true"></div><div class="workshop-welcome"><span class="studio-vault-pill"><i></i>Coffre local</span>'+
     '<h1>Mon <em>atelier</em></h1><p>Crée un projet pour regrouper tes idées, tes tâches et tes fichiers.</p>'+
-    '<div class="field-line"><button class="button primary" data-action="new-project">'+icon('plus')+' Nouveau projet</button><button class="button" data-action="new">'+icon('file')+' Nouvelle note</button></div></div>'+
+    '<div class="field-line">'+(lastProject?'<button class="button primary studio-resume-project" data-action="open-project" data-value="'+e(lastProject.path)+'">'+icon('arrow')+' Reprendre '+e(lastProject.title)+'</button>':'')+
+    '<button class="button'+(lastProject?'':' primary')+'" data-action="new-project">'+icon('plus')+' Nouveau projet</button><button class="button" data-action="new">'+icon('file')+' Nouvelle note</button></div></div>'+
     '<dl class="hero-metrics"><div><dt>Projets</dt><dd>'+counts.format(projects.length)+'</dd></div><div><dt>Notes cette semaine</dt><dd>'+counts.format(noteMetric.current)+'</dd></div><div><dt>Liens</dt><dd>'+counts.format(edges.length)+'</dd></div></dl></section>'+
     '<div class="studio-metrics" aria-label="Activité de l’atelier">'+metrics.map(item=>item.card).join('')+'</div>'+
     '<section class="workshop-section studio-projects" aria-labelledby="workshop-projects"><div class="studio-section-head"><h2 id="workshop-projects">Mes projets</h2>'+

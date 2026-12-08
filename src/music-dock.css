@@ -18,7 +18,7 @@
 .music-favorites { padding:0; margin:12px 0 0; list-style:none; max-height:190px; overflow:auto; }
 .music-favorites li { display:flex; align-items:center; gap:6px; margin-bottom:5px; }
 .music-favorite { display:flex; align-items:center; gap:8px; flex:1; min-width:0; padding:6px 9px; text-align:left; color:#f5e8ff; background:#302340; border:1px solid #b89ace43; border-radius:9px; }
-.music-favorite:hover { background:#563976; }
+.music-favorite:is(:hover,[aria-pressed=true]) { background:#563976; }
 .music-favorite span { display:grid; min-width:0; }
 .music-favorite strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .music-favorite small,.music-placeholder { color:#d5bfe6; font-size:11px; }

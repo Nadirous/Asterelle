@@ -15,8 +15,8 @@ const clear=(root)=>{
 };
 
 export class GalaxyAtlas {
-  constructor(canvas,labels,events,{flat=false}={}) {
-    this.canvas=canvas;this.labels=labels;this.events=events;
+  constructor(canvas,labels,events,{flat=false,size}={}) {
+    this.canvas=canvas;this.labels=labels;this.events=events;this.size=size;
     this.mode='galaxy';this.quality=0;this.visible=true;this.active=true;this.lastInteraction=performance.now();
     this.scene=new T.Scene();
     this.camera=new T.PerspectiveCamera(38,1,.1,95);
@@ -53,16 +53,18 @@ export class GalaxyAtlas {
       this.comets=new GalaxyComets(this.world);
     }
     this.reset();
-    this.observer=new ResizeObserver(()=>this.resize()); this.observer.observe(canvas);
     this.controller=new AbortController();
-    this.bindInput();
+    if(!size) {
+      this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas);
+      this.bindInput();
+      this.loop=now=>{this.handle=requestAnimationFrame(this.loop);this.renderFrame(now);};
+      this.handle=requestAnimationFrame(this.loop);
+    }
     if(this.renderer) canvas.addEventListener('webglcontextlost',event=>{
       event.preventDefault();
       if(this.active) this.events.rendererLost?.();
     },{signal:this.controller.signal});
     this.resize();
-    this.loop=now=>{this.handle=requestAnimationFrame(this.loop);this.renderFrame(now);};
-    this.handle=requestAnimationFrame(this.loop);
   }
 
   configure(notes,index,theme,extras={}) {
@@ -95,7 +97,8 @@ export class GalaxyAtlas {
       this.graph.add(...this.veils,this.filaments,this.arcs,this.hubStems,this.dust,this.cores,this.stars,this.hubLayer);
       this.updateDensity();
     } else this.canvasView.configure(this.model);
-    this.setupLabels();this.key='';this.dirty=true;this.resize();
+    if(this.labels) this.setupLabels();
+    this.key='';this.dirty=true;this.resize();
     this.events.timeline?.(this.limit,this.model.order[this.limit-1]);
   }
 
@@ -153,10 +156,10 @@ export class GalaxyAtlas {
   }
 
   resize() {
-    const width=this.canvas.clientWidth,height=this.canvas.clientHeight;
+    const [width,height]=this.size??[this.canvas.clientWidth,this.canvas.clientHeight];
     if(!width||!height) return;
     const maxRatio=this.context?(this.model?.records.length>1500?1:1.45):this.quality>=3?1:2;
-    const ratio=Math.min(devicePixelRatio||1,maxRatio);
+    const ratio=this.size?1:Math.min(devicePixelRatio||1,maxRatio);
     if(this.width===width&&this.height===height&&this.ratio===ratio) return;
     this.width=width;this.height=height;this.ratio=ratio;
     this.tree=null;
@@ -261,7 +264,7 @@ export class GalaxyAtlas {
     this.focused=null;this.dirty=true;this.tree=null;
   }
 
-  setMode(mode) {
+  setMode(mode,now=performance.now()) {
     if(mode===this.mode) return;
     this.interact();this.leaveHover();
     this.previousMode=this.mode;
@@ -277,13 +280,13 @@ export class GalaxyAtlas {
       retarget(this.stars,mode,this.morph);retarget(this.dust,mode,this.morph);retarget(this.cores,mode,this.morph);
       retargetFilaments(this.filaments,mode,this.morph);retargetFilaments(this.arcs,mode,this.morph);
     }
-    this.morph=this.reducedMotion?1:0;this.morphStart=performance.now();this.dirty=true;this.tree=null;
+    this.morph=this.reducedMotion?1:0;this.morphStart=now;this.dirty=true;this.tree=null;
     if(this.focused) this.focus(this.focused.note.path);
   }
 
-  play() {
+  play(now=performance.now()) {
     this.interact();this.setTimeline(this.model?.records.length??0);
-    this.intro=this.reducedMotion?0:performance.now();this.dirty=true;
+    this.intro=this.reducedMotion?0:now;this.dirty=true;
   }
 
   comet(path) {
@@ -474,15 +477,16 @@ export class GalaxyAtlas {
   }
 
   renderFrame(now,force=false) {
-    if(!this.active||!this.visible||document.hidden||!this.width||!this.model) return;
+    if(!this.active||!this.visible||(!this.size&&document.hidden)||!this.width||!this.model) return;
     if(this.reducedMotion&&!this.dirty&&!force) return;
     if(this.power&&!force&&now-(this.last||0)<31) return;
     const start=performance.now();
     const elapsed=Math.min(.09,(now-(this.last??now))/1000);this.last=now;
     this.frameState(now,elapsed);
     if(this.renderer) this.renderWebGL(now);else this.canvasView.draw(this,now);
-    this.updateLabels(now);this.dirty=false;
-    this.sampleFrame(now,performance.now()-start);
+    if(this.labels) this.updateLabels(now);
+    this.dirty=false;
+    if(!this.size) this.sampleFrame(now,performance.now()-start);
   }
 
   sampleFrame(now,work) {
@@ -509,11 +513,12 @@ export class GalaxyAtlas {
 
   dispose() {
     this.active=false;
-    cancelAnimationFrame(this.handle);this.observer.disconnect();this.controller.abort();
+    if(this.observer) {cancelAnimationFrame(this.handle);this.observer.disconnect();}
+    this.controller.abort();
     this.effects?.dispose();
     (this.comets||this.canvasView)?.clear();
     clear(this.scene);this.skyTexture?.dispose();this.renderer?.dispose();this.renderer?.forceContextLoss();
     if(this.context) this.canvas.width=this.canvas.height=0;
-    this.labels.replaceChildren();this.events.hover?.(null);this.events.rate?.(0);
+    this.labels?.replaceChildren();this.events.hover?.(null);this.events.rate?.(0);
   }
 }

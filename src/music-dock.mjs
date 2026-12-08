@@ -23,7 +23,7 @@ export class MusicDock {
       const data=new FormData(this.form);
       const link=musicLink(data.get('url'));
       if(!link) {
-        this.message('Copie l’adresse complète d’un morceau, d’un album ou d’une playlist.');
+        this.message('Copie l’adresse complète d’un morceau, d’un album ou d’une playlist. Si le lien est raccourci, ouvre-le dans ton navigateur et copie l’adresse finale.');
         this.form.elements.url.focus();return;
       }
       if(this.items.some(item=>item.url===link.url)) {
@@ -62,7 +62,7 @@ export class MusicDock {
 
   renderList() {
     this.list.innerHTML=this.items.length?this.items.map((item,index)=>
-      '<li><button type="button" class="music-favorite" data-music="play" data-index="'+index+'">'+icon('play')+
+      '<li><button type="button" class="music-favorite" data-music="play" data-index="'+index+'" aria-pressed="'+(this.playing?.url===item.url)+'">'+icon('play')+
       '<span><strong>'+e(item.title)+'</strong><small>'+musicProviders[item.service]+'</small></span></button>'+
       '<button type="button" class="icon-button" data-music="remove" data-index="'+index+'" aria-label="'+e('Retirer '+item.title)+'" title="Retirer le favori">'+icon('trash')+'</button></li>'
     ).join(''):'<li class="music-placeholder">Tes favoris apparaîtront ici.</li>';
@@ -82,12 +82,22 @@ export class MusicDock {
     this.player.replaceChildren(frame);
     this.player.closest('.music-now').hidden=false;
     this.root.querySelector('[data-music=external]').textContent='Ouvrir dans '+musicProviders[item.service];
-    this.message('Le lecteur '+musicProviders[item.service]+' est ouvert.');
+    this.markPlaying();
+    this.message('Lecteur '+musicProviders[item.service]+' · '+item.title);
+    this.player.closest('.music-now').scrollIntoView({block:'nearest'});
   }
 
   stop() {
     this.playing=null;this.player.replaceChildren();this.player.closest('.music-now').hidden=true;
     this.trigger.classList.remove('music-loaded');
+    this.markPlaying();
+    this.message('Lecteur arrêté.');
+  }
+
+  markPlaying() {
+    for(const entry of this.list.querySelectorAll('[data-music=play]')) {
+      entry.setAttribute('aria-pressed',String(this.items[Number(entry.dataset.index)]?.url===this.playing?.url));
+    }
   }
 
   async click(event) {

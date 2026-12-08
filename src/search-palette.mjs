@@ -67,12 +67,15 @@ export class SearchPalette {
     this.persist();
   }
 
-  open() {
+  recentPaths() {this.scope();return this.data.opened;}
+
+  open({title='Rechercher',exclude='',onPick}={}) {
     this.scope();
     this.position=0;
-    this.show('search','Rechercher','<div id="search-palette"><div class="search-input">'+icon('search')+
-      '<input id="query" autofocus aria-label="Chercher dans les notes ou les commandes" role="combobox" aria-autocomplete="list"'+
-      ' aria-controls="search-results" aria-expanded="true" maxlength="2000" placeholder="Une note, un mot, une commande…" autocomplete="off"></div>'+
+    this.exclude=exclude;this.onPick=onPick;
+    this.show('search',title,'<div id="search-palette"><div class="search-input">'+icon('search')+
+      '<input id="query" autofocus aria-label="'+(onPick?'Chercher une note':'Chercher dans les notes ou les commandes')+'" role="combobox" aria-autocomplete="list"'+
+      ' aria-controls="search-results" aria-expanded="true" maxlength="2000" placeholder="'+(onPick?'Le titre ou le contenu d’une note…':'Une note, un mot, une commande…')+'" autocomplete="off"></div>'+
       '<details class="search-details" id="search-filters"><summary>Filtres <span id="search-filter-count" class="muted"></span></summary>'+
       '<div class="search-fields"><div class="field"><label for="search-folder">Dossier</label><select id="search-folder"></select></div>'+
       '<div class="field"><label for="search-order">Trier par</label><select id="search-order">'+option('relevance','Pertinence')+
@@ -163,9 +166,10 @@ export class SearchPalette {
     const tags=searchTags(criteria.tags,{strict:true});
     const invalid=criteria.from&&criteria.to&&criteria.from>criteria.to;
     const invalidTags=criteria.tags.trim()&&!tags?.length;
-    const notes=invalid||invalidTags?[]:searchNotes(this.getNotes(),criteria.query,{...criteria,tags,opened:this.data.opened});
+    const source=this.getNotes();
+    const notes=invalid||invalidTags?[]:searchNotes(this.exclude?source.filter(note=>note.path!==this.exclude):source,criteria.query,{...criteria,tags,opened:this.data.opened});
     const rows=notes.slice(0,35).map(({note,snippet})=>noteRow(note,snippet));
-    if(!hasFilters(criteria)) rows.push(...this.supplemental(criteria.query));
+    if(!this.onPick&&!hasFilters(criteria)) rows.push(...this.supplemental(criteria.query));
     this.position=Math.max(0,Math.min(this.position,rows.length-1));
     const result=this.query('#search-results');
     const markup=rows.map((row,index)=>'<button type="button" id="search-result-'+index+
@@ -213,6 +217,11 @@ export class SearchPalette {
     const node=event.target.closest('button');
     if(!node) return;
     const {search,searchId,searchNote}=node.dataset;
+    if(searchNote&&this.onPick) {
+      event.stopPropagation();
+      if(searchNote!==this.exclude) this.onPick(searchNote);
+      return;
+    }
     if(searchNote&&this.getNotes().some(note=>note.path===searchNote)) {
       this.scope();
       if(this.data.history[0]!==searchNote) {

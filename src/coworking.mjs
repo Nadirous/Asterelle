@@ -126,6 +126,7 @@ export class Coworking {
       this.sessionId=id;
       if(this.isVisible()) this.update();
     });
+    this.desk.onState=()=>this.updateOverview(this.currentSession(),this.snapshot.state);
     bridge.onAgents?.(snapshot=>{
       this.live=snapshot;
       if(this.capture) {
@@ -139,12 +140,21 @@ export class Coworking {
   mount() {
     this.root.classList.add('coworking-view');
     this.root.classList.toggle('quiet',this.quiet());
+    const mission='<details class="cowork-mission"><summary>Préparer une mission</summary><div class="cowork-mission-content">'+
+      '<label class="field">Équipe<select id="cowork-mission-preset"></select></label><ul id="cowork-mission-roles"></ul>'+
+      '<div class="field-line cowork-template-actions">'+action('new-template','Nouveau modèle','plus')+
+      '<span id="cowork-template-edit"></span></div><div id="cowork-template-editor"></div>'+
+      '<div class="field-line"><div class="field"><label for="cowork-mission-space">Espace</label><select id="cowork-mission-space"></select></div>'+
+      '<div class="field"><label for="cowork-mission-project">Projet</label><select id="cowork-mission-project"></select></div></div><p class="cowork-note" id="cowork-mission-context" hidden></p>'+
+      '<label class="field">Objectif<textarea id="cowork-mission-goal" rows="3" maxlength="1800" placeholder="Par exemple, tester la première mécanique de mon jeu.">'+e(this.missionGoal)+'</textarea></label>'+
+      '<div class="field-line">'+(this.desk.enabled?action('desk-mission','Préparer dans Claude Code','sparkles','button primary'):'')+action('copy-mission','Copier la mission','copy','button')+
+      '<p class="cowork-note" id="cowork-mission-status" role="status">Colle la mission dans le terminal Claude Code de ton projet.</p></div></div></details>';
     this.root.innerHTML='<header class="cowork-heading"><div><h1>Coworking</h1><p>Donne une mission et retrouve l’équipe qui y travaille.</p></div>'+
       '<div class="segmented cowork-mode" aria-label="Source de l’activité">'+action('live','En direct','bolt','')+
       action('demo','Démonstration','play','')+'</div></header>'+
       '<div class="cowork-link" id="cowork-link" aria-label="Liaison Claude Code"></div>'+
-      '<p class="cowork-note">Les missions utilisent ton propre compte Claude Code et ses limites. Ouvre la configuration dans l’application Windows pour connecter ton compte.</p>'+
-      '<div id="cowork-requests"></div><div class="cowork-layout"><section class="cowork-office" aria-label="Plan du coworking"><div class="cowork-toolbar"><div id="cowork-session"></div><div id="cowork-room"></div>'+
+      '<div class="cowork-overview" id="cowork-overview" aria-label="Suivi de la mission"></div>'+
+      '<div id="cowork-requests"></div>'+mission+'<div class="cowork-layout"><section class="cowork-office" aria-label="Plan du coworking"><div class="cowork-toolbar"><div id="cowork-session"></div><div id="cowork-room"></div>'+
       '<button class="text-button" type="button" data-agent-action="fold" aria-controls="cowork-floor"></button></div>'+
       '<div class="cowork-office-label" id="cowork-office-label"></div><div id="cowork-minimap"></div>'+
       '<div class="cowork-floor" id="cowork-floor"><img class="cowork-plan" src="'+e(floorPlan)+'" alt="Plan avec des bureaux partagés, une salle de réunion et un coin pause" width="1200" height="740">'+
@@ -161,16 +171,7 @@ export class Coworking {
       '<details class="cowork-comparison" id="cowork-comparison" hidden><summary>Comparer deux sessions</summary>'+
       '<div id="cowork-comparison-select"></div><div id="cowork-comparison-content"></div></details>'+
       '<details class="cowork-comparison" id="cowork-replays"><summary>Relecture des déplacements</summary><div id="cowork-replay-tools"></div></details>'+
-      routineMarkup+
-      '<details class="cowork-mission"><summary>Préparer une mission</summary><div class="cowork-mission-content">'+
-      '<label class="field">Équipe<select id="cowork-mission-preset"></select></label><ul id="cowork-mission-roles"></ul>'+
-      '<div class="field-line cowork-template-actions">'+action('new-template','Nouveau modèle','plus')+
-      '<span id="cowork-template-edit"></span></div><div id="cowork-template-editor"></div>'+
-      '<div class="field-line"><div class="field"><label for="cowork-mission-space">Espace</label><select id="cowork-mission-space"></select></div>'+
-      '<div class="field"><label for="cowork-mission-project">Projet</label><select id="cowork-mission-project"></select></div></div><p class="cowork-note" id="cowork-mission-context" hidden></p>'+
-      '<label class="field">Objectif<textarea id="cowork-mission-goal" rows="3" maxlength="1800" placeholder="Par exemple, tester la première mécanique de mon jeu.">'+e(this.missionGoal)+'</textarea></label>'+
-      '<div class="field-line">'+(this.desk.enabled?action('desk-mission','Préparer dans Claude Code','sparkles','button primary'):'')+action('copy-mission','Copier la mission','copy','button')+
-      '<p class="cowork-note" id="cowork-mission-status" role="status">Colle la mission dans le terminal Claude Code de ton projet.</p></div></div></details>';
+      routineMarkup;
     this.characters.clear();
     this.root.querySelector('.cowork-layout').addEventListener('keydown',event=>this.navigate(event));
     this.desk.mount(this.root.querySelector('#cowork-desk'));
@@ -226,11 +227,32 @@ export class Coworking {
     return sessions.find(item=>item.id===this.sessionId) || sessions[0];
   }
 
+  updateOverview(session,mode) {
+    const target=this.root.querySelector('#cowork-overview');
+    if(!target) return;
+    const agents=session?.agents??[];
+    const running=agents.filter(agent=>agent.phase==='working'||agent.phase==='tool');
+    const desk=mode!=='demo'&&mode!=='review'&&session?.id===this.desk.state.sessionId?this.desk.state:null;
+    const waiting=desk?.requests.length||agents.filter(agent=>agent.phase==='permission').length;
+    const answer=desk?.messages.findLast(message=>message.role!=='user')?.text;
+    const ended=agents.filter(agent=>agent.phase==='done').length;
+    const activity=running.length?running.map(agent=>agent.detail||agentLabel(agent)).slice(0,2).join(' · '):
+      desk?.state==='working'?'Claude traite la mission.':session?.closed?'La session est close.':'Aucun travail actif dans cette session.';
+    setMarkup(target,
+      '<section><h2>En cours</h2><p>'+e(activity)+'</p>'+action('new-mission','Nouvelle mission','sparkles','button primary')+'</section>'+
+      '<section><h2>À toi de jouer</h2><p>'+(waiting?waiting+' autorisation'+(waiting===1?' attendue':'s attendues'):'Aucune décision en attente.')+'</p>'+
+      (waiting?action('show-requests','Répondre aux demandes','arrow'):'')+'</section>'+
+      '<section><h2>Résultats</h2><p>'+e(answer?answer.trim().replace(/\s+/g,' ').slice(0,135)+(answer.length>135?'…':''):
+        ended?ended+' agent'+(ended===1?' a terminé.':'s ont terminé.'):'Les résultats apparaissent après une mission.')+'</p>'+
+      (answer?action('read-result','Lire la dernière réponse','file'):'')+'</section>');
+  }
+
   update() {
     const select=selector=>this.root.querySelector(selector);
     if(!select('#cowork-link')) return;
     const {state,canConnect,terminal,command,sessions}=this.snapshot;
     const session=this.currentSession();
+    this.updateOverview(session,state);
     select('#cowork-desk').hidden=this.mode==='demo'||!this.desk.enabled||!!this.playback;
     const roster=session?.agents || [];
     if(this.selection!==session?.id) {
@@ -515,6 +537,14 @@ export class Coworking {
         else this.notify('La liaison locale n’a pas pu démarrer.');
       } else if(name==='setup') {
         this.desk.focusSetup();
+        return;
+      } else if(name==='new-mission') {
+        this.prepareMission();
+        return;
+      } else if(name==='read-result') {
+        this.desk.focus();
+        const answer=this.root.querySelector('#claude-log .claude-message[data-role="assistant"]:last-of-type');
+        if(answer) {answer.tabIndex=-1;answer.focus();answer.scrollIntoView({block:'center'});}
         return;
       } else if(name==='pilot') {
         this.desk.focus();

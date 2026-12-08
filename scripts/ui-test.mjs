@@ -40,6 +40,10 @@ const waitNote=(page,title)=>page.getByRole('heading',{name:title,level:1,exact:
 const waitView=(page,view)=>page.locator('#app[data-view="'+view+'"]').waitFor();
 const capture=(page,name)=>page.screenshot({path:join(output,name+'.png'),animations:'disabled'});
 const well=(page)=>page.locator('#modal');
+const revealProjectTools=async page=>{
+  const summary=page.locator('.project-more-tools:not([open]) > summary');
+  if(await summary.isVisible()) await summary.click();
+};
 const searchRows=page=>well(page).locator('#search-results').getByRole('option');
 const selectedSuites=['levels','study','drawing','business','budget','search','homework','planner','video']
   .filter(name=>process.argv.includes('--'+name+'-only'));
@@ -847,6 +851,7 @@ if(!process.argv.includes('--native-only')) {
         await save();
       };
       await createProject(page,'Boutique des saisons','business');
+      await revealProjectTools(page);
       await get('Ouvrir le budget').click();
       await selectMonth();
       await get('Définir le solde de départ').click();
@@ -905,10 +910,12 @@ if(!process.argv.includes('--native-only')) {
       await page.setViewportSize({width:1440,height:940});
       await page.reload({waitUntil:'domcontentloaded'});
       await get('Boutique des saisons Business').click();
+      await revealProjectTools(page);
       await get('Ouvrir le budget').click();
       await selectMonth();
       assert.match(await closing(),/475,00\s*€/);
       await createProject(page,'Budget indépendant','planning');
+      await revealProjectTools(page);
       await get('Ouvrir le budget').click();
       await selectMonth();
       await page.getByText('Renseigne ton solde de départ pour estimer ce qu’il te restera.',{exact:true}).waitFor();
@@ -1025,6 +1032,7 @@ if(!process.argv.includes('--native-only')) {
         channel:'platform',statement:'Les jardins reçoivent des visiteurs chaque été.\n\n## Consignes\nRédigez une synthèse.\nJoignez la bibliographie.',
         due:'2027-03-19',minutes:'150',method:'essay'};
       await createProject(page,'Trimestre','study');
+      await revealProjectTools(page);
       await get('Suivre les devoirs').click();
       await get('Fiches méthode').click();
       await form.getByText('Calcul',{exact:true}).click();
@@ -1101,6 +1109,7 @@ if(!process.argv.includes('--native-only')) {
       await capture(page,'21-devoirs');
       await page.reload({waitUntil:'domcontentloaded'});
       await get('Trimestre Révisions').click();
+      await revealProjectTools(page);
       await get('Suivre les devoirs').click();
       await page.getByLabel('Afficher',{exact:true}).selectOption('submitted');
       assert.equal(await page.locator('.homework-work-list>li').count(),1);
@@ -1163,6 +1172,7 @@ if(!process.argv.includes('--native-only')) {
       await field('Niveau d’énergie').selectOption('medium');
       await submit('Créer l’action');
       await get('Revenir au projet').click();
+      await revealProjectTools(page);
       await get('Voir dans l’agenda').click();
       await taskRow(first).getByText(/Échéance à préciser · demain/).waitFor();
       await taskRow(third).getByText('Passage d’origine',{exact:true}).click();
@@ -1386,6 +1396,7 @@ if(process.argv.includes('--native')||process.argv.includes('--native-only')) {
       await page.getByRole('button',{name:'Budget',exact:true}).click();
       await page.getByText('Une remarque libre existante.',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Revenir au projet',exact:true}).click();
+      await revealProjectTools(page);
       await page.getByRole('button',{name:'Ouvrir le budget',exact:true}).click();
       await page.getByLabel('Mois',{exact:true}).fill('2027-03');
       await page.getByRole('button',{name:'Fixer une enveloppe',exact:true}).click();
@@ -1417,6 +1428,7 @@ if(process.argv.includes('--native')||process.argv.includes('--native-only')) {
       await page.getByRole('button',{name:'Devoirs',exact:true}).click();
       await page.getByText('De vieilles notes de français.',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Revenir au projet',exact:true}).click();
+      await revealProjectTools(page);
       await page.getByRole('button',{name:'Suivre les devoirs',exact:true}).click();
       await page.getByRole('button',{name:'Nouveau devoir',exact:true}).click();
       const form=well(page);

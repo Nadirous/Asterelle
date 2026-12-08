@@ -177,6 +177,7 @@ try {
   assert.deepEqual(checkedCapture,await readFile(join(repo,'public','asterelle.png')));
   await page.getByText('Résultat du scénario exporté.',{exact:true}).waitFor({state:'hidden'});
   await page.getByRole('region',{name:'Rejouer un scénario'}).screenshot({path:join(output,'Asterelle-Rejeu-Roblox.png'),animations:'disabled'});
+  await simulator.pair();
   await page.getByLabel('Nom de la version').fill('Le premier vol');
   await buttons('Vérifier et préparer la version').click();
   await page.getByText('À appliquer dans Studio · Le premier vol').waitFor();

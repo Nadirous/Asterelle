@@ -59,6 +59,11 @@ export class RobloxStudio {
       '<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+label+'</a>').join(' · ');
     this.root.innerHTML='<section class="roblox-studio"><button class="text-button project-back" data-action="open-project" data-value="'+e(project.path)+'">'+icon('chevron')+' Revenir au projet</button>'+
       '<header class="roblox-heading"><span>'+icon('play')+'</span><div><h1>Roblox Studio</h1><p>'+e(project.title)+'</p></div></header>'+
+      '<section class="workbench-start" aria-labelledby="roblox-workflow"><h2 id="roblox-workflow">Tester dans Roblox Studio</h2>'+
+      '<ol class="studio-progress" aria-label="Étapes de liaison"><li>1. Relier la place</li><li>2. Préparer une version</li><li>3. Tester dans Studio</li></ol>'+
+      '<p id="roblox-next-step"></p>'+
+      '<div class="field-line">'+invoke('plugin','Enregistrer le plugin Roblox','download')+
+      invoke('focus-place','Aller à la place de test','arrow','button ghost')+'</div></section>'+
       '<div class="field-line"><button class="button ghost" data-action="project-scenarios">'+icon('check')+' Scénarios de test</button>'+
       '<button class="button ghost" data-action="project-scene3d">'+icon('box')+' Ouvrir la scène 3D</button>'+
       '<button class="button ghost" data-action="project-activity">'+icon('target')+' Suivi des joueurs</button></div>'+
@@ -79,7 +84,7 @@ export class RobloxStudio {
       '<div id="studio-link-status" role="status"></div><div id="studio-link-actions" class="field-line"></div></section>'+
       '<details class="card roblox-guide"'+(!source.rev?' open':'')+'><summary>Installer et relier Studio</summary><ol>'+ 
       '<li>Dans Roblox Studio, ouvre une place de test existante ou crée un modèle Baseplate puis enregistre-le sur ton ordinateur.</li>'+
-      '<li>'+invoke('plugin','Enregistrer le plugin Roblox','download','button ghost')+' Place le fichier dans le dossier des plugins locaux de Studio, puis relance Studio.</li>'+
+      '<li>Enregistre le plugin depuis cet écran. Place le fichier dans le dossier des plugins locaux de Studio, puis relance Studio.</li>'+
       '<li>Démarre la liaison ici, puis colle le code dans <strong>Plugins → Asterelle</strong> dans Studio. Accepte l’accès à l’adresse locale lorsque Studio le demande.</li>'+
       '<li>Prépare une version ici puis ouvre <strong>Appliquer une version</strong> dans Studio. Le module apparaît dans <strong>ServerStorage → Asterelle_Test</strong>.</li></ol>'+
       '<p class="small-copy">'+guide+'</p></details>'+
@@ -209,7 +214,18 @@ export class RobloxStudio {
     const actions=entry.panel.querySelector('#studio-link-actions');
     const versions=entry.panel.querySelector('#studio-versions');
     const {state='off',code,studio,pending,last,error,audit,auditReady,scenario}=this.snapshot||{};
-    const info=state==='paired'?'Studio relié · '+(studio.name||entry.disk.label):state==='waiting'?'En attente de la place de test':'Liaison locale arrêtée';
+    const info=state==='paired'?'Studio relié · '+(studio?.name||entry.disk.label):state==='waiting'?'En attente de la place de test':'Liaison locale arrêtée';
+    const stage=state!=='paired'?0:pending||last?2:1;
+    for(const [index,step] of [...entry.panel.querySelectorAll('.studio-progress li')].entries()) {
+      if(index===stage) step.setAttribute('aria-current','step');
+      else step.removeAttribute('aria-current');
+    }
+    entry.panel.querySelector('#roblox-next-step').textContent=!this.bridge.studioStart?'Ouvre ce projet dans l’application Windows pour relier Roblox Studio.':
+      state==='waiting'?'Dans Roblox Studio, ouvre Plugins → Asterelle et colle le code de liaison affiché plus bas.':
+      stage===0?'Ouvre une place de test dans Studio, puis démarre la liaison dans le bloc Place de test.':
+      stage===1?'Nomme ta version puis clique sur Vérifier et préparer la version.':
+      pending?'Passe dans le plugin Asterelle pour terminer l’action en attente.':'Ouvre le carnet de scénarios pour tester la place reliée.';
+    entry.form.querySelector('[type=submit]').disabled=state!=='paired'||!!pending;
     display.innerHTML='<p class="roblox-state" data-state="'+state+'">'+e(this.bridge.studioStart?info:'La liaison est disponible dans l’application de bureau.')+'</p>'+
       (code?'<code class="roblox-code">'+e(code)+'</code>':'');
     actions.innerHTML=this.bridge.studioStart?(code?invoke('copy','Copier le code','copy')+invoke('stop','Déconnecter','','button ghost'):
@@ -291,6 +307,10 @@ export class RobloxStudio {
   async action(action) {
     const entry=this.open;
     if(!entry?.panel.isConnected||this.appliedActions.has(entry.id)) return;
+    if(action==='focus-place') {
+      entry.form.elements.label.focus();
+      return;
+    }
     if(action.startsWith('help-')) {
       try {await this.bridge.studioHelp(action.slice(5));} catch(error) {this.notify(error.message);}
       return;

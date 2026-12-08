@@ -37,6 +37,7 @@ export class ClaudePanel {
     if(changed&&this.root?.isConnected&&this.open!==false) this.root.querySelector('details').open=true;
     this.render();
     if(changed) this.onSession(snapshot.sessionId);
+    this.onState?.();
   }
 
   mount(root) {

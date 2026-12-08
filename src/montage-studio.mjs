@@ -78,7 +78,9 @@ export class MontageStudio {
     this.unmount();
     this.root.innerHTML='<section class="montage-studio">'+back+'<header class="montage-heading"><div><h1>Montage</h1><p>'+e(project.title)+'</p></div></header>'+
       '<div class="montage-layout"><section class="card section-stack">'+
-      '<h2>Vidéo et repères</h2><label class="field">Choisir une vidéo<input id="montage-upload" type="file" accept="video/*"></label>'+
+      '<h2>Vidéo et repères</h2><div class="workbench-start" id="montage-empty"><h3>Commencer le montage</h3>'+
+      '<p>Choisis ta vidéo, puis ajoute un extrait à la timeline. Tu peux aussi préparer ta liste de plans avant d’importer des images.</p></div>'+
+      '<label class="field">Choisir une vidéo<input id="montage-upload" type="file" accept="video/*"></label>'+
       '<div class="montage-player"><video id="montage-video" controls preload="metadata" playsinline hidden></video>'+
       '<div id="montage-inlays" aria-hidden="true"></div><div class="montage-safe" hidden aria-hidden="true"></div></div>'+
       '<label class="scene-check"><input type="checkbox" id="montage-safe"> Afficher les marges sûres</label>'+
@@ -204,6 +206,7 @@ export class MontageStudio {
     const cuts=book.cuts||[];
     const selected=cuts.filter(row=>row.variant===variant);
     const playable=Number.isFinite(video.duration)&&video.duration>0&&!video.error;
+    panel.querySelector('#montage-empty').hidden=playable;
     panel.querySelector('#montage-lengths').textContent=cuts.length?Object.entries(modes).map(([id,label])=>
       label+' · '+timeLabel(cutDuration(cuts.filter(row=>row.variant===id)))).join('  /  '):'';
     const total=cutDuration(selected);
