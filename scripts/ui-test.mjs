@@ -47,7 +47,7 @@ const revealProjectTools=async page=>{
 const searchRows=page=>well(page).locator('#search-results').getByRole('option');
 const selectedSuites=['levels','study','drawing','business','budget','search','homework','planner','video']
   .filter(name=>process.argv.includes('--'+name+'-only'));
-const includeSuite=name=>!selectedSuites.length||(selectedSuites.length===1&&selectedSuites[0]===name);
+const includeSuite=name=>!selectedSuites.length||selectedSuites.includes(name);
 const videoOnly=process.argv.includes('--video-only');
 const openStudy=async(page,title)=>{
   await page.getByRole('button',{name:'Revenir à l’atelier'}).click();
@@ -792,7 +792,7 @@ if(!process.argv.includes('--native-only')) {
         await get('Noter une mesure').click();
         await form.getByLabel('Résultat (commandes)').fill(value);
         await save();
-        await page.getByText(outcome,{exact:true}).waitFor();
+        await page.locator('.business-signal').getByText(outcome,{exact:true}).waitFor();
       }
       assert.equal(await get('Modifier l’essai').count(),0);
       await page.getByText('Mesures précédentes (2)',{exact:true}).click();
