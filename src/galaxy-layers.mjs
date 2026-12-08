@@ -40,7 +40,7 @@ function pointMaterial(dust=false) {
         float halo=exp(-d*4.2)*(1.-smoothstep(.54,1.,d));
         float nucleus=exp(-d*37.);
         float diffraction=(exp(-abs(p.x)*31.)+exp(-abs(p.y)*31.))*exp(-sqrt(d)*5.5);
-        float strength=${dust?'halo*.70+nucleus*.27':'halo*.27+nucleus*1.25+diffraction*.30'};
+        float strength=${dust?'halo*.25+nucleus*.83':'halo*.27+nucleus*1.25+diffraction*.30'};
         gl_FragColor=vec4(mix(hue,vec3(1.,.96,.97),nucleus*.83),glow*strength);
         #include <colorspace_fragment>
       }`,

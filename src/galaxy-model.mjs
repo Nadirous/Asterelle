@@ -9,6 +9,7 @@ const spiralCenters=[[-4.44,-1.32,.42],[-3.05,1.86,-.52],[.08,.14,.95],[3.17,-1.
 const folderAngles=[3.56,2.25,1.36,5.28,.17];
 export const atlasMotion={morph:1200,intro:2400,focus:900,resume:8000,orbit:.02};
 export const smooth=(value)=>value*value*(3-2*value);
+export const morphFraction=(blend,phase=0)=>smooth(Math.max(0,Math.min(1,(blend-phase*.12)/.88)));
 export const easeFocus=(value)=>value<.5?4*value**3:1-(-2*value+2)**3/2;
 export const vector=(x=0,y=0,z=0)=>new Vector3(x,y,z);
 
@@ -26,7 +27,7 @@ export function seeded(text) {
 function positionFor(index,total,mode) {
   if(mode==='brain') {
     const angle=(total===5?[2.6,1.25,0,3.8,5.08][index]:turn*index/total+.33);
-    return vector(3.2*Math.cos(angle),1.72*Math.sin(angle)+.13,Math.sin(index*3.1)*.52);
+    return vector(3.75*Math.cos(angle),2.02*Math.sin(angle)+.13,Math.sin(index*3.1)*.52);
   }
   if(total<=5) return vector(...(mode==='galaxy'?spiralCenters:legacyCenters)[index]);
   const angle=turn*index/total+.75;
@@ -49,9 +50,9 @@ function particlePositions(group,index,count,random,dust) {
   const theta=group.brainAngle+(random()-.5)*Math.min(1.7,7.8/group.total);
   const surface=.31+.69*Math.sqrt(random());
   const folds=1+.040*Math.sin(13*theta+surface*14)+.026*Math.cos(23*theta-surface*9);
-  const brainX=4.3*Math.cos(theta)*surface*folds;
-  const brainY=2.53*Math.sin(theta)*surface*folds+.17-Math.max(0,brainX)*.10;
-  const brain=vector(brainX,brainY,Math.sin(angle)*(.20+1.48*Math.sqrt(1-surface*surface)));
+  const brainX=5.0*Math.cos(theta)*surface*folds;
+  const brainY=3.36*Math.sin(theta)*surface*folds+.17-Math.max(0,brainX)*.10;
+  const brain=vector(brainX,brainY,Math.sin(angle)*(.20+2.10*Math.sqrt(1-surface*surface)));
   return {galaxy,space,brain};
 }
 
@@ -62,7 +63,7 @@ export function galaxyModel(notes,index,theme,extras={}) {
   const ranks=new Map(order.map((note,index)=>[note.path,index]));
   const records=[], dust=[], hubs=[], byPath=new Map();
   const now=extras.now??Date.now();
-  const dustCount=groups.length&&!extras.flat?60_000:0;
+  const dustCount=groups.length?(extras.flat?Math.min(3600,groups.length*400):60_000):0;
   groups.forEach((group,i)=>{
     const {name}=group;
     group.color=extras.groupColors?.get(name)||palette[i%palette.length];
@@ -75,7 +76,7 @@ export function galaxyModel(notes,index,theme,extras={}) {
     const length=Math.floor(dustCount/groups.length)+(i<dustCount%groups.length?1:0);
     for(let k=0;k<length;k++) {
       const positions=particlePositions(group,k,length,random,true);
-      dust.push({positions,group,color:group.color,size:.62+random()**6*3.6,brightness:.027+random()**4*.28,phase:random()});
+      dust.push({positions,group,color:group.color,size:.82+random()**6*4,brightness:.038+random()**4*.38,phase:random()});
     }
     group.notes.forEach((note,k)=>{
       const local=seeded(note.path);

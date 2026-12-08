@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 
 const url=process.argv[2]||'http://127.0.0.1:3082/index.html';
-const software=process.env.ASTERELLE_WEBGL==='software';
+const rendererMode=process.env.ASTERELLE_WEBGL;
+const software=rendererMode==='software'||rendererMode==='force-webgl';
 const options={executablePath:process.env.CHROMIUM_BIN||'/usr/bin/chromium',args:['--no-sandbox',
+  ...(rendererMode==='cpu'?['--disable-gpu','--disable-webgl']:[]),
   ...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[])]};
 const mode=process.argv[3]||'parcours';
 const errors=[];
@@ -12,6 +14,12 @@ async function open(browser, count=0) {
   page.setDefaultTimeout(30_000);
   page.on('pageerror',error=>errors.push(error.message));
   page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
+  if(rendererMode==='force-webgl') await page.addInitScript(()=>{
+    const extension=WebGL2RenderingContext.prototype.getExtension;
+    WebGL2RenderingContext.prototype.getExtension=function(name) {
+      return name==='WEBGL_debug_renderer_info'?null:extension.call(this,name);
+    };
+  });
   if(count) await page.addInitScript(count=>{
     const folders=['Études','Alternance','Création','Montage','Journal'];
     const revision=new Date(2026,11,4).getTime();
@@ -50,7 +58,9 @@ try {
     const map=page.locator('#map');
     await page.locator('#map[data-renderer]').waitFor();
     assert.equal(await button(page,'Galaxie').getAttribute('aria-pressed'),'true');
-    assert.equal(await map.getAttribute('data-renderer'),'webgl2');
+    const renderer=await map.getAttribute('data-renderer');
+    if(rendererMode==='software'||rendererMode==='cpu') assert.equal(renderer,'canvas2d');
+    if(rendererMode==='force-webgl') assert.equal(renderer,'webgl2');
     await map.focus();
     for(const [key,name] of [['2','Univers'],['3','Cerveau'],['1','Galaxie']]) {
       await page.keyboard.press(key);
@@ -58,6 +68,11 @@ try {
     }
     await page.keyboard.press('t');assert.equal(await page.locator('#map-labels').isHidden(),true);
     await page.keyboard.press('t');assert.equal(await page.locator('#map-labels').isHidden(),false);
+    const hub=page.getByRole('button',{name:'Filtrer la constellation Études',exact:true});
+    await hub.click();
+    assert.equal(await page.locator('.legend-row').first().getAttribute('aria-pressed'),'true');
+    await page.locator('.legend-row').first().click();
+    await map.focus();
     await page.keyboard.press('ArrowRight');await page.locator('.atlas-note-preview h3').waitFor();
     await page.keyboard.press('f');await page.keyboard.press('Escape');
     assert.equal(await page.locator('.atlas-note-preview').count(),0);
@@ -74,15 +89,37 @@ try {
     assert.match(await page.locator('#atlas-breadcrumb').textContent(),/Galaxie \/ Études \/ Optique/);
     await page.locator('#atlas-time').evaluate(control=>{control.value='0';control.dispatchEvent(new Event('input',{bubbles:true}));});
     assert.equal(await page.locator('#atlas-time').inputValue(),'0');
+    await button(page,'Loupe de l’atlas').click();
+    await button(page,'Trouver et centrer une note').click();
+    await page.locator('#query').fill('Optique');
+    await page.getByRole('option').filter({hasText:'Optique'}).first().click();
+    assert.ok(Number(await page.locator('#atlas-time').inputValue())>0);
     await map.focus();await page.keyboard.press('g');
     assert.ok(Number(await page.locator('#atlas-time').inputValue())>0);
     for(let i=0;i<20;i++) {
       const retired=await map.elementHandle();
       await visit(page,'home');
       assert.equal(await retired.evaluate(node=>node.isConnected),false);
-      assert.equal(await retired.evaluate(node=>node.getContext('webgl2').isContextLost()),true);
+      if(renderer==='webgl2') assert.equal(await retired.evaluate(node=>node.getContext('webgl2').isContextLost()),true);
+      else assert.equal(await retired.evaluate(node=>node.width),0);
       await retired.dispose();
       await visit(page,'atlas');await page.locator('#map[data-renderer]').waitFor();
+    }
+    if(renderer==='webgl2') {
+      await button(page,'Cerveau').click();
+      await map.focus();
+      const time=page.locator('#atlas-time');
+      const limit=Math.floor(Number(await time.getAttribute('max'))/2);
+      await time.evaluate((control,next)=>{
+        control.value=String(next);control.dispatchEvent(new Event('input',{bubbles:true}));
+      },limit);
+      await map.evaluate(canvas=>canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+      await page.locator('#map[data-renderer=canvas2d]').waitFor();
+      assert.equal(await button(page,'Cerveau').getAttribute('aria-pressed'),'true');
+      assert.equal(Number(await time.inputValue()),limit);
+      assert.equal(await map.evaluate(node=>document.activeElement===node),true);
+      await page.keyboard.press('ArrowRight');
+      await page.locator('.atlas-note-preview h3').waitFor();
     }
     await page.locator('.atlas-prompt input').fill('Décris Optique');
     await button(page,'Préparer le message dans l’assistant').click();
@@ -92,7 +129,7 @@ try {
     await button(page,'Préparer une mission Claude Code depuis l’Atlas').click();
     assert.equal(await page.locator('#cowork-mission-goal').inputValue(),'Prépare un scénario');
     await page.close();
-    const flat=await chromium.launch({...options,args:[...options.args,'--disable-webgl']});
+    const flat=await chromium.launch({...options,args:['--no-sandbox','--disable-gpu','--disable-webgl']});
     try {
       const page=await open(flat);await visit(page,'atlas');await page.locator('#map[data-renderer]').waitFor();
       assert.equal(await page.locator('#map').getAttribute('data-renderer'),'canvas2d');

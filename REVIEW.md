@@ -47,3 +47,18 @@ Les captures d’Accueil et d’Atlas dans `captures/0.7.1/` reprennent les tail
 Le parcours Atlas a réussi avec WebGL logiciel puis en Canvas 2D. Il couvre les trois projections, la recherche, la loupe, les raccourcis, la chronologie, les filtres, le cinéma, les relais Assistant et Claude Code et les 20 sorties successives. Electron sous Linux a confirmé la présence de la barre intégrée, l’absence du menu permanent, la capture rapide au clavier et l’ouverture du menu de fenêtre. La suite de 97 tests et le build de production ont réussi. L’affichage des commandes sur Windows reste à vérifier sur cette plateforme.
 
 Sur le Cloud, le rendu logiciel reste lent pour les grands coffres. Avec SwiftShader et la compilation de l’installateur en parallèle, les relevés sont de 0 à 2 i/s à 2 000 notes et de 0 à 1 i/s à 10 000 notes. Le palier 3 s’applique dès le chargement à partir de 1 000 notes en WebGL logiciel. Les cibles sur iGPU restent à mesurer sur une machine équipée.
+
+## Correctif Atlas Galaxie
+
+L’enregistrement AstroCortex a guidé le contraste entre les fonds sombres et les cœurs d’amas, ainsi que l’ampleur de la projection Cerveau. Les couleurs des dossiers, le rail et les repères d’Asterelle restent visibles dans les projections. L’aperçu enregistré depuis la démo montre l’introduction, les trois projections et le mode cinéma.
+
+Canvas 2D prend le relais quand Chromium expose un moteur WebGL logiciel. Les positions des étoiles, leurs liens, la sélection et la chronologie utilisent le même modèle qu’en WebGL. Un changement de projection repart de la position courante des étoiles. En cas de perte du contexte, le repli conserve aussi la caméra, le curseur temporel et le focus clavier.
+
+Le parcours Chromium couvre les projections, la recherche centrée, la loupe, le filtre orbital, le clavier, la chronologie, le cinéma, l’Assistant, le Coworking et les 20 sorties successives. Un essai ciblé à 1024 × 700 vérifie le repli automatique sous SwiftShader et la reprise après une perte de contexte dans le chemin WebGL activé pour le test.
+
+| Coffre | FPS Canvas 2D à 1440 × 900 | Préparation par image |
+| --- | ---: | ---: |
+| 2 000 notes | 59 à 60 | 0,72 à 1,16 ms |
+| 10 000 notes | 53 à 60 | 4,16 à 5,51 ms |
+
+Ces relevés utilisent Chromium sans accélération graphique et un coffre synthétique, avec les essais exécutés en série. Un relevé avec Chromium WebGL actif en parallèle descendait jusqu’à 15 i/s pour 10 000 notes. Le débit du rendu WebGL sur iGPU et sous Windows reste à mesurer.

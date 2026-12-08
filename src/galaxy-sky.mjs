@@ -59,24 +59,36 @@ export function atlasSky() {
 
 export function atlasCloud(color,name) {
   const target=document.createElement('canvas');
-  target.width=240;target.height=156;
+  target.width=300;target.height=195;
   const context=target.getContext('2d');
   const random=seeded(name+' · nébuleuse');
   context.globalCompositeOperation='lighter';
-  for(let i=0;i<70;i++) {
+  const core=context.createRadialGradient(150,98,1,150,98,124);
+  core.addColorStop(0,color+'61');core.addColorStop(.24,color+'2a');core.addColorStop(1,color+'00');
+  context.scale(1,.70);
+  context.fillStyle=core;context.fillRect(22,-29,256,256);
+  context.resetTransform();
+  for(let i=0;i<56;i++) {
     const angle=random()*Math.PI*2,radius=Math.sqrt(random());
-    const x=120+Math.cos(angle)*radius*85,y=78+Math.sin(angle)*radius*43;
+    const x=150+Math.cos(angle)*radius*100,y=98+Math.sin(angle)*radius*50;
     const size=10+random()*35;
     const pigment=context.createRadialGradient(x,y,0,x,y,size);
     pigment.addColorStop(0,color+(i<6?'27':'12'));
     pigment.addColorStop(.4,color+'09');pigment.addColorStop(1,color+'00');
     context.fillStyle=pigment;context.fillRect(x-size,y-size,size*2,size*2);
   }
-  context.fillStyle=color;
-  for(let i=0;i<540;i++) {
-    const radius=Math.sqrt(-Math.log(Math.max(.01,random()))),angle=random()*Math.PI*2;
-    context.globalAlpha=.12+random()**3*.38;
-    context.fillRect(120+Math.cos(angle)*radius*51,78+Math.sin(angle)*radius*25,.65+random()**5, .65+random()**5);
+  for(let i=0;i<920;i++) {
+    const radius=Math.sqrt(-Math.log(Math.max(.007,random()))),angle=random()*Math.PI*2;
+    const x=150+Math.cos(angle)*radius*61,y=98+Math.sin(angle)*radius*31;
+    const light=random(),spark=light>.947;
+    context.globalAlpha=.16+light**2*.67;
+    context.fillStyle=spark?'#fffbf6':color;
+    context.fillRect(x,y,.62+light**6*1.6,.62+light**6*1.6);
+    if(light>.986) {
+      context.globalAlpha=.27;
+      context.fillRect(x-2.2,y+.5,5.1,.68);
+      context.fillRect(x+.49,y-2.1,.68,5.0);
+    }
   }
   return target;
 }

@@ -178,6 +178,11 @@
   box-shadow:inset 0 1px #ffdaff1f;
 }
 .map-hub-label { gap:6px; }
+#atlas-view button.map-hub-label { pointer-events:auto; text-align:left; }
+#atlas-view button.map-hub-label:hover .map-hub-glyph {
+  box-shadow:inset 0 0 12px var(--cluster),0 0 22px color-mix(in srgb,var(--cluster) 72%,transparent);
+}
+#app[data-cinema=true] #map-labels { visibility:hidden; }
 .map-hub-label[data-side=left] { flex-direction:row-reverse; text-align:right; }
 .map-hub-glyph {
   width:29px;height:29px;
@@ -203,9 +208,12 @@
     background:linear-gradient(156deg,#5a46776e,#28203d9e 51%,#221931aa),#1d152b64;
   }
   .map-hub-copy { backdrop-filter:none; }
-  :root:not([data-contrast=true]) #atlas-view:has(#map[data-gpu=logiciel][data-quality="3"])
+  :root:not([data-contrast=true]) #atlas-view:has(#map[data-renderer=canvas2d],#map[data-quality="3"])
   :is(.map-switch,.atlas-assistant,.map-tools,.atlas-hover) { backdrop-filter:none; }
+  :root:not([data-contrast=true]) #app[data-view=atlas]:has(#map[data-renderer=canvas2d])
+  :is(.topbar,#inspector) { backdrop-filter:none; }
 }
+body:has(#atlas-view:not([hidden]))::after { animation-play-state:paused; }
 @media (max-width:660px) {
   #atlas-view .atlas-head { padding:12px 9px 10px; }
   #atlas-view .atlas-head h1 { font-size:19px; }
