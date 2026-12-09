@@ -158,6 +158,8 @@ export class Coworking {
       '<button class="text-button" type="button" data-agent-action="fold" aria-controls="cowork-floor"></button></div>'+
       '<div class="cowork-office-label" id="cowork-office-label"></div><div id="cowork-minimap"></div>'+
       '<div class="cowork-stage" id="cowork-stage">'+officeControls()+
+      '<div class="cowork-selection" id="cowork-selected" hidden><div><strong></strong><span></span></div>'+
+      action('go-activity','Voir l’activité','arrow','cowork-zone')+'</div>'+
       '<div class="cowork-floor" id="cowork-floor" role="region" aria-label="Plan interactif du bureau" aria-describedby="cowork-camera-help" tabindex="0">'+
       '<div class="cowork-scene-field"><div class="cowork-scene"><img class="cowork-plan" src="'+e(floorPlan)+
       '" alt="Un atelier avec trois îlots de bureaux, une salle de réunion, un studio, un jardin d’hiver, un accueil et un salon" width="'+floorWidth+'" height="'+floorHeight+'" draggable="false">'+
@@ -167,7 +169,7 @@ export class Coworking {
       '<div class="cowork-legend" id="cowork-legend"></div><section class="cowork-team"><div class="cowork-panel-heading"><h2>Équipe</h2><span id="cowork-count"></span></div><div id="cowork-roster" class="cowork-roster"></div></section></section>'+
       '<div class="cowork-workbench"><div class="cowork-overview" id="cowork-overview" aria-label="Suivi de la mission"></div>'+mission+'</div>'+
       '<aside class="cowork-side" aria-label="Commandes et activité"><div id="cowork-desk"></div>'+
-      '<section class="cowork-activity cowork-log"><div class="cowork-panel-heading"><h2>Activité</h2><div id="cowork-reset"></div></div>'+
+      '<section class="cowork-activity cowork-log"><div class="cowork-panel-heading"><h2 id="cowork-activity-heading" tabindex="-1">Activité</h2><div id="cowork-reset"></div></div>'+
       '<label class="cowork-filter">Filtrer l’activité<select id="cowork-filter">'+Object.entries(activityFilters).map(([id,filter])=>
         '<option value="'+id+'" '+(id===this.eventFilter?'selected':'')+'>'+filter.label+'</option>'
       ).join('')+'</select></label><label class="cowork-group"><input id="cowork-group-events" type="checkbox"'+
@@ -274,6 +276,12 @@ export class Coworking {
     const actors=roster.filter(agent=>Math.floor(agent.slot/peoplePerRoom)===this.room);
     const chosen=roster.find(agent=>agent.id===this.agentId);
     if(!chosen) this.agentId=null;
+    const selected=select('#cowork-selected');
+    selected.hidden=!chosen;
+    if(chosen) {
+      selected.querySelector('strong').textContent=agentLabel(chosen);
+      selected.querySelector('span').textContent=phaseLabels[chosen.phase]+' · '+chosen.detail;
+    }
 
     for(const mode of ['live','demo']) select('[data-agent-action="'+mode+'"]').setAttribute('aria-pressed',String(this.mode===mode));
     let link='';
@@ -610,6 +618,12 @@ export class Coworking {
           this.room=Math.floor(agent.slot/peoplePerRoom);
           if(this.agentId&&this.camera.level>0) this.camera.center(pointFor(agent).point);
         }
+      } else if(name==='go-activity') {
+        if(document.fullscreenElement?.id==='cowork-stage') await document.exitFullscreen();
+        const heading=this.root.querySelector('#cowork-activity-heading');
+        heading.focus({preventScroll:true});
+        heading.scrollIntoView({block:'nearest'});
+        return;
       } else if(name==='show-requests') {
         if(this.currentSession()?.id===this.desk.state.sessionId&&this.desk.state.requests.length) { this.desk.focusPermission();return; }
         this.agentId=null;

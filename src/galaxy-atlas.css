@@ -229,3 +229,6 @@ body:has(#atlas-view:not([hidden]))::after { animation-play-state:paused; }
   #atlas-view .map-tools { gap:1px;padding:2px; }
   #atlas-view .map-footer { padding-inline:6px; }
 }
+.atlas-local-controls { margin-block:8px; gap:4px; }
+.atlas-local-controls .button { min-height:30px; padding:4px 7px; }
+.atlas-local-controls .button[aria-pressed=true] { border-color:var(--accent); background:var(--warm-bg); }

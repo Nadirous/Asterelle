@@ -23,6 +23,25 @@ export function makeLevel(width,height,id) {
   return {version:1,id,width,height,layers:fields,facings:{[width+1]:'right'},seed:'',links:{},hints:{},...levelPlayOptions()};
 }
 
+export function makeStarterLevel(width,height,id) {
+  const level=makeLevel(width,height,id);
+  const {ground,decor,objects}=level.layers;
+  const cell=(x,y)=>y*width+x;
+  const east=width-2,south=height-2;
+  for(let y=0;y<height;y++) for(let x=0;x<width;x++) {
+    const index=cell(x,y);
+    if(x===0||y===0||x===width-1||y===height-1) decor[index]='pine';
+    else if(y===1||x===east) ground[index]='clay';
+    else if((x+y)%5===0) decor[index]='flowers';
+    else if(x===2&&y>2&&y<south) ground[index]='water';
+  }
+  objects[cell(2,1)]='crystal';
+  objects[cell(east,1)]='checkpoint';
+  objects[cell(east,Math.floor(height/2))]='crystal';
+  level.hints={spawn:'Suis le chemin, ramasse les cristaux et rejoins la sortie.',checkpoint:'Ce repère te permet de reprendre ici.'};
+  return Object.assign(level,levelPlayOptions({minimap:{enabled:true},hud:{enabled:true,objective:'Rejoins la sortie'},score:{crystal:10,exit:25}}));
+}
+
 const integer=(value,max)=>Number.isInteger(Number(value))?Math.min(max,Math.max(0,Number(value))):0;
 export function levelPlayOptions(value={}) {
   const {minimap,hud,timer,score}=value;

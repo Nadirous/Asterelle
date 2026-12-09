@@ -330,3 +330,11 @@ dialog::backdrop { background:#20182e87; }
 #app .project-heading { justify-content:flex-start; }
 #app .project-heading > div { min-width:0; }
 .cowork-overview + #cowork-requests + .cowork-mission { margin:10px 0 14px; }
+#modal [data-course-answer] .note-body {
+  min-height:0;
+  padding:12px 16px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--panel-2);
+}
+#modal [data-course-card-session] progress { width:100%; accent-color:var(--accent); }

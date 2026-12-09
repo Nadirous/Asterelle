@@ -8,7 +8,9 @@
   "main": "desktop/main.mjs",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000 --strictPort",
-    "build": "vite build",
+    "build": "npm run build:web && npm run build:rust",
+    "build:web": "vite build",
+    "build:rust": "node scripts/build-rust.mjs",
     "desktop": "npm run build && electron .",
     "test": "node --test --test-isolation=none test/*.test.mjs",
     "test:ui": "node scripts/ui-test.mjs",
@@ -29,6 +31,7 @@
     },
     "files": [
       "dist/**/*",
+      "!dist/native/**/*",
       "desktop/**/*",
       "src/game-tests.mjs",
       "!node_modules/@anthropic-ai/claude-agent-sdk-*/**/*",
@@ -51,6 +54,10 @@
     },
     "compression": "normal",
     "npmRebuild": false,
+    "extraResources": [
+      {"from":"desktop/search-worker.mjs","to":"rust-search/worker.mjs"},
+      {"from":"dist/native/asterelle-search.wasm","to":"rust-search/core.wasm"}
+    ],
     "extraFiles": [
       {
         "from": "licenses",

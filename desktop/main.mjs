@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join, extname, resolve, relative, sep, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Vault, atomicWrite, makeBundledVault, makeDemo, validatePath } from './vault.mjs';
+import { RustSearch } from './rust-search.mjs';
 import courseLibrary from './smartuniv.json' with {type:'json'};
 import { AgentMonitor } from './agent-monitor.mjs';
 import { ClaudeDesk } from './claude-desk.mjs';
@@ -25,10 +26,15 @@ import { transcribeWindows } from './speech.mjs';
 import { providers, readConnector, streamChat, testProvider } from './providers.mjs';
 
 const data = app.getPath('userData');
+const coursesRoot=join(data,courseLibrary.name);
 const settingsFile = join(data,'settings.json');
 const recovery = join(data,'Recupérations');
 const page = fileURLToPath(new URL('../dist/index.html',import.meta.url));
 const permittedPage = pathToFileURL(page).href;
+const rustSearch=new RustSearch(
+  app.isPackaged?join(process.resourcesPath,'rust-search','worker.mjs'):new URL('./search-worker.mjs',import.meta.url),
+  app.isPackaged?join(process.resourcesPath,'rust-search','core.wasm'):new URL('../dist/native/asterelle-search.wasm',import.meta.url),
+);
 const services = new Set([...Object.keys(providers),'gmail','calendar','drive','notion']);
 const defaultShortcut = 'CommandOrControl+Alt+N';
 const chats = new Map();
@@ -142,16 +148,23 @@ async function changeVault(source) {
       if(result.canceled) return null;
       candidate=await Vault.open(result.filePaths[0],recovery);
     } else if(source==='courses') {
-      candidate=await makeBundledVault(join(data,courseLibrary.name),recovery,courseLibrary.notes,'.asterelle-smartuniv');
+      candidate=await makeBundledVault(coursesRoot,recovery,courseLibrary.notes,'.asterelle-smartuniv');
+    } else if(source==='returnCourses') {
+      if(vault.root!==coursesRoot) return null;
+      if(settings.coursePreviousRoot) candidate=await Vault.open(settings.coursePreviousRoot,recovery);
     }
     const snapshot = await candidate.snapshot();
-    if(candidate.root!==vault.root) roblox.stopVault(vault.root);
+    if(candidate.root!==vault.root) {
+      if(source==='courses') settings.coursePreviousRoot=vault===demo?null:vault.root;
+      rustSearch.reset();
+      roblox.stopVault(vault.root);
+    }
     vault = candidate;
     unavailableRoot='';
     watchVault();
     settings.root = vault===demo ? null : vault.root;
     await persist();
-    return snapshot;
+    return {...snapshot,demo:vault===demo,courses:vault.root===coursesRoot};
   } finally { opening = false; }
 }
 
@@ -328,10 +341,17 @@ else {
     listen('vault:read',async knownRevision=>{
       const current = vault;
       const snapshot = await current.snapshot(knownRevision);
-      return snapshot&&current===vault?{...snapshot,demo:current===demo,unavailableRoot}:null;
+      return snapshot&&current===vault?{...snapshot,demo:current===demo,courses:current.root===coursesRoot,unavailableRoot}:null;
+    });
+    listen('vault:search',async(key,revision,query)=>{
+      const current=vault, snapshot=current?.latestSnapshot;
+      if(!snapshot||snapshot.key!==key||snapshot.revision!==revision||typeof query!=='string'||query.length>2000) return null;
+      const hits=await rustSearch.search(snapshot,query);
+      return current===vault&&current.latestSnapshot?.revision===revision?hits:null;
     });
     listen('vault:choose',()=>changeVault('choose'));
     listen('vault:courses',()=>changeVault('courses'));
+    listen('vault:return-courses',()=>changeVault('returnCourses'));
     listen('vault:note-support',async(root,path)=>{
       const current=vault;
       if(root!==current.root) throw new Error('Le coffre actif a changé.');
@@ -795,6 +815,7 @@ else {
   }).catch(error=>{ console.error(error); app.exit(1); });
   app.on('window-all-closed',()=>app.quit());
   app.on('will-quit',()=>{
+    rustSearch.reset();
     globalShortcut.unregisterAll();claudeDesk.close();agents.shutdown();roblox.shutdown();teamSharing.shutdown();backups.stop();calendarOAuth.end();
     try {runRecovery.done();} catch (error) {console.error(error.message);}
   });

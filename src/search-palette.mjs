@@ -34,10 +34,11 @@ const paths=(items,limit)=>Array.isArray(items)?[...new Set(items.filter(value=>
 const hasFilters=criteria=>!!(criteria.folder||criteria.from||criteria.to||criteria.tags.trim()||criteria.exact||criteria.order==='recent');
 
 export class SearchPalette {
-  constructor({modal,show,getVault,getNotes,supplemental,notify}) {
-    Object.assign(this,{modal,show,getVault,getNotes,supplemental,notify});
+  constructor({modal,show,getVault,getNotes,nativeSearch,supplemental,notify}) {
+    Object.assign(this,{modal,show,getVault,getNotes,nativeSearch,supplemental,notify});
     this.data=empty();
     this.position=0;
+    this.searchTick=0;
   }
 
   scope() {
@@ -161,17 +162,32 @@ export class SearchPalette {
     this.draw();
   }
 
-  draw() {
+  async draw() {
+    const root=this.root, tick=++this.searchTick;
     const criteria=this.criteria();
     const tags=searchTags(criteria.tags,{strict:true});
     const invalid=criteria.from&&criteria.to&&criteria.from>criteria.to;
     const invalidTags=criteria.tags.trim()&&!tags?.length;
     const source=this.getNotes();
-    const notes=invalid||invalidTags?[]:searchNotes(source,criteria.query,{...criteria,tags,opened:this.data.opened,exclude:this.exclude});
+    const vault=this.getVault();
+    const result=this.query('#search-results'),info=this.query('#search-info');
+    let hits=null;
+    if(!invalid&&!invalidTags&&!criteria.exact&&criteria.query.trim()&&vault?.revision&&this.nativeSearch) {
+      result.replaceChildren();
+      delete result.dataset.markup;
+      result.setAttribute('aria-busy','true');
+      this.highlight();
+      info.hidden=false;
+      info.textContent='Recherche dans le coffre…';
+      hits=await this.nativeSearch(vault.key,vault.revision,criteria.query).catch(()=>null);
+      if(root!==this.root||tick!==this.searchTick||!this.modal.open||this.modal.dataset.mode!=='search') return;
+    }
+    result.removeAttribute('aria-busy');
+    result.dataset.engine=hits?'rust':'javascript';
+    const notes=invalid||invalidTags?[]:searchNotes(source,criteria.query,{...criteria,tags,opened:this.data.opened,exclude:this.exclude,hits});
     const rows=notes.slice(0,35).map(({note,snippet})=>noteRow(note,snippet));
     if(!this.onPick&&!hasFilters(criteria)) rows.push(...this.supplemental(criteria.query));
     this.position=Math.max(0,Math.min(this.position,rows.length-1));
-    const result=this.query('#search-results');
     const markup=rows.map((row,index)=>'<button type="button" id="search-result-'+index+
       '" class="result-row" role="option" aria-selected="false"'+attributes(row)+'>'+icon(row.symbol)+
       '<span><strong>'+e(row.title)+'</strong><small>'+e(row.snippet)+'</small></span>'+icon('arrow')+'</button>').join('');
@@ -182,7 +198,6 @@ export class SearchPalette {
     this.query('#search-filter-count').textContent=hasFilters(criteria)?' · actifs':'';
     const message=invalid?'La date de début doit précéder la date de fin.':invalidTags?'Saisis un tag comme « atlas » ou « projets/jeu ».':
       !rows.length?'Aucun résultat.':notes.length>35?'Les 35 premières notes sur '+notes.length+'.':'';
-    const info=this.query('#search-info');
     info.textContent=message;
     info.hidden=!message;
     this.highlight();

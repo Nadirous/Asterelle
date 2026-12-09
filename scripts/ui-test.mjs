@@ -477,7 +477,7 @@ if(!process.argv.includes('--native-only')) {
       await board.press('ArrowRight');
       await status.filter({hasText:'Passage bloqué.'}).waitFor();
       const downloading=page.waitForEvent('download');
-      await page.getByRole('button',{name:'Exporter pour le web',exact:true}).click();
+      await page.getByRole('button',{name:'Exporter le jeu HTML',exact:true}).click();
       const download=await downloading;
       assert.equal(download.suggestedFilename(),'Sous les lucioles.html');
       const gamePath=join(output,'jeu-exporte.html');
@@ -547,7 +547,7 @@ if(!process.argv.includes('--native-only')) {
       await get('Reprendre l’essai').click();
       await status.filter({hasText:'Marais · Case 2, 3'}).waitFor();
       const downloading=page.waitForEvent('download');
-      await get('Exporter pour le web').click();
+      await get('Exporter le jeu HTML').click();
       const download=await downloading;
       await download.saveAs(join(output,'jeu-exporte.html'));
       const game=await context.newPage();

@@ -68,7 +68,7 @@ export class LevelStudio {
       '<button class="text-button project-back" data-action="open-project" data-value="'+e(project.path)+'">'+icon('chevron')+' Revenir au projet</button>'+
       '<h1>Atelier 2D</h1><p>'+e(project.title)+'</p></div><div class="level-head-actions">'+
       '<button class="button primary" data-action="new-level">'+icon('plus')+' Nouveau niveau</button>'+
-      levelButton('export','Exporter pour le web','download')+levelButton('export-windows','Exporter pour Windows','download')+'</div></header>'+
+      levelButton('export','Exporter le jeu HTML','download')+levelButton('export-windows','ZIP jouable dans un navigateur','download')+'</div></header>'+
       '<div class="level-select"><label for="level-choice">Niveau</label><select class="control" id="level-choice"></select></div>'+
       '<p class="level-empty" id="level-empty"></p>'+
       '<div id="level-layout" class="level-layout"><aside class="level-controls" aria-label="Outils du niveau">'+
@@ -129,6 +129,7 @@ export class LevelStudio {
       spritePanel+peoplePanel+logicPanel+routesMarkup+
       '<details class="level-checks"><summary>Vérifier le parcours <span id="level-warning-count"></span></summary><ul id="level-warnings"></ul></details></section></div></div>';
     this.shell=this.root.firstElementChild;
+    this.element('.level-controls').before(this.element('.level-work'));
     this.canvas=this.shell.querySelector('canvas');
     this.routes=new LevelRoutes(this.element('#level-routes'),{
       open:(path,cell)=>{

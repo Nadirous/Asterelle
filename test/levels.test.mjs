@@ -2,7 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceRun, beginRun, blocked, returnRun, indexLevels, beginJourney, advanceJourney, resolveExit,
   saveCheckpoint, restoreCheckpoint } from '../src/level-runtime.mjs';
-import { brush, levelWarnings, makeLevel, readLevel, seedGround, segmentCells, writeLevel } from '../src/levels.mjs';
+import { brush, levelWarnings, makeLevel, makeStarterLevel, readLevel, seedGround, segmentCells, writeLevel } from '../src/levels.mjs';
+
+test('Le parcours des cristaux reste jouable de la plus petite à la plus grande carte',()=>{
+  for(const [width,height] of [[6,6],[18,12],[40,40]]) {
+    const level=makeStarterLevel(width,height,'premier-parcours');
+    assert.deepEqual(readLevel(writeLevel('',level)),level);
+    assert.deepEqual(levelWarnings(level),[]);
+    assert.equal(level.layers.objects.filter(tile=>tile==='crystal').length,2);
+    assert.equal(level.layers.objects.filter(tile=>tile==='checkpoint').length,1);
+  }
+});
 
 test('Un niveau se relit du Markdown sans modifier le contenu autour du bloc',()=>{
   const text='# Clairière\r\n\r\nObservations de test.\r\n';

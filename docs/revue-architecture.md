@@ -30,15 +30,15 @@ Les agents ont travaillé dans la conversation. Inès a testé la prise en main 
 
 ## Essai Rust et conditions de migration
 
-Le prototype Rust prend des notes et des recherches en JSON, les normalise, puis renvoie les correspondances et les scores de recherche libre. Le benchmark utilise uniquement des notes générées et compare les scores au JavaScript. Le tri final, les filtres, les extraits et l’IPC relèvent toujours de la version actuelle. [Prototype et benchmark](../experiments/recherche-rust/)
+Le prototype Rust prend des notes et des recherches en JSON, les normalise, puis renvoie les correspondances et les scores de recherche libre. Le benchmark utilise uniquement des notes générées et compare les scores au JavaScript. Le tri final, les filtres, les extraits et l’IPC relèvent toujours de la version actuelle. [Prototype et benchmark](../native/search/)
 
 Pour relancer l’essai depuis la racine du dépôt, avec Node et Rust installés.
 
 ```bash
-cargo test --locked --manifest-path experiments/recherche-rust/Cargo.toml
-cargo build --locked --release --manifest-path experiments/recherche-rust/Cargo.toml
+cargo test --locked --manifest-path native/search/Cargo.toml
+cargo build --locked --release --manifest-path native/search/Cargo.toml
 git show c1b1903:src/model.mjs > /tmp/asterelle-modele-precedent.mjs
-node experiments/recherche-rust/bench.mjs experiments/recherche-rust/target/release/asterelle-search-probe /tmp/asterelle-modele-precedent.mjs
+node native/search/bench.mjs native/search/target/release/asterelle-search /tmp/asterelle-modele-precedent.mjs
 ```
 
 | Taille du coffre synthétique | Recherche JS complète avant → après | Filtrage à chaud JS → Rust sur données déjà normalisées | Préparation de l’index JS → Rust |

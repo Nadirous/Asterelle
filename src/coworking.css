@@ -101,6 +101,12 @@
 .cowork-floor.is-dragging,.cowork-floor.is-dragging .cowork-avatar { cursor:grabbing; }
 .cowork-plan { display:block; width:100%; height:auto; user-select:none; }
 .cowork-camera-help { color:#e3d6ec; margin:0; padding:7px 10px; font-size:11px; }
+.cowork-selection { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px 12px;
+  padding:7px 12px; background:#392b48; border-bottom:1px solid #ffffff26; }
+.cowork-selection div { display:grid; overflow-wrap:anywhere; }
+.cowork-selection span { color:#e3d6ec; font-size:12px; }
+.cowork-selection .cowork-zone { display:inline-flex; align-items:center; gap:6px; }
+.cowork-selection .icon { width:14px; height:14px; }
 .cowork-stage:fullscreen { display:flex; flex-direction:column; }
 .cowork-stage:fullscreen .cowork-floor { flex:1; min-height:0; max-height:none; aspect-ratio:auto; }
 .cowork-characters { position:absolute; inset:0; pointer-events:none; }

@@ -18,7 +18,7 @@ export function browserBridge() {
   let vault=store.read('browser-vault','demo')==='courses'?'courses':'demo';
   const vaultKey=()=> 'browser-'+vault;
   const records=()=>store.read(vault,bundledVaults[vault].notes);
-  const snapshot=()=>({name:bundledVaults[vault].name,key:vaultKey(),demo:vault==='demo',
+  const snapshot=()=>({name:bundledVaults[vault].name,key:vaultKey(),demo:vault==='demo',courses:vault==='courses',
     notes:records().filter(note=>!note.trashed),warnings:[],daily:{folder:'Journal'}});
   const select=name=>{
     store.write('browser-vault',name);
@@ -37,6 +37,7 @@ export function browserBridge() {
     read:async()=>snapshot(),
     demo:async()=>select('demo'),
     courses:async()=>select('courses'),
+    returnCourses:async()=>select('demo'),
     choose:async()=>{throw new Error('L’ouverture d’un dossier Markdown est disponible dans l’application Windows.');},
     settings:async()=>({shortcut:'',secure:false,tokens:[]}),
     trash:async(key,path,rev)=>trashNote(key,path,rev),

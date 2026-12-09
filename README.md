@@ -12,6 +12,18 @@ Les binaires sont non signés. Windows peut afficher un avertissement SmartScree
 
 [Guide d’installation et de dépannage](docs/windows-launcher/guide-installation.html)
 
+## Construire depuis les sources
+
+L’application de bureau utilise Node 24, Electron et un moteur de recherche Rust compilé en WebAssembly. Avec Cargo et la cible Rust installés, `npm run build` construit l’interface et le moteur. `npm run build:web` construit l’aperçu navigateur avec la recherche JavaScript.
+
+```bash
+rustup target add wasm32-unknown-unknown
+npm ci
+npm run build
+```
+
+[Architecture et comparaison des outils](docs/chantier-rust-produit.md)
+
 ## Commencer un projet
 
 La mise à jour 0.7.0 affiche un guide en cinq étapes au premier démarrage. Tu peux le passer et le retrouver avec **Premiers pas → Revoir le guide pas à pas**.

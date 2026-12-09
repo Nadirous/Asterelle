@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "asterelle-search-probe"
+name = "asterelle-search"
 version = "0.1.0"
 dependencies = [
  "serde",

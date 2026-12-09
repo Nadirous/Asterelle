@@ -143,7 +143,7 @@ export class Vault {
     for (const note of notes) hash.update(JSON.stringify([note.path,note.rev,note.modified,note.created]));
     const snapshotRevision=hash.digest('hex');
     if(snapshotRevision===knownRevision) return null;
-    return { name:path.basename(this.root), key:this.root, notes, warnings, daily, revision:snapshotRevision };
+    return this.latestSnapshot={ name:path.basename(this.root), key:this.root, notes, warnings, daily, revision:snapshotRevision };
   }
 
   save(relative,text,expected) {

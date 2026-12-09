@@ -212,7 +212,7 @@ function searchName(note,mode) {
   return cached.fields[mode]??=[fold(titleOf(note.path)),fold(note.path)];
 }
 
-export function searchNotes(notes,query,{folder='',from='',to='',tags=[],exact=false,order='relevance',opened=[],exclude=''}={}) {
+export function searchNotes(notes,query,{folder='',from='',to='',tags=[],exact=false,order='relevance',opened=[],exclude='',hits=null}={}) {
   const words=query.trim()?relaxed(query).trim().split(/\s+/u):[];
   const exactTerm=exact?phrase(query):'';
   const expression=exactTerm?new RegExp('(?<![\\p{L}\\p{M}\\p{N}_])'+reEscape(exactTerm)+'(?![\\p{L}\\p{M}\\p{N}_])','u'):null;
@@ -222,9 +222,11 @@ export function searchNotes(notes,query,{folder='',from='',to='',tags=[],exact=f
   const end=to?new Date(to+'T00:00:00'):null;
   const afterLastDay=end?end.setDate(end.getDate()+1):Infinity;
   const priorities=new Map(opened.map((path,index)=>[path,index]));
-  syncSearchBodies(notes);
+  if(!hits) syncSearchBodies(notes);
   const matches=[];
-  for(const note of notes) {
+  const count=hits?hits.length/2:notes.length;
+  for(let i=0;i<count;i++) {
+    const note=notes[hits?hits[i*2]:i];
     if(note.path===exclude) continue;
     if(folder&&(folder==='/'?note.path.includes('/'):!note.path.startsWith(folder+'/'))) continue;
     if((from||to)&&!(note.modified>=firstDay&&note.modified<afterLastDay)) continue;
@@ -239,10 +241,13 @@ export function searchNotes(notes,query,{folder='',from='',to='',tags=[],exact=f
       score=expression.test(name)?8:expression.test(path)?2:1;
       highlight=line=>expression.test(phrase(line));
     } else if(words.length) {
-      const [name,path]=searchName(note,0);
-      let body;
-      if(!words.every(term=>path.includes(term)||(body??=searchBody(note,bodyCaches[0])).includes(term))) continue;
-      score=words.reduce((total,term)=>total+(name.startsWith(term)?8:name.includes(term)?4:path.includes(term)?2:1),0);
+      if(hits) score=hits[i*2+1];
+      else {
+        const [name,path]=searchName(note,0);
+        let body;
+        if(!words.every(term=>path.includes(term)||(body??=searchBody(note,bodyCaches[0])).includes(term))) continue;
+        score=words.reduce((total,term)=>total+(name.startsWith(term)?8:name.includes(term)?4:path.includes(term)?2:1),0);
+      }
       highlight=line=>words.some(term=>relaxed(line).includes(term));
     }
     const snippet=highlight?note.text.split('\n').find(line=>!line.startsWith('#')&&highlight(line)):null;

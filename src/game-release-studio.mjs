@@ -3,6 +3,7 @@ import { icon } from './icons.mjs';
 import { accessAreas, availability, availabilityText, normalizeAccess, normalizeKit, normalizePlatform, normalizeUpdate, readRelease, thumbnailModes, updateAnnouncement } from './game-release.mjs';
 import { paintRelease, pngBytes, titleContrast } from './game-release-art.mjs';
 import { auditBuildAssets } from './game-assets.mjs';
+import { store } from './storage.mjs';
 import './game-release-studio.css';
 
 const action=(id,label,value='',kind='button',symbol='')=>'<button type="button" class="'+kind+'" data-game-release="'+id+'" data-value="'+e(value)+'">'+
@@ -12,14 +13,36 @@ const area=(label,key,value='',length=1500)=>'<label class="field">'+e(label)+'<
 const select=(label,key,items,selected)=>'<label class="field">'+e(label)+'<select name="'+key+'" aria-label="'+e(label)+'">'+
   Object.entries(items).map(([id,title])=>'<option value="'+e(id)+'"'+(id===selected?' selected':'')+'>'+e(title)+'</option>').join('')+'</select></label>';
 const card=(title,body)=>'<section class="card section-stack"><h2>'+e(title)+'</h2>'+body+'</section>';
-const tabs={kit:'Fiche de sortie',platforms:'Plateformes',updates:'Mises à jour',access:'Accessibilité'};
+const tabs={kit:'Fiche de sortie',steam:'Steam',platforms:'Plateformes',updates:'Mises à jour',access:'Accessibilité'};
+const steamGuides={
+  release:'https://partner.steamgames.com/doc/store/releasing?language=french',
+  upload:'https://partner.steamgames.com/doc/sdk/uploading?language=french',
+};
+const steamSteps=[
+  ['app','Créer l’application dans Steamworks','Termine Steam Direct et ouvre l’application de ton jeu.'],
+  ['store','Préparer la page boutique','Rassemble la description, les captures et les visuels demandés par Steamworks.'],
+  ['build','Compiler une version du jeu','Génère un exécutable avec Unity, Unreal ou le moteur du projet et lance-le localement. Un ZIP de l’Atelier 2D ouvre le jeu dans un navigateur.'],
+  ['depot','Déposer le build sur SteamPipe','Prépare les dépôts et associe le build à une branche de test.'],
+  ['test','Tester depuis Steam','Installe le build avec un compte de test et vérifie le lancement, les commandes et les sauvegardes.'],
+  ['review','Faire valider la page et le build','Soumets le contenu à Valve, puis termine la publication dans Steamworks après validation.'],
+];
 const serializers={platforms:normalizePlatform,updates:normalizeUpdate,access:normalizeAccess};
 const bytes=text=>new TextEncoder().encode(text);
 
 export class GameReleaseStudio {
-  constructor({root,modal,bridge,show,close,notify,save}) {
-    Object.assign(this,{root,modal,bridge,show,close,notify,save});
+  constructor({root,modal,bridge,show,close,notify,save,openLink}) {
+    Object.assign(this,{root,modal,bridge,show,close,notify,save,openLink});
     root.addEventListener('click',event=>this.click(event));
+    root.addEventListener('change',event=>{
+      const field=event.target;
+      const scope=this.scope;
+      if(!field.matches('[data-steam-step]')||!this.current(scope)||!scope.panel.contains(field)) return;
+      const checked=[...scope.panel.querySelectorAll('[data-steam-step]:checked')].map(input=>input.dataset.steamStep);
+      scope.steam=checked;
+      try {store.write('release-steam:'+scope.id,checked);}
+      catch {this.notify('La progression reste disponible dans cette fenêtre.');}
+      this.steamProgress(scope);
+    });
     modal.addEventListener('click',event=>this.click(event));
     modal.addEventListener('close',()=>{
       const id=this.announcement?.plan?.id;
@@ -62,7 +85,9 @@ export class GameReleaseStudio {
         '<button type="button" class="button" data-game-release="tab" data-value="'+key+'" aria-pressed="'+(key===this.tab)+'">'+title+'</button>').join('')+'</nav>'+
       '<div class="game-release-content"></div></section>';
     const images=assets.items.filter(item=>item.type==='image'&&item.rights&&item.path.startsWith(project.folder+'/'));
-    this.scope={id,source,book,assets,images,project,panel:this.root.querySelector('.game-release'),files:old?.files||[],pictures:new Map()};
+    const savedSteam=store.read('release-steam:'+id,[]);
+    this.scope={id,source,book,assets,images,project,panel:this.root.querySelector('.game-release'),files:old?.files||[],pictures:new Map(),
+      steam:old?.steam||(Array.isArray(savedSteam)?savedSteam.filter(key=>steamSteps.some(row=>row[0]===key)):[])};
     this.showTab(this.scope,this.tab);
     void this.listBuilds(this.scope);
   }
@@ -96,9 +121,20 @@ export class GameReleaseStudio {
           '<div class="field-line">'+action('audit','Vérifier l’accessibilité de la fiche','','button','check')+
           action('audit-files','Vérifier les fichiers et licences','','button','check')+
           action('availability','Exporter la fiche de disponibilité','','button','download')+
-          action('package','Exporter le kit de sortie ZIP','','button primary','download')+'</div>')+
+          (this.bridge.assetPreview?action('package','Exporter le kit de sortie ZIP','','button primary','download'):'')+'</div>'+
+          (!this.bridge.assetPreview?'<p class="small-copy">Le kit ZIP avec les visuels du projet se prépare dans l’application Windows.</p>':''))+
         card('Comparer les miniatures','<div class="release-variants"></div>');
       void this.variants(scope);
+    }
+    if(id==='steam') {
+      target.innerHTML=card('Préparer une sortie Steam','<p>Fais le point sur le build et la page boutique avant de publier dans Steamworks.</p>'+
+        '<p class="release-steam-progress" role="status"></p><progress class="release-steam-meter" aria-label="Préparation Steam" max="'+steamSteps.length+'"></progress>'+
+        '<ol class="release-items release-steam-list">'+steamSteps.map(([key,title,detail])=>'<li><label><input type="checkbox" data-steam-step="'+key+
+          '"'+(scope.steam.includes(key)?' checked':'')+'><span><strong>'+title+'</strong><small>'+detail+'</small></span></label></li>').join('')+'</ol>'+
+        '<div class="field-line">'+action('steam-export','Exporter la checklist','','button','download')+
+        action('steam-link','Guide de sortie Steamworks','release','button ghost','upRight')+
+        action('steam-link','Guide SteamPipe','upload','button ghost','upRight')+'</div>');
+      this.steamProgress(scope);
     }
     if(id==='platforms') target.innerHTML=card('Plateformes visées',action('form','Ajouter une plateforme',id,'button primary','plus')+
       (book.platforms.length?'<div class="release-table"><table><thead><tr><th>Plateforme</th><th>Contrôles</th><th>Résolution</th><th>Format de distribution</th><th>État</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>'+
@@ -115,6 +151,13 @@ export class GameReleaseStudio {
       (book.access.length?'<ul class="release-items">'+book.access.map(row=>'<li><div><h3>'+e(accessAreas[row.area])+'</h3><p>'+
         e(row.needs)+'</p><p><strong>Essai</strong> · '+e(row.test)+'</p><p class="small-copy">'+e(availability[row.state])+'</p></div>'+
         action('form','Modifier '+accessAreas[row.area],id+'/'+row.id,'text-button')+'</li>').join('')+'</ul>':'<p class="small-copy">Prépare les besoins à vérifier pendant les essais du jeu.</p>'));
+  }
+
+  steamProgress(scope) {
+    const next=steamSteps.find(([key])=>!scope.steam.includes(key));
+    scope.panel.querySelector('.release-steam-progress').textContent=next?scope.steam.length+' sur '+steamSteps.length+' · '+next[1]:
+      'Toutes les étapes sont cochées.';
+    scope.panel.querySelector('.release-steam-meter').value=scope.steam.length;
   }
 
   async picture(scope,id) {
@@ -326,6 +369,11 @@ export class GameReleaseStudio {
     if(kind==='announcement-link') await this.bridge.openAssetLink(value);
     if(kind==='variant'&&Object.hasOwn(thumbnailModes,value)) await this.persist(scope,{...scope.book,kit:{...scope.book.kit,mode:value}});
     if(kind==='package') await this.package(scope);
+    if(kind==='steam-link'&&Object.hasOwn(steamGuides,value)) await this.openLink(steamGuides[value]);
+    if(kind==='steam-export') {
+      const text='# Préparer la sortie Steam\n\n'+steamSteps.map(([key,title,detail])=>'- ['+(scope.steam.includes(key)?'x':' ')+'] '+title+'\n  '+detail).join('\n');
+      if(await this.bridge.exportFile('md','Préparation Steam.md',bytes(text))) this.notify('Checklist Steam exportée.');
+    }
     if(kind==='audit-files') await this.auditFiles(scope);
     if(kind==='audit') {
       const {kit,platforms}=scope.book;

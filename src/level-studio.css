@@ -10,7 +10,8 @@
 .level-empty { padding:20px; border:1px solid var(--line); border-radius:12px; color:var(--muted); }
 .level-layout { display:grid; grid-template-columns:220px minmax(0,1fr); align-items:start; gap:13px; }
 .level-controls,.level-work { min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:13px; }
-.level-controls { display:grid; gap:11px; }
+.level-controls { display:grid; gap:11px; grid-column:1; grid-row:1; }
+.level-work { grid-column:2; grid-row:1; }
 .level-controls .field { margin:0; gap:5px; }
 .level-palette { display:grid; gap:5px; }
 .level-palette button { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; border:1px solid var(--line-soft); border-radius:7px; padding:4px 7px; text-align:left; }
@@ -59,7 +60,8 @@
 .level-node li > .route-broken { color:var(--accent); }
 @media(max-width:750px){
   .level-layout { grid-template-columns:minmax(0,1fr); }
-  .level-controls { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .level-work { grid-column:1; }
+  .level-controls { grid-row:2; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .level-palette { grid-column:1/-1; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); }
   .level-frame { --level-max-height:420px; }
 }

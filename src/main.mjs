@@ -14,6 +14,7 @@ import { brokenNoteLinks,dayKey,dayPath,escapeHtml,folderOf,fromDay,getJournal,i
 import { browserBridge,store } from './storage.mjs';
 import { demoNotes } from '../desktop/demo.mjs';
 import courseLibrary from '../desktop/smartuniv.json' with {type:'json'};
+import {courseCards,reviewCourse} from './course-cards.mjs';
 import { Assistant, serviceNames } from './assistant.mjs';
 import { agendaView,itemsFor,journalView,newPocket } from './productivity.mjs';
 import { renderVideo } from './video.mjs';
@@ -30,7 +31,7 @@ import { portfolioPath, writePortfolio } from './portfolio.mjs';
 import { PortfolioStudio } from './portfolio-studio.mjs';
 import { LayoutStudio } from './layout-studio.mjs';
 import { designPath, writeDesign as writeLayout } from './layout-design.mjs';
-import { NoteOrganizer, notesByFilter } from './note-organizer.mjs';
+import { NoteOrganizer, notesByFilter, twoHop } from './note-organizer.mjs';
 import { rememberVersions } from './note-versions.mjs';
 import { VaultTablesStudio } from './vault-tables-studio.mjs';
 import { TeamStudio } from './team-studio.mjs';
@@ -42,7 +43,7 @@ import { PersonalProgress } from './personal-progress.mjs';
 import { LanguagePacks } from './language-packs.mjs';
 import { CalendarLinkStudio } from './calendar-link-studio.mjs';
 import { LevelStudio } from './level-studio.mjs';
-import { levelNote, makeLevel, readLevel, writeLevel, minDimension, maxDimension } from './levels.mjs';
+import { levelNote, makeLevel, makeStarterLevel, readLevel, writeLevel, minDimension, maxDimension } from './levels.mjs';
 import { webGame, windowsGameZip } from './level-export.mjs';
 import { StudyStudio } from './study-studio.mjs';
 import { newDeck, readDeck, studyPath, writeDeck } from './study.mjs';
@@ -109,6 +110,7 @@ const themePref=store.read('theme','Spectrum');
 const state={
   view:'home', mode:'galaxy', theme:Object.hasOwn(palettes,themePref)?themePref:'Spectrum',power:store.read('power',false),
   vault:null,index:indexNotes([]),notes:[],groups:[],night:newPocket(),settings:{tokens:[],shortcut:'',secure:false},
+  atlasLocal:null,
   drafts:new Map(), expanded:new Set(), journalEdits:{}, project:'', activeProject:'', robloxSlot:'', selected:null, editor:false, filter:'', busy:false,
 };
 const viewContext={
@@ -226,15 +228,23 @@ function rightPanel() {
   if(state.view==='atlas') {
     const revisit=rediscoverCandidate();
     const network=state.atlasHighlight;
+    const local=state.atlasLocal;
+    const visible=local?new Set(atlasNotes().map(note=>note.path)):null;
+    const groups=visible?state.groups.map(group=>({...group,notes:group.notes.filter(note=>visible.has(note.path))})).filter(group=>group.notes.length):state.groups;
+    const localControls=state.atlasSelection||local?'<div class="field-line atlas-local-controls" role="group" aria-label="Voisinage de la note">'+
+      [0,1,2].map(depth=>button('atlas-local',depth===0?'Tout l’Atlas':depth===1?'À 1 lien':'À 2 liens','','button ghost',
+        'data-value="'+depth+'" aria-pressed="'+(depth===(local?.depth||0))+'"')).join('')+'</div>':'';
     target.innerHTML='<div class="overline">DANS CET ATLAS</div><h2>Constellations</h2>'+
-      (state.atlasMap?'<p>'+e(state.atlasMap.name)+' · '+atlasNotes().length+' notes</p>'+button('atlas-clear-map','Afficher tout l’atlas','orbit'):'<p>Un dossier par constellation. Une étoile par note.</p>')+
+      (local?'<p>Autour de '+e(titleOf(local.path))+' · '+visible.size+' notes</p>':
+        state.atlasMap?'<p>'+e(state.atlasMap.name)+' · '+atlasNotes().length+' notes</p>'+button('atlas-clear-map','Afficher tout l’atlas','orbit'):'<p>Un dossier par constellation. Une étoile par note.</p>')+
       (state.atlasSelection&&noteByPath(state.atlasSelection)?atlasPreview(noteByPath(state.atlasSelection)):'')+
+      localControls+
       button('notes-organizer-global','Cartes filtrées et outils des notes','book')+
       (network?'<section class="inspector-section"><h3>Voisins de '+e(titleOf(network.keys().next().value))+'</h3>'+ 
         [1,2].map(distance=>'<h4>'+distance+(distance===1?' lien':' liens')+'</h4>'+[...network].filter(([,depth])=>depth===distance).map(([path])=>
           '<button class="link-row" type="button" data-note="'+e(path)+'">'+e(titleOf(path))+'</button>').join('')).join('')+
         button('atlas-clear-network','Quitter la mise en évidence','close')+'</section>':'')+
-      '<div class="legend">'+state.groups.map(({name,notes,index})=>'<button class="legend-row" style="--group:'+groupColor(index)+'" data-action="filter" data-value="'+e(name)+'" aria-pressed="'+(state.filter===name)+'"><span class="color-dot"></span><span class="ellipsis">'+e(name)+'</span><span class="quantity">'+notes.length+'</span></button>').join('')+'</div>'+
+      '<div class="legend">'+groups.map(({name,notes,index})=>'<button class="legend-row" style="--group:'+groupColor(index)+'" data-action="filter" data-value="'+e(name)+'" aria-pressed="'+(state.filter===name)+'"><span class="color-dot"></span><span class="ellipsis">'+e(name)+'</span><span class="quantity">'+notes.length+'</span></button>').join('')+'</div>'+
       (revisit?'<section class="inspector-section"><div class="overline">'+icon('clock')+' À REDÉCOUVRIR</div><button class="revisit-card" data-note="'+e(revisit.path)+'"><span class="mini">'+icon('sparkles')+' Note à revisiter</span><strong>'+e(titleOf(revisit.path))+'</strong><small>'+e(folderOf(revisit.path))+' · Markdown</small></button>'+
       button('surprise','Une autre note','shuffle','text-button right-action')+'</section>':'');
     return;
@@ -288,7 +298,11 @@ function atlasLabels() {
 function notePage() {
   const existing=noteByPath(state.selected);
   const note=existing || (state.selected && state.drafts.has(state.selected) ? {path:state.selected,text:''} : null);
+  const courseMenu=state.vault?.courses?
+    button('courses','Sommaire des cours','book','button ghost')+button('course-return','Revenir à mon coffre','arrow','button ghost'):
+    button('courses','Cours','book','button ghost');
   if(!note) return '<header class="note-index-head"><div><h1>Notes</h1><p>Ouvre un dossier ou retrouve une note dans le coffre.</p></div><div class="field-line">'+
+    courseMenu+
     button('reference-capture','Garder un article','link','button ghost')+button('reference-library','Documents de référence','book','button ghost')+
     button('notes-organizer-global','Outils des notes','settings','button ghost')+button('vault-tables','Tables de données','panel','button ghost')+
     button('new','Nouvelle note','plus','button primary note-create-compact')+'</div></header><div class="note-index">'+state.groups.map(({name,index,notes})=>{
@@ -301,6 +315,9 @@ function notePage() {
   const title=e(titleOf(note.path));
   const body=draft?.text??note.text;
   const support=existing&&bridge.noteSupport&&body.includes('<!-- support-crea -->');
+  const revision=state.vault?.courses&&(note.path.endsWith(' · Révisions.md')?note:noteByPath(note.path.replace(/\.md$/,' · Révisions.md')));
+  const review=revision&&courseCards(revision.text).length?
+    button('course-review','Réviser ce cours','brain','button primary','data-value="'+e(revision.path)+'"'):'';
   const related=state.editor?[]:relatedNotes(body===note.text?note:{...note,text:body},state.notes);
   const project=projectContaining(note.path);
   const projectLink=project && noteByPath(project.path) ?
@@ -309,6 +326,7 @@ function notePage() {
   if (draft?.conflict) warning='<div class="note-warning">Le fichier a changé sur le disque. Votre brouillon est conservé.'+(draft.backup?' Copie : '+e(draft.backup):'')+
     '<div class="field-line">'+button('recover-copy','Enregistrer sous une autre note','plus')+button('show-disk','Afficher la version du disque','file')+'</div></div>';
   return '<div class="note-paper">'+projectLink+'<header class="note-header"><span class="note-folder-mark">'+icon('file')+'</span><div class="breadcrumb">'+icon('folder')+' '+e(folderOf(note.path))+'</div><h1>'+title+'</h1><div class="note-toolbar">'+
+    (state.vault?.courses?courseMenu+review:'')+
     button('edit',state.editor?'Aperçu':'Modifier','file',state.editor?'button ghost':'button primary')+
     (existing?button('note-link','Lier une note','link','button ghost')+button('note-atlas','Voir dans l’Atlas','orbit','button ghost'):'')+
     (draft?.manual||state.editor&&preferences.values.keepDraft?button('save-note','Enregistrer dans le coffre','check','button primary'):'')+
@@ -637,7 +655,7 @@ function openNote(path,edit=false) {
 
 function showNoteInAtlas(path) {
   if(!noteByPath(path)) return;
-  state.atlasMap=null;state.atlasHighlight=null;state.filter='';
+  state.atlasMap=null;state.atlasHighlight=null;state.atlasLocal=null;state.filter='';
   state.atlasSelection=path;
   configureAtlas(true);setView('atlas');
   if(atlas) chooseAtlasNote(path,true);
@@ -680,7 +698,7 @@ function rebuild(snapshot,{initial=false}={}) {
     state.drafts=new Map(Object.entries(store.read(draftKey(snapshot.key),{})));
     state.expanded.clear();
     state.filter='';
-    state.atlasMap=null;state.atlasHighlight=null;
+    state.atlasMap=null;state.atlasHighlight=null;state.atlasLocal=null;
     state.atlasSelection=null;
     state.selected=null;
     state.editor=false;
@@ -698,6 +716,7 @@ function rebuild(snapshot,{initial=false}={}) {
   state.notes=snapshot.notes;
   const deleted=state.selected && !noteByPath(state.selected);
   if(deleted && !state.drafts.has(state.selected)) {state.selected=null;state.editor=false;}
+  if(state.atlasLocal&&!noteByPath(state.atlasLocal.path)) state.atlasLocal=null;
   for (const [path,draft] of state.drafts) {
     if (draft.rev!==(noteByPath(path)?.rev??null) && !draft.inFlight) draft.conflict=true;
   }
@@ -805,11 +824,11 @@ async function switchVault(command) {
     const result=await bridge[command]();
     if(result) {
       close();
-      rebuild({...result,demo:command==='demo'});
+      rebuild({...result,demo:result.demo??command==='demo'});
       if(command==='courses') {
         if(noteByPath(courseLibrary.index)) openNote(courseLibrary.index);
         else setView('notes',false);
-      } else setView(state.view==='home'?'home':'atlas',false);
+      } else setView(command==='returnCourses'?'notes':state.view==='home'?'home':'atlas',false);
       rememberView(true);
     }
   } finally {state.busy=false;}
@@ -821,7 +840,17 @@ function setTheme() {
   sidebar(); rightPanel();
 }
 
-function atlasNotes() {return state.atlasMap?notesByFilter(state.notes,state.atlasMap):state.notes;}
+function atlasNotes() {
+  const local=state.atlasLocal;
+  if(local&&noteByPath(local.path)) {
+    if(local.index!==state.index) {
+      local.network=twoHop(state.index,local.path);
+      local.index=state.index;
+    }
+    return state.notes.filter(note=>local.network.get(note.path)<=local.depth);
+  }
+  return state.atlasMap?notesByFilter(state.notes,state.atlasMap):state.notes;
+}
 function atlasExtras() {
   const sessions=state.atlasAgents??coworking.snapshot.sessions;
   return {rediscover:rediscoverCandidate()?.path,groupColors:new Map(state.groups.map(({name,index})=>[name,groupColor(index)])),
@@ -910,7 +939,7 @@ function unmountAtlas() {
 function chooseAtlasNote(path,focus=false,keyboard=false) {
   if(!atlas?.model?.byPath.has(path)) {
     if(!noteByPath(path)) return;
-    state.atlasMap=null;state.filter='';configureAtlas();
+    state.atlasMap=null;state.atlasLocal=null;state.filter='';configureAtlas();
   }
   if(focus&&state.filter&&atlas.model.byPath.get(path)?.group.name!==state.filter) {
     state.filter='';atlas.filter='';atlas.tree=null;
@@ -1158,6 +1187,7 @@ function newLevel() {
   const dimensions=(name,label,value)=>'<label class="field">'+label+'<input type="number" name="'+name+'" value="'+value+'"'+
     ' min="'+minDimension+'" max="'+maxDimension+'" step="1" required></label>';
   show('level','Nouveau niveau','<form data-form="level"><label class="field">Nom du niveau<input name="title" maxlength="100" required></label>'+
+    '<label class="field">Point de départ<select name="layout"><option value="empty">Terrain libre</option><option value="starter">Parcours des cristaux</option></select></label>'+
     '<div class="field-line">'+dimensions('width','Largeur',18)+dimensions('height','Hauteur',12)+'</div>'+
     '<div class="dialog-actions"><button class="button primary" type="submit">Créer le niveau</button></div></form>');
 }
@@ -1402,6 +1432,14 @@ const actions={
   'notes-organizer-global':()=>noteOrganizer.open(),
   'vault-tables':()=>vaultTables.open(),
   'atlas-clear-map':()=>{state.atlasMap=null;configureAtlas();rightPanel();},
+  'atlas-local':value=>{
+    const depth=Number(value),path=state.atlasLocal?.path??state.atlasSelection;
+    if(![0,1,2].includes(depth)||!path) return;
+    state.atlasLocal=depth?{path,depth}:null;
+    state.atlasMap=null;state.atlasHighlight=null;state.filter='';
+    configureAtlas();atlasLabels();rightPanel();
+    $('#inspector [data-action=atlas-local][data-value="'+depth+'"]')?.focus({preventScroll:true});
+  },
   'atlas-clear-network':()=>{state.atlasHighlight=null;if(atlas){atlas.highlight=null;atlas.graphState=null;atlas.dirty=true;}rightPanel();},
   'reference-library':()=>referenceStudio.open(),
   'project-activity':()=>{if(['game','roblox'].includes(projectFromPath(state.activeProject)?.type)) {setView('tests');gameTestStudio.openTab('activity');}},
@@ -1460,7 +1498,14 @@ const actions={
   'vault-menu':()=>show('vault','Dossiers de notes','<div class="dialog-body"><p>Les notes et projets sont dans le dossier actif. Les réglages de l’app sont dans les données d’Asterelle.</p>'+button('choose','Ouvrir un dossier Markdown','folder')+button('courses',courseLibrary.name,'book')+button('demo','Démonstration','orbit')+(native?button('open-folder','Afficher le dossier actif','folder','button','data-value="vault"')+
     button('separate-vault','Ouvrir un autre coffre dans une nouvelle fenêtre','panel')+button('sync-vault','Relire le dossier depuis le disque','clock')+
     button('open-folder','Ouvrir les données d’Asterelle','folder','button','data-value="profile"'):'')+'</div>'),
-  choose:()=>switchVault('choose'), courses:()=>switchVault('courses'), demo:()=>switchVault('demo'),
+  choose:()=>switchVault('choose'), demo:()=>switchVault('demo'),
+  courses:()=>{
+    if(!state.vault?.courses) return switchVault('courses');
+    close();
+    openNote(courseLibrary.index);
+  },
+  'course-return':()=>switchVault('returnCourses'),
+  'course-review':path=>{const note=noteByPath(path);if(note&&state.vault?.courses) reviewCourse({note,show,modal,close});},
   'note-support':()=>bridge.noteSupport(state.vault.key,state.selected),
   folder:name=>{if(state.expanded.has(name))state.expanded.delete(name);else state.expanded.add(name);sidebar();[...document.querySelectorAll('.folder-row')].find(row=>row.dataset.value===name)?.focus();},
   filter:name=>{
@@ -1648,7 +1693,8 @@ const forms={
     if(!title || /[\\/]/.test(title)) throw new Error('Choisis un nom sans barre oblique.');
     const path=normalizeName(project.folder+'/Niveaux/'+title);
     if(noteByPath(path)) throw new Error('Ce nom est déjà utilisé dans les niveaux.');
-    const level=makeLevel(Number(form.get('width')),Number(form.get('height')),crypto.randomUUID());
+    const create=form.get('layout')==='starter'?makeStarterLevel:makeLevel;
+    const level=create(Number(form.get('width')),Number(form.get('height')),crypto.randomUUID());
     const submit=node.querySelector('button[type=submit]');
     if(submit.disabled) return;
     submit.disabled=true;
@@ -1991,7 +2037,9 @@ const gameScreenStudio=new GameScreenStudio({...toolsForGame,save:saveGameDocume
 const gameDesignStudio=new GameDesignStudio({...toolsForGame,save:saveGameDocument(writeDesign),
   openLink:link=>bridge.openAssetLink?bridge.openAssetLink(link):window.open(link,'_blank','noopener,noreferrer'),
 });
-const gameReleaseStudio=new GameReleaseStudio({...toolsForGame,save:saveGameDocument(writeRelease)});
+const gameReleaseStudio=new GameReleaseStudio({...toolsForGame,save:saveGameDocument(writeRelease),
+  openLink:link=>bridge.openAssetLink?bridge.openAssetLink(link):window.open(link,'_blank','noopener,noreferrer'),
+});
 const gameStoryStudio=new GameStoryStudio({...toolsForGame,save:saveGameDocument(writeStory)});
 const gameProgressionStudio=new GameProgressionStudio({...toolsForGame,save:saveGameDocument(writeProgression)});
 const gameVersions=new GameVersions({...toolsForGame,refresh:readVault,hasDraft:path=>state.drafts.has(path)});
@@ -2065,7 +2113,7 @@ const taskPlanner=new TaskPlanner({
     if(created&&state.view==='notes'&&state.selected===path) toast('Action ajoutée à la note.');
   },
 });
-const search=new SearchPalette({modal,show,getVault:()=>state.vault,getNotes:()=>state.notes,supplemental:searchCommands,notify:toast});
+const search=new SearchPalette({modal,show,getVault:()=>state.vault,getNotes:()=>state.notes,nativeSearch:bridge.searchNotes,supplemental:searchCommands,notify:toast});
 document.addEventListener('mousedown',event=>{
   if(event.target.closest('button[data-action="task-selection"]')) event.preventDefault();
 });
@@ -2246,8 +2294,8 @@ const noteOrganizer=new NoteOrganizer({modal,show,close,store,context:()=>state.
     if(state.drafts.has(path)||(noteByPath(path)?.rev??null)!==rev) throw new Error('Enregistre le brouillon ou rouvre la version à jour de la note.');
     await saveNew(path,text,rev);
   },
-  focusGraph(path,network) {state.atlasSelection=path;state.atlasHighlight=network;state.filter='';state.atlasMap=null;configureAtlas();setView('atlas');},
-  openMap(map) {state.atlasMap=map;state.atlasHighlight=null;state.filter='';configureAtlas();setView('atlas');},
+  focusGraph(path,network) {state.atlasSelection=path;state.atlasHighlight=network;state.atlasLocal=null;state.filter='';state.atlasMap=null;configureAtlas();setView('atlas');},
+  openMap(map) {state.atlasMap=map;state.atlasHighlight=null;state.atlasLocal=null;state.filter='';configureAtlas();setView('atlas');},
 });
 const layoutStudio=new LayoutStudio({root:content,modal,show,close,notify:toast,
   async save(source,book) {
