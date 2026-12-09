@@ -1,0 +1,6 @@
+{
+  "description": "A19.07 — Retire de la CSP de production les connexions WebSocket vers le serveur de développement Vite (localhost:3000), inutilisées par l’application.",
+  "file": "dist/index.html",
+  "find": "connect-src 'self' ws://localhost:3000 ws://127.0.0.1:3000;",
+  "replace": "connect-src 'self';"
+}

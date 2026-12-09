@@ -65,6 +65,18 @@ async function views() {
       record(`vue ${view}`, title.length > 0, title);
     }
     record('légende Atlas (5 constellations)', (await page.locator('.legend-row').count()) === 5);
+    // Fenêtre Claude Code : limites de session et explication du budget estimé (A11.05).
+    await page.click('[data-action="claude-mission"]');
+    await page.waitForTimeout(1200);
+    const budget = await page.evaluate(() => ({
+      value: document.querySelector('[name=budget]')?.value || '',
+      note: document.querySelector('.claude-budget-note')?.textContent?.trim() || '',
+    }));
+    record('Claude Code : budget Éco par défaut 0,25 USD', budget.value === '0.25', 'valeur ' + budget.value);
+    record('Claude Code : estimation expliquée (pas un plafond garanti)', /pas un plafond/.test(budget.note), budget.note.slice(0, 70));
+    await page.keyboard.press('Escape');
+    const csp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '');
+    record('CSP sans serveur de développement', !/localhost:3000|127\.0\.0\.1:3000/.test(csp), csp.match(/connect-src[^;]*/)?.[0] || '');
     // Coffre de démonstration réellement écrit dans le profil via l'IPC natif.
     const demo = await readdir(join(dir, 'Démonstration'));
     record('coffre de démonstration créé dans le profil', demo.length >= 5, demo.slice(0, 5).join(', '));

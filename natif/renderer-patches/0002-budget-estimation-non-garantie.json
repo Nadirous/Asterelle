@@ -1,0 +1,6 @@
+{
+  "description": "A11.05 — Explique sous les limites de session Claude Code que le budget est une estimation qui arrête la session, pas un plafond de facturation garanti.",
+  "file": "dist/assets/index-CgP1qB4T.js",
+  "find": "Autoriser les sous-agents</label></fieldset>",
+  "replace": "Autoriser les sous-agents</label><p class=\"small-copy claude-budget-note\">Claude Code arrête la session quand son coût estimé atteint ce budget. C’est une estimation, pas un plafond de facturation garanti : l’étape en cours peut le dépasser légèrement et ton compte Claude applique ses propres limites.</p></fieldset>"
+}

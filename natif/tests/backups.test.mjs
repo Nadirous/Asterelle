@@ -127,3 +127,13 @@ test('rétention : 30 copies de cette configuration conservées, les plus ancien
   assert.ok(s.discarded.every(file => /2026-01-0[1-6]T/.test(file)), 'seules les plus anciennes partent');
   assert.ok(!s.discarded.includes(result.file));
 });
+
+test('messages d’échec compréhensibles : clé illisible, disque plein, dossier absent', { skip: !patched && 'correctif 0003 absent' }, async t => {
+  const { backupProblem } = backupsModule;
+  assert.match(backupProblem(Object.assign(new Error('x'), { code: 'ENOSPC' })), /disque de sauvegarde est plein/);
+  assert.match(backupProblem(Object.assign(new Error('x'), { code: 'ENOENT' })), /introuvable/);
+  const s = await setup(t, { 'a.md': 'a' });
+  s.backups.unprotect = () => { throw new Error('Error while decrypting the ciphertext provided to safeStorage.decryptString.'); };
+  await assert.rejects(s.backups.run(true), /plus lisible sur cette session Windows/);
+  assert.match(s.config.failure.message, /Réactive la sauvegarde/);
+});

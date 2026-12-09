@@ -1,6 +1,6 @@
 --- a/desktop/encrypted-backups.mjs
 +++ b/desktop/encrypted-backups.mjs
-@@ -1,13 +1,42 @@
+@@ -1,13 +1,56 @@
  import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
  import { gzip, gunzip } from 'node:zlib';
  import { promisify } from 'node:util';
@@ -24,6 +24,20 @@
 +  return {notes,skipped};
 +}
 +
++// Traduit les erreurs système en messages compréhensibles (A02.08) : l'utilisateur sait quoi faire.
++export function backupProblem(error) {
++  const known={
++    ENOSPC:'Le disque de sauvegarde est plein. Libère de la place ou choisis un autre dossier.',
++    EACCES:'Asterelle n’a pas le droit d’écrire dans le dossier de sauvegarde.',
++    EPERM:'Asterelle n’a pas le droit d’écrire dans le dossier de sauvegarde.',
++    EROFS:'Le dossier de sauvegarde est en lecture seule.',
++    ENOENT:'Le dossier de sauvegarde est introuvable (disque débranché ou dossier déplacé ?).',
++    ENOTDIR:'Le dossier de sauvegarde est introuvable (disque débranché ou dossier déplacé ?).',
++    EBUSY:'Un fichier de sauvegarde est verrouillé par une autre application. Nouvel essai au prochain passage.',
++  };
++  return known[error?.code]||String(error?.message||error||'Sauvegarde impossible.');
++}
++
 +// Liste les copies créées avec la même clé (même sel) dans le dossier, de la plus récente à la plus ancienne.
 +export async function ownBackups(folder,salt) {
 +  const names=(await readdir(folder,{withFileTypes:true})).filter(entry=>entry.isFile()&&/^Sauvegarde-.+\.asterelle-backup$/.test(entry.name)).map(entry=>entry.name);
@@ -44,7 +58,7 @@
  
  export function backupKey(passphrase,salt=randomBytes(16)) {
    if(typeof passphrase!=='string'||passphrase.length<10||passphrase.length>256) throw new Error('Choisis une phrase secrète de 10 caractères ou plus.');
-@@ -65,7 +94,7 @@
+@@ -65,7 +108,7 @@
  }
  
  export class EncryptedBackups {
@@ -53,7 +67,7 @@
  
    start() {
      this.stop();
-@@ -85,7 +114,17 @@
+@@ -85,22 +128,55 @@
      if(this.current) return this.current;
      if(!force&&Date.now()-config.last<config.hours*3600_000) return null;
      this.current=this.write(config,vault);
@@ -64,7 +78,7 @@
 +      return result;
 +    } catch(error) {
 +      // L'échec reste consultable dans les réglages au lieu de disparaître silencieusement.
-+      config.failure={at:Date.now(),message:String(error?.message||error).slice(0,300)};
++      config.failure={at:Date.now(),message:backupProblem(error).slice(0,300)};
 +      await Promise.resolve(this.persist()).catch(()=>{});
 +      this.onResult?.(null,error);
 +      throw error;
@@ -72,7 +86,14 @@
    }
  
    async write(config,vault) {
-@@ -93,14 +132,31 @@
+-    const key=this.unprotect(config.key),salt=Buffer.from(config.salt,'base64');
++    let key;
++    try {key=this.unprotect(config.key);}
++    catch {
++      // Profil Windows déplacé ou réinitialisé : la clé protégée par le système n'est plus lisible.
++      throw new Error('La clé de sauvegarde n’est plus lisible sur cette session Windows. Réactive la sauvegarde avec ta phrase secrète.');
++    }
++    const salt=Buffer.from(config.salt||'','base64');
      if(key.length!==32||salt.length!==16) throw new Error('La clé chiffrée de sauvegarde est invalide.');
      const folder=backupDestination(vault,config.folder);
      const snapshot=await vault.snapshot();
