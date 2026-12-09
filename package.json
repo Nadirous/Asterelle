@@ -1,0 +1,24 @@
+{
+  "name": "asterelle-distribution",
+  "version": "0.7.2",
+  "private": true,
+  "description": "Site de téléchargement, démo web et harnais de vérification du code natif d’Asterelle",
+  "type": "module",
+  "scripts": {
+    "natif:prepare": "node natif/scripts/prepare.mjs",
+    "test:natif": "node --test --test-concurrency=1 natif/tests/*.test.mjs",
+    "test:natif:base": "ASTERELLE_APP_DIR=natif/.work/app-0.7.2 node --test --test-concurrency=1 natif/tests/*.test.mjs",
+    "natif:smoke": "node natif/scripts/smoke.mjs",
+    "natif:rc": "node natif/scripts/build-rc.mjs",
+    "test:site": "node tests/site.test.mjs",
+    "check:site": "node tests/check-static.mjs",
+    "test": "npm run check:site && npm run test:natif && npm run test:site"
+  },
+  "devDependencies": {
+    "@electron/asar": "^4.0.1",
+    "fflate": "^0.8.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

@@ -1,0 +1,35 @@
+--- a/desktop/roblox-bridge.mjs
++++ b/desktop/roblox-bridge.mjs
+@@ -1,5 +1,5 @@
+ import { createHash,randomBytes,randomUUID } from 'node:crypto';
+-import { readFile } from 'node:fs/promises';
++import { readFile, rename } from 'node:fs/promises';
+ import { createServer } from 'node:http';
+ import { atomicWrite } from './vault.mjs';
+ import { maxLuauSource,robloxModuleName,robloxPlaceId,robloxVersionName } from './roblox-project.mjs';
+@@ -67,11 +67,20 @@
+   }
+ 
+   history() {
+-    this.loading??=readFile(this.historyFile,'utf8').then(json=>{
+-      const history=JSON.parse(json);
+-      if(!history||typeof history!=='object'||Array.isArray(history)) throw new Error('Le suivi des versions Studio est illisible.');
+-      return history;
+-    }).catch(error=>{if(error.code==='ENOENT') return {};throw error;});
++    this.loading??=readFile(this.historyFile,'utf8').then(async json=>{
++      let history=null;
++      try {history=JSON.parse(json);} catch { /* traité ci-dessous */ }
++      if(history&&typeof history==='object'&&!Array.isArray(history)) return history;
++      // Un suivi corrompu ne doit plus bloquer définitivement la liaison Studio :
++      // il est mis de côté (jamais supprimé) et un suivi vide repart.
++      this.quarantined=this.historyFile.replace(/\.json$/i,'')+'.corrompu-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
++      await rename(this.historyFile,this.quarantined);
++      return {};
++    }).catch(error=>{
++      if(error.code==='ENOENT') return {};
++      this.loading=null; // erreur passagère (fichier verrouillé…) : la prochaine lecture réessaie
++      throw new Error('Le suivi des versions Studio est momentanément illisible. Réessaie dans un instant.');
++    });
+     return this.loading;
+   }
+ 

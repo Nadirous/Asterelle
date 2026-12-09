@@ -1,0 +1,27 @@
+--- a/desktop/main.mjs
++++ b/desktop/main.mjs
+@@ -299,10 +299,20 @@
+     contents.on('render-process-gone',()=>app.exit(1));
+     contents.on('did-finish-load',async()=>{
+       try {
+-        await new Promise(resolve=>setTimeout(resolve,2200));
+-        const count = await contents.executeJavaScript('document.querySelectorAll(".legend-row").length');
+-        if (count!==5) throw Error('Rendu incomplet : '+count);
+-        console.log('Electron : rendu natif et IPC du coffre de démonstration vérifiés.');
++        // L'app démarre sur « Mon atelier » (et parfois le guide) : le contrôle ouvre explicitement l'Atlas
++        // puis attend la légende, au lieu de supposer que la carte est la vue initiale.
++        const expected='v'+app.getVersion();
++        const probe=`(()=>{const modal=document.querySelector('#modal');if(modal?.open) modal.close();
++          if(document.querySelector('#atlas-view')?.hidden) document.querySelector('.station-rail [data-view="atlas"]')?.click();
++          return {legend:document.querySelectorAll('.legend-row').length,version:document.querySelector('#app-version')?.textContent||''};})()`;
++        let state={legend:0,version:''};
++        for(let attempt=0;attempt<60&&(state.legend!==5||state.version!==expected);attempt++) {
++          await new Promise(resolve=>setTimeout(resolve,250));
++          state=await contents.executeJavaScript(probe);
++        }
++        if (state.legend!==5) throw Error('Rendu incomplet : '+state.legend);
++        if (state.version!==expected) throw Error('Version affichée inattendue : '+state.version+' au lieu de '+expected);
++        console.log('Electron : rendu natif et IPC du coffre de démonstration vérifiés ('+expected+').');
+         const capture = process.argv.find(arg=>arg.startsWith('--asterelle-capture='));
+         if (capture) await atomicWrite(resolve(capture.slice('--asterelle-capture='.length)), (await contents.capturePage()).toPNG());
+         app.quit();

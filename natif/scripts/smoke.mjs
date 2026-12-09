@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// Vérifications de bout en bout de l'application Electron réelle (processus principal + rendu compilé).
+// Chaque lancement utilise un profil jetable (--user-data-dir) : aucun dossier personnel n'est lu ni modifié.
+//
+//   node natif/scripts/smoke.mjs [dossier-app]       (défaut : natif/.work/app)
+//
+// Électron : variable ASTERELLE_ELECTRON, sinon node_modules/electron (npm i --no-save electron@45).
+// Sous Linux sans écran, lancer via xvfb-run -a.
+import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const app = resolve(repo, process.argv[2] || 'natif/.work/app');
+const artefacts = join(repo, 'tests', '.artefacts');
+const electron = process.env.ASTERELLE_ELECTRON || (() => { try { return require('electron'); } catch { return ''; } })();
+if (!electron || !existsSync(electron)) {
+  console.error('Électron introuvable : définis ASTERELLE_ELECTRON ou lance « npm i --no-save electron@45 ».');
+  process.exit(2);
+}
+const env = { ...process.env };
+delete env.NODE_OPTIONS; // Electron refuse certaines options Node héritées (ex. --use-openssl-ca)
+const sandbox = process.platform === 'linux' ? ['--no-sandbox'] : [];
+const results = [];
+const record = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'OK  ' : 'ÉCHEC'} ${name}${detail ? ' — ' + detail : ''}`); };
+const profile = async () => mkdtemp(join(tmpdir(), 'asterelle-e2e-'));
+
+async function builtInSmoke() {
+  const dir = await profile();
+  const capture = join(artefacts, 'natif-atlas.png');
+  const run = spawnSync(electron, [app, ...sandbox, '--user-data-dir=' + dir, '--asterelle-smoke', '--asterelle-capture=' + capture], { env, encoding: 'utf8', timeout: 90_000 });
+  const line = (run.stdout + run.stderr).split('\n').find(row => row.includes('Electron :') || row.includes('Error')) || '';
+  record('test de fumée intégré (--asterelle-smoke)', run.status === 0, line.trim());
+  await rm(dir, { recursive: true, force: true });
+}
+
+async function launch(dir) {
+  const { _electron } = require('playwright');
+  const instance = await _electron.launch({ executablePath: electron, args: [app, ...sandbox, '--user-data-dir=' + dir], env });
+  const page = await instance.firstWindow();
+  const problems = [];
+  page.on('pageerror', error => problems.push('exception : ' + error.message));
+  page.on('console', message => { if (message.type() === 'error') problems.push('console : ' + message.text()); });
+  await page.waitForSelector('#app-version:not(:empty)', { timeout: 30_000 });
+  return { instance, page, problems };
+}
+
+async function views() {
+  const dir = await profile();
+  const { instance, page, problems } = await launch(dir);
+  try {
+    const version = await page.textContent('#app-version');
+    const expected = 'v' + JSON.parse(await readFile(join(app, 'package.json'), 'utf8')).version;
+    record('version affichée', version === expected, `${version} (attendu ${expected})`);
+    await page.keyboard.press('Escape');
+    for (const view of ['notes', 'atlas', 'agenda', 'journal', 'coworking', 'assistant', 'home']) {
+      await page.click(`.station-rail [data-view="${view}"]`);
+      await page.waitForTimeout(700);
+      const title = await page.evaluate(() => document.querySelector('.view:not([hidden]) h1')?.textContent?.trim() || '');
+      record(`vue ${view}`, title.length > 0, title);
+    }
+    record('légende Atlas (5 constellations)', (await page.locator('.legend-row').count()) === 5);
+    // Coffre de démonstration réellement écrit dans le profil via l'IPC natif.
+    const demo = await readdir(join(dir, 'Démonstration'));
+    record('coffre de démonstration créé dans le profil', demo.length >= 5, demo.slice(0, 5).join(', '));
+    await mkdir(artefacts, { recursive: true });
+    await page.screenshot({ path: join(artefacts, 'natif-accueil.png') });
+    record('aucune erreur console ni exception', problems.length === 0, problems.slice(0, 3).join(' | '));
+  } finally { await instance.close(); await rm(dir, { recursive: true, force: true }); }
+}
+
+async function corruptedSettings() {
+  const dir = await profile();
+  const original = '{"root":"C:\\\\Users\\\\moi\\\\Notes","tokens":{"openai":"QUFBQUFB';
+  await writeFile(join(dir, 'settings.json'), original);
+  const { instance, page } = await launch(dir);
+  try {
+    // Une écriture de réglage (changement de raccourci) déclenche persist().
+    await page.evaluate(() => window.asterelle.shortcut('CommandOrControl+Alt+K')).catch(() => {});
+    await page.waitForTimeout(500);
+  } finally { await instance.close(); }
+  const files = await readdir(dir);
+  const copy = files.find(name => name.startsWith('settings.corrompu-'));
+  const kept = copy ? await readFile(join(dir, copy), 'utf8') : '';
+  record('settings.json corrompu : contenu d’origine conservé', kept === original, copy || 'aucune copie : contenu perdu');
+  const current = JSON.parse(await readFile(join(dir, 'settings.json'), 'utf8').catch(() => '{}'));
+  record('settings.json corrompu : l’app reste utilisable et réécrit un fichier valide', current.shortcut === 'CommandOrControl+Alt+K', JSON.stringify(current));
+  await rm(dir, { recursive: true, force: true });
+}
+
+await mkdir(artefacts, { recursive: true });
+await builtInSmoke();
+await views();
+await corruptedSettings();
+await writeFile(join(artefacts, 'natif-e2e.json'), JSON.stringify({ app, at: new Date().toISOString(), platform: process.platform, results }, null, 2));
+const failed = results.filter(row => !row.ok).length;
+console.log(`\n${results.length - failed}/${results.length} vérifications réussies.`);
+process.exit(failed ? 1 : 0);
