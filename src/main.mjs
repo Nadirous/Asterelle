@@ -144,7 +144,7 @@ function signalAtlas(path) {
 let toastTimer;
 let exportJob;
 let inboxTime=0;
-let refreshing=false;
+let refreshing=null,refreshAgain=false;
 let audio;
 let projectDirections;
 const noteReader=new NoteReader();
@@ -291,7 +291,12 @@ function notePage() {
   if(!note) return '<header class="note-index-head"><div><h1>Notes</h1><p>Ouvre un dossier ou retrouve une note dans le coffre.</p></div><div class="field-line">'+
     button('reference-capture','Garder un article','link','button ghost')+button('reference-library','Documents de référence','book','button ghost')+
     button('notes-organizer-global','Outils des notes','settings','button ghost')+button('vault-tables','Tables de données','panel','button ghost')+
-    button('new','Nouvelle note','plus','button primary note-create-compact')+'</div></header><div class="note-index">'+state.groups.map(({name,index,notes})=>'<section class="note-folder" style="--folder-color:'+groupColor(index)+'"><header><span>'+icon('folder')+'</span><h2>'+e(name)+'</h2><small>'+notes.length+'</small></header>'+notes.slice(0,8).map(noteRow).join('')+'</section>').join('')+'</div>';
+    button('new','Nouvelle note','plus','button primary note-create-compact')+'</div></header><div class="note-index">'+state.groups.map(({name,index,notes})=>{
+      const all=notes.length>8?button('note-folder-open','Voir les '+notes.length+' notes','arrow','text-button',
+        'data-value="'+e(name)+'" aria-label="'+e('Voir les '+notes.length+' notes de '+name)+'"'):'';
+      return '<section class="note-folder" style="--folder-color:'+groupColor(index)+'"><header><span>'+icon('folder')+'</span><h2>'+e(name)+'</h2><small>'+
+        notes.length+'</small></header>'+notes.slice(0,8).map(noteRow).join('')+all+'</section>';
+    }).join('')+'</div>';
   const draft=state.drafts.get(note.path);
   const title=e(titleOf(note.path));
   const body=draft?.text??note.text;
@@ -771,15 +776,18 @@ async function flush(path,commit=false) {
 async function readVault() {
   if(state.busy) return;
   if(refreshing) {
-    await refreshing;
-    if(state.busy) return;
+    refreshAgain=true;
+    return refreshing;
   }
-  const key=state.vault?.key;
-  const promise=bridge.read(state.vault?.revision).then(snapshot=>{
-    if(!state.busy&&key===state.vault?.key) rebuild(snapshot);
-  });
-  refreshing=promise;
-  try {await promise;} finally {if(refreshing===promise) refreshing=false;}
+  refreshing=(async()=>{
+    do {
+      refreshAgain=false;
+      const key=state.vault?.key;
+      const snapshot=await bridge.read(state.vault?.revision);
+      if(!state.busy&&key===state.vault?.key) rebuild(snapshot);
+    } while(refreshAgain&&!state.busy);
+  })().finally(()=>{refreshing=null;});
+  return refreshing;
 }
 
 async function saveNew(path,text,rev=null) {
@@ -930,7 +938,7 @@ function toggleCinema(value=!state.atlasCinema) {
   $('#app').dataset.cinema=String(value);
   $('[data-action=atlas-cinema]').setAttribute('aria-pressed',String(value));
   $('#atlas-exit-cinema').hidden=!value;
-  for(const selector of ['.station-rail','.topbar','.map-switch','.map-bottom','.map-footer','#inspector']) $(selector).inert=value;
+  for(const selector of ['.station-rail','.topbar','.atlas-head','.map-top','.map-bottom','.map-footer','#inspector']) $(selector).inert=value;
   atlas?.setCinema(value);
   (value?$('#atlas-exit-cinema'):$('[data-action=atlas-cinema]')).focus();
 }
@@ -1300,6 +1308,12 @@ const actions={
   'toggle-sidebar':()=>preferences.setPanel('library',$('.sidebar').hidden),
   'toggle-inspector':()=>preferences.setPanel('inspector',$('#inspector').hidden),
   'note-index':()=>{state.selected=null;state.editor=false;sidebar();setView('notes');},
+  'note-folder-open':name=>{
+    state.expanded.add(name);
+    sidebar();
+    preferences.setPanel('library',true);
+    [...$('#folders').querySelectorAll('.folder-row')].find(row=>row.dataset.value===name)?.focus();
+  },
   'save-note':async()=>{
     const path=state.selected;
     if(!path) return;
@@ -2318,11 +2332,11 @@ void Promise.all([bridge.read(),bridge.settings(),bridge.recoveryStatus?.()]).th
   if(state.view==='home'&&preferences.values.start!=='home') setView(preferences.values.start,false);
   openPublicDemo();
   rememberView(true);
-  if(native) updateGuide.firstLaunch();
-  if(state.recovering&&state.drafts.size) {
-    if(modal.open) modal.addEventListener('close',()=>showRecovery(true),{once:true});
-    else showRecovery(true);
-  } else state.recovering=false;
+  if(state.recovering&&state.drafts.size) showRecovery(true);
+  else {
+    state.recovering=false;
+    if(native) updateGuide.firstLaunch();
+  }
 }).catch(report).finally(()=>{
   const overlay=$('#start-overlay');
   overlay.dataset.ready='';

@@ -43,6 +43,18 @@ test('La dernière lecture passe avant la dernière modification',()=>{
   assert.deepEqual(names(searchNotes(notes,'matériel bleu',{order:'recent',opened:['Notes.md']})),['Notes.md','Essai.md']);
 });
 
+test('La recherche retrouve une note modifiée et exclut la note source du sélecteur',()=>{
+  const original=note('Plan.md','Un faisceau bleu.');
+  const unchanged=note('Mesures.md','Un faisceau bleu.');
+  const notes=[original,unchanged];
+  assert.equal(searchNotes(notes,'faisceau bleu').length,2);
+  assert.equal(searchNotes(notes,'faisceau bleu',{exact:true}).length,2);
+  const updated=[{...original,text:'Un rayon violet.'},{...unchanged}];
+  assert.deepEqual(names(searchNotes(updated,'faisceau bleu')),['Mesures.md']);
+  assert.deepEqual(names(searchNotes(updated,'rayon violet',{exact:true})),['Plan.md']);
+  assert.deepEqual(searchNotes(updated,'rayon violet',{exclude:'Plan.md'}),[]);
+});
+
 test('Les liens brisés visent des notes du coffre, y compris les ambiguïtés',()=>{
   const source=note('Plan/Atelier.md','[[Cible#Fin|Sa fin]] [[Inconnue]] [[Inconnue]] [Introuvable](../Autre/Manque.md)\n'+
     '[[Homonyme]] ![[Vue.png]] [Photo](./plan.svg) [Contact](mailto:a@example.com) [[https://example.com]]\n'+

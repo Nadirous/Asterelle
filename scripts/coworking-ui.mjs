@@ -24,6 +24,7 @@ try {
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   const get=(name)=>page.getByRole('button',{name,exact:true});
+  await get('Passer le guide').click();
   await get('Coworking').click();
   await page.getByRole('heading',{name:'Coworking',exact:true}).waitFor();
   assert.equal(await page.locator('.cowork-avatar').count(),0);
@@ -37,7 +38,11 @@ try {
   await page.locator('.cowork-person').filter({hasText:'Éclaireur'}).click();
   await page.getByText('Activité de Éclaireur',{exact:true}).waitFor();
   assert.ok((await page.locator('.cowork-events li strong').allTextContents()).every(name=>name==='Éclaireur'));
-  console.log('OK Mode démonstration étiqueté, personnages et sélection individuelle');
+  await get('Rejouer').click();
+  await page.getByRole('navigation',{name:'Espaces'}).getByRole('button',{name:'Accueil',exact:true}).click();
+  await get('Coworking').click();
+  await page.locator('.cowork-avatar[data-agent-id="research"][data-phase="working"]').waitFor();
+  console.log('OK Mode démonstration étiqueté, personnages, sélection individuelle et reprise après navigation');
   await get('En direct').click();
   assert.equal(await sprites.count(),0);
   await page.getByText('Suivre un terminal existant',{exact:true}).click();

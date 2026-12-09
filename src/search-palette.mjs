@@ -167,7 +167,7 @@ export class SearchPalette {
     const invalid=criteria.from&&criteria.to&&criteria.from>criteria.to;
     const invalidTags=criteria.tags.trim()&&!tags?.length;
     const source=this.getNotes();
-    const notes=invalid||invalidTags?[]:searchNotes(this.exclude?source.filter(note=>note.path!==this.exclude):source,criteria.query,{...criteria,tags,opened:this.data.opened});
+    const notes=invalid||invalidTags?[]:searchNotes(source,criteria.query,{...criteria,tags,opened:this.data.opened,exclude:this.exclude});
     const rows=notes.slice(0,35).map(({note,snippet})=>noteRow(note,snippet));
     if(!this.onPick&&!hasFilters(criteria)) rows.push(...this.supplemental(criteria.query));
     this.position=Math.max(0,Math.min(this.position,rows.length-1));

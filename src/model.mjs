@@ -165,7 +165,54 @@ export function searchFolders(notes) {
 const reEscape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const phrase=value=>normal(value).trim().replace(/\s+/gu,' ');
 
-export function searchNotes(notes,query,{folder='',from='',to='',tags=[],exact=false,order='relevance',opened=[]}={}) {
+const bodyLimit=16_000_000;
+const bodyCaches=[relaxed,phrase].map(fold=>({fold,entries:new Map(),size:0}));
+const searchNames=new WeakMap();
+let searchedNotes;
+
+function syncSearchBodies(notes) {
+  if(searchedNotes?.deref()===notes) return;
+  searchedNotes=new WeakRef(notes);
+  for(const cache of bodyCaches) {
+    if(!cache.entries.size) continue;
+    const previous=cache.entries;
+    cache.entries=new Map();
+    cache.size=0;
+    for(const note of notes) {
+      const entry=previous.get(note.path);
+      if(!entry||entry.text!==note.text) continue;
+      cache.entries.set(note.path,entry);
+      cache.size+=entry.body.length;
+    }
+  }
+}
+
+function searchBody(note,cache) {
+  const cached=cache.entries.get(note.path);
+  if(cached?.text===note.text) return cached.body;
+  if(cached) {
+    cache.entries.delete(note.path);
+    cache.size-=cached.body.length;
+  }
+  const body=cache.fold(note.text);
+  if(cache.size+body.length<=bodyLimit&&cache.entries.size<20_000) {
+    cache.entries.set(note.path,{text:note.text,body});
+    cache.size+=body.length;
+  }
+  return body;
+}
+
+function searchName(note,mode) {
+  let cached=searchNames.get(note);
+  if(cached?.path!==note.path) {
+    cached={path:note.path,fields:[]};
+    searchNames.set(note,cached);
+  }
+  const {fold}=bodyCaches[mode];
+  return cached.fields[mode]??=[fold(titleOf(note.path)),fold(note.path)];
+}
+
+export function searchNotes(notes,query,{folder='',from='',to='',tags=[],exact=false,order='relevance',opened=[],exclude=''}={}) {
   const words=query.trim()?relaxed(query).trim().split(/\s+/u):[];
   const exactTerm=exact?phrase(query):'';
   const expression=exactTerm?new RegExp('(?<![\\p{L}\\p{M}\\p{N}_])'+reEscape(exactTerm)+'(?![\\p{L}\\p{M}\\p{N}_])','u'):null;
@@ -175,24 +222,26 @@ export function searchNotes(notes,query,{folder='',from='',to='',tags=[],exact=f
   const end=to?new Date(to+'T00:00:00'):null;
   const afterLastDay=end?end.setDate(end.getDate()+1):Infinity;
   const priorities=new Map(opened.map((path,index)=>[path,index]));
+  syncSearchBodies(notes);
   const matches=[];
   for(const note of notes) {
+    if(note.path===exclude) continue;
     if(folder&&(folder==='/'?note.path.includes('/'):!note.path.startsWith(folder+'/'))) continue;
     if((from||to)&&!(note.modified>=firstDay&&note.modified<afterLastDay)) continue;
     if(tags.length) {
       const own=tagsOf(note);
       if(!tags.every(tag=>own.has(tag))) continue;
     }
-    const title=titleOf(note.path);
     let score=0,highlight;
     if(expression) {
-      const name=phrase(title),path=phrase(note.path),body=phrase(note.text);
-      if(!expression.test(path)&&!expression.test(body)) continue;
+      const [name,path]=searchName(note,1);
+      if(!expression.test(path)&&!expression.test(searchBody(note,bodyCaches[1]))) continue;
       score=expression.test(name)?8:expression.test(path)?2:1;
       highlight=line=>expression.test(phrase(line));
     } else if(words.length) {
-      const name=relaxed(title),path=relaxed(note.path),body=relaxed(note.text);
-      if(!words.every(term=>path.includes(term)||body.includes(term))) continue;
+      const [name,path]=searchName(note,0);
+      let body;
+      if(!words.every(term=>path.includes(term)||(body??=searchBody(note,bodyCaches[0])).includes(term))) continue;
       score=words.reduce((total,term)=>total+(name.startsWith(term)?8:name.includes(term)?4:path.includes(term)?2:1),0);
       highlight=line=>words.some(term=>relaxed(line).includes(term));
     }

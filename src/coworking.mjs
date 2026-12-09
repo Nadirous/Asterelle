@@ -63,6 +63,7 @@ const activityFilters={
   requests:{label:'Autorisations',kinds:['PermissionRequest']},
   agents:{label:'Sessions et sous-agents',kinds:['SessionStart','SessionEnd','SubagentStart','SubagentStop','Stop','StopFailure']},
 };
+const demoActors={research:'Éclaireur',build:'Maquette',check:'Vérification'};
 
 function action(id,label,symbol='',kind='button') {
   return '<button type="button" class="'+kind+'" data-agent-action="'+id+'">'+(symbol?icon(symbol):'')+e(label)+'</button>';
@@ -184,6 +185,7 @@ export class Coworking {
     this.updateMission();
     this.updateMissionContext();
     this.update();
+    this.resumeDemo();
     if(this.bridge.agents) void this.bridge.agents().then(snapshot=>{
       this.live=snapshot;
       if(this.isVisible() && this.mode==='live') this.update();
@@ -787,30 +789,38 @@ export class Coworking {
 
   startDemo() {
     clearInterval(this.animation);
+    this.animation=null;
     this.demo=new AgentActivity();
-    const actors={research:'Éclaireur',build:'Maquette',check:'Vérification'};
-    const tick=(hook_event_name,agent_id,tool_name)=>this.demo.accept({
-      session_id:'exemple-coworking',cwd:'Atelier / Projet Lucioles',hook_event_name,agent_id,agent_type:actors[agent_id],tool_name,
-    });
-    tick('SessionStart');
-    tick('UserPromptSubmit');
-    tick('PreToolUse',undefined,'Agent');
-    tick('SubagentStart','research');
-    tick('PreToolUse','research','Grep');
-    tick('SubagentStart','build');
-    tick('PreToolUse','build','Edit');
-    tick('SubagentStart','check');
-    tick('PermissionRequest','check','Bash');
-    const steps=[
+    this.demoTick('SessionStart');
+    this.demoTick('UserPromptSubmit');
+    this.demoTick('PreToolUse',undefined,'Agent');
+    this.demoTick('SubagentStart','research');
+    this.demoTick('PreToolUse','research','Grep');
+    this.demoTick('SubagentStart','build');
+    this.demoTick('PreToolUse','build','Edit');
+    this.demoTick('SubagentStart','check');
+    this.demoTick('PermissionRequest','check','Bash');
+    this.demoSteps=[
       ['PostToolUse','research','Grep'],['PreToolUse','research','Read'],['PostToolUse','build','Edit'],
       ['PreToolUse','check','Bash'],['SubagentStop','research'],['PostToolUse','check','Bash'],
       ['SubagentStop','build'],['SubagentStop','check'],['PostToolUse',undefined,'Agent'],['Stop'],
     ];
+    this.resumeDemo();
+  }
+
+  demoTick(hook_event_name,agent_id,tool_name) {
+    this.demo.accept({
+      session_id:'exemple-coworking',cwd:'Atelier / Projet Lucioles',hook_event_name,agent_id,agent_type:demoActors[agent_id],tool_name,
+    });
+  }
+
+  resumeDemo() {
+    if(this.mode!=='demo'||!this.demoSteps?.length||this.animation) return;
     this.animation=setInterval(()=>{
       if(!this.isVisible() || this.mode!=='demo') return;
-      const frame=steps.shift();
-      if(frame){tick(...frame);this.update();}
-      if(!steps.length){clearInterval(this.animation);this.animation=null;}
+      this.demoTick(...this.demoSteps.shift());
+      this.update();
+      if(!this.demoSteps.length){clearInterval(this.animation);this.animation=null;}
     },2900);
   }
 }
