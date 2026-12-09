@@ -3,6 +3,8 @@
 // Chaque lancement utilise un profil jetable (--user-data-dir) : aucun dossier personnel n'est lu ni modifié.
 //
 //   node natif/scripts/smoke.mjs [dossier-app]       (défaut : natif/.work/app)
+//   node natif/scripts/smoke.mjs <chemin/app.asar>   (mode empaqueté : ASTERELLE_ELECTRON doit être un
+//                                                     exécutable dont resources/app.asar est cette archive)
 //
 // Électron : variable ASTERELLE_ELECTRON, sinon node_modules/electron (npm i --no-save electron@45).
 // Sous Linux sans écran, lancer via xvfb-run -a.
@@ -18,6 +20,11 @@ const require = createRequire(import.meta.url);
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const app = resolve(repo, process.argv[2] || 'natif/.work/app');
 const artefacts = join(repo, 'tests', '.artefacts');
+const packaged = app.endsWith('.asar');
+const appArgs = packaged ? [] : [app]; // empaqueté : Electron charge resources/app.asar tout seul
+const manifest = async () => JSON.parse(packaged
+  ? require('@electron/asar').extractFile(app, 'package.json').toString('utf8')
+  : await readFile(join(app, 'package.json'), 'utf8'));
 const electron = process.env.ASTERELLE_ELECTRON || (() => { try { return require('electron'); } catch { return ''; } })();
 if (!electron || !existsSync(electron)) {
   console.error('Électron introuvable : définis ASTERELLE_ELECTRON ou lance « npm i --no-save electron@45 ».');
@@ -33,7 +40,7 @@ const profile = async () => mkdtemp(join(tmpdir(), 'asterelle-e2e-'));
 async function builtInSmoke() {
   const dir = await profile();
   const capture = join(artefacts, 'natif-atlas.png');
-  const run = spawnSync(electron, [app, ...sandbox, '--user-data-dir=' + dir, '--asterelle-smoke', '--asterelle-capture=' + capture], { env, encoding: 'utf8', timeout: 90_000 });
+  const run = spawnSync(electron, [...appArgs, ...sandbox, '--user-data-dir=' + dir, '--asterelle-smoke', '--asterelle-capture=' + capture], { env, encoding: 'utf8', timeout: 90_000 });
   const line = (run.stdout + run.stderr).split('\n').find(row => row.includes('Electron :') || row.includes('Error')) || '';
   record('test de fumée intégré (--asterelle-smoke)', run.status === 0, line.trim());
   await rm(dir, { recursive: true, force: true });
@@ -41,7 +48,7 @@ async function builtInSmoke() {
 
 async function launch(dir) {
   const { _electron } = require('playwright');
-  const instance = await _electron.launch({ executablePath: electron, args: [app, ...sandbox, '--user-data-dir=' + dir], env });
+  const instance = await _electron.launch({ executablePath: electron, args: [...appArgs, ...sandbox, '--user-data-dir=' + dir], env });
   const page = await instance.firstWindow();
   const problems = [];
   page.on('pageerror', error => problems.push('exception : ' + error.message));
@@ -55,7 +62,7 @@ async function views() {
   const { instance, page, problems } = await launch(dir);
   try {
     const version = await page.textContent('#app-version');
-    const expected = 'v' + JSON.parse(await readFile(join(app, 'package.json'), 'utf8')).version;
+    const expected = 'v' + (await manifest()).version;
     record('version affichée', version === expected, `${version} (attendu ${expected})`);
     await page.keyboard.press('Escape');
     for (const view of ['notes', 'atlas', 'agenda', 'journal', 'coworking', 'assistant', 'home']) {
@@ -109,7 +116,7 @@ await mkdir(artefacts, { recursive: true });
 await builtInSmoke();
 await views();
 await corruptedSettings();
-await writeFile(join(artefacts, 'natif-e2e.json'), JSON.stringify({ app, at: new Date().toISOString(), platform: process.platform, results }, null, 2));
+await writeFile(join(artefacts, packaged ? 'natif-e2e-rc.json' : 'natif-e2e.json'), JSON.stringify({ app, at: new Date().toISOString(), platform: process.platform, results }, null, 2));
 const failed = results.filter(row => !row.ok).length;
 console.log(`\n${results.length - failed}/${results.length} vérifications réussies.`);
 process.exit(failed ? 1 : 0);

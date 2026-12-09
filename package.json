@@ -12,7 +12,8 @@
     "natif:rc": "node natif/scripts/build-rc.mjs",
     "test:site": "node tests/site.test.mjs",
     "check:site": "node tests/check-static.mjs",
-    "test": "npm run check:site && npm run test:natif && npm run test:site"
+    "test": "npm run check:site && npm run test:natif && npm run test:site",
+    "natif:rc:verify": "node natif/scripts/verify-rc.mjs"
   },
   "devDependencies": {
     "@electron/asar": "^4.0.1",
