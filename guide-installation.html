@@ -2,8 +2,11 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#181429">
+  <meta name="description" content="Installer, mettre à jour, vérifier et dépanner Asterelle 0.7.2 sur Windows 11 64 bits.">
   <title>Guide d’installation · Asterelle 0.7.2</title>
   <style>
     :root { color-scheme: light; color: #2b2339; background: #f7f4fc; font: 16px/1.65 system-ui, sans-serif; }
@@ -14,6 +17,8 @@
     header .version { color: #d7bbef; margin-bottom: 4px; font-size: .92em; font-weight: 720; }
     h1 { font-size: clamp(2.4rem, 8vw, 4.8rem); line-height: 1.05; letter-spacing: -.062em; }
     header p { margin-top: 12px; color: #e1d3eb; }
+    header .back { display: inline-block; margin-bottom: 18px; color: #f2e6fb; font-weight: 650; }
+    header .back:focus-visible { outline-color: #e5c9ff; }
     .layout { display: grid; grid-template-columns: minmax(0, .35fr) minmax(0, 1fr); align-items: start; gap: 27px; padding-block: 36px 46px; }
     nav { position: sticky; top: 16px; padding: 13px 15px; border: 1px solid #e4d8ed; border-radius: 12px; background: #fffdfd; }
     nav a { display: block; padding-block: 4px; }
@@ -38,6 +43,7 @@
 <body>
   <header>
     <div class="shell">
+      <a class="back" href="index.html"><span aria-hidden="true">←</span> Retour aux téléchargements</a>
       <p class="version">Asterelle 0.7.2</p>
       <h1>Guide d’installation</h1>
       <p>Pour Windows 11 64 bits, sur processeur Intel ou AMD.</p>
@@ -151,7 +157,8 @@
         <h2>Vérifier le ZIP téléchargé</h2>
         <p>Dans le dossier où se trouve le ZIP, ouvre PowerShell et lance cette commande.</p>
         <pre><code>Get-FileHash -LiteralPath ".&#92;Asterelle-0.7.2-Installation-Windows-x64.zip" -Algorithm SHA256</code></pre>
-        <p>Compare la valeur <strong>Hash</strong> avec celle du ZIP d’installation dans le fichier <code>SHA256SUMS-0.7.2.txt</code> fourni à côté du lien de téléchargement.</p>
+        <p>Compare la valeur <strong>Hash</strong> avec celle du ZIP d’installation dans le fichier <a href="SHA256SUMS-0.7.2.txt"><code>SHA256SUMS-0.7.2.txt</code></a> fourni à côté du lien de téléchargement.</p>
+        <p>Pour la version portable, remplace le nom du fichier par <code>Asterelle-0.7.2-Windows-x64-portable.zip</code> et compare avec la seconde ligne. Si les valeurs diffèrent, même d’un seul caractère, supprime le ZIP et télécharge-le à nouveau : ne l’ouvre pas.</p>
       </section>
     </main>
   </div>
