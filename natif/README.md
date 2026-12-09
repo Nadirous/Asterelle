@@ -27,13 +27,13 @@ Les correctifs de rendu (`renderer-patches/*.json`) ciblent le bundle compilé :
 | `0003-sauvegardes-erreurs-retention.patch` | A19.02, A20.03, A02.08 | Les échecs de sauvegarde automatique étaient silencieux et une seule note au nom refusé bloquait toutes les sauvegardes. Les notes refusées sont ignorées et listées, l’échec est enregistré et notifié une fois, et seules les 30 copies les plus récentes de la configuration sont gardées (les autres vont à la corbeille Windows, récupérables). |
 | `0004-roblox-suivi-corrompu.patch` | A16.10, A20.06 | Un `roblox-studio.json` corrompu bloquait la liaison Studio jusqu’au redémarrage. Il est mis de côté et un suivi vide repart. |
 | `renderer-patches/0001-sauvegardes-etat-echec.json` | A19.02, A03.06 | Affiche le dernier échec et les notes ignorées dans la fenêtre « Sauvegardes chiffrées ». |
-| `renderer-patches/0002-budget-estimation-non-garantie.json` | A11.05, A13.04 | Explique dans la fenêtre Claude Code que le budget est une estimation qui arrête la session, pas un plafond de facturation garanti. |
-| `renderer-patches/0003-csp-sans-serveur-de-dev.json` | A18.04 | Retire `http://localhost:3000` et `ws://localhost:3000` (serveur de développement Vite) de la CSP livrée. |
+| `renderer-patches/0002-budget-estimation-non-garantie.json` | A11.05 | Explique dans la fenêtre Claude Code que le budget est une estimation qui arrête la session, pas un plafond de facturation garanti. |
+| `renderer-patches/0003-csp-sans-serveur-de-dev.json` | A19.07 | Retire `http://localhost:3000` et `ws://localhost:3000` (serveur de développement Vite) de la CSP livrée. |
 
 ## Version candidate (`build-rc.mjs`)
 
 En plus des correctifs ci-dessus, la version candidate :
 
-- durcit les fusibles Electron de `Asterelle.exe` (`RunAsNode`, `EnableNodeOptionsEnvironmentVariable`, `EnableNodeCliInspectArguments` désactivés, `OnlyLoadAppFromAsar` activé) — A18.03 ;
+- durcit les fusibles Electron de `Asterelle.exe` (`RunAsNode`, `EnableNodeOptionsEnvironmentVariable`, `EnableNodeCliInspectArguments` désactivés, `OnlyLoadAppFromAsar` activé) — A19.05, A19.09 ;
 - réécrit l’empreinte d’intégrité ASAR embarquée, périmée dans la 0.7.2 (l’archive a été remplacée après l’estampillage de l’exécutable) ;
-- ajoute au dossier `Licences` les licences manquantes et des notices générées pour les 102 paquets JavaScript embarqués — A17.08.
+- ajoute au dossier `Licences` les licences manquantes et des notices générées pour les 102 paquets JavaScript embarqués — A02.10, A19.09.
