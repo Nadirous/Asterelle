@@ -204,6 +204,8 @@ function extremePoint(root,normal) {
 
 export class SceneViewport {
   constructor(canvas,{walk=false}={}) {
+    const context=canvas.getContext('webgl2',{alpha:false,antialias:true,preserveDrawingBuffer:true});
+    if(!context) throw new Error('WebGL 2 indisponible.');
     this.canvas=canvas;
     this.scene=new THREE.Scene();
     this.models=new THREE.Group();
@@ -231,7 +233,7 @@ export class SceneViewport {
     this.selection.visible=false;
     this.scene.add(this.selection);
     this.plane=new THREE.Plane(new THREE.Vector3(-1,0,0),0);
-    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+    this.renderer=new THREE.WebGLRenderer({canvas,context});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     if(walk) {

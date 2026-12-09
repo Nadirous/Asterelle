@@ -34,6 +34,7 @@ const paths = {
   shuffle:'<path d="M3 7h4c4 0 6 10 10 10h4m-4-4 4 4-4 4M3 17h4c1.7 0 2.5-1 3.3-2.4m3-5C14.3 8 15.3 7 17 7h4m-4-4 4 4-4 4"/>',
   close:'<path d="m6 6 12 12M18 6 6 18"/>',
   panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+  pin:'<path d="M10 15 5 20m2-7 6-2 2-6 4 4-6 2-2 6z"/>',
   mic:'<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0m-6 6v4m-3 0h6"/>',
   volume:'<path d="M3 10v4h4l5 4V6l-5 4zM16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/>',
   music:'<path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2"/><ellipse cx="17" cy="15" rx="3" ry="2"/>',

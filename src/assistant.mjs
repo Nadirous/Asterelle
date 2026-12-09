@@ -79,10 +79,12 @@ export class Assistant {
     const compare=this.compare&&this.compare!==provider?this.compare:'';
     const projectOptions={'':'Conversation générale',...Object.fromEntries(this.projects().map(row=>[row.path,row.title]))};
     const otherProviders={'':'Une seule réponse',...Object.fromEntries(Object.entries(names).filter(([id])=>id!==provider))};
-    return '<div class="assistant"><header class="assistant-heading"><span>'+icon('sparkles')+'</span><div><h1>Assistant</h1><p>Pose une question et choisis les notes à joindre.</p></div></header><div class="assistant-layout">'+
+    return '<div class="assistant"><header class="assistant-heading workspace-hero" data-surface="assistant"><span>'+icon('sparkles')+'</span><div><h1>Assistant</h1><p>'+e(projectOptions[this.project]||projectOptions[''])+'</p></div></header><div class="assistant-layout">'+
       '<section class="card assistant-chat" aria-label="Conversation"><div class="field-line"><label class="field">Conversation<select id="ai-conversation" aria-label="Conversation"'+
-      (this.job?' disabled':'')+'>'+choiceMap(projectOptions,this.project)+'</select></label><label class="field">Fournisseur<select id="ai-provider">'+providerOptions(provider)+'</select></label><label class="field">Modèle<input id="ai-model" value="'+e(models[provider]||'')+'" placeholder="Identifiant du modèle" list="ai-models"></label><datalist id="ai-models"></datalist>'+
-      button('test','Tester')+button('settings','Clés')+'</div><p class="small-copy" id="ai-network">'+(provider==='ollama'?'Ollama sur 127.0.0.1:11434.':'Le bouton Envoyer transmet votre message et le contexte sélectionné à '+names[provider]+'. L’API peut être facturée séparément.')+'</p>'+
+      (this.job?' disabled':'')+'>'+choiceMap(projectOptions,this.project)+'</select></label></div>'+
+      '<details class="assistant-config"'+(this.configOpen?' open':'')+'><summary>Modèle et connexion · '+e(names[provider])+'</summary>'+
+      '<div class="field-line"><label class="field">Fournisseur<select id="ai-provider">'+providerOptions(provider)+'</select></label><label class="field">Modèle<input id="ai-model" value="'+e(models[provider]||'')+'" placeholder="Identifiant du modèle" list="ai-models"></label><datalist id="ai-models"></datalist>'+
+      button('test','Tester')+button('settings','Clés')+'</div><p class="small-copy" id="ai-network">'+(provider==='ollama'?'Ollama sur 127.0.0.1:11434.':'Le bouton Envoyer transmet votre message et le contexte sélectionné à '+names[provider]+'. L’API peut être facturée séparément.')+'</p></details>'+
       '<div class="field-line" style="margin-top:11px"><input class="control" id="chat-search" value="'+e(this.query)+'" placeholder="Rechercher dans l’historique" aria-label="Rechercher dans l’historique">'+button('export','Markdown','download')+'</div>'+
       '<div class="messages" role="log" aria-label="Conversation">'+(results.length?results.map(item=>'<div class="message '+item.role+'"><strong>'+e(item.role==='user'?'VOUS':item.provider||'ASSISTANT')+'</strong>'+e(item.text)+
         (item.provenance?'<details><summary>Origine de la réponse</summary><p class="small-copy">'+e(provenanceText(item.provenance))+'</p></details>':'')+'</div>').join(''):
@@ -137,6 +139,7 @@ export class Assistant {
 
   bind() {
     const root=this.root;
+    root.querySelector('.assistant-config')?.addEventListener('toggle',event=>{ this.configOpen=event.currentTarget.open; });
     root.querySelector('#ai-context')?.addEventListener('toggle',event=>{ this.contextOpen=event.currentTarget.open; });
     root.querySelector('#assistant-checks')?.addEventListener('toggle',event=>{ this.checksOpen=event.currentTarget.open; });
     const input=root.querySelector('#voice-input');

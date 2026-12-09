@@ -20,8 +20,8 @@ import { agendaView,itemsFor,journalView,newPocket } from './productivity.mjs';
 import { renderVideo } from './video.mjs';
 import { Coworking } from './coworking.mjs';
 import { ClaudePanel } from './claude-panel.mjs';
-import { spaces, workshopView } from './workshop.mjs';
-import { addProjectTask, projectContaining, projectFromPath, projectPage, projectStyle, projectTemplates } from './projects.mjs';
+import { projectShelves, spaces, workshopView } from './workshop.mjs';
+import { addProjectTask, projectArt, projectContaining, projectFromPath, projectPage, projectStyle, projectTemplates } from './projects.mjs';
 import { tasksIn } from './tasks.mjs';
 import { calendarFile } from './calendar.mjs';
 import { eventsBetween } from './calendar-series.mjs';
@@ -92,6 +92,7 @@ import { MontageStudio } from './montage-studio.mjs';
 import { montagePath, writeMontage } from './montage.mjs';
 import { captureExcerpt } from './tasks.mjs';
 import { version } from '../package.json';
+import './workspace-design.css';
 
 const $=(selector,root=document)=>root.querySelector(selector);
 const e=escapeHtml;
@@ -106,11 +107,18 @@ const content=$('#content-view');
 const music=new MusicDock($('#music-dock'),$('[data-action=music]'),store,
   link=>bridge.openAssetLink?bridge.openAssetLink(link):window.open(link,'_blank','noopener,noreferrer'));
 const locale=new Intl.NumberFormat('fr');
+const foldForDisplay=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const themePref=store.read('theme','Spectrum');
+const homeArtLabels={original:'Originale',play:'Améthyste',study:'Jade',make:'Cuivre',plan:'Nuit bleue'};
+const homeArt=()=>{
+  const saved=store.read('home-art','original');
+  return Object.hasOwn(homeArtLabels,saved)?saved:'original';
+};
 const state={
   view:'home', mode:'galaxy', theme:Object.hasOwn(palettes,themePref)?themePref:'Spectrum',power:store.read('power',false),
   vault:null,index:indexNotes([]),notes:[],groups:[],night:newPocket(),settings:{tokens:[],shortcut:'',secure:false},
   atlasLocal:null,
+  projectShelf:'all',noteFilter:'',
   drafts:new Map(), expanded:new Set(), journalEdits:{}, project:'', activeProject:'', robloxSlot:'', selected:null, editor:false, filter:'', busy:false,
 };
 const viewContext={
@@ -295,22 +303,37 @@ function atlasLabels() {
   empty.textContent=atlas?'Créez ou ouvrez une note pour peupler l’atlas.':atlasMount?'Ouverture de l’Atlas…':'La carte est indisponible. Retrouve tes notes depuis le coffre.';
 }
 
+function noteShelves() {
+  const query=foldForDisplay(state.noteFilter.trim());
+  const cards=state.groups.map(({name,index,notes})=>{
+    const entire=!query||foldForDisplay(name).includes(query);
+    const matching=entire?notes:notes.filter(note=>foldForDisplay(titleOf(note.path)).includes(query));
+    if(!matching.length) return '';
+    const all=notes.length>8?button('note-folder-open','Voir les '+notes.length+' notes','arrow','text-button',
+      'data-value="'+e(name)+'" aria-label="'+e('Voir les '+notes.length+' notes de '+name)+'"'):'';
+    return '<section class="note-folder" style="--folder-color:'+groupColor(index)+'"><header><span>'+icon('folder')+'</span><h2>'+e(name)+'</h2><small>'+
+      matching.length+'</small></header>'+matching.slice(0,8).map(noteRow).join('')+all+'</section>';
+  }).join('');
+  return cards||(query?'<div class="workspace-empty" role="status"><h2>Aucun résultat dans les titres</h2><p>La recherche globale parcourt aussi le texte des notes.</p>'+
+    button('search','Rechercher dans le coffre','search')+'</div>':'<div class="workspace-empty"><h2>Ton coffre est prêt</h2><p>Crée une note ou ouvre les cours pour commencer.</p>'+
+    button('new','Créer une note','plus','button primary')+'</div>');
+}
+
 function notePage() {
   const existing=noteByPath(state.selected);
   const note=existing || (state.selected && state.drafts.has(state.selected) ? {path:state.selected,text:''} : null);
   const courseMenu=state.vault?.courses?
     button('courses','Sommaire des cours','book','button ghost')+button('course-return','Revenir à mon coffre','arrow','button ghost'):
     button('courses','Cours','book','button ghost');
-  if(!note) return '<header class="note-index-head"><div><h1>Notes</h1><p>Ouvre un dossier ou retrouve une note dans le coffre.</p></div><div class="field-line">'+
-    courseMenu+
+  if(!note) return '<div class="notes-workspace"><header class="note-index-head workspace-hero" data-surface="notes"><div><p class="workspace-eyebrow">'+
+    e(state.vault?.name||'Coffre Markdown')+'</p><h1>Notes</h1><p>'+locale.format(state.notes.length)+' notes · '+locale.format(state.groups.length)+' dossiers</p></div>'+
+    '<div class="field-line">'+courseMenu+button('new','Nouvelle note','plus','button primary note-create-compact')+'</div></header>'+
+    '<div class="notes-commandbar"><label class="notes-filter">'+icon('search')+'<input type="search" id="notes-title-filter" maxlength="160" value="'+
+    e(state.noteFilter)+'" aria-label="Filtrer les titres et les dossiers" placeholder="Filtrer les titres et les dossiers…"></label>'+
+    '<details class="notes-utilities"><summary>Outils de la bibliothèque</summary><div class="field-line">'+
     button('reference-capture','Garder un article','link','button ghost')+button('reference-library','Documents de référence','book','button ghost')+
     button('notes-organizer-global','Outils des notes','settings','button ghost')+button('vault-tables','Tables de données','panel','button ghost')+
-    button('new','Nouvelle note','plus','button primary note-create-compact')+'</div></header><div class="note-index">'+state.groups.map(({name,index,notes})=>{
-      const all=notes.length>8?button('note-folder-open','Voir les '+notes.length+' notes','arrow','text-button',
-        'data-value="'+e(name)+'" aria-label="'+e('Voir les '+notes.length+' notes de '+name)+'"'):'';
-      return '<section class="note-folder" style="--folder-color:'+groupColor(index)+'"><header><span>'+icon('folder')+'</span><h2>'+e(name)+'</h2><small>'+
-        notes.length+'</small></header>'+notes.slice(0,8).map(noteRow).join('')+all+'</section>';
-    }).join('')+'</div>';
+    '</div></details></div><div class="note-index" id="notes-shelves">'+noteShelves()+'</div></div>';
   const draft=state.drafts.get(note.path);
   const title=e(titleOf(note.path));
   const body=draft?.text??note.text;
@@ -331,10 +354,12 @@ function notePage() {
     (existing?button('note-link','Lier une note','link','button ghost')+button('note-atlas','Voir dans l’Atlas','orbit','button ghost'):'')+
     (draft?.manual||state.editor&&preferences.values.keepDraft?button('save-note','Enregistrer dans le coffre','check','button primary'):'')+
     button('new','Nouvelle note','plus','button note-create-compact')+
-    (!state.editor&&existing?button('manuscript','Atelier du manuscrit','book','button ghost'):'')+
-    (!state.editor?button('reference-capture','Garder un article','link','button ghost'):'')+
-    (!state.editor?button('reference-library','Documents de référence','book','button ghost'):'')+
-    (!state.editor&&existing?button('notes-organizer','Outils de cette note','settings','button ghost'):'')+
+    (!state.editor?'<details class="notes-utilities note-reading-tools"><summary>Outils de lecture</summary><div class="field-line">'+
+      (existing?button('manuscript','Atelier du manuscrit','book','button ghost'):'')+
+      button('reference-capture','Garder un article','link','button ghost')+
+      button('reference-library','Documents de référence','book','button ghost')+
+      (existing?button('notes-organizer','Outils de cette note','settings','button ghost'):'')+
+      '</div></details>':'')+
     (existing?button('task-selection','Créer une tâche depuis le texte','plus','button ghost'):'')+
     (existing&&note.path.startsWith('Boîte de réception/Capture ')?button('capture-action','Transformer en action','bolt','button ghost'):'')+
     (native&&existing?button('manage','Gérer','settings','button ghost'):'')+
@@ -373,6 +398,14 @@ function render() {
   $('#app').dataset.view=state.view;
   const [label,symbol]=viewContext[state.view];
   $('#space-title').textContent=preferences.getTitle(state.view)||label;
+  const projectLink=$('.top-project-link');
+  const owner=!workspaceViews.has(state.view)&&!project?projectFromPath(state.activeProject):null;
+  projectLink.hidden=!owner;
+  if(owner) {
+    projectLink.dataset.value=owner.path;
+    projectLink.querySelector('span').textContent=owner.title;
+    projectLink.setAttribute('aria-label','Revenir au projet '+owner.title);
+  }
   $('#desktop-context').textContent=$('#space-title').textContent;
   preferences.apply();
   $('#space-symbol').innerHTML=icon(symbol);
@@ -394,7 +427,10 @@ function render() {
     const notice=missing?'<section class="workbench-start missing-vault" role="status"><h2>Dossier de notes indisponible</h2>'+
       '<p>La démonstration est ouverte. Retrouve ton dossier de notes pour reprendre ton travail.</p><p><code>'+e(missing)+'</code></p>'+
       button('choose','Ouvrir mon dossier','folder','button primary')+'</section>':'';
-    content.innerHTML=notice+workshopView(taskNotes(),eventsBetween(itemsFor(state.vault?.key),dayKey(),dayKey()),state.index.edges,lastProject);
+    const recent=recentWork();
+    const resume=recent&&(recent.view==='notes'?titleOf(recent.selected):viewContext[recent.view][0]);
+    content.innerHTML=notice+workshopView(taskNotes(),eventsBetween(itemsFor(state.vault?.key),dayKey(),dayKey()),state.index.edges,lastProject,
+      {shelf:state.projectShelf,resume,art:homeArt()});
     if(expanded && $('.workshop-more')) $('.workshop-more').open=true;
   }
   if(project) {
@@ -574,6 +610,17 @@ function rememberView(replace=false) {
   };
   if(replace) history.replaceState({asterelleView:entry},'');
   else if(JSON.stringify(entry)!==JSON.stringify(history.state?.asterelleView)) history.pushState({asterelleView:entry},'');
+  if(entry.vault&&(entry.view==='notes'&&entry.selected||!workspaceViews.has(entry.view)&&entry.activeProject)) {
+    try {store.write('recent-work:'+entry.vault,entry);} catch { /* The vault is still available when local storage is full. */ }
+  }
+}
+
+function recentWork() {
+  const key=state.vault?.key;
+  const entry=key?store.read('recent-work:'+key,null):null;
+  if(!entry||entry.vault!==key||!Object.hasOwn(viewContext,entry.view)) return null;
+  if(entry.view==='notes') return typeof entry.selected==='string'&&noteByPath(entry.selected)?entry:null;
+  return !workspaceViews.has(entry.view)&&typeof entry.activeProject==='string'&&noteByPath(entry.activeProject)?entry:null;
 }
 
 function restoreView(event) {
@@ -698,6 +745,8 @@ function rebuild(snapshot,{initial=false}={}) {
     state.drafts=new Map(Object.entries(store.read(draftKey(snapshot.key),{})));
     state.expanded.clear();
     state.filter='';
+    state.noteFilter='';
+    state.projectShelf='all';
     state.atlasMap=null;state.atlasHighlight=null;state.atlasLocal=null;
     state.atlasSelection=null;
     state.selected=null;
@@ -995,11 +1044,12 @@ function close() {
   if(exportJob) exportJob.abort();
 }
 
-function searchCommands(query) {
+function searchCommands(query,commandsOnly=false) {
   const commands=[
     ['new','Nouvelle note','écrire créer document page'],
     ['new-project','Nouveau projet','démarrer un jeu Roblox dessin révision activité'],
     ['capture','Capture rapide','noter idée pense-bête mémo inbox'],
+    ['courses','Ouvrir les cours','études cartes apprendre BUT MMI'],
     ['music','Musique','écouter playlist Spotify Deezer Apple Music'],
     ['surprise','Redécouvrir une note','hasard aléatoire souvenir'],
     ['replay','Rejouer la croissance','animation historique évolution'],
@@ -1022,8 +1072,10 @@ function searchCommands(query) {
     const words=normalize(title+' '+aliases);
     if(terms.every(term=>words.includes(term))) rows.push({title,action,symbol:'bolt',snippet:'Commande'});
   }
-  const events=itemsFor(state.vault?.key);
-  if(needle) for(const event of events.filter(row=>normalize(row.title).includes(needle)).slice(0,8)) rows.push({title:event.title,action:'search-event',value:event.day,snippet:event.day,symbol:'calendar'});
+  if(needle&&!commandsOnly) {
+    const events=itemsFor(state.vault?.key).filter(row=>normalize(row.title).includes(needle)).slice(0,8);
+    for(const event of events) rows.push({title:event.title,action:'search-event',value:event.day,snippet:event.day,symbol:'calendar'});
+  }
   return rows;
 }
 
@@ -1052,13 +1104,37 @@ function capture() {
 }
 
 function chooseSpaces() {
-  const links=preferences.values.order.map(id=>{
-    const label=preferences.getTitle(id);
-    return (
-    '<div class="workshop-space-row"><button type="button" class="text-button" data-view="'+id+'">'+icon('arrow')+e(label)+'</button>'+
-    '<label><input type="checkbox" data-pin-space="'+id+'" '+(preferences.values.pins.includes(id)?'checked':'')+' aria-label="Épingler '+e(label)+'"> Épingler</label></div>');
-  }).join('');
-  show('spaces','Espaces','<p>Ouvre un espace en cliquant sur son nom. Coche ceux que tu veux garder dans le menu.</p><div class="workshop-space-list">'+links+'</div>',false);
+  const groups=[
+    ['Connaissances',{notes:'Fichiers et cours',atlas:'Carte des liens'}],
+    ['Organisation',{agenda:'Rendez-vous et tâches',journal:'Notes du jour'}],
+    ['Collaboration',{coworking:'Missions et agents',assistant:'Conversation et sources'}],
+  ];
+  const sections=groups.map(([group,items])=>'<section class="space-group"><h3>'+group+'</h3><div class="space-grid">'+
+    preferences.values.order.filter(id=>Object.hasOwn(items,id)).map(id=>{
+      const label=preferences.getTitle(id);
+      return '<div class="space-tile" data-space-query="'+e(label+' '+items[id])+'">'+
+        '<button type="button" data-view="'+id+'" class="space-open"><span class="space-tile-icon">'+icon(viewContext[id][1])+'</span><span><strong>'+e(label)+
+        '</strong><small>'+items[id]+'</small></span>'+icon('arrow')+'</button>'+
+        '<label class="space-pin" title="Épingler '+e(label)+'"><input type="checkbox" data-pin-space="'+id+'" '+
+        (preferences.values.pins.includes(id)?'checked':'')+' aria-label="Épingler '+e(label)+'">'+icon('pin')+'</label></div>';
+    }).join('')+'</div></section>').join('');
+  show('spaces','Espaces','<label class="field space-filter">Rechercher un espace<input type="search" maxlength="80" autocomplete="off"></label>'+
+    '<div class="space-directory">'+sections+'</div><p class="muted" id="space-empty" role="status" hidden>Aucun espace trouvé.</p>');
+  const field=$('.space-filter input',modal);
+  field.addEventListener('input',()=>{
+    const value=foldForDisplay(field.value.trim());
+    for(const tile of modal.querySelectorAll('.space-tile')) tile.hidden=!foldForDisplay(tile.dataset.spaceQuery).includes(value);
+    for(const group of modal.querySelectorAll('.space-group')) group.hidden=!group.querySelector('.space-tile:not([hidden])');
+    $('#space-empty',modal).hidden=!!$('.space-tile:not([hidden])',modal);
+  });
+}
+
+function workspaceMenu() {
+  show('workspace-menu','Actions de l’atelier','<div class="workspace-action-grid">'+
+    button('capture','Capture rapide','bolt')+button('new','Nouvelle note','file')+button('new-project','Nouveau projet','plus')+
+    button('vault-menu','Choisir le coffre','box')+button('show-vault-browser','Afficher le coffre','panel')+
+    button('claude-mission','Préparer une mission','agents')+button('export','Exporter l’Atlas','download')+
+    button('settings','Réglages','settings')+button('getting-started','Premiers pas','help')+'</div>',false);
 }
 
 function showGettingStarted() {
@@ -1098,11 +1174,11 @@ function focusNextArea(back) {
     const area=$(selector);
     if(!area||area.hidden||!area.getClientRects().length) return [];
     const target=[...area.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),[tabindex="0"]')]
-      .find(node=>node.getClientRects().length&&!node.closest('[hidden],[inert]'));
+      .find(node=>node.getClientRects().length&&!node.closest('[hidden],[inert]')&&(selector!=='#workspace'||!node.closest('#inspector')));
     return target?[{area,target}]:[];
   });
   if(!targets.length) return;
-  const current=targets.findIndex(({area})=>area.contains(document.activeElement));
+  const current=targets.findLastIndex(({area})=>area.contains(document.activeElement));
   const index=current<0?(back?targets.length-1:0):(current+(back?-1:1)+targets.length)%targets.length;
   targets[index].target.focus({preventScroll:true});
 }
@@ -1175,7 +1251,7 @@ function newProject(preferred) {
   const options=Object.entries(projectTemplates).map(([key,template])=>{
     const [symbol,tone]=projectStyle[key];
     return '<label class="project-template" data-tone="'+tone+'"><input type="radio" name="template" value="'+key+'"'+
-      (key===selected?' checked':'')+'><span>'+icon(symbol)+'<strong>'+e(template.name)+'</strong></span></label>';
+      (key===selected?' checked':'')+'><span><i class="template-art" data-art="'+projectArt(key)+'" aria-hidden="true"></i>'+icon(symbol)+'<strong>'+e(template.name)+'</strong></span></label>';
   }).join('');
   show('project','Nouveau projet','<p>Donne un nom à ton projet, puis choisis les outils dont tu as besoin.</p><form data-form="project">'+
     '<label class="field">Nom du projet<input name="title" maxlength="100" required placeholder="Mon projet"></label>'+
@@ -1222,18 +1298,21 @@ function betaReport() {
 async function settings() {
   state.settings=await bridge.settings();
   const {tokens,secure,shortcut}=state.settings;
-  show('settings','Réglages','<div class="dialog-body">'+button('preferences','Personnaliser Asterelle','settings','button primary')+
-    button('language-packs','Langue de l’interface','book')+
-    '<div class="field-line"><label class="field">Apparence<select id="appearance"><option value="day"'+(document.documentElement.dataset.appearance==='day'?' selected':'')+'>Atelier clair</option><option value="night"'+(document.documentElement.dataset.appearance==='night'?' selected':'')+'>Atelier de nuit</option></select></label><label class="field">Palette<select id="theme">'+Object.keys(palettes).map(theme=>'<option '+(state.theme===theme?'selected':'')+'>'+theme+'</option>').join('')+'</select></label></div>'+
-    '<label><input id="low-power" type="checkbox" '+(state.power?'checked':'')+'> Économie d’énergie</label>'+
+  show('settings','Réglages','<div class="settings-board"><section class="settings-group"><h3>Apparence</h3><div class="field-line">'+
+    button('preferences','Personnaliser Asterelle','settings','button primary')+button('language-packs','Langue de l’interface','book')+'</div>'+
+    '<div class="field-line"><label class="field">Mode<select id="appearance"><option value="day"'+(document.documentElement.dataset.appearance==='day'?' selected':'')+'>Atelier clair</option><option value="night"'+(document.documentElement.dataset.appearance==='night'?' selected':'')+'>Atelier de nuit</option></select></label><label class="field">Palette<select id="theme">'+Object.keys(palettes).map(theme=>'<option '+(state.theme===theme?'selected':'')+'>'+theme+'</option>').join('')+'</select></label>'+
+    '<label class="field">Illustration d’accueil<select id="home-art">'+Object.entries(homeArtLabels).map(([id,label])=>
+      '<option value="'+id+'"'+(id===homeArt()?' selected':'')+'>'+label+'</option>').join('')+'</select></label></div></section>'+
+    '<section class="settings-group"><h3>Utilisation</h3><label><input id="low-power" type="checkbox" '+(state.power?'checked':'')+'> Économie d’énergie</label>'+
     (native?'<form data-form="shortcut"><label class="field">Raccourci global de capture<input name="shortcut" value="'+e(shortcut)+'" placeholder="CommandOrControl+Alt+N"></label><button class="button" type="submit">Enregistrer le raccourci</button></form>':'')+
-    '<div class="inspector-section"><div class="overline">ACCÈS FACULTATIFS</div><p class="small-copy">'+(secure?'Les clés sont chiffrées par le coffre du système. La saisie d’une clé ne lance aucune requête.':'Le stockage sécurisé des clés est indisponible dans cet environnement.')+'</p>'+
-    (secure?'<form data-form="secret"><label class="field">Service<select name="provider">'+Object.entries(serviceNames).filter(([id])=>id!=='ollama').map(([id,label])=>'<option value="'+id+'">'+label+(tokens.includes(id)?' ✓':'')+'</option>').join('')+'</select></label><label class="field">Clé API ou jeton d’accès<input type="password" name="key" autocomplete="off" placeholder="Laissez vide pour retirer la clé"></label><div class="dialog-actions"><button class="button" type="submit">Enregistrer l’accès</button></div></form>':'')+'</div>'+
-    '<div class="field-line">'+button('full','Plein écran','panel')+button('export-data','Exporter les données locales','download')+(native?button('open-folder','Dossier de récupération','folder','button','data-value="recover"'):'')+'</div>'+
+    '<div class="field-line">'+button('full','Plein écran','panel')+button('beta-report','Préparer un retour de test','file')+'</div></section>'+
+    '<section class="settings-group"><h3>Accès aux services</h3><p class="small-copy">'+(secure?'Le coffre du système chiffre les clés enregistrées.':'Le stockage sécurisé des clés est indisponible dans cet environnement.')+'</p>'+
+    (secure?'<form data-form="secret"><label class="field">Service<select name="provider">'+Object.entries(serviceNames).filter(([id])=>id!=='ollama').map(([id,label])=>'<option value="'+id+'">'+label+(tokens.includes(id)?' ✓':'')+'</option>').join('')+'</select></label><label class="field">Clé API ou jeton d’accès<input type="password" name="key" autocomplete="off" placeholder="Laissez vide pour retirer la clé"></label><div class="dialog-actions"><button class="button" type="submit">Enregistrer l’accès</button></div></form>':'')+'</section>'+
+    '<section class="settings-group"><h3>Données et récupération</h3>'+
+    '<div class="field-line">'+button('export-data','Exporter les données locales','download')+(native?button('open-folder','Dossier de récupération','folder','button','data-value="recover"'):'')+'</div>'+
     '<div class="field-line">'+button('recovery-mode','Récupérer le travail en cours','clock')+
     (native?button('backup-studio','Sauvegardes chiffrées','box'):'')+'</div>'+
-    '<div class="field-line">'+button('beta-report','Préparer un retour de test','file')+'</div>'+
-    ([...state.drafts].some(([,draft])=>draft.conflict)?'<div class="inspector-section"><div class="overline">BROUILLONS EN CONFLIT</div>'+[...state.drafts].filter(([,draft])=>draft.conflict).map(([path])=>button('recover-draft',path,'file','link-row','data-value="'+e(path)+'"')).join('')+'</div>':'')+'</div>',false);
+    ([...state.drafts].some(([,draft])=>draft.conflict)?'<div class="inspector-section"><div class="overline">BROUILLONS EN CONFLIT</div>'+[...state.drafts].filter(([,draft])=>draft.conflict).map(([path])=>button('recover-draft',path,'file','link-row','data-value="'+e(path)+'"')).join('')+'</div>':'')+'</section></div>',false);
 }
 
 function exportDialog() {
@@ -1368,7 +1447,20 @@ const actions={
     toggle.setAttribute('aria-pressed',String(state.atlasTitlesHidden));
     toggle.innerHTML=(state.atlasTitlesHidden?'Afficher':'Masquer')+' les titres <kbd>T</kbd>';
   },
-  spaces:chooseSpaces, 'open-space':setView, 'new-project':newProject,
+  spaces:chooseSpaces, 'open-space':setView, 'workspace-menu':workspaceMenu, 'new-project':newProject,
+  'show-vault-browser':()=>{close();preferences.setPanel('library',true);$('.vault-select').focus();},
+  'project-shelf':value=>{
+    if(!Object.hasOwn(projectShelves,value)) return;
+    state.projectShelf=value;
+    render();
+    $('[data-action=project-shelf][data-value="'+value+'"]')?.focus({preventScroll:true});
+  },
+  'resume-work':()=>{
+    const entry=recentWork();
+    if(!entry) return;
+    restoreView({state:{asterelleView:entry}});
+    rememberView();
+  },
   'open-project':openProject,
   'project-levels':()=>{if(projectFromPath(state.activeProject)?.type==='game') setView('levels');},
   'project-engine':async()=>{
@@ -1571,6 +1663,11 @@ const actions={
     document.querySelectorAll('[data-action=mood]').forEach(button=>button.setAttribute('aria-pressed',String(+button.dataset.value===+value)));
   },
   'agenda-date':value=>{state.night.agendaDate=value;render();},
+  'agenda-open-day':value=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+    state.night.agendaDate=value;state.night.month=value.slice(0,7);state.project='';setView('agenda');
+  },
+  'today-plan':()=>{actions['today-agenda']();calendarStudio.add();},
   'event-advanced':()=>calendarStudio.add(),
   'capture-rules':()=>inboxRules.open(),
   'event-exception':value=>calendarStudio.exception(value),
@@ -2173,6 +2270,10 @@ document.addEventListener('submit',event=>{
 });
 document.addEventListener('input',event=>{
   const target=event.target;
+  if(target.id==='notes-title-filter') {
+    state.noteFilter=target.value;
+    $('#notes-shelves').innerHTML=noteShelves();
+  }
   if(target.id==='editor') stage(state.selected,target.value,preferences.values.keepDraft);
   if(state.view==='journal'&&target.tagName==='TEXTAREA'&&target.name) patchJournal(target.name,target.value);
   if(state.view==='assistant')assistant.input(target);
@@ -2181,6 +2282,11 @@ document.addEventListener('change',event=>{
   const target=event.target;
   if(target.id==='theme') preferences.set('palette',target.value);
   if(target.id==='appearance') preferences.set('appearance',target.value);
+  if(target.id==='home-art'&&Object.hasOwn(homeArtLabels,target.value)) {
+    store.write('home-art',target.value);
+    const art=$('.workshop-art',content);
+    if(art) art.dataset.art=target.value;
+  }
   if(target.id==='low-power'){state.power=target.checked;store.write('power',state.power);atlas?.setPower(state.power);preferences.apply();}
   if(target.id==='project-filter'){state.project=target.value;render();$('#project-filter')?.focus({preventScroll:true});}
   if(state.view==='agenda'&&target.id.startsWith('planner-filter-')) taskPlanner.filterChanged(target);

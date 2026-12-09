@@ -31,9 +31,10 @@ export function journalView(notes,daily,pocket,drafts={}) {
     const date=shiftDay(when,i), score=getJournal(byPath.get(dayPath(date,daily))?.text).mood;
     return '<button data-action="journal-date" data-value="'+date+'" style="--mood:'+(moods[score-1]?.color||'var(--bg)')+'" aria-label="'+e(formatDay(date)+(score?' · '+moods[score-1]?.name:''))+'" title="'+e(formatDay(date))+'"></button>';
   }).join('');
-  return '<div class="journal-surface"><header class="diary-header"><div><h1>'+e(formatDay(key))+'</h1><p>'+e(dayPath(key,daily))+'</p></div><div class="calendar-nav">'+
-    step('journal-shift',-1,'Jour précédent')+step('journal-shift',1,'Jour suivant')+'</div></header>'+
-    '<div class="journal-grid"><form data-form="journal" class="card diary-sheet section-stack"><div class="segmented">'+
+  return '<div class="journal-surface"><header class="diary-header workspace-hero" data-surface="journal"><div><p class="workspace-eyebrow">Mon journal</p><h1>'+e(formatDay(key))+'</h1><p>'+e(dayPath(key,daily))+'</p></div><div class="calendar-nav">'+
+    step('journal-shift',-1,'Jour précédent')+'<button class="text-button" type="button" data-action="journal-date" data-value="'+dayKey()+'">Aujourd’hui</button>'+
+    step('journal-shift',1,'Jour suivant')+'</div></header>'+
+    '<div class="journal-grid"><form data-form="journal" class="card diary-sheet section-stack"><div class="segmented" role="group" aria-label="Moment de la journée">'+
     ['morning','evening'].map(id=>'<button type="button" data-action="journal-phase" data-value="'+id+'" aria-pressed="'+(phase===id)+'">'+(id==='morning'?'Matin':'Soir')+'</button>').join('')+
     '</div><div><h3>Comment vous sentez-vous ?</h3><div class="moods">'+moods.map(({name},i)=>'<button type="button" class="button" data-action="mood" data-value="'+(i+1)+'" aria-pressed="'+(mood===i+1)+'">'+name+'</button>').join('')+'</div></div>'+
     fields.map(([id,label])=>'<label class="field">'+label+'<textarea name="'+id+'" rows="3">'+e(record[id]||'')+'</textarea></label>').join('')+
@@ -65,11 +66,12 @@ export function agendaView(notes,vault,pocket,project,planner,simple=false) {
   const newEvent='<form data-form="event" class="section-stack"><label class="field">Rendez-vous<input name="title" maxlength="160" required placeholder="Intitulé"></label><div class="field-line"><label class="field">Heure<input type="time" name="time"></label><button class="button primary" type="submit">Ajouter</button></div></form>';
   const dayHeading='<h2 class="capitalize">'+e(formatDay(pocket.agendaDate))+'</h2>';
   const empty='<p class="small-copy">Aucun rendez-vous ce jour.</p>';
-  const heading='<div class="agenda-surface"><header class="agenda-heading"><h1>Agenda</h1>';
-  const tools='<div class="field-line"><button class="button" type="button" data-action="event-advanced">Rendez-vous détaillé</button>'+ 
-    '<button class="button" type="button" data-action="agenda-week">Emploi du temps</button>'+ 
+  const heading='<div class="agenda-surface"><header class="agenda-heading workspace-hero" data-surface="agenda"><div><h1>Agenda</h1><p class="capitalize">'+e(formatDay(pocket.agendaDate))+'</p></div>';
+  const tools='<div class="field-line"><button class="button primary" type="button" data-action="event-advanced">Rendez-vous détaillé</button>'+
+    '<button class="button ghost" type="button" data-action="agenda-week">Emploi du temps</button></div>'+
+    '<details class="notes-utilities"><summary>Importer et relier un agenda</summary><div class="field-line">'+
     '<button class="button" type="button" data-action="calendar-import">Importer un agenda</button>'+ 
-    '<button class="button" type="button" data-action="calendar-link">Relier Google Agenda</button></div>';
+    '<button class="button" type="button" data-action="calendar-link">Relier Google Agenda</button></div></details>';
   if(simple) {
     const due=tasks.filter(task=>task.due===pocket.agendaDate&&!task.done);
     return heading+'<button type="button" class="text-button" data-action="toggle-simple-agenda">Afficher l’agenda complet</button></header>'+
@@ -79,7 +81,7 @@ export function agendaView(notes,vault,pocket,project,planner,simple=false) {
         '<li><button type="button" class="text-button" data-note="'+e(task.note.path)+'">'+e(task.label)+'</button></li>').join('')+'</ul>':'<p class="small-copy">Aucune tâche à faire ce jour.</p>')+
       newEvent+tools+'</section></div>';
   }
-  return heading+'<p>Planifie les rendez-vous et les tâches de ton coffre.</p>'+tools+'</header>'+
+  return heading+'<div class="field-line"><button type="button" class="text-button" data-action="toggle-simple-agenda">Vue journée</button>'+tools+'</div></header>'+
     '<div class="agenda-columns"><section class="card agenda-calendar"><header><h2 class="capitalize">'+e(month)+'</h2><div class="calendar-nav">'+
     step('month-shift',-1,'Mois précédent')+step('month-shift',1,'Mois suivant')+'</div></header><div class="calendar-grid">'+['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(day=>'<span>'+day+'</span>').join('')+
     '<span></span>'.repeat(blanks)+Array.from({length},(_,i)=>{

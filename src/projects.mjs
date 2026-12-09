@@ -16,6 +16,29 @@ const gameTools=[
   ['Construire',[['assets','Ressources du jeu','box'],['screens','Interfaces du jeu','panel']]],
   ['Tester et partager',[['tests','Essais du jeu','check'],['guide','Guide du jeu','book'],['versions','Versions du projet','clock'],['release','Sortie du jeu','box']]],
 ];
+const sharedTools=[
+  ['Organiser',[['taskboard','Tableau des tâches','check'],['agenda','Voir dans l’agenda','calendar'],['forecast','Prévoir le projet','target'],['budget','Ouvrir le budget','box']]],
+  ['Collaborer',[['assistant','Conversation du projet','sparkles'],['team','Travail d’équipe','agents'],['share','Inviter dans ce projet','link']]],
+];
+const typeTools={
+  game:[['engine','Unity et Unreal','play'],['scene3d','Ouvrir la scène 3D','box']],
+  roblox:[['scene3d','Ouvrir la scène 3D','box']],
+  study:[['homework','Suivre les devoirs','file']],
+  art:[['layout','Mise en page','panel']],
+  business:[['stock','Gérer les stocks','box']],
+};
+export const projectArt=type=>({game:'play',roblox:'play',study:'study',art:'make',video:'make'}[type]||'plan');
+
+function projectDeskTools(type) {
+  const groups=[];
+  if(typeTools[type]) groups.push(['Atelier',typeTools[type]]);
+  if(type==='game'||type==='roblox') groups.push(...gameTools);
+  groups.push(...sharedTools);
+  return '<details class="project-more-tools"><summary>Autres outils du projet</summary><nav class="project-game-tools" aria-label="Outils du projet">'+
+    groups.map(([title,rows])=>'<section class="project-game-group"><h2>'+e(title)+'</h2>'+rows.map(([id,label,symbol])=>
+      '<button class="text-button project-game-tool" data-action="project-'+id+'">'+icon(symbol)+'<span>'+e(label)+'</span>'+icon('chevron')+'</button>').join('')+'</section>').join('')+
+    '</nav></details>';
+}
 
 export const projectTemplates = Object.freeze({
   game: {
@@ -118,7 +141,8 @@ export function projectPage(project,notes,drafts,{focus=false,index=0,brief=fals
   const next=pending[0];
   const [symbol,tone]=projectStyle[project.type];
   return '<div class="project-page" data-tone="'+tone+'">'+back+
-    '<header class="project-heading"><span class="project-emblem">'+icon(symbol)+'</span><div><p>'+e(project.label)+'</p><h1>'+e(project.title)+'</h1></div></header>'+
+    '<header class="project-heading workspace-hero"><span class="project-emblem">'+icon(symbol)+'</span><div><p>'+e(project.label)+'</p><h1>'+e(project.title)+'</h1></div>'+
+    '<span class="project-head-art" data-art="'+projectArt(project.type)+'" aria-hidden="true"></span></header>'+
     '<section class="project-resume" aria-label="Reprendre le projet"><div><h2>Reprendre le projet</h2>'+
     (next?'<p>À faire ensuite <strong>'+e(next.label)+'</strong></p>':'<p>'+(tasks.length?'Toutes les tâches sont terminées.':'Choisis la première action à faire.')+'</p>')+'</div>'+
     '<div class="field-line">'+(lastNote?'<button type="button" class="button primary" data-note="'+e(lastNote)+'">'+icon('file')+' Reprendre '+e(titleOf(lastNote))+'</button>':'')+
@@ -126,23 +150,7 @@ export function projectPage(project,notes,drafts,{focus=false,index=0,brief=fals
     (!entrance&&!lastNote?'<button class="button primary" data-note="'+e(project.path)+'">'+icon('book')+' Ouvrir la fiche du projet</button>':'')+
     '<button class="button" data-action="project-files">'+icon('folder')+' Fichiers</button>'+
     '<button class="button" data-action="project-mission">'+icon('agents')+' Préparer une mission</button></div></section>'+
-    '<details class="project-more-tools"><summary>Autres outils du projet</summary><nav class="project-actions" aria-label="Outils du projet">'+
-    (project.type==='game'?'<button class="button" data-action="project-engine">'+icon('play')+' Ouvrir dans un moteur de jeu</button>':'')+
-    (['game','roblox'].includes(project.type)?'<button class="button" data-action="project-scene3d">'+icon('box')+' Ouvrir la scène 3D</button>':'')+
-    (project.type==='study'?'<button class="button" data-action="project-homework">'+icon('file')+' Suivre les devoirs</button>':'')+
-    (project.type==='art'?'<button class="button" data-action="project-layout">'+icon('file')+' Mise en page</button>':'')+
-    (project.type==='business'?'<button class="button" data-action="project-stock">'+icon('box')+' Gérer les stocks</button>':'')+
-    '<button class="button" data-action="project-budget">'+icon('file')+' Ouvrir le budget</button>'+
-    '<button class="button" data-action="project-forecast">'+icon('target')+' Prévoir le projet</button>'+
-    '<button class="button" data-action="project-taskboard">'+icon('check')+' Tableau des tâches</button>'+
-    '<button class="button" data-action="project-agenda">'+icon('calendar')+' Voir dans l’agenda</button>'+
-    '<button class="button" data-action="project-assistant">'+icon('sparkles')+' Conversation du projet</button>'+
-    '<button class="button" data-action="project-team">'+icon('agents')+' Travail d’équipe</button>'+
-    '<button class="button" data-action="project-share">'+icon('link')+' Inviter dans ce projet</button>'+
-    '</nav>'+
-    (['game','roblox'].includes(project.type)?'<nav class="project-game-tools" aria-label="Outils du jeu">'+gameTools.map(([title,rows])=>
-      '<section class="project-game-group"><h2>'+e(title)+'</h2>'+rows.map(([id,label,symbol])=>
-        '<button class="text-button project-game-tool" data-action="project-'+id+'">'+icon(symbol)+'<span>'+e(label)+'</span>'+icon('chevron')+'</button>').join('')+'</section>').join('')+'</nav>':'')+'</details>'+
+    projectDeskTools(project.type)+
     '<div class="project-columns'+(focus?' project-focus':'')+'"><section class="project-card" aria-labelledby="project-tasks-title"><div class="project-card-head">'+
     '<h2 id="project-tasks-title">Tâches</h2><div class="field-line">'+
     '<button class="text-button" data-action="project-focus" aria-pressed="'+focus+'">Une tâche à la fois</button>'+

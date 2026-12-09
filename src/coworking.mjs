@@ -149,7 +149,7 @@ export class Coworking {
       '<label class="field">Objectif<textarea id="cowork-mission-goal" rows="3" maxlength="1800" placeholder="Par exemple, tester la première mécanique de mon jeu.">'+e(this.missionGoal)+'</textarea></label>'+
       '<div class="field-line">'+(this.desk.enabled?action('desk-mission','Préparer dans Claude Code','sparkles','button primary'):'')+action('copy-mission','Copier la mission','copy','button')+
       '<p class="cowork-note" id="cowork-mission-status" role="status">Colle la mission dans le terminal Claude Code de ton projet.</p></div></div></details>';
-    this.root.innerHTML='<header class="cowork-heading"><div><h1>Coworking</h1><p>Donne une mission et retrouve l’équipe qui y travaille.</p></div>'+
+    this.root.innerHTML='<header class="cowork-heading workspace-hero" data-surface="coworking"><div><h1>Coworking</h1><p>Les missions et l’activité de ton équipe.</p></div>'+
       '<div class="segmented cowork-mode" aria-label="Source de l’activité">'+action('live','En direct','bolt','')+
       action('demo','Démonstration','play','')+'</div></header>'+
       '<div class="cowork-link" id="cowork-link" aria-label="Liaison Claude Code"></div>'+

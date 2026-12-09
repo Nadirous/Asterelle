@@ -9,6 +9,7 @@ const empty=()=>({saved:[],history:[],opened:[]});
 const defaults=()=>({query:'',folder:'',from:'',to:'',tags:'',exact:false,order:'relevance'});
 const button=(name,label,kind='text-button')=>'<button type="button" class="'+kind+'" data-search="'+name+'">'+e(label)+'</button>';
 const option=(value,label)=>'<option value="'+e(value)+'">'+e(label)+'</option>';
+const categories={all:'Tout',notes:'Notes',projects:'Projets',commands:'Commandes'};
 
 function noteRow(note,snippet='') {
   const project=projectFromPath(note.path);
@@ -73,10 +74,13 @@ export class SearchPalette {
   open({title='Rechercher',exclude='',onPick}={}) {
     this.scope();
     this.position=0;
+    this.category='all';
     this.exclude=exclude;this.onPick=onPick;
     this.show('search',title,'<div id="search-palette"><div class="search-input">'+icon('search')+
-      '<input id="query" autofocus aria-label="'+(onPick?'Chercher une note':'Chercher dans les notes ou les commandes')+'" role="combobox" aria-autocomplete="list"'+
-      ' aria-controls="search-results" aria-expanded="true" maxlength="2000" placeholder="'+(onPick?'Le titre ou le contenu d’une note…':'Une note, un mot, une commande…')+'" autocomplete="off"></div>'+
+      '<input id="query" autofocus aria-label="'+(onPick?'Chercher une note':'Chercher des notes, des projets ou des commandes')+'" role="combobox" aria-autocomplete="list"'+
+      ' aria-controls="search-results" aria-expanded="true" maxlength="2000" placeholder="'+(onPick?'Le titre ou le contenu d’une note…':'Une note, un projet, une commande…')+'" autocomplete="off"></div>'+
+      (!onPick?'<div class="search-categories" role="group" aria-label="Afficher les résultats de type">'+Object.entries(categories).map(([id,label])=>
+        '<button type="button" class="text-button" data-search="category" data-search-id="'+id+'" aria-pressed="'+(id==='all')+'">'+label+'</button>').join('')+'</div>':'')+
       '<details class="search-details" id="search-filters"><summary>Filtres <span id="search-filter-count" class="muted"></span></summary>'+
       '<div class="search-fields"><div class="field"><label for="search-folder">Dossier</label><select id="search-folder"></select></div>'+
       '<div class="field"><label for="search-order">Trier par</label><select id="search-order">'+option('relevance','Pertinence')+
@@ -165,14 +169,16 @@ export class SearchPalette {
   async draw() {
     const root=this.root, tick=++this.searchTick;
     const criteria=this.criteria();
+    const commandsOnly=this.category==='commands';
     const tags=searchTags(criteria.tags,{strict:true});
-    const invalid=criteria.from&&criteria.to&&criteria.from>criteria.to;
-    const invalidTags=criteria.tags.trim()&&!tags?.length;
-    const source=this.getNotes();
+    const invalid=!commandsOnly&&criteria.from&&criteria.to&&criteria.from>criteria.to;
+    const invalidTags=!commandsOnly&&criteria.tags.trim()&&!tags?.length;
+    const allNotes=this.getNotes();
     const vault=this.getVault();
     const result=this.query('#search-results'),info=this.query('#search-info');
+    this.query('#search-filters').hidden=commandsOnly;
     let hits=null;
-    if(!invalid&&!invalidTags&&!criteria.exact&&criteria.query.trim()&&vault?.revision&&this.nativeSearch) {
+    if(!commandsOnly&&!invalid&&!invalidTags&&!criteria.exact&&criteria.query.trim()&&vault?.revision&&this.nativeSearch) {
       result.replaceChildren();
       delete result.dataset.markup;
       result.setAttribute('aria-busy','true');
@@ -184,9 +190,11 @@ export class SearchPalette {
     }
     result.removeAttribute('aria-busy');
     result.dataset.engine=hits?'rust':'javascript';
-    const notes=invalid||invalidTags?[]:searchNotes(source,criteria.query,{...criteria,tags,opened:this.data.opened,exclude:this.exclude,hits});
+    const order=this.category!=='all'&&!criteria.query.trim()?'recent':criteria.order;
+    const notes=invalid||invalidTags||commandsOnly?[]:searchNotes(allNotes,criteria.query,{...criteria,order,tags,opened:this.data.opened,exclude:this.exclude,hits})
+      .filter(({note})=>this.category==='projects'?!!projectFromPath(note.path):this.category==='notes'?!projectFromPath(note.path):true);
     const rows=notes.slice(0,35).map(({note,snippet})=>noteRow(note,snippet));
-    if(!this.onPick&&!hasFilters(criteria)) rows.push(...this.supplemental(criteria.query));
+    if(!this.onPick&&(commandsOnly||this.category==='all'&&!hasFilters(criteria))) rows.push(...this.supplemental(criteria.query,commandsOnly));
     this.position=Math.max(0,Math.min(this.position,rows.length-1));
     const markup=rows.map((row,index)=>'<button type="button" id="search-result-'+index+
       '" class="result-row" role="option" aria-selected="false"'+attributes(row)+'>'+icon(row.symbol)+
@@ -197,7 +205,7 @@ export class SearchPalette {
     }
     this.query('#search-filter-count').textContent=hasFilters(criteria)?' · actifs':'';
     const message=invalid?'La date de début doit précéder la date de fin.':invalidTags?'Saisis un tag comme « atlas » ou « projets/jeu ».':
-      !rows.length?'Aucun résultat.':notes.length>35?'Les 35 premières notes sur '+notes.length+'.':'';
+      !rows.length?'Aucun résultat.':notes.length>35?'35 résultats affichés sur '+notes.length+'.':'';
     info.textContent=message;
     info.hidden=!message;
     this.highlight();
@@ -243,6 +251,10 @@ export class SearchPalette {
         this.data.history=[searchNote,...this.data.history.filter(path=>path!==searchNote)].slice(0,24);
         this.persist();
       }
+    } else if(search==='category'&&Object.hasOwn(categories,searchId)) {
+      this.category=searchId;
+      for(const field of this.root.querySelectorAll('[data-search="category"]')) field.setAttribute('aria-pressed',String(field===node));
+      this.redraw();
     } else if(search==='reset') this.apply({...defaults(),query:this.query('#query').value});
     else if(search==='load') {
       this.scope();

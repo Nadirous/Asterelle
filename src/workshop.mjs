@@ -1,6 +1,6 @@
 import { icon } from './icons.mjs';
-import { dayKey,escapeHtml,folderOf,shiftDay,titleOf } from './model.mjs';
-import { projectContaining,projectFromPath,projectStyle } from './projects.mjs';
+import { dayKey,escapeHtml,folderOf,formatDay,shiftDay,titleOf } from './model.mjs';
+import { projectArt,projectContaining,projectFromPath,projectStyle } from './projects.mjs';
 import { tasksIn } from './tasks.mjs';
 import './workshop.css';
 
@@ -8,18 +8,30 @@ const e=escapeHtml;
 export const spaces=Object.freeze({
   atlas:'Atlas',notes:'Notes',journal:'Journal',agenda:'Agenda',assistant:'Assistant',coworking:'Coworking',
 });
+export const projectShelves={
+  all:{label:'Tous',types:[]},
+  play:{label:'Jeux',types:['game','roblox']},
+  study:{label:'Études',types:['study']},
+  make:{label:'Création',types:['art','video']},
+  plan:{label:'Organisation',types:['business','planning','blank']},
+};
+const starters={game:'Créer un jeu',roblox:'Créer sur Roblox',study:'Préparer mes révisions',
+  art:'Commencer un dessin',video:'Préparer un montage',business:'Tester une idée',planning:'Organiser un projet',blank:'Créer un projet libre'};
+const defaultStarters=['game','study','art','planning'];
 
 function projectCard(project,progress) {
   const [symbol,color]=projectStyle[project.type];
   return '<button class="studio-project" data-action="open-project" data-tone="'+color+'" data-value="'+e(project.path)+'" aria-label="'+e(project.title+' '+project.label)+'">'+
-    '<span class="studio-project-icon">'+icon(symbol)+'</span>'+icon('upRight')+'<strong>'+e(project.title)+'</strong><small>'+e(project.label)+'</small>'+
+    '<span class="studio-project-cover" data-art="'+projectArt(project.type)+'" aria-hidden="true"><span class="studio-project-icon">'+icon(symbol)+'</span>'+icon('upRight')+'</span>'+
+    '<strong>'+e(project.title)+'</strong><small>'+e(project.label)+'</small>'+
     (progress?.total?'<span class="studio-project-progress"><progress value="'+progress.done+'" max="'+progress.total+'" aria-label="Tâches terminées"></progress><span>'+progress.done+'/'+progress.total+'</span></span>':'')+'</button>';
 }
 
 function projectStarter(type,title) {
   const [symbol,color]=projectStyle[type];
   return '<button class="studio-project studio-starter" data-action="new-project" data-value="'+type+'" data-tone="'+color+'">'+
-    '<span class="studio-project-icon">'+icon(symbol)+'</span>'+icon('plus')+'<strong>'+e(title)+'</strong></button>';
+    '<span class="studio-project-cover" data-art="'+projectArt(type)+'" aria-hidden="true"><span class="studio-project-icon">'+icon(symbol)+'</span>'+icon('plus')+'</span>'+
+    '<strong>'+e(title)+'</strong></button>';
 }
 
 function todayPanel(tasks,events,date) {
@@ -40,10 +52,13 @@ function todayPanel(tasks,events,date) {
   const monday=new Date(date);monday.setDate(date.getDate()-(date.getDay()+6)%7);
   const week=Array.from({length:7},(_,i)=>{
     const item=new Date(monday);item.setDate(monday.getDate()+i);
-    return '<li'+(dayKey(item)===day?' aria-current="date"':'')+'><span>'+e(dayFormatter.format(item))+'</span><strong>'+item.getDate()+'</strong></li>';
+    const key=dayKey(item);
+    return '<li'+(key===day?' aria-current="date"':'')+'><button type="button" class="today-week-day" data-action="agenda-open-day" data-value="'+key+
+      '" aria-label="'+e(formatDay(key))+'"><span>'+e(dayFormatter.format(item))+'</span><strong>'+item.getDate()+'</strong></button></li>';
   }).join('');
   return '<section class="studio-today" aria-labelledby="studio-today-title"><div class="studio-today-head"><div><h2 id="studio-today-title">Aujourd’hui</h2><p>'+e(weekday)+'</p></div>'+
     '<time datetime="'+day+'">'+date.getDate()+'<small>'+e(month)+'</small></time></div><ol class="today-week" aria-label="Semaine en cours">'+week+'</ol><div class="today-items">'+(rows.length?rows.slice(0,3).join(''):'<p class="studio-free">Aucun rendez-vous ni échéance.</p>')+'</div>'+
+    (!rows.length?'<button class="button ghost today-plan" type="button" data-action="today-plan">'+icon('plus')+' Ajouter un rendez-vous</button>':'')+
     '<button class="studio-inline-action" data-action="today-agenda">Voir mon agenda '+icon('arrow')+'</button></section>';
 }
 
@@ -67,9 +82,11 @@ function metric(label,total,dates,date) {
     '<p><span>'+variation.format(change)+'</span> sur 7 jours</p></section>'};
 }
 
-export function workshopView(notes,events=[],edges=[],lastProject) {
+export function workshopView(notes,events=[],edges=[],lastProject,{shelf='all',resume=null,art='original'}={}) {
   const sorted=[...notes].sort((a,b)=>b.modified-a.modified||a.path.localeCompare(b.path,'fr'));
   const projects=sorted.map(note=>projectFromPath(note.path)).filter(Boolean);
+  const currentShelf=projectShelves[shelf]||projectShelves.all;
+  const visible=shelf==='all'?projects:projects.filter(project=>currentShelf.types.includes(project.type));
   const projectPaths=new Set(projects.map(project=>project.path));
   const recent=sorted.filter(note=>!projectPaths.has(note.path)).slice(0,4);
   const allTasks=tasksIn(notes);
@@ -93,28 +110,30 @@ export function workshopView(notes,events=[],edges=[],lastProject) {
     metric('Liens',edges.length,edges.map(([from,to])=>Math.max(byPath.get(from)?.modified||0,byPath.get(to)?.modified||0)),date),
     metric('Tâches terminées',done.length,done.map(task=>task.note.modified),date),
   ];
-  return '<div class="workshop"><header class="studio-greeting"><div><time datetime="'+now+'">'+e(displayDate.format(date))+'</time>'+
-    '<p>'+(hour<18?'Bonjour':'Bonsoir')+'</p></div>'+
+  return '<div class="workshop"><header class="studio-greeting"><p>'+(hour<18?'Bonjour':'Bonsoir')+'</p><time datetime="'+now+'">'+e(displayDate.format(date))+'</time>'+
     '<p class="studio-attention">'+(attention?icon('calendar')+' '+counts.format(attention)+' '+(attention===1?'chose demande':'choses demandent')+' ton attention':'')+'</p></header>'+
-    '<div class="studio-main"><section class="workshop-hero">'+
-    '<div class="workshop-art" aria-hidden="true"></div><div class="workshop-welcome"><span class="studio-vault-pill"><i></i>Coffre local</span>'+
+    '<section class="workshop-hero">'+
+    '<div class="workshop-art" data-art="'+e(art)+'" aria-hidden="true"></div><div class="workshop-welcome"><span class="studio-vault-pill"><i></i>Coffre local</span>'+
     '<h1>Mon <em>atelier</em></h1><p>Crée un projet pour regrouper tes idées, tes tâches et tes fichiers.</p>'+
-    '<div class="field-line">'+(lastProject?'<button class="button primary studio-resume-project" data-action="open-project" data-value="'+e(lastProject.path)+'">'+icon('arrow')+' Reprendre '+e(lastProject.title)+'</button>':'')+
-    '<button class="button'+(lastProject?'':' primary')+'" data-action="new-project">'+icon('plus')+' Nouveau projet</button><button class="button" data-action="new">'+icon('file')+' Nouvelle note</button></div></div>'+
+    '<div class="field-line">'+(resume?'<button class="button primary studio-resume-project" data-action="resume-work">'+icon('arrow')+' Reprendre '+e(resume)+'</button>':
+      lastProject?'<button class="button primary studio-resume-project" data-action="open-project" data-value="'+e(lastProject.path)+'">'+icon('arrow')+' Reprendre '+e(lastProject.title)+'</button>':'')+
+    '<button class="button'+(lastProject||resume?'':' primary')+'" data-action="new-project">'+icon('plus')+' Nouveau projet</button><button class="button" data-action="new">'+icon('file')+' Nouvelle note</button></div></div>'+
     '<dl class="hero-metrics"><div><dt>Projets</dt><dd>'+counts.format(projects.length)+'</dd></div><div><dt>Notes cette semaine</dt><dd>'+counts.format(noteMetric.current)+'</dd></div><div><dt>Liens</dt><dd>'+counts.format(edges.length)+'</dd></div></dl></section>'+
-    '<div class="studio-metrics" aria-label="Activité de l’atelier">'+metrics.map(item=>item.card).join('')+'</div>'+
+    todayPanel(allTasks,events,date)+
     '<section class="workshop-section studio-projects" aria-labelledby="workshop-projects"><div class="studio-section-head"><h2 id="workshop-projects">Mes projets</h2>'+
-    (projects.length?'<span>'+projects.length+' projet'+(projects.length>1?'s':'')+'</span>':'')+'</div><div class="studio-project-grid">'+
-    (projects.length?projects.slice(0,6).map(project=>projectCard(project,progress.get(project.path))).join(''):
-    projectStarter('game','Créer un jeu')+projectStarter('art','Commencer un dessin')+projectStarter('business','Tester une idée'))+'</div>'+
-    (projects.length>6?'<details class="workshop-more"><summary>Tous les projets</summary><div class="studio-project-grid">'+projects.slice(6).map(project=>projectCard(project,progress.get(project.path))).join('')+'</div></details>':'')+'</section>'+
-    '<section class="workshop-section studio-shortcuts" aria-labelledby="studio-shortcuts"><h2 id="studio-shortcuts">À portée de main</h2><div class="studio-shortcut-grid">'+
-    shortcut('data-action="capture"','bolt','Noter une idée')+shortcut('data-action="new-project" data-value="study"','book','Réviser un cours')+
-    shortcut('data-view="coworking"','agents','Ouvrir le coworking')+shortcut('data-action="team-join"','link','Ouvrir une invitation')+
-    shortcut('data-action="personal-life"','home','Vie quotidienne')+shortcut('data-action="personal-progress"','target','Mon suivi')+'</div></section></div>'+
-    '<div class="studio-home-side">'+todayPanel(allTasks,events,new Date())+
+    (projects.length?'<span>'+visible.length+' projet'+(visible.length===1?'':'s')+'</span>':'')+'</div>'+
+    '<div class="studio-project-filters" role="group" aria-label="Filtrer les projets">'+Object.entries(projectShelves).map(([id,{label}])=>
+      '<button class="text-button" type="button" data-action="project-shelf" data-value="'+id+'" aria-pressed="'+(shelf===id)+'">'+label+'</button>').join('')+'</div>'+
+    '<div class="studio-project-grid">'+(visible.length?visible.slice(0,6).map(project=>projectCard(project,progress.get(project.path))).join(''):
+      (shelf==='all'?defaultStarters:currentShelf.types).map(type=>projectStarter(type,starters[type])).join(''))+'</div>'+
+    (visible.length>6?'<details class="workshop-more"><summary>Afficher les '+visible.length+' projets</summary><div class="studio-project-grid">'+visible.slice(6).map(project=>projectCard(project,progress.get(project.path))).join('')+'</div></details>':'')+'</section>'+
     '<section class="studio-recent" aria-labelledby="workshop-recent"><h2 id="workshop-recent">Notes récentes</h2><div class="studio-recent-list">'+
     (recent.length?recent.map(note=>'<button class="workshop-row" data-note="'+e(note.path)+'">'+icon('file')+
       '<span><strong>'+e(titleOf(note.path))+'</strong><small>'+e(folderOf(note.path))+'</small></span>'+icon('upRight')+'</button>').join(''):
-      '<p class="muted">Tes dernières notes apparaîtront ici.</p>')+'</div><button class="studio-inline-action" data-action="note-index">Ouvrir les notes '+icon('arrow')+'</button></section></div></div>';
+      '<p class="muted">Tes dernières notes apparaîtront ici.</p>')+'</div><button class="studio-inline-action" data-action="note-index">Ouvrir les notes '+icon('arrow')+'</button></section>'+
+    '<section class="workshop-section studio-shortcuts" aria-labelledby="studio-shortcuts"><h2 id="studio-shortcuts">À portée de main</h2><div class="studio-shortcut-grid">'+
+    shortcut('data-action="capture"','bolt','Noter une idée')+shortcut('data-action="courses"','book','Ouvrir les cours')+
+    shortcut('data-view="coworking"','agents','Ouvrir le coworking')+shortcut('data-action="team-join"','link','Ouvrir une invitation')+
+    shortcut('data-action="personal-life"','home','Vie quotidienne')+shortcut('data-action="personal-progress"','target','Mon suivi')+'</div></section>'+
+    '<section class="studio-stats" aria-label="Activité de l’atelier"><h2>Activité de l’atelier</h2><div class="studio-metrics">'+metrics.map(item=>item.card).join('')+'</div></section></div>';
 }
