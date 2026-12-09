@@ -34,6 +34,8 @@
       "!dist/native/**/*",
       "desktop/**/*",
       "src/game-tests.mjs",
+      "src/model.mjs",
+      "src/note-blocks.mjs",
       "!node_modules/@anthropic-ai/claude-agent-sdk-*/**/*",
       "package.json"
     ],

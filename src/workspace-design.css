@@ -215,3 +215,12 @@
 }
 :root[data-contrast=true] .workspace-hero,
 :root[data-contrast=true] #content-view :is(.note-folder,.studio-project,.studio-today,.studio-recent) { background:var(--panel); }
+
+.notes-view-lenses { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:13px; }
+.notes-view-lenses button { min-height:34px; padding:5px 11px; border:1px solid var(--workspace-edge); border-radius:999px; background:var(--panel); }
+.notes-view-lenses button[aria-pressed=true] { border-color:var(--accent); background:var(--warm-bg); color:var(--accent); }
+.note-scope-result { display:grid; gap:3px; }
+.agenda-reviews { display:grid; gap:4px; padding:11px; border:1px solid var(--workspace-edge); border-radius:13px; background:color-mix(in srgb,var(--mint) 40%,var(--panel)); }
+.agenda-reviews button { display:flex; gap:8px; align-items:center; min-height:36px; text-align:left; }
+.agenda-reviews button small { margin-inline-start:auto; white-space:nowrap; color:var(--muted); }
+.montage-source { overflow-wrap:anywhere; }

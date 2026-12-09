@@ -1,4 +1,7 @@
 use serde::{Deserialize, Serialize};
+pub mod graph;
+pub mod markdown;
+
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 #[cfg(target_arch = "wasm32")]
@@ -70,16 +73,17 @@ pub fn search(entries: &[Entry], query: &str) -> Vec<Hit> {
         .filter_map(|(index, entry)| {
             let mut score = 0;
             for word in &words {
+                if !entry.path.contains(word) && !entry.text.contains(word) {
+                    return None;
+                }
                 score += if entry.title.starts_with(word) {
                     8
                 } else if entry.title.contains(word) {
                     4
                 } else if entry.path.contains(word) {
                     2
-                } else if entry.text.contains(word) {
-                    1
                 } else {
-                    return None;
+                    1
                 };
             }
             Some(Hit { index, score })
@@ -109,5 +113,7 @@ mod tests {
             [Hit { index: 0, score: 9 }, Hit { index: 1, score: 2 },]
         );
         assert!(search(&entries, " ").is_empty());
+        let greek = [entry("Dossier/ΟΣ.md", "Sans occurrence")];
+        assert!(search(&greek, "ος").is_empty());
     }
 }

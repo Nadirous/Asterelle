@@ -62,6 +62,37 @@ export function linksIn(note,resolve) {
   }));
 }
 
+const graphSources=new WeakMap();
+export function graphNotes(notes) {
+  return notes.map(note=>{
+    const saved=graphSources.get(note);
+    if(saved&&saved.text===note.text&&saved.source.path===note.path) return saved.source;
+    const source={path:note.path,links:linksIn(note,target=>target).map(({label,target,wiki})=>{
+      const lookup=targetPath(target).replace(/\.md$/i,'');
+      return {label,target,wiki,lookup:lookup&&!/^(?:[\w+.-]+:|\/\/)/.test(lookup)?lookup:null,own_block:!lookup&&!!blockTarget(target)};
+    })};
+    graphSources.set(note,{text:note.text,source});
+    return source;
+  });
+}
+
+function nativeIndex(notes,graph) {
+  if(graph?.links?.length!==notes.length||!Array.isArray(graph.edges)) return null;
+  const links=new Map(), incoming=new Map(), edges=[];
+  for(const [index,note] of notes.entries()) {
+    links.set(note.path,graph.links[index].map(({label,target,wiki,to})=>({label,target,wiki,to:notes[to]??null})));
+  }
+  for(const [from,to] of graph.edges) {
+    const source=notes[from], target=notes[to];
+    if(!source||!target) return null;
+    if(!incoming.has(target.path)) incoming.set(target.path,[]);
+    incoming.get(target.path).push(source);
+    edges.push([source.path,target.path]);
+  }
+  let resolve;
+  return {resolve:(...args)=>(resolve??=linkIndex(notes))(...args),links,incoming,edges,engine:'rust'};
+}
+
 const attachmentExtension=/\.(?:png|jpe?g|gif|webp|svg|avif|bmp|tiff?|pdf|docx?|pptx?|xlsx?|od[tsp]|txt|csv|json|mp[34]|mov|webm|wav|flac|ogg|zip)$/i;
 
 export function brokenNoteLinks(index) {
@@ -79,7 +110,9 @@ export function brokenNoteLinks(index) {
   return issues.sort((a,b)=>a.path.localeCompare(b.path,'fr'));
 }
 
-export function indexNotes(notes) {
+export function indexNotes(notes,graph) {
+  const native=nativeIndex(notes,graph);
+  if(native) return native;
   const resolve = linkIndex(notes), links = new Map(), incoming = new Map(), edges = [];
   for (const note of notes) {
     const own = linksIn(note,resolve);

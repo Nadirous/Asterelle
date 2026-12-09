@@ -1,5 +1,6 @@
 import { escapeHtml as e } from './model.mjs';
 import { icon } from './icons.mjs';
+import { store } from './storage.mjs';
 import { chapterFile, cutDuration, cutList, montageEntry, rangeEntry, readMontage, subtitleFile, timeLabel, titleAnchors, titleStyles, toMilliseconds, videoPresets } from './montage.mjs';
 import { removeFromCuts, transcriptCues } from './montage-transcript.mjs';
 import { audioLevelReport } from './montage-audio.mjs';
@@ -17,6 +18,13 @@ const input=(name,label,content='',attrs='')=>'<label class="field">'+e(label)+'
 const options=(name,label,map,current='')=>'<label class="field">'+e(label)+'<select name="'+name+'" aria-label="'+e(label)+'">'+
   Object.entries(map).map(([id,title])=>'<option value="'+e(id)+'"'+(id===current?' selected':'')+'>'+e(title)+'</option>').join('')+'</select></label>';
 const fold=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+
+async function sourceIdentity(file) {
+  const sample=128*1024;
+  const slice=file.size<=sample*2?file:new Blob([file.slice(0,sample),file.slice(-sample)]);
+  const hash=await crypto.subtle.digest('SHA-256',await slice.arrayBuffer());
+  return {name:file.name,size:file.size,sample:[...new Uint8Array(hash)].map(byte=>byte.toString(16).padStart(2,'0')).join('')};
+}
 
 export class MontageStudio {
   constructor({root,modal,bridge,show,close,notify,save}) {
@@ -80,7 +88,9 @@ export class MontageStudio {
       '<div class="montage-layout"><section class="card section-stack">'+
       '<h2>Vidéo et repères</h2><div class="workbench-start" id="montage-empty"><h3>Commencer le montage</h3>'+
       '<p>Choisis ta vidéo, puis ajoute un extrait à la timeline. Tu peux aussi préparer ta liste de plans avant d’importer des images.</p></div>'+
-      '<label class="field">Choisir une vidéo<input id="montage-upload" type="file" accept="video/*"></label>'+
+      '<p class="small-copy montage-source" id="montage-source" hidden></p>'+
+      '<label class="field"><span id="montage-source-label">Choisir une vidéo</span><input id="montage-upload" type="file" accept="video/*"></label>'+
+      '<button class="text-button" type="button" data-montage="forget-source" hidden>Autoriser une autre vidéo</button>'+
       '<div class="montage-player"><video id="montage-video" controls preload="metadata" playsinline hidden></video>'+
       '<div id="montage-inlays" aria-hidden="true"></div><div class="montage-safe" hidden aria-hidden="true"></div></div>'+
       '<label class="scene-check"><input type="checkbox" id="montage-safe"> Afficher les marges sûres</label>'+
@@ -113,32 +123,23 @@ export class MontageStudio {
       '<section class="card section-stack montage-track"><h2>Photos</h2>'+control('photos','Ouvrir la planche de photos','','button')+'</section></section>';
     const panel=this.root.querySelector('.montage-studio');
     const video=panel.querySelector('video');
-    this.scope={id,project,source,book,panel,video,queue:[]};
+    const sourceKey='montage-source:'+id;
+    this.scope={id,project,source,book,panel,video,queue:[],sourceKey,expected:store.read(sourceKey,null)};
     const scope=this.scope;
-    panel.querySelector('input[type=file]').addEventListener('change',event=>{
-      const file=event.target.files[0];
-      if(!file) return;
-      this.stopPreview(scope);
-      scope.file=file;
-      scope.queue=[];
-      scope.duration=undefined;
-      scope.resumeAt=undefined;
-      scope.usingProxy=false;
-      if(scope.proxy) URL.revokeObjectURL(scope.proxy.url);
-      scope.proxy=null;
-      scope.alignment=null;
-      scope.syncPoints=[];
-      panel.querySelector('#montage-proxy').checked=false;
-      if(this.mediaUrl) URL.revokeObjectURL(this.mediaUrl);
-      this.mediaUrl=URL.createObjectURL(file);
-      video.src=this.mediaUrl;
-      video.hidden=false;
-      panel.querySelector('#montage-status').textContent='Ouverture de la vidéo…';
-      this.update();
+    panel.querySelector('#montage-upload').addEventListener('change',event=>{
+      const {files}=event.currentTarget;
+      const file=files[0];
+      event.currentTarget.value='';
+      if(file) void this.attachSource(scope,file).catch(error=>this.notify(error.message));
     });
     video.addEventListener('loadedmetadata',()=>{
       if(this.scope!==scope) return;
       if(!scope.usingProxy) scope.duration=video.duration;
+      if(!scope.usingProxy&&scope.candidate&&video.currentSrc===this.mediaUrl) {
+        scope.expected=scope.candidate;
+        scope.candidate=null;
+        try {store.write(scope.sourceKey,scope.expected);} catch {this.notify('La vidéo est lisible. Son lien n’a pas pu être mémorisé.');}
+      }
       if(scope.resumeAt!==undefined) {
         video.currentTime=Math.min(scope.resumeAt,Math.max(0,video.duration-.01));
         scope.resumeAt=undefined;
@@ -165,8 +166,36 @@ export class MontageStudio {
     this.update();
   }
 
+  async attachSource(scope,file) {
+    if(scope.job) return this.notify('Attends la fin du rendu avant de choisir une vidéo.');
+    const request=scope.attachment=Symbol();
+    const selected=await sourceIdentity(file);
+    if(this.scope!==scope||scope.attachment!==request||scope.job) return;
+    const {panel,video,expected}=scope;
+    const status=panel.querySelector('#montage-status');
+    if(expected&&(expected.size!==selected.size||expected.sample!==selected.sample)) {
+      status.textContent='Ce fichier ne correspond pas à la vidéo attendue. Tes coupes sont conservées.';
+      return;
+    }
+    this.stopPreview(scope);
+    if(scope.proxy) URL.revokeObjectURL(scope.proxy.url);
+    if(this.mediaUrl) URL.revokeObjectURL(this.mediaUrl);
+    Object.assign(scope,{file,candidate:selected,queue:[],duration:undefined,resumeAt:undefined,usingProxy:false,proxy:null,alignment:null,syncPoints:[]});
+    panel.querySelector('#montage-proxy').checked=false;
+    this.mediaUrl=URL.createObjectURL(file);
+    video.src=this.mediaUrl;
+    video.hidden=false;
+    status.textContent='Ouverture de la vidéo…';
+    this.update();
+  }
+
   update() {
-    const {panel,book,video,source}=this.scope;
+    const {panel,book,video,source,expected}=this.scope;
+    const label=panel.querySelector('#montage-source');
+    label.hidden=!expected;
+    label.textContent=expected?'Vidéo attendue · '+expected.name:'';
+    panel.querySelector('#montage-source-label').textContent=expected?'Relier la vidéo':'Choisir une vidéo';
+    panel.querySelector('[data-montage="forget-source"]').hidden=!expected;
     const canSeek=Number.isFinite(video.duration)&&video.duration>0&&!video.error;
     const marked=[...book.markers].sort((a,b)=>a.at-b.at);
     panel.querySelector('#montage-markers').innerHTML=marked.length?'<ul class="montage-list">'+marked.map(row=>
@@ -323,6 +352,17 @@ export class MontageStudio {
   async action(action,id) {
     const scope=this.scope;
     if(action==='cancel-render'||action==='cancel-proxy') {scope.job?.abort();return;}
+    if(action==='forget-source') {
+      if(scope.job) return this.notify('Attends la fin du rendu avant de choisir une vidéo.');
+      store.write(scope.sourceKey,null);
+      scope.expected=null;
+      scope.candidate=null;
+      scope.attachment=null;
+      this.update();
+      scope.panel.querySelector('#montage-status').textContent='Tu peux choisir une autre vidéo. Vérifie les repères et les coupes après le remplacement.';
+      scope.panel.querySelector('#montage-upload').focus();
+      return;
+    }
     if(action==='proxy-generate') {await this.generateProxy(scope);return;}
     if(action==='angles'||action==='sync-check') {
       this.stopPreview(scope);

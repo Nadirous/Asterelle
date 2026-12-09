@@ -1,7 +1,7 @@
 import {Worker} from 'node:worker_threads';
 import {fileURLToPath} from 'node:url';
 
-export class RustSearch {
+export class RustCore {
   constructor(entry,wasm) {
     this.entry=entry;
     this.wasm=wasm instanceof URL?fileURLToPath(wasm):wasm;
@@ -11,7 +11,7 @@ export class RustSearch {
 
   start() {
     const worker=this.worker=new Worker(this.entry,{workerData:{wasm:this.wasm}});
-    worker.on('message',({id,hits})=>this.waiting.get(id)?.(hits));
+    worker.on('message',({id,hits,graph})=>this.waiting.get(id)?.(hits??graph??null));
     const failed=()=>{
       if(this.worker!==worker) return;
       this.disabled=true;
@@ -37,6 +37,15 @@ export class RustSearch {
       worker.postMessage({revision,notes});
       this.revision=revision;
     }
+    return this.request(worker,{revision,query});
+  }
+
+  graph(notes) {
+    if(this.disabled||this.waiting.size>=16) return null;
+    return this.request(this.worker||this.start(),{graph:notes});
+  }
+
+  request(worker,message) {
     return new Promise(resolve=>{
       const id=++this.next;
       const finish=hits=>{
@@ -46,7 +55,7 @@ export class RustSearch {
       };
       const timer=setTimeout(()=>finish(null),4000);
       this.waiting.set(id,finish);
-      try { worker.postMessage({id,revision,query}); }
+      try { worker.postMessage({...message,id}); }
       catch { finish(null); }
     });
   }

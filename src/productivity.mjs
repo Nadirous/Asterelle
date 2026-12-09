@@ -4,6 +4,7 @@ import { store } from './storage.mjs';
 import { inTaskFolder, tasksIn } from './tasks.mjs';
 import { eventTimeLabel } from './calendar.mjs';
 import { eventsBetween } from './calendar-series.mjs';
+import { courseReminders } from './course-cards.mjs';
 export { tasksIn } from './tasks.mjs';
 
 export const moods = [
@@ -66,6 +67,9 @@ export function agendaView(notes,vault,pocket,project,planner,simple=false) {
   const newEvent='<form data-form="event" class="section-stack"><label class="field">Rendez-vous<input name="title" maxlength="160" required placeholder="Intitulé"></label><div class="field-line"><label class="field">Heure<input type="time" name="time"></label><button class="button primary" type="submit">Ajouter</button></div></form>';
   const dayHeading='<h2 class="capitalize">'+e(formatDay(pocket.agendaDate))+'</h2>';
   const empty='<p class="small-copy">Aucun rendez-vous ce jour.</p>';
+  const reviews=project?[]:courseReminders(pocket.agendaDate);
+  const reviewPanel=reviews.length?'<section class="agenda-reviews" aria-labelledby="agenda-reviews-title"><h3 id="agenda-reviews-title">Cours à réviser</h3>'+reviews.map(({path,title,count})=>
+    '<button type="button" class="text-button" data-action="course-reminder" data-value="'+e(path)+'">'+icon('book')+'<span>'+e(title)+'</span><small>'+count+' carte'+(count===1?'':'s')+'</small></button>').join('')+'</section>':'';
   const heading='<div class="agenda-surface"><header class="agenda-heading workspace-hero" data-surface="agenda"><div><h1>Agenda</h1><p class="capitalize">'+e(formatDay(pocket.agendaDate))+'</p></div>';
   const tools='<div class="field-line"><button class="button primary" type="button" data-action="event-advanced">Rendez-vous détaillé</button>'+
     '<button class="button ghost" type="button" data-action="agenda-week">Emploi du temps</button></div>'+
@@ -77,7 +81,7 @@ export function agendaView(notes,vault,pocket,project,planner,simple=false) {
     return heading+'<button type="button" class="text-button" data-action="toggle-simple-agenda">Afficher l’agenda complet</button></header>'+
       '<section class="card agenda-day agenda-simple section-stack"><div class="field-line">'+dayHeading+step('agenda-shift',-1,'Jour précédent')+step('agenda-shift',1,'Jour suivant')+
       '<button class="button" type="button" data-action="today-agenda">Aujourd’hui</button></div>'+
-      (rows||empty)+'<h3>Tâches du jour</h3>'+(due.length?'<ul>'+due.map(task=>
+      (rows||empty)+reviewPanel+'<h3>Tâches du jour</h3>'+(due.length?'<ul>'+due.map(task=>
         '<li><button type="button" class="text-button" data-note="'+e(task.note.path)+'">'+e(task.label)+'</button></li>').join('')+'</ul>':'<p class="small-copy">Aucune tâche à faire ce jour.</p>')+
       newEvent+tools+'</section></div>';
   }
@@ -88,7 +92,7 @@ export function agendaView(notes,vault,pocket,project,planner,simple=false) {
       const date=pocket.month+'-'+pad(i+1);
       const marked=events.some(row=>row.day===date) || tasks.some(task=>task.due===date);
       return '<button aria-label="'+e(formatDay(date))+'" class="'+(marked?'has-event':'')+'" data-action="agenda-date" data-value="'+date+'" aria-pressed="'+(pocket.agendaDate===date)+'">'+(i+1)+'</button>';
-    }).join('')+'</div></section><section class="card agenda-day section-stack">'+dayHeading+(rows||empty)+newEvent+
+    }).join('')+'</div></section><section class="card agenda-day section-stack">'+dayHeading+(rows||empty)+reviewPanel+newEvent+
     (rawEvents.length?'<button class="text-button" type="button" data-action="export-calendar">'+icon('download')+' Exporter les rendez-vous (.ics)</button>':'')+'</section></div>'+
     planner.panel(tasks,notes,project)+'</div>';
 }

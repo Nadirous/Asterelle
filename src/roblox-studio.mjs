@@ -242,10 +242,10 @@ export class RobloxStudio {
       'Relie la place de test avec le plugin Asterelle pour lire les résultats ici.';
     this.auditReport(entry,audit);
     this.scenarioStatus(entry,this.snapshot||{});
-    this.scenarioReport(entry,scenario);
+    this.scenarioReport(entry,scenario,this.snapshot?.scenarioHistory??[]);
   }
 
-  scenarioReport(entry,report) {
+  scenarioReport(entry,report,history) {
     const target=entry.panel.querySelector('#studio-scenario-result');
     if(target.dataset.report===(report?.id||'')) return;
     target.dataset.report=report?.id||'';
@@ -253,6 +253,19 @@ export class RobloxStudio {
       target.innerHTML='<p class="small-copy">Aucun scénario exécuté pour cette place.</p>';
       return;
     }
+    const passages=history.filter(row=>row.scenario===report.scenario).slice(0,8);
+    const steps=run=>[...run.steps,...(run.gameplay?.steps??[])];
+    const shape=run=>JSON.stringify([run.mode,run.gameplay?.platform,run.gameplay?.playerCount,steps(run).map(({passed,found,detail,...spec})=>spec)]);
+    const signature=shape(report);
+    const previous=passages.find(row=>row.id!==report.id&&shape(row)===signature);
+    const changes=previous?steps(report).map((current,index)=>({current,before:steps(previous)[index]})).filter(({current,before})=>current.passed!==before.passed):[];
+    const runHistory=passages.length>1?'<details><summary>Passages précédents ('+(passages.length-1)+')</summary>'+
+      (previous?'<p class="small-copy">Comparaison avec la place v'+previous.placeVersion+' · '+e(time.format(previous.at))+'</p>'+
+        (changes.length?'<ul class="roblox-findings">'+changes.map(({current})=>'<li>'+e(current.path?.join('/')||replayActions[current.action]||'Commande')+
+          ' · '+(current.passed?'Corrigé':'Nouvel échec')+'</li>').join('')+'</ul>':'<p>Aucun changement dans les vérifications comparables.</p>'):
+        '<p>Les conditions d’essai ont changé depuis les passages précédents.</p>')+
+      '<ol class="roblox-findings">'+passages.filter(row=>row.id!==report.id).map(row=>'<li>Place v'+row.placeVersion+' · '+e(time.format(row.at))+' · '+
+        (row.passed?'Réussi':'À corriger')+'</li>').join('')+'</ol></details>':'';
     target.innerHTML='<div class="roblox-audit-head"><div><h3>'+e(report.title)+' · '+(report.passed?'Réussi':'À corriger')+'</h3>'+
       '<p class="small-copy">'+e((report.mode==='play'?'Pendant un test':'En édition')+' · Place Roblox v'+report.placeVersion+' · '+time.format(report.at))+'</p></div>'+
       invoke('scenario-export','Exporter le résultat','download')+'</div>'+
@@ -267,7 +280,7 @@ export class RobloxStudio {
       (report.logs.length?'<ul class="roblox-findings">'+report.logs.map(row=>'<li><strong>'+(row.level==='error'?'Erreur':'Avertissement')+
         '</strong><p>'+e(row.text)+'</p></li>').join('')+'</ul>':'<p class="small-copy">'+
         (report.consoleReady?'Aucune erreur ni aucun avertissement pendant les vérifications.':'La console était inaccessible dans cette fenêtre de Studio.')+'</p>')+'</details>'+
-      '<div class="roblox-capture"></div>';
+      runHistory+'<div class="roblox-capture"></div>';
     void this.scenarioCapture(entry,report);
   }
 

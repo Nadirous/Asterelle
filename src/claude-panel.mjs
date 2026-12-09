@@ -13,10 +13,11 @@ const setupLabels={unknown:'Vérifie si Claude Code est prêt sur cet ordinateur
 const usd=new Intl.NumberFormat('fr',{style:'currency',currency:'USD',maximumFractionDigits:4});
 
 export class ClaudePanel {
-  constructor(bridge,notify,onSession) {
+  constructor(bridge,notify,onSession,saveResult) {
     this.bridge=bridge;
     this.notify=notify;
     this.onSession=onSession;
+    this.saveResult=saveResult;
     this.state=initial;
     this.draft='';
     const saved=store.read('claude-options',null);
@@ -68,6 +69,7 @@ export class ClaudePanel {
       '<button class="button ghost" type="button" data-control="inbox-save">Garder la demande en préparation</button></div>'+
       '<div id="claude-inbox"></div></details>'+
       '<div id="claude-log" class="claude-log" role="region" aria-label="Conversation Claude Code" tabindex="0" hidden></div>'+
+      '<button class="text-button" type="button" data-control="save-result" hidden>Garder la dernière réponse dans une note</button>'+
       '<form class="claude-form"><fieldset class="claude-options"><legend>Limites de la session</legend>'+
       '<div class="claude-mode"><label for="claude-profile">Mode</label><select id="claude-profile" name="profile">'+Object.entries(claudeProfiles).map(([id,{label}])=>'<option value="'+id+'">'+e(label)+'</option>').join('')+'</select></div>'+
       '<label>Budget estimé (USD) <input name="budget" type="number" min="0.05" max="10" step="0.05" required></label>'+
@@ -229,6 +231,7 @@ export class ClaudePanel {
     interrupt.disabled=state==='stopping';
     const close=root.querySelector('[data-control=close]');
     close.hidden=busy||(!sessionId&&!messages.length);
+    root.querySelector('[data-control=save-result]').hidden=busy||!this.saveResult||!messages.some(row=>row.role==='assistant'&&row.text?.trim());
     this.paintInbox(busy);
   }
 
@@ -313,6 +316,10 @@ export class ClaudePanel {
         } finally { this.picking=false;this.render(); }
       } else if(control==='interrupt') this.accept(await this.bridge.claudeInterrupt());
       else if(control==='close') this.accept(await this.bridge.claudeClose());
+      else if(control==='save-result') {
+        const reply=this.state.messages.findLast(row=>row.role==='assistant'&&row.text?.trim());
+        if(reply&&!['starting','working','stopping'].includes(this.state.state)) this.saveResult?.(reply.text);
+      }
       else this.accept(await this.bridge.claudeDecide(id,control==='allow'));
     } catch(error) { this.notify(error.message); }
   }

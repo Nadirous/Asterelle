@@ -108,6 +108,7 @@ const music=new MusicDock($('#music-dock'),$('[data-action=music]'),store,
   link=>bridge.openAssetLink?bridge.openAssetLink(link):window.open(link,'_blank','noopener,noreferrer'));
 const locale=new Intl.NumberFormat('fr');
 const foldForDisplay=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const noteScopes={all:'Tous les dossiers',isolated:'Notes isolées',broken:'Liens à réparer',recent:'Cette semaine'};
 const themePref=store.read('theme','Spectrum');
 const homeArtLabels={original:'Originale',play:'Améthyste',study:'Jade',make:'Cuivre',plan:'Nuit bleue'};
 const homeArt=()=>{
@@ -118,7 +119,7 @@ const state={
   view:'home', mode:'galaxy', theme:Object.hasOwn(palettes,themePref)?themePref:'Spectrum',power:store.read('power',false),
   vault:null,index:indexNotes([]),notes:[],groups:[],night:newPocket(),settings:{tokens:[],shortcut:'',secure:false},
   atlasLocal:null,
-  projectShelf:'all',noteFilter:'',
+  projectShelf:'all',noteFilter:'',noteScope:'all',linkedNotes:new Set(),brokenNotes:new Set(),
   drafts:new Map(), expanded:new Set(), journalEdits:{}, project:'', activeProject:'', robloxSlot:'', selected:null, editor:false, filter:'', busy:false,
 };
 const viewContext={
@@ -304,19 +305,31 @@ function atlasLabels() {
 }
 
 function noteShelves() {
-  const query=foldForDisplay(state.noteFilter.trim());
-  const cards=state.groups.map(({name,index,notes})=>{
-    const entire=!query||foldForDisplay(name).includes(query);
-    const matching=entire?notes:notes.filter(note=>foldForDisplay(titleOf(note.path)).includes(query));
+  const cards=state.groups.map(group=>{
+    const {name,index}=group;
+    const matching=notesInScope(group);
     if(!matching.length) return '';
-    const all=notes.length>8?button('note-folder-open','Voir les '+notes.length+' notes','arrow','text-button',
-      'data-value="'+e(name)+'" aria-label="'+e('Voir les '+notes.length+' notes de '+name)+'"'):'';
+    const all=matching.length>8?button('note-folder-open','Voir les '+matching.length+' notes','arrow','text-button',
+      'data-value="'+e(name)+'" aria-label="'+e('Voir les '+matching.length+' notes de '+name)+'"'):'';
     return '<section class="note-folder" style="--folder-color:'+groupColor(index)+'"><header><span>'+icon('folder')+'</span><h2>'+e(name)+'</h2><small>'+
       matching.length+'</small></header>'+matching.slice(0,8).map(noteRow).join('')+all+'</section>';
   }).join('');
-  return cards||(query?'<div class="workspace-empty" role="status"><h2>Aucun résultat dans les titres</h2><p>La recherche globale parcourt aussi le texte des notes.</p>'+
+  return cards||(state.noteScope!=='all'?'<div class="workspace-empty" role="status"><h2>Aucune note dans cette vue</h2>'+
+    button('note-scope','Revenir à tous les dossiers','arrow','button','data-value="all"')+'</div>':state.noteFilter.trim()?'<div class="workspace-empty" role="status"><h2>Aucun résultat dans les titres</h2><p>La recherche globale parcourt aussi le texte des notes.</p>'+
     button('search','Rechercher dans le coffre','search')+'</div>':'<div class="workspace-empty"><h2>Ton coffre est prêt</h2><p>Crée une note ou ouvre les cours pour commencer.</p>'+
     button('new','Créer une note','plus','button primary')+'</div>');
+}
+
+function notesInScope({name,notes}) {
+  const query=foldForDisplay(state.noteFilter.trim());
+  const recent=Date.now()-7*86_400_000;
+  const entire=!query||foldForDisplay(name).includes(query);
+  return notes.filter(note=>{
+    if(state.noteScope==='broken'&&!state.brokenNotes.has(note.path)) return false;
+    if(state.noteScope==='isolated'&&state.linkedNotes.has(note.path)) return false;
+    if(state.noteScope==='recent'&&!(note.modified>=recent)) return false;
+    return entire||foldForDisplay(titleOf(note.path)).includes(query);
+  });
 }
 
 function notePage() {
@@ -333,7 +346,9 @@ function notePage() {
     '<details class="notes-utilities"><summary>Outils de la bibliothèque</summary><div class="field-line">'+
     button('reference-capture','Garder un article','link','button ghost')+button('reference-library','Documents de référence','book','button ghost')+
     button('notes-organizer-global','Outils des notes','settings','button ghost')+button('vault-tables','Tables de données','panel','button ghost')+
-    '</div></details></div><div class="note-index" id="notes-shelves">'+noteShelves()+'</div></div>';
+    '</div></details></div><div class="notes-view-lenses" role="group" aria-label="Vues de la bibliothèque">'+Object.entries(noteScopes).map(([id,label])=>
+      '<button class="text-button" type="button" data-action="note-scope" data-value="'+id+'" aria-pressed="'+(state.noteScope===id)+'">'+label+'</button>').join('')+
+    '</div><div class="note-index" id="notes-shelves">'+noteShelves()+'</div></div>';
   const draft=state.drafts.get(note.path);
   const title=e(titleOf(note.path));
   const body=draft?.text??note.text;
@@ -746,6 +761,7 @@ function rebuild(snapshot,{initial=false}={}) {
     state.expanded.clear();
     state.filter='';
     state.noteFilter='';
+    state.noteScope='all';
     state.projectShelf='all';
     state.atlasMap=null;state.atlasHighlight=null;state.atlasLocal=null;
     state.atlasSelection=null;
@@ -769,7 +785,10 @@ function rebuild(snapshot,{initial=false}={}) {
   for (const [path,draft] of state.drafts) {
     if (draft.rev!==(noteByPath(path)?.rev??null) && !draft.inFlight) draft.conflict=true;
   }
-  state.index=indexNotes(state.notes);
+  state.index=indexNotes(state.notes,snapshot.graph);
+  state.linkedNotes=new Set(state.index.edges.flat());
+  state.brokenNotes=new Set(brokenNoteLinks(state.index).map(row=>row.path));
+  $('#app').dataset.graphEngine=state.index.engine??'javascript';
   search.refresh();
   state.groups=collections(state.notes);
   configureAtlas(different);
@@ -1417,7 +1436,21 @@ const actions={
   'toggle-sidebar':()=>preferences.setPanel('library',$('.sidebar').hidden),
   'toggle-inspector':()=>preferences.setPanel('inspector',$('#inspector').hidden),
   'note-index':()=>{state.selected=null;state.editor=false;sidebar();setView('notes');},
+  'note-scope':id=>{
+    if(!Object.hasOwn(noteScopes,id)) return;
+    state.noteScope=id;
+    for(const choice of content.querySelectorAll('.notes-view-lenses button')) choice.setAttribute('aria-pressed',String(choice.dataset.value===id));
+    const shelves=$('#notes-shelves',content);
+    if(shelves) shelves.innerHTML=noteShelves();
+    content.querySelector('.notes-view-lenses [aria-pressed=true]')?.focus();
+  },
   'note-folder-open':name=>{
+    const group=state.groups.find(row=>row.name===name);
+    if(!group) return;
+    if(state.noteScope!=='all'||state.noteFilter.trim()) {
+      show('note-scope-result',name,'<div class="note-scope-result">'+notesInScope(group).map(noteRow).join('')+'</div>');
+      return;
+    }
     state.expanded.add(name);
     sidebar();
     preferences.setPanel('library',true);
@@ -1597,7 +1630,15 @@ const actions={
     openNote(courseLibrary.index);
   },
   'course-return':()=>switchVault('returnCourses'),
-  'course-review':path=>{const note=noteByPath(path);if(note&&state.vault?.courses) reviewCourse({note,show,modal,close});},
+  'course-review':path=>{const note=noteByPath(path);if(note&&state.vault?.courses) reviewCourse({note,show,modal,close,notify:toast});},
+  'course-reminder':async path=>{
+    const scheduledFor=state.night.agendaDate;
+    if(!state.vault?.courses) await switchVault('courses');
+    const note=state.vault?.courses&&noteByPath(path);
+    if(!note) return toast('Ce cours n’est plus disponible.');
+    openNote(path);
+    reviewCourse({note,show,modal,close,notify:toast,scheduledFor});
+  },
   'note-support':()=>bridge.noteSupport(state.vault.key,state.selected),
   folder:name=>{if(state.expanded.has(name))state.expanded.delete(name);else state.expanded.add(name);sidebar();[...document.querySelectorAll('.folder-row')].find(row=>row.dataset.value===name)?.focus();},
   filter:name=>{
@@ -1945,6 +1986,40 @@ function normalizeName(value) {
   return /\.md$/i.test(name)?name:name+'.md';
 }
 
+function saveClaudeResult(text) {
+  const key=state.vault?.key;
+  if(!key) return;
+  const projects=state.notes.map(note=>projectFromPath(note.path)).filter(Boolean);
+  const options=projects.map(project=>'<option value="'+e(project.path)+'"'+(project.path===state.activeProject?' selected':'')+'>'+e(project.title)+'</option>');
+  show('claude-result','Garder la réponse de Claude','<form class="section-stack" id="claude-result-form">'+
+    '<label class="field">Destination<select name="project"><option value="">Boîte de réception</option>'+options.join('')+'</select></label>'+
+    '<label class="field">Titre de la note<input name="title" maxlength="90" required value="Réponse Claude Code '+dayKey()+'"></label>'+
+    '<label class="field">Réponse à garder<textarea name="reply" rows="8" maxlength="120000" required>'+e(text)+'</textarea></label>'+
+    '<div class="dialog-actions"><button class="button primary" type="submit">Enregistrer la note</button></div></form>');
+  const form=$('#claude-result-form',modal);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const data=new FormData(form), submit=form.querySelector('button');
+    if(submit.disabled) return;
+    submit.disabled=true;
+    try {
+      if(key!==state.vault?.key) throw new Error('Le coffre actif a changé.');
+      const selected=data.get('project'), project=selected?projectFromPath(selected):null;
+      if(selected&&(!project||!noteByPath(project.path))) throw new Error('Le projet choisi n’est plus disponible.');
+      const filename=normalizeName(data.get('title'));
+      if(filename.includes('/')) throw new Error('Saisis un titre sans barre oblique.');
+      const path=(project?.folder??'Boîte de réception')+'/'+filename;
+      const reply=String(data.get('reply')).trim();
+      if(!reply) throw new Error('Ajoute le texte à garder.');
+      await saveNew(path,'# '+titleOf(path)+'\n\n'+reply+'\n');
+      close();
+      openNote(path);
+      toast('Réponse enregistrée dans le coffre.');
+    } catch(error) {toast(error.message);}
+    finally {submit.disabled=false;}
+  });
+}
+
 const preferences=new Preferences({store,modal,show,bridge,
   labels:Object.fromEntries(Object.entries(viewContext).map(([key,[label]])=>[key,label])),
   nav:[...document.querySelectorAll('.tabs [data-view]')].map(tab=>tab.dataset.view).filter(view=>view!=='home'),
@@ -1965,7 +2040,7 @@ const preferences=new Preferences({store,modal,show,bridge,
   },
 });
 const coworking=new Coworking({root:content,bridge,show,close,notify:toast,isVisible:()=>state.view==='coworking',quiet:()=>state.power||preferences.reduced,
-  createDesk:onSession=>new ClaudePanel(bridge,toast,onSession),
+  createDesk:onSession=>new ClaudePanel(bridge,toast,onSession,saveClaudeResult),
   missionContext:()=>({vault:state.vault?.key,spaces:Object.entries(viewContext).filter(([id])=>id!=='coworking'),
     projects:state.notes.map(note=>projectFromPath(note.path)).filter(Boolean)}),
   routineContext(path) {

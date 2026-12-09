@@ -4,8 +4,10 @@ import { watch } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, join, extname, resolve, relative, sep, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Vault, atomicWrite, makeBundledVault, makeDemo, validatePath } from './vault.mjs';
-import { RustSearch } from './rust-search.mjs';
+import { Vault, atomicWrite, makeBundledVault, makeDemo, setVaultCodec, validatePath } from './vault.mjs';
+import { openVaultCodec } from './vault-codec.mjs';
+import { RustCore } from './rust-search.mjs';
+import { graphNotes } from '../src/model.mjs';
 import courseLibrary from './smartuniv.json' with {type:'json'};
 import { AgentMonitor } from './agent-monitor.mjs';
 import { ClaudeDesk } from './claude-desk.mjs';
@@ -31,10 +33,24 @@ const settingsFile = join(data,'settings.json');
 const recovery = join(data,'Recupérations');
 const page = fileURLToPath(new URL('../dist/index.html',import.meta.url));
 const permittedPage = pathToFileURL(page).href;
-const rustSearch=new RustSearch(
+const coreFiles=[
   app.isPackaged?join(process.resourcesPath,'rust-search','worker.mjs'):new URL('./search-worker.mjs',import.meta.url),
   app.isPackaged?join(process.resourcesPath,'rust-search','core.wasm'):new URL('../dist/native/asterelle-search.wasm',import.meta.url),
-);
+];
+const rustSearch=new RustCore(...coreFiles), rustGraph=new RustCore(...coreFiles);
+const graphs=new WeakMap();
+
+function computeGraph(snapshot) {
+  if(graphs.has(snapshot)) return graphs.get(snapshot);
+  let size=0;
+  for(const note of snapshot.notes) {
+    size+=note.path.length+note.text.length;
+    if(size>24_000_000) return null;
+  }
+  const pending=rustGraph.graph(graphNotes(snapshot.notes));
+  if(pending) graphs.set(snapshot,pending);
+  return pending;
+}
 const services = new Set([...Object.keys(providers),'gmail','calendar','drive','notion']);
 const defaultShortcut = 'CommandOrControl+Alt+N';
 const chats = new Map();
@@ -157,6 +173,7 @@ async function changeVault(source) {
     if(candidate.root!==vault.root) {
       if(source==='courses') settings.coursePreviousRoot=vault===demo?null:vault.root;
       rustSearch.reset();
+      rustGraph.reset();
       roblox.stopVault(vault.root);
     }
     vault = candidate;
@@ -164,7 +181,7 @@ async function changeVault(source) {
     watchVault();
     settings.root = vault===demo ? null : vault.root;
     await persist();
-    return {...snapshot,demo:vault===demo,courses:vault.root===coursesRoot};
+    return {...snapshot,graph:await computeGraph(snapshot),demo:vault===demo,courses:vault.root===coursesRoot};
   } finally { opening = false; }
 }
 
@@ -329,6 +346,7 @@ else {
   app.on('second-instance',()=>{ if(window?.isMinimized()) window.restore(); window?.focus(); });
   app.whenReady().then(async()=>{
     try { settings = JSON.parse(await readFile(settingsFile,'utf8')); } catch { settings = {}; }
+    setVaultCodec(await openVaultCodec(coreFiles[1]));
     await runRecovery.start();
     demo = await makeDemo(join(data,'Démonstration'),recovery);
     const second=process.argv.find(value=>value.startsWith('--asterelle-secondary-vault='))?.slice('--asterelle-secondary-vault='.length);
@@ -341,7 +359,9 @@ else {
     listen('vault:read',async knownRevision=>{
       const current = vault;
       const snapshot = await current.snapshot(knownRevision);
-      return snapshot&&current===vault?{...snapshot,demo:current===demo,courses:current.root===coursesRoot,unavailableRoot}:null;
+      if(!snapshot||current!==vault) return null;
+      const graph=await computeGraph(snapshot);
+      return current===vault?{...snapshot,graph,demo:current===demo,courses:current.root===coursesRoot,unavailableRoot}:null;
     });
     listen('vault:search',async(key,revision,query)=>{
       const current=vault, snapshot=current?.latestSnapshot;
@@ -816,6 +836,7 @@ else {
   app.on('window-all-closed',()=>app.quit());
   app.on('will-quit',()=>{
     rustSearch.reset();
+    rustGraph.reset();
     globalShortcut.unregisterAll();claudeDesk.close();agents.shutdown();roblox.shutdown();teamSharing.shutdown();backups.stop();calendarOAuth.end();
     try {runRecovery.done();} catch (error) {console.error(error.message);}
   });

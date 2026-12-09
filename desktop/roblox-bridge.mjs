@@ -81,12 +81,13 @@ export class RobloxBridge {
     const last=history[id]||null;
     const audit=history[id+'-audit']||null;
     const scenario=history[id+'-scenario']||null;
+    const scenarioHistory=Array.isArray(history[id+'-scenario-runs'])?history[id+'-scenario-runs']:(scenario?[scenario]:[]);
     const link=this.links.get(id);
-    if(!link) return {state:'off',last,audit,scenario};
+    if(!link) return {state:'off',last,audit,scenario,scenarioHistory};
     return {state:link.client&&this.now()-link.seen<=liveFor?'paired':'waiting',code:this.server.address().port+'.'+link.token,
       studio:link.client?{place:link.place,universe:link.universe,name:link.name}:null,
       pending:link.pending?{id:link.pending.id,title:link.pending.title,kind:link.pending.kind,taken:!!link.pending.taken}:null,
-      auditReady:link.auditReady===true,scenarioReady:link.scenarioReady===true,replayReady:link.replayReady===true,error:link.error,last,audit,scenario};
+      auditReady:link.auditReady===true,scenarioReady:link.scenarioReady===true,replayReady:link.replayReady===true,error:link.error,last,audit,scenario,scenarioHistory};
   }
 
   async getServer() {
@@ -271,7 +272,7 @@ export class RobloxBridge {
         } catch(error) {answer(400,{error:error.message});return;}
       }
       const commit=(async()=>{
-        if(ok) await this.record(recordKey,value);
+        if(ok) await this.record(recordKey,value,prepared.kind==='scenario');
         link.receipt={id:prepared.id,ok};
         link.seen=this.now();
         link.expired=false;
@@ -285,10 +286,15 @@ export class RobloxBridge {
     answer(200,{ok:true});
   }
 
-  record(id,value) {
+  record(id,value,keepHistory=false) {
     const run=this.writes.then(async()=>{
       const history=await this.history();
       const next={...history,[id]:value};
+      if(keepHistory) {
+        const key=id+'-runs';
+        const older=Array.isArray(history[key])?history[key]:(history[id]?[history[id]]:[]);
+        next[key]=[value,...older.filter(run=>run?.id!==value.id)].slice(0,16);
+      }
       await atomicWrite(this.historyFile,JSON.stringify(next));
       Object.assign(history,next);
     });

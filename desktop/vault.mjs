@@ -9,6 +9,8 @@ const revision = buffer => createHash('sha256').update(buffer).digest('hex');
 const isMissing = error => error.code === 'ENOENT';
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const windowsReserved = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i;
+let vaultCodec;
+export function setVaultCodec(codec) { vaultCodec=codec; }
 export const validatePath = (name, note = true) => {
   if (typeof name !== 'string' || name.length > 1024 || name.split('/').some(part => !part || part.startsWith('.') || /[<>:"\\|?*\p{Cc}]/u.test(part) || /[. ]$/.test(part) || windowsReserved.test(part)) || (note && !/\.md$/i.test(name))) {
     throw new Error('Chemin Markdown non valide.');
@@ -34,11 +36,13 @@ export async function atomicWrite(file, data, check = async () => {}) {
 }
 
 export function previewText(buffer) {
-  return utf8.decode(buffer).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  return vaultCodec?.read(buffer)??utf8.decode(buffer).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
 }
 
 function editorBytes(old, text) {
   if (!old) return Buffer.from(text);
+  const native=vaultCodec?.write(old,text);
+  if(native) return native;
   const oldText = utf8.decode(old);
   const bom = oldText.startsWith('\uFEFF') ? '\uFEFF' : '';
   const lines = oldText.slice(bom.length).split(/(\r\n|\n|\r)/);
