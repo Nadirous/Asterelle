@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#181429">
-  <title>Guide d’installation · Asterelle 0.7.2</title>
+  <title>Guide d’installation · Asterelle 0.8.2</title>
   <link rel="icon" href="apercu/studio-mark.png" type="image/png">
   <style>
     :root { color-scheme: light; color: #2b2339; background: #f7f4fc; font: 16px/1.65 system-ui, sans-serif; }
@@ -41,7 +41,7 @@
   <header>
     <div class="shell">
       <a class="guide-home" href="https://nadirous.github.io/Asterelle/">← Portail de téléchargement</a>
-      <p class="version">Asterelle 0.7.2</p>
+      <p class="version">Asterelle 0.8.2</p>
       <h1>Guide d’installation</h1>
       <p>Pour Windows 11 64 bits, sur processeur Intel ou AMD.</p>
     </div>
@@ -64,9 +64,10 @@
     <main>
       <section id="installer">
         <h2>Installer Asterelle</h2>
+        <p>Pour recevoir les nouvelles versions, installe <a href="https://github.com/Nadirous/Asterelle/releases/download/v0.8.2/Asterelle-Launcher-Setup-x64.exe">Asterelle Launcher</a>. Cherche-le dans le menu <strong>Démarrer</strong>, puis clique sur <strong>Installer Asterelle</strong>. Le ZIP ci-dessous convient à une installation manuelle.</p>
         <ol>
-          <li>Dans le dossier <strong>Téléchargements</strong>, fais un clic droit sur <code>Asterelle-0.7.2-Installation-Windows-x64.zip</code>, puis choisis <strong>Extraire tout</strong>.</li>
-          <li>Ouvre le dossier extrait. Tu y trouveras ce guide et <code>Asterelle-Setup-0.7.2-x64.exe</code>. Double-clique sur l’exécutable et laisse l’installation se terminer.</li>
+          <li>Dans le dossier <strong>Téléchargements</strong>, fais un clic droit sur <code>Asterelle-0.8.2-Installation-Windows-x64.zip</code>, puis choisis <strong>Extraire tout</strong>.</li>
+          <li>Ouvre le dossier extrait. Tu y trouveras ce guide et <code>Asterelle-Setup-0.8.2-x64.exe</code>. Double-clique sur l’exécutable et laisse l’installation se terminer.</li>
           <li>Ouvre le menu <strong>Démarrer</strong>, cherche <strong>Asterelle</strong> et lance l’app. La version s’affiche en bas à droite.</li>
         </ol>
         <p>Les boutons latéraux <strong>Retour</strong> et <strong>Suivant</strong> de la souris suivent l’historique des espaces, des notes et des projets.</p>
@@ -74,10 +75,12 @@
 
       <section id="mise-a-jour">
         <h2>Mettre Asterelle à jour</h2>
-        <p>Ferme Asterelle et lance l’installateur 0.7.2. L’installateur prépare la nouvelle version à côté de l’ancienne. Le raccourci du menu Démarrer bascule après la copie des fichiers. Les notes et le profil d’Asterelle restent dans leurs dossiers habituels.</p>
+        <p>Ouvre <strong>Asterelle Launcher</strong> et laisse <strong>Mettre Asterelle à jour automatiquement</strong> coché. Le launcher consulte les publications officielles à l’ouverture et toutes les 15 minutes. Il vérifie la taille et l’empreinte SHA‑256 du téléchargement. S’il trouve Asterelle ouverte, il attend sa fermeture avant d’installer.</p>
+        <p>La mise à jour automatique fonctionne pendant que le launcher est ouvert. Tu peux aussi cliquer sur <strong>Vérifier les versions</strong> pour lancer la recherche à la demande.</p>
+        <p>Ferme Asterelle et lance l’installateur 0.8.2. L’installateur prépare la nouvelle version à côté de l’ancienne. Le raccourci du menu Démarrer bascule après la copie des fichiers. Les notes et le profil d’Asterelle restent dans leurs dossiers habituels.</p>
         <p>Ouvre ensuite <strong>Asterelle</strong> depuis le menu Démarrer. Vérifie que le même coffre apparaît en haut de la fenêtre. Si l’app ouvre la démonstration et signale un dossier indisponible, sélectionne à nouveau ton ancien dossier depuis le bandeau d’accueil.</p>
-        <p>Regarde le numéro en bas à droite. Si tu vois encore <strong>v0.7.1</strong> avec un ancien raccourci, quitte Asterelle. Appuie sur <kbd>Windows</kbd> + <kbd>R</kbd>, colle le chemin ci-dessous et valide pour ouvrir directement la version installée.</p>
-        <pre><code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle&#92;Versions&#92;0.7.2&#92;Asterelle.exe</code></pre>
+        <p>Regarde le numéro en bas à droite. Si tu vois encore <strong>une version antérieure</strong> avec un ancien raccourci, quitte Asterelle. Appuie sur <kbd>Windows</kbd> + <kbd>R</kbd>, colle le chemin ci-dessous et valide pour ouvrir directement la version installée.</p>
+        <pre><code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle&#92;Versions&#92;0.8.2&#92;Asterelle.exe</code></pre>
       </section>
 
       <section id="coffre">
@@ -85,7 +88,7 @@
         <ul>
           <li><strong>Tes notes et projets</strong> sont dans le dossier que tu as ouvert. Clique sur son nom dans la barre du haut, puis sur <strong>Afficher le dossier actif</strong>. En mode démo, les fichiers sont dans <code>%APPDATA%&#92;Asterelle&#92;Démonstration</code>.</li>
           <li><strong>Les réglages, brouillons et copies de récupération</strong> sont dans <code>%APPDATA%&#92;Asterelle</code>. Clique sur <strong>Ouvrir les données d’Asterelle</strong> pour y accéder.</li>
-          <li><strong>Le programme</strong> s’installe dans <code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle&#92;Versions&#92;0.7.2</code>.</li>
+          <li><strong>Le programme</strong> s’installe dans <code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle&#92;Versions&#92;0.8.2</code>.</li>
         </ul>
         <p>Pour retrouver tes notes après une mise à jour, ouvre le même dossier de notes. Pour une sauvegarde complète, ferme Asterelle et copie aussi le dossier de ses données.</p>
       </section>
@@ -153,8 +156,8 @@
       <section id="integrite">
         <h2>Vérifier le ZIP téléchargé</h2>
         <p>Dans le dossier où se trouve le ZIP, ouvre PowerShell et lance cette commande.</p>
-        <pre><code>Get-FileHash -LiteralPath ".&#92;Asterelle-0.7.2-Installation-Windows-x64.zip" -Algorithm SHA256</code></pre>
-        <p>Compare la valeur <strong>Hash</strong> avec celle du ZIP d’installation dans le fichier <code>SHA256SUMS-0.7.2.txt</code> fourni à côté du lien de téléchargement.</p>
+        <pre><code>Get-FileHash -LiteralPath ".&#92;Asterelle-0.8.2-Installation-Windows-x64.zip" -Algorithm SHA256</code></pre>
+        <p>Compare la valeur <strong>Hash</strong> avec celle du ZIP d’installation dans le fichier <code>SHA256SUMS-0.8.2.txt</code> fourni à côté du lien de téléchargement.</p>
       </section>
     </main>
   </div>

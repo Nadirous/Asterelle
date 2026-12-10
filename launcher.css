@@ -220,3 +220,20 @@ code { overflow-wrap: anywhere; color: #4e3077; font-size: .84em; }
   .header .brand img { width:30px; height:30px; }
   .header nav { font-size:.74rem; }
 }
+
+.setup {
+  color:#321e2b;
+  background:radial-gradient(ellipse at 86% 12%,#eac0cc,transparent 58%),#f5e6db;
+}
+.setup .install-panel {
+  border-color:#fff8f1;
+  background:linear-gradient(142deg,#fff8ebbb,transparent 65%),#fff6f0bb;
+  box-shadow:inset 0 1px #fff,0 12px 30px #63304528;
+}
+.setup .steps li { border-color:#e4c9c6; background:#fff8f1a8; }
+.setup :is(.step-number,.alternate,.release-link,.help,.section-head a) { color:#681f38; }
+.setup .step-number { background:#f2d8de; }
+.setup .alternate { border-color:#c49ba8; }
+.setup .primary { background:#681f38; color:#fff5ee; box-shadow:0 6px 20px #681f3847; }
+.setup .primary:hover { background:#852d48; }
+.setup .primary small { color:#ffdfde; }

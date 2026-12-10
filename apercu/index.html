@@ -1,23 +1,39 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="Signature" data-appearance="day">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' ws://localhost:3000 ws://127.0.0.1:3000; frame-src https://open.spotify.com https://embed.music.apple.com https://widget.deezer.com; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="theme-color" content="#f0eff5">
+  <meta name="theme-color" content="#f1e0d3">
   <title>Asterelle · Mon atelier</title>
   <link rel="icon" href="./studio-mark.png">
-  <script type="module" crossorigin src="./assets/index-CBGB37aZ.js"></script>
+  <script type="module" crossorigin src="./assets/index-3vl61-1Y.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-DUjHZjTj.js">
   <link rel="modulepreload" crossorigin href="./assets/atlas-3d-CWWMzKDb.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-B1fLIN8B.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-BKdnGuFx.css">
 </head>
 <body>
   <header id="desktop-titlebar" aria-label="Fenêtre Asterelle" hidden>
     <button type="button" class="desktop-menu" data-action="desktop-menu" aria-label="Ouvrir le menu de la fenêtre" aria-haspopup="menu" title="Menu de la fenêtre"><img src="./studio-mark.png" alt="" width="19" height="19"><span>Asterelle</span><span data-symbol="chevrons" aria-hidden="true"></span></button>
     <span id="desktop-context" aria-hidden="true"></span>
   </header>
-  <div id="start-overlay" aria-hidden="true"><img src="./studio-mark.png" alt=""><strong>Asterelle</strong><span></span></div>
+  <div id="start-overlay" data-phase="boot">
+    <div class="launch-light" aria-hidden="true"></div>
+    <div class="launch-grain" aria-hidden="true"></div>
+    <div class="launch-lockup">
+      <div class="launch-emblem" aria-hidden="true">
+        <div class="launch-flare"></div>
+        <div class="launch-orbit launch-orbit-a"></div>
+        <div class="launch-orbit launch-orbit-b"></div>
+        <div class="launch-orbit launch-orbit-c"></div>
+        <div class="launch-dust"></div>
+        <div class="launch-prism"><img src="./asterelle-emblem.png" alt="" width="256" height="256" fetchpriority="high"></div>
+      </div>
+      <div class="launch-name" aria-hidden="true">Asterelle</div>
+      <div class="launch-indicator" aria-hidden="true"></div>
+      <p class="launch-status" role="status" aria-atomic="true">Démarrage d’Asterelle</p>
+    </div>
+  </div>
   <div id="app">
     <button class="skip-workspace button" type="button" data-action="skip-workspace">Aller au contenu de l’espace</button>
     <aside class="station-rail" aria-label="Navigation Asterelle">
@@ -33,9 +49,10 @@
         <button data-view="journal" data-symbol="book" aria-label="Journal" title="Journal"><span>Journal</span></button>
         <button data-view="coworking" data-symbol="agents" aria-label="Coworking" title="Coworking"><span>Coworking</span></button>
         <button data-view="assistant" data-symbol="sparkles" aria-label="Assistant" title="Assistant"><span>Assistant</span></button>
-        <button data-action="spaces" data-symbol="menu" aria-label="Espaces" title="Espaces"><span>Espaces</span></button>
+        <button data-action="spaces" data-symbol="menu" aria-label="Espaces" title="Tous les espaces"><span class="nav-spaces-label">Espaces</span><span class="nav-more-label">Plus</span></button>
       </nav>
       <div class="rail-footer">
+        <button type="button" class="rail-width" data-action="rail-width" data-symbol="panel" aria-expanded="true" aria-label="Réduire le menu latéral"><span>Rétracter</span></button>
         <button class="rail-capture" data-action="capture" data-symbol="bolt" aria-label="Capture rapide" title="Capture rapide"><span>Capture rapide</span><kbd id="capture-key">Ctrl Alt N</kbd></button>
       </div>
     </aside>
@@ -43,8 +60,10 @@
       <button class="mobile-brand" data-view="home" aria-label="Revenir à l’atelier"><img src="./studio-mark.png" alt="" width="32" height="32"></button>
       <div class="top-context"><button class="top-project-link text-button" type="button" data-action="open-project" data-symbol="folder" hidden><span></span></button><span id="space-symbol" aria-hidden="true"></span><span id="space-title"></span></div>
       <div class="top-actions">
+        <button class="button focus-clock-trigger" type="button" data-action="focus-clock" aria-label="Minuteur" title="Minuteur" hidden><span></span></button>
         <button class="toolbar-search" data-action="search" data-symbol="search" aria-label="Rechercher" title="Rechercher"><span>Rechercher</span><kbd>Ctrl K</kbd></button>
         <button class="button toolbar-claude" data-action="claude-mission" data-symbol="sparkles" aria-label="Préparer une mission Claude Code" title="Préparer une mission Claude Code"><span>Claude Code</span></button>
+        <button class="icon-button assistant-dock-trigger" data-action="assistant-pane" data-symbol="sparkles" aria-label="Panneau Assistant" title="Panneau Assistant"></button>
         <button class="icon-button" data-action="music" data-symbol="music" aria-label="Musique" title="Musique" aria-controls="music-dock" aria-expanded="false"></button>
         <button class="toolbar-vault" data-action="vault-menu" data-symbol="box" aria-label="Changer de coffre · Démonstration" title="Choisir un coffre"><span id="toolbar-vault">Démonstration</span></button>
         <button class="icon-button library-toggle" data-action="toggle-sidebar" data-symbol="panel" title="Coffre Markdown" aria-label="Afficher le coffre" aria-controls="vault-browser" aria-expanded="false"></button>
@@ -73,8 +92,9 @@
       <main class="workspace" id="workspace" tabindex="-1">
         <section id="atlas-view" class="view atlas-view" aria-label="Atlas des notes" hidden>
           <div class="page-head atlas-head">
-            <h1>Cartographie</h1>
+            <h1>Atlas</h1>
             <p id="atlas-breadcrumb" aria-live="polite">Galaxie</p>
+            <button type="button" class="map-control atlas-help" data-action="atlas-help" data-symbol="help" title="Comment utiliser l’Atlas" aria-label="Comment utiliser l’Atlas"></button>
             <div class="segmented map-switch" aria-label="Projection">
               <button data-action="galaxy" data-symbol="sparkles" aria-pressed="true">Galaxie</button>
               <button data-action="space" data-symbol="orbit" aria-pressed="false">Univers</button>
@@ -123,8 +143,10 @@
         <button class="button primary" type="submit" data-symbol="plus">Ajouter aux favoris</button>
       </form>
       <p class="music-status" role="status"></p>
+      <label class="field music-filter">Filtrer les favoris<input type="search" class="music-query" placeholder="Titre, playlist ou service…" autocomplete="off"></label>
       <ul class="music-favorites" aria-label="Favoris musicaux"></ul>
       <section class="music-now" aria-label="Lecteur de musique" hidden>
+        <div class="music-now-title"><span data-symbol="music" aria-hidden="true"></span><div><h3></h3><p></p></div></div>
         <div class="music-now-actions"><button class="button" type="button" data-music="external">Ouvrir dans le service</button><button class="button" type="button" data-music="stop">Arrêter</button></div>
         <p>Si le lecteur reste vide ou n’offre qu’un extrait, ouvre le lien dans le service.</p>
         <div class="music-player"></div>
