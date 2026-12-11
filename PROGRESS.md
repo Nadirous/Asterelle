@@ -42,6 +42,11 @@ Environnement de tous les lots : Linux x64, Node 22.23.5, Electron 45.7.0 Linux,
 ### Lot 4 — pilotage (ce commit)
 - `docs/MATRICE.md` (200 exigences + 12 A-EXT), `docs/AUDIT-NATIF-0.7.2.md`, `docs/DECISIONS.md`, `docs/SOURCES.md`, `docs/ASTERELLE_PLAN.md`, `CLAUDE.md`.
 
+### Portail de téléchargement refait (0.8.2)
+- `index.html` et `launcher.css` réécrits : nuit prune et papier rosé repris du thème 0.8.2, vraie fenêtre de l’app qui se redresse au défilement (CSS seul, la CSP interdit les scripts), Atlas en grand, index des essais, grand nom en pied de page.
+- Captures 0.8.2 neuves dans `apercu-images/0.8.2/` (anciennes images conservées). Liens de téléchargement inchangés (v0.8.2).
+- Preuves : `npm run check:site` 133/133 ; `npm run test:site` 31/32, seul échec connu : axe sur les boutons de semaine de la démo 0.8.2.
+
 ## Blocages
 
 - **[S]** Dépôt source de l’application inaccessible : refontes et nouvelles fonctions impossibles ; seuls des correctifs ciblés du code livré.
