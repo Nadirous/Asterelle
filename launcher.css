@@ -74,7 +74,7 @@ strong { font-weight: 600; }
 .masthead nav { display: flex; gap: 32px; align-items: center; font-size: 15px; color: var(--on-ink-2); }
 .masthead nav a { text-decoration: none; transition: color .16s var(--ease); }
 .masthead nav a:hover { color: var(--on-ink); }
-.masthead .nav-cta { padding: 8px 16px; border-radius: 8px; color: var(--on-ink); box-shadow: inset 0 0 0 1px #f7ebe62e; transition: background-color .16s var(--ease); }
+.masthead .nav-cta { padding: 8px 16px; border-radius: 8px; color: var(--on-ink); box-shadow: inset 0 0 0 1px #f7ebe61f; transition: background-color .16s var(--ease); }
 .masthead .nav-cta:hover { background: var(--ink-3); }
 
 /* Boutons */
@@ -83,20 +83,20 @@ strong { font-weight: 600; }
 .button small { margin-top: 4px; font-size: 13px; font-weight: 400; }
 .hero .primary { color: var(--ink-1); background: var(--on-ink); box-shadow: inset 0 -1px 0 #0000001f; }
 .hero .primary:hover { background: #fff; }
-.hero .secondary { color: var(--on-ink); background: #f7ebe60f; box-shadow: inset 0 0 0 1px #f7ebe62e; }
-.hero .secondary:hover { background: #f7ebe61c; }
+.hero .secondary { color: var(--on-ink); background: var(--ink-2); box-shadow: inset 0 0 0 1px #f7ebe61a; }
+.hero .secondary:hover { background: var(--ink-3); }
 
 /* Ouverture : le titre, puis la vraie fenêtre de l’app qui monte du bas */
 .hero { position: relative; color: var(--on-ink); background: var(--ink-1); overflow: hidden; isolation: isolate; }
 .hero::after { content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: 30%; background: var(--paper-1); }
-.hero-text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 48px 64px; align-items: end; padding-block: 96px 64px; }
+.hero-text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 520px); gap: 48px 64px; align-items: end; padding-block: 96px 64px; }
 h1, h2, h3 { font-family: var(--display); font-weight: 500; }
 .hero h1 { font-weight: 600; font-size: clamp(64px, 10.4vw, 160px); line-height: .9; letter-spacing: -.05em; text-wrap: balance; max-width: 8.2ch; }
 .summary { font-size: 18px; line-height: 1.6; color: var(--on-ink-2); max-width: 36ch; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .hero-meta { margin-top: 16px; font-size: 13px; color: var(--on-ink-3); font-variant-numeric: tabular-nums; }
 .stage { perspective: 2400px; }
-.window { overflow: hidden; border-radius: 16px; background: var(--paper-1); box-shadow: 0 0 0 1px #f7ebe61f, 0 40px 80px -24px #000000b3; transform-origin: 50% 100%; }
+.window { overflow: hidden; border-radius: 16px; background: var(--paper-1); box-shadow: 0 0 0 1px #f7ebe614, 0 32px 64px -32px #00000080; transform-origin: 50% 100%; }
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) and (min-width: 761px) {
@@ -114,7 +114,7 @@ h2 { font-size: clamp(40px, 5.6vw, 80px); line-height: 1; letter-spacing: -.035e
 .section-head a { font-weight: 600; font-size: 15px; }
 
 /* Explorer : l’Atlas en grand, deux vues, puis un index */
-.explore { padding-block: 96px 128px; background: var(--paper-1); }
+.explore { padding-block: 96px; background: var(--paper-1); }
 .explore .section-head a { color: var(--wine); }
 .feature { display: grid; grid-template-columns: minmax(260px, 4fr) minmax(0, 8fr); gap: 48px; align-items: center; padding: 16px 16px 16px 48px; border-radius: 20px; color: var(--on-ink); background: var(--ink-1); text-decoration: none; }
 .feature img { border-radius: 12px; }
@@ -131,8 +131,8 @@ h2 { font-size: clamp(40px, 5.6vw, 80px); line-height: 1; letter-spacing: -.035e
 .tour-card h3 { font-size: 24px; letter-spacing: -.02em; }
 .tour-card p { margin-top: 4px; color: var(--on-paper-2); }
 
-.index { margin-top: 96px; border-top: 1px solid #26161c1f; }
-.index li { border-bottom: 1px solid #26161c1f; }
+.index { margin-top: 96px; border-top: 1px solid #26161c1a; }
+.index li { border-bottom: 1px solid #26161c1a; }
 .index a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 16px; padding-block: 24px; text-decoration: none; transition: color .16s var(--ease); }
 .index strong { display: inline-flex; align-items: center; gap: 16px; font: 500 clamp(28px, 3.6vw, 48px)/1.1 var(--display); letter-spacing: -.03em; }
 .index strong::before { color: var(--wine); font-size: 24px; }
@@ -150,15 +150,15 @@ h2 { font-size: clamp(40px, 5.6vw, 80px); line-height: 1; letter-spacing: -.035e
 .setup .primary { color: var(--ink-1); background: var(--on-ink); }
 .setup .primary:hover { background: #fff; }
 .setup .primary small { color: var(--on-paper-2); }
-.setup .secondary { color: var(--on-ink); background: var(--ink-3); box-shadow: inset 0 0 0 1px #f7ebe61f; }
+.setup .secondary { color: var(--on-ink); background: var(--ink-3); box-shadow: inset 0 0 0 1px #f7ebe614; }
 .setup .secondary:hover { background: #3b2830; }
 .setup .secondary small { color: var(--on-ink-2); }
 .install-more { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 24px; font-size: 15px; color: var(--on-ink-2); }
 .install-more a:hover { color: var(--on-ink); }
-.install-art { align-self: stretch; width: 100%; height: 100%; min-height: 360px; object-fit: cover; object-position: 50% 45%; mask-image: linear-gradient(90deg, transparent 4%, #000 56%); }
+.install-art { align-self: stretch; width: 100%; height: 100%; min-height: 360px; object-fit: cover; object-position: 50% 45%; mask-image: radial-gradient(ellipse 70% 80% at 60% 50%, #000 45%, transparent 100%); }
 
 .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 64px; counter-reset: none; }
-.steps li { padding-top: 24px; border-top: 1px solid #f7ebe624; }
+.steps li { padding-top: 24px; border-top: 1px solid #f7ebe61a; }
 .step-number { display: inline-flex; align-items: center; gap: 8px; color: var(--rose); font: 500 15px/1 var(--display); font-variant-numeric: tabular-nums; }
 .step-number::before { font-size: 16px; }
 .steps h3 { margin-top: 16px; font-size: 24px; line-height: 1.2; letter-spacing: -.015em; }
@@ -228,7 +228,7 @@ h2 { font-size: clamp(40px, 5.6vw, 80px); line-height: 1; letter-spacing: -.035e
   .footer-row { flex-direction: column; }
 }
 
-@media (max-width: 460px) { .masthead nav a[href="#explorer"] { display: none; } }
+@media (max-width: 460px) { .masthead nav a[href="#explorer"], .masthead .nav-doc { display: none; } }
 @media (max-width: 360px) { .brand { font-size: 18px; gap: 8px; } .masthead nav { gap: 12px; font-size: 13px; } }
 
 @media (prefers-reduced-motion: reduce) {
