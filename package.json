@@ -1,6 +1,6 @@
 {
   "name": "asterelle-distribution",
-  "version": "0.7.2",
+  "version": "0.8.2",
   "private": true,
   "description": "Site de téléchargement, démo web et harnais de vérification du code natif d’Asterelle",
   "type": "module",

@@ -2,6 +2,7 @@
 // Tests navigateur du site de distribution et de la démo web (Chromium via Playwright).
 // Sert le dépôt depuis un serveur statique local, comme un hébergement en sous-dossier.
 //   node tests/site.test.mjs
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
@@ -84,7 +85,7 @@ for (const path of ['index.html', 'guide-installation.html']) {
   const { context, page, problems } = await open('guide-installation.html');
   const anchors = await page.$$eval('nav a[href^="#"]', links => links.map(a => [a.getAttribute('href'), !!document.querySelector(a.getAttribute('href'))]));
   record('guide : sommaire relié à des sections existantes', anchors.every(([, ok]) => ok), anchors.length + ' entrées');
-  record('guide : retour vers les téléchargements', await page.locator('a[href="index.html"]').count() > 0);
+  record('guide : retour vers les téléchargements', await page.locator('a[href="index.html"], a[href="https://nadirous.github.io/Asterelle/"]').count() > 0);
   await axe(page, 'guide');
   record('guide : aucune erreur', problems.length === 0, problems.join(' | '));
   await context.close();
@@ -93,7 +94,7 @@ for (const path of ['index.html', 'guide-installation.html']) {
 {
   const { context, page, problems } = await open('apercu/index.html');
   await page.waitForSelector('#app-version:not(:empty)', { timeout: 30_000 });
-  record('démo : version affichée', (await page.textContent('#app-version')) === 'v0.7.2', await page.textContent('#app-version'));
+  record('démo : version affichée', (await page.textContent('#app-version')) === 'v' + JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, await page.textContent('#app-version'));
   await page.waitForTimeout(1200);
   await page.evaluate(() => document.querySelector('#modal')?.open && document.querySelector('#modal').close());
   for (const view of ['notes', 'atlas', 'agenda', 'journal', 'coworking', 'assistant', 'home']) {

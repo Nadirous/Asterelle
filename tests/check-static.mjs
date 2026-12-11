@@ -18,7 +18,7 @@ const pages = ['index.html', 'guide-installation.html', 'apercu/index.html'];
 for (const page of pages) {
   const html = read(page);
   const base = dirname(join(root, page));
-  check(/<html lang="fr">/.test(html), `${page} : attribut lang="fr" manquant`);
+  check(/<html lang="fr"[\s>]/.test(html), `${page} : attribut lang="fr" manquant`);
   check(/<meta name="viewport"/.test(html), `${page} : meta viewport manquante`);
   check(/<title>[^<]+<\/title>/.test(html), `${page} : titre manquant`);
   check(/http-equiv="Content-Security-Policy"/.test(html), `${page} : politique de sécurité du contenu (CSP) absente`);
@@ -44,8 +44,12 @@ const sums = readdirSync(root).filter(name => /^SHA256SUMS-\d+\.\d+\.\d+\.txt$/.
 for (const file of sums) {
   const lines = read(file).trim().split(/\r?\n/);
   const v = file.match(/SHA256SUMS-(.+)\.txt/)[1];
-  check(lines.length === 2, `${file} : deux archives attendues`);
-  for (const line of lines) check(new RegExp(`^[0-9a-f]{64}  Asterelle-${v.replace(/\./g, '\\.')}-(Installation-Windows-x64|Windows-x64-portable)\\.zip$`).test(line), `${file} : ligne invalide « ${line} »`);
+  // Depuis 0.8.2 : les deux ZIP, plus éventuellement le launcher et l’installateur Windows.
+  const esc = v.replace(/\./g, '\\.');
+  const allowed = new RegExp(`^[0-9a-f]{64}  (Asterelle-${esc}-(Installation-Windows-x64|Windows-x64-portable)\\.zip|Asterelle-Launcher-Setup-x64\\.exe|Asterelle-Setup-${esc}-x64\\.exe)$`);
+  check(lines.filter(line => /\.zip$/.test(line)).length === 2, `${file} : deux archives ZIP attendues`);
+  check(new Set(lines.map(line => line.slice(66))).size === lines.length, `${file} : fichier cité deux fois`);
+  for (const line of lines) check(allowed.test(line), `${file} : ligne invalide « ${line} »`);
 }
 check(sums.includes(`SHA256SUMS-${version}.txt`), `SHA256SUMS-${version}.txt absent`);
 const launcher = read('index.html');
