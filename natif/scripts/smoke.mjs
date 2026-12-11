@@ -40,12 +40,20 @@ const profile = async () => mkdtemp(join(tmpdir(), 'asterelle-e2e-'));
 async function builtInSmoke() {
   const dir = await profile();
   const capture = join(artefacts, 'natif-atlas.png');
-  const run = spawnSync(electron, [...appArgs, ...sandbox, '--user-data-dir=' + dir, '--asterelle-smoke', '--asterelle-capture=' + capture], { env, encoding: 'utf8', timeout: 90_000 });
+  const runOnce = extra => spawnSync(electron, [...appArgs, ...sandbox, '--user-data-dir=' + dir, '--asterelle-smoke', ...extra], { env, encoding: 'utf8', timeout: 90_000 });
+  let run = runOnce(['--asterelle-capture=' + capture]);
+  let note = '';
+  // Sans carte graphique (machines de GitHub), la capture d'écran échoue parfois (UnknownVizError) APRÈS
+  // la réussite du contrôle. La capture n'est qu'un artefact : on refait alors le contrôle une fois sans elle.
+  if (run.status !== 0 && /Electron : rendu natif/.test(run.stdout) && /UnknownVizError/.test(run.stderr)) {
+    run = runOnce([]);
+    note = ' (capture d’écran impossible sur cette machine : UnknownVizError ; contrôle refait sans capture)';
+  }
   const line = (run.stdout + run.stderr).split('\n').find(row => row.includes('Electron :') || row.includes('Error')) || '';
   // En cas d'échec, dire pourquoi : code de sortie, signal, délai dépassé, dernières lignes d'erreur.
   const why = run.status === 0 ? '' : ` [sortie ${run.status ?? '—'}${run.signal ? ', signal ' + run.signal : ''}${run.error ? ', ' + run.error.message : ''}] `
     + (run.stderr || '').trim().split('\n').filter(Boolean).slice(-6).join(' | ');
-  record('test de fumée intégré (--asterelle-smoke)', run.status === 0, (line.trim() + why).trim());
+  record('test de fumée intégré (--asterelle-smoke)', run.status === 0, (line.trim() + note + why).trim());
   await rm(dir, { recursive: true, force: true });
 }
 
