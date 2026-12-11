@@ -15,7 +15,7 @@ import { unzipSync } from 'fflate';
 import { extractAll } from '@electron/asar';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const version = process.env.ASTERELLE_BASE_VERSION || '0.7.2';
+const version = process.env.ASTERELLE_BASE_VERSION || '0.8.2';
 const work = join(repo, 'natif', '.work');
 const cache = join(work, 'cache');
 const archiveName = `Asterelle-${version}-Windows-x64-portable.zip`;
@@ -61,7 +61,11 @@ async function main() {
   }
   log(`SHA-256 vérifiée : ${actual}`);
 
-  const prefix = `Asterelle-${version}-Windows-x64/resources/`;
+  // 0.7.x : dossier racine « Asterelle-<version>-Windows-x64/ » ; 0.8.x : fichiers à la racine du ZIP.
+  const all = unzipSync(new Uint8Array(bytes), { filter: file => file.name.endsWith('resources/app.asar') });
+  const asarEntry = Object.keys(all).find(name => /^(?:[^/]+\/)?resources\/app\.asar$/.test(name));
+  if (!asarEntry) throw new Error('resources/app.asar introuvable dans ' + archiveName);
+  const prefix = asarEntry.slice(0, -'app.asar'.length);
   const entries = unzipSync(new Uint8Array(bytes), { filter: file => file.name.startsWith(prefix) });
   await rm(resourcesDir, { recursive: true, force: true });
   for (const [name, data] of Object.entries(entries)) {
@@ -82,23 +86,27 @@ async function main() {
   await rm(patched, { recursive: true, force: true });
   await cp(pristine, patched, { recursive: true });
 
-  const patchDir = join(repo, 'natif', 'patches');
-  const patches = (await readdir(patchDir)).filter(name => name.endsWith('.patch')).sort();
+  const patchDir = join(repo, 'natif', 'patches', version);
+  const patches = (existsSync(patchDir) ? await readdir(patchDir) : []).filter(name => name.endsWith('.patch')).sort();
   for (const name of patches) {
     execFileSync('git', ['apply', '--whitespace=nowarn', '-p1', join(patchDir, name)], { cwd: patched, stdio: 'inherit' });
     log('Correctif appliqué : ' + name);
   }
   // Le rendu n'existe qu'en version compilée (minifiée) : ses correctifs sont des remplacements exacts,
   // refusés si le texte attendu n'apparaît pas exactement une fois.
-  const rendererDir = join(repo, 'natif', 'renderer-patches');
+  const rendererDir = join(repo, 'natif', 'renderer-patches', version);
   const rendererPatches = existsSync(rendererDir) ? (await readdir(rendererDir)).filter(name => name.endsWith('.json')).sort() : [];
   for (const name of rendererPatches) {
-    const { file, find, replace } = JSON.parse(await readFile(join(rendererDir, name), 'utf8'));
+    // Format : {file, find, replace} ou {file, edits:[{find, replace}, …]} appliqués dans l’ordre.
+    const { file, find, replace, edits } = JSON.parse(await readFile(join(rendererDir, name), 'utf8'));
     const target = join(patched, ...file.split('/'));
-    const source = await readFile(target, 'utf8');
-    const count = source.split(find).length - 1;
-    if (count !== 1) throw new Error(`Correctif de rendu ${name} : texte attendu trouvé ${count} fois dans ${file}.`);
-    await writeFile(target, source.replace(find, () => replace));
+    let source = await readFile(target, 'utf8');
+    for (const [index, edit] of (edits || [{ find, replace }]).entries()) {
+      const count = source.split(edit.find).length - 1;
+      if (count !== 1) throw new Error(`Correctif de rendu ${name} (modification ${index + 1}) : texte attendu trouvé ${count} fois dans ${file}.`);
+      source = source.replace(edit.find, () => edit.replace);
+    }
+    await writeFile(target, source);
     log('Correctif de rendu appliqué : ' + name);
   }
   await writeFile(join(work, 'state.json'), JSON.stringify({ version, archive: archiveName, sha256: actual, patches, rendererPatches, preparedAt: new Date().toISOString() }, null, 2));

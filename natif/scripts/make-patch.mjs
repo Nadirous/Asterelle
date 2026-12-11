@@ -9,7 +9,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const version = process.env.ASTERELLE_BASE_VERSION || '0.7.2';
+const version = process.env.ASTERELLE_BASE_VERSION || '0.8.2';
 const [name, ...files] = process.argv.slice(2);
 if (!name || !files.length) {
   console.error('Usage : make-patch.mjs <nom.patch> <fichier relatif>…');
@@ -27,5 +27,5 @@ for (const file of files) {
   output += result.stdout;
 }
 if (!output) throw new Error('Aucune différence.');
-writeFileSync(join(repo, 'natif', 'patches', name), output);
-console.log('Correctif écrit : natif/patches/' + name);
+writeFileSync(join(repo, 'natif', 'patches', version, name), output);
+console.log('Correctif écrit : natif/patches/' + version + '/' + name);

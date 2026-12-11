@@ -2,10 +2,12 @@
 
 Le code source de développement d’Asterelle n’est pas dans ce dépôt. Ce dossier permet néanmoins de **vérifier et corriger le vrai code natif** livré dans la version Windows publiée, sans recopier ce code dans le dépôt public :
 
-1. `npm run natif:prepare` télécharge `Asterelle-0.7.2-Windows-x64-portable.zip` depuis la release GitHub, **refuse l’archive si son SHA-256 ne correspond pas** à `SHA256SUMS-0.7.2.txt`, extrait `resources/app.asar` dans `natif/.work/app-0.7.2` (référence intacte) puis applique, dans l’ordre, `natif/patches/*.patch` (processus principal Electron, sources lisibles) et `natif/renderer-patches/*.json` (rendu compilé : remplacements exacts, refusés s’ils ne trouvent pas une occurrence unique) dans `natif/.work/app`.
-2. `npm run test:natif` exécute les tests `node:test` sur la version corrigée ; `npm run test:natif:base` les exécute sur la référence 0.7.2 (les tests « référence » y démontrent les défauts corrigés).
-3. `xvfb-run -a npm run natif:smoke` (ou `ASTERELLE_ELECTRON=… npm run natif:smoke`) lance l’application Electron réelle avec un profil jetable : test de fumée intégré, parcours des vues, scénario de réglages corrompus. Ajouter un argument (`natif/.work/app-0.7.2`) pour comparer avec la référence.
-4. `npm run natif:rc` reconstruit une version candidate portable locale (non publiée) dans `natif/.work/out`, puis `xvfb-run -a npm run natif:rc:verify` (avec `ASTERELLE_ELECTRON`) la vérifie en mode empaqueté et sur un binaire aux fusibles durcis. Voir `docs/RELEASE-CANDIDATE.md`.
+La version de référence est la **0.8.2** (la 0.7.2 reste préparable avec `node natif/scripts/prepare.mjs 0.7.2`). Les correctifs sont rangés par version : `natif/patches/<version>/` et `natif/renderer-patches/<version>/`.
+
+1. `npm run natif:prepare` télécharge `Asterelle-<version>-Windows-x64-portable.zip` depuis la release GitHub, **refuse l’archive si son SHA-256 ne correspond pas** à `SHA256SUMS-<version>.txt`, extrait `resources/app.asar` dans `natif/.work/app-<version>` (référence intacte) puis applique, dans l’ordre, `natif/patches/<version>/*.patch` (processus principal Electron, sources lisibles) et `natif/renderer-patches/<version>/*.json` (rendu compilé : remplacements exacts `{file, find, replace}` ou liste `{file, edits:[…]}`, chacun refusé s’il ne trouve pas une occurrence unique) dans `natif/.work/app`.
+2. `npm run test:natif` exécute les tests `node:test` sur la version corrigée ; `npm run test:natif:base` les exécute sur la référence (les tests « référence » y démontrent les défauts corrigés).
+3. `xvfb-run -a npm run natif:smoke` (ou `ASTERELLE_ELECTRON=… npm run natif:smoke`) lance l’application Electron réelle avec un profil jetable : test de fumée intégré, parcours des vues, scénario de réglages corrompus. Ajouter un argument (`natif/.work/app-0.8.2`) pour comparer avec la référence.
+4. `npm run natif:rc` reconstruit une version candidate portable locale (non publiée, 0.8.3-rc.1 par défaut) dans `natif/.work/out`, puis `xvfb-run -a npm run natif:rc:verify` (avec `ASTERELLE_ELECTRON`) la vérifie en mode empaqueté et sur un binaire aux fusibles durcis. Voir `docs/RELEASE-CANDIDATE.md`.
 5. `natif/scripts/inventaire.mjs` clique chaque action visible de chaque vue et consigne erreurs et effets (`docs/INVENTAIRE-NATIF.md`).
 
 ## Reporter les correctifs dans le dépôt source
@@ -18,7 +20,24 @@ git apply /chemin/vers/Asterelle/natif/patches/0001-test-fumee-atlas.patch
 
 Les correctifs de rendu (`renderer-patches/*.json`) ciblent le bundle compilé : ils décrivent le changement à refaire dans le composant source correspondant (fenêtre « Sauvegardes chiffrées »).
 
-## Correctifs
+## Correctifs 0.8.2
+
+Mesure sur l’application réelle (`xvfb-run -a node natif/scripts/smoke.mjs …`) : la 0.8.2 d’origine échoue sur 4 points (test de fumée intégré, budget Claude Code présenté comme un plafond, CSP avec `ws://localhost:3000`, `settings.json` corrompu perdu) ; la 0.8.2 corrigée réussit les 17 vérifications. `npm run test:natif` : 41 réussis, 0 échec.
+
+| Fichier (`0.8.2/`) | Effet |
+|---|---|
+| `0001-test-fumee-atlas.patch` | Le test de fumée intégré ouvre l’Atlas lui-même (il échouait : « Rendu incomplet : 0 »). |
+| `0002-reglages-corrompus-preserves.patch` | `settings.json` illisible : copie `settings.corrompu-<date>.json`, avertissement, aucune écriture si la copie échoue. |
+| `0003-sauvegardes-erreurs-retention.patch` | Une note au nom refusé ne bloque plus les sauvegardes ; échec enregistré et notifié ; 30 copies gardées. |
+| `0004-textes-tutoiement.patch` | Messages du processus principal alignés sur le tutoiement du reste de l’app. |
+| `renderer-patches/0001` à `0003` | Échec de sauvegarde affiché, budget expliqué comme estimation, CSP sans serveur de développement. |
+| `renderer-patches/0004-accueil-jours-nom-accessible.json` | Jours de l’accueil : nom accessible qui commence par le texte visible (WCAG 2.5.3, 7 erreurs axe). |
+| `renderer-patches/0005-textes-tutoiement.json` | 19 textes passés au tutoiement ; raccourci affiché « Ctrl+Alt+N » au lieu de « CommandOrControl » ; « Google Agenda ». |
+| `renderer-patches/0006-journal-agenda-dates.json` | Journal : boutons « Aujourd’hui » et « Se concentrer » lisibles ; Agenda : jour sélectionné contrasté, titre du jour lisible, dates qui ne mettent plus une majuscule à chaque mot. |
+
+La 0.8.2 corrige déjà le suivi Roblox corrompu : le correctif 0.7.2 `0004-roblox-suivi-corrompu.patch` n’est pas reporté.
+
+## Correctifs 0.7.2 (historique)
 
 | Fichier | Exigences | Effet |
 |---|---|---|

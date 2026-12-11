@@ -57,6 +57,9 @@ async function launch(dir) {
   return { instance, page, problems };
 }
 
+// 0.8.x ouvre un guide de bienvenue (et parfois le guide de mise à jour) au premier lancement.
+const dismiss = page => page.evaluate(() => { for (const box of document.querySelectorAll('dialog[open]')) box.close(); });
+
 async function views() {
   const dir = await profile();
   const { instance, page, problems } = await launch(dir);
@@ -65,7 +68,10 @@ async function views() {
     const expected = 'v' + (await manifest()).version;
     record('version affichée', version === expected, `${version} (attendu ${expected})`);
     await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    await dismiss(page);
     for (const view of ['notes', 'atlas', 'agenda', 'journal', 'coworking', 'assistant', 'home']) {
+      await dismiss(page);
       await page.click(`.station-rail [data-view="${view}"]`);
       await page.waitForTimeout(700);
       const title = await page.evaluate(() => document.querySelector('.view:not([hidden]) h1')?.textContent?.trim() || '');

@@ -18,7 +18,9 @@ import { readFuses, setFuses } from './fuses.mjs';
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const work = join(repo, 'natif', '.work');
 const at = process.argv.indexOf('--version');
-const version = at > 0 ? process.argv[at + 1] : '0.7.3-rc.1';
+// Par défaut : la version candidate que build-rc.mjs produit depuis la référence préparée (0.8.2 → 0.8.3-rc.1).
+const base = JSON.parse(await readFile(join(work, 'state.json'), 'utf8')).version;
+const version = at > 0 ? process.argv[at + 1] : base.replace(/^(\d+\.\d+\.)(\d+)$/, (_, head, patch) => `${head}${Number(patch) + 1}-rc.1`);
 const report = JSON.parse(await readFile(join(work, 'out', `rc-${version}.json`), 'utf8'));
 const electron = process.env.ASTERELLE_ELECTRON;
 if (!electron || !existsSync(electron)) { console.error('Définis ASTERELLE_ELECTRON (binaire Electron Linux).'); process.exit(2); }

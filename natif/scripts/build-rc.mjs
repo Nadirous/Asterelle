@@ -24,14 +24,15 @@ import { embeddedAsarHash, readFuses, setEmbeddedAsarHash, setFuses } from './fu
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const work = join(repo, 'natif', '.work');
 const argument = name => { const at = process.argv.indexOf(name); return at > 0 ? process.argv[at + 1] : undefined; };
-const rcVersion = argument('--version') || '0.7.3-rc.1';
 const integrity = process.argv.includes('--integrite');
-if (!/^\d+\.\d+\.\d+(-rc\.\d+)?$/.test(rcVersion)) throw new Error('Version attendue : X.Y.Z ou X.Y.Z-rc.N');
 
 const state = JSON.parse(await readFile(join(work, 'state.json'), 'utf8').catch(() => {
   throw new Error('Lance d’abord « npm run natif:prepare ».');
 }));
 const base = state.version;
+// Par défaut : version corrective suivante de la référence (0.8.2 → 0.8.3-rc.1).
+const rcVersion = argument('--version') || base.replace(/^(\d+\.\d+\.)(\d+)$/, (_, head, patch) => `${head}${Number(patch) + 1}-rc.1`);
+if (!/^\d+\.\d+\.\d+(-rc\.\d+)?$/.test(rcVersion)) throw new Error('Version attendue : X.Y.Z ou X.Y.Z-rc.N');
 const source = join(work, 'app');
 const rc = join(work, 'rc');
 const out = join(work, 'out');
@@ -54,10 +55,11 @@ let shown = 0;
 for (const name of bundles) {
   const file = join(assets, name);
   const text = await readFile(file, 'utf8');
-  const find = 'TD=`' + base + '`';
-  const count = text.split(find).length - 1;
+  // Constante minifiée « XY=`0.8.2`, » (son nom change à chaque build).
+  const pattern = new RegExp('([,;{ ]\\w{1,3}=`)' + base.replace(/\./g, '\\.') + '(`[,;])', 'g');
+  const count = [...text.matchAll(pattern)].length;
   if (count > 1) throw new Error(`Version affichée ambiguë dans ${name}`);
-  if (count === 1) { await writeFile(file, text.replace(find, 'TD=`' + rcVersion + '`')); shown += 1; }
+  if (count === 1) { await writeFile(file, text.replace(pattern, (_, head, tail) => head + rcVersion + tail)); shown += 1; }
 }
 if (shown !== 1) throw new Error('Version affichée introuvable dans le rendu compilé.');
 step(`app ${base} corrigée → ${rcVersion} (${state.patches.length} correctifs principaux, ${state.rendererPatches.length} correctifs de rendu)`);
@@ -103,8 +105,10 @@ const archive = join(work, 'cache', state.archive);
 const original = await readFile(archive);
 if (sha256(original) !== state.sha256) throw new Error('Le ZIP de référence en cache ne correspond plus à son empreinte.');
 const entries = unzipSync(new Uint8Array(original));
-const oldRoot = `Asterelle-${base}-Windows-x64/`;
-const newRoot = `Asterelle-${rcVersion}-Windows-x64/`;
+// La 0.7.2 rangeait tout dans un dossier racine ; la 0.8.x place les fichiers à la racine du ZIP.
+const rooted = !('resources/app.asar' in entries);
+const oldRoot = rooted ? `Asterelle-${base}-Windows-x64/` : '';
+const newRoot = rooted ? `Asterelle-${rcVersion}-Windows-x64/` : '';
 const files = {};
 let exeName = '';
 for (const [name, bytes] of Object.entries(entries)) {

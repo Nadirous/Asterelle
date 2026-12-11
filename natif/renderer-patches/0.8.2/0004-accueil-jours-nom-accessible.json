@@ -1,0 +1,6 @@
+{
+  "description": "Accessibilité (WCAG 2.5.3) — Jours de la semaine de l’accueil : le nom accessible contient le texte visible (« jeu. 10 ») suivi de la date complète, au lieu d’un aria-label différent.",
+  "file": "dist/assets/index-3vl61-1Y.js",
+  "find": "data-value=\"`+i+`\" aria-label=\"`+Jh(tt(i))+`\"><span>`+Jh(p.format(n))+`</span><strong>`+n.getDate()+`</strong></button>",
+  "replace": "data-value=\"`+i+`\"><span>`+Jh(p.format(n))+`</span><strong>`+n.getDate()+`</strong><span class=\"atlas-visually-hidden\"> · `+Jh(tt(i))+`</span></button>"
+}

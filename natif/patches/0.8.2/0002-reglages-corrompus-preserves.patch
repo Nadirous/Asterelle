@@ -1,0 +1,83 @@
+--- a/desktop/main.mjs
++++ b/desktop/main.mjs
+@@ -1,4 +1,5 @@
+ import { readFile, lstat, readdir, realpath } from 'node:fs/promises';
++import { loadSettings } from './settings-store.mjs';
+ import { watch } from 'node:fs';
+ import { randomUUID } from 'node:crypto';
+ import { dirname, join, extname, resolve, relative, sep, isAbsolute } from 'node:path';
+@@ -96,10 +97,24 @@
+ let settings = {};
+ let shortcut = '';
+ let settingsWrites = Promise.resolve();
++let settingsProblem = null;
+ let opening = false;
+ const smoke = process.argv.includes('--asterelle-smoke');
+ 
++function reportSettingsProblem() {
++  if (!settingsProblem || smoke || !window) return;
++  const detail = settingsProblem.locked
++    ? 'Le fichier '+settingsFile+' n’a pas pu être lu ni copié. Asterelle ne le modifiera pas pendant cette session : ferme l’app, vérifie le fichier puis relance-la.'
++    : 'Une copie intacte a été conservée :\n'+settingsProblem.copy+'\n\nAsterelle démarre avec les réglages par défaut. Tes notes ne sont pas concernées ; tu devras peut-être rouvrir ton coffre et saisir de nouveau tes clés.';
++  // Le service Tauri ne propose pas toujours de boîte de message : l’avertissement reste alors silencieux, la copie existe.
++  void Promise.resolve().then(()=>dialog.showMessageBox?.(window,{type:'warning',title:'Réglages d’Asterelle',message:'Les réglages d’Asterelle étaient illisibles.',detail,buttons:['Compris']})).catch(()=>{});
++}
++
+ function persist() {
++  if (settingsProblem?.locked) {
++    // Le fichier de réglages n'a pas pu être lu ni copié : ne jamais l'écraser à l'aveugle.
++    return Promise.reject(new Error('Les réglages d’Asterelle sont illisibles et n’ont pas pu être copiés. Ferme Asterelle et vérifie '+settingsFile+'.'));
++  }
+   const json = JSON.stringify(settings,null,2);
+   const result = settingsWrites.then(()=>atomicWrite(settingsFile,json));
+   settingsWrites = result.catch(()=>{});
+@@ -358,7 +373,7 @@
+ else {
+   app.on('second-instance',()=>{ if(window?.isMinimized()) window.restore(); window?.focus(); });
+   app.whenReady().then(async()=>{
+-    try { settings = JSON.parse(await readFile(settingsFile,'utf8')); } catch { settings = {}; }
++    ({settings,problem:settingsProblem}=await loadSettings(settingsFile,data));
+     setVaultCodec(await openVaultCodec(coreFiles[1]));
+     await runRecovery.start();
+     demo = await makeDemo(join(data,'Démonstration'),recovery);
+@@ -850,6 +865,7 @@
+       return true;
+     });
+     createWindow();
++    reportSettingsProblem();
+     backups.start();
+     void agents.restore();
+     try { await bindShortcut(settings.shortcut ?? defaultShortcut); } catch { /* réglage affiché comme désactivé */ }
+--- /dev/null
++++ b/desktop/settings-store.mjs
+@@ -0,0 +1,30 @@
++import { copyFile, readFile } from 'node:fs/promises';
++import { constants } from 'node:fs';
++import { join } from 'node:path';
++
++// Lit settings.json sans jamais perdre silencieusement son contenu.
++// Un fichier illisible ou corrompu est d'abord copié à côté (settings.corrompu-<date>.json) ;
++// si cette copie échoue, `locked` indique que les écritures doivent rester bloquées pour ne pas écraser l'original.
++export async function loadSettings(file,folder) {
++  let text;
++  try { text=await readFile(file,'utf8'); }
++  catch (error) {
++    if (error.code==='ENOENT') return {settings:{},problem:null};
++    return {settings:{},problem:await preserveSettings(file,folder,error.code||'lecture')};
++  }
++  try {
++    const value=JSON.parse(text.replace(/^\uFEFF/,''));
++    if (value && typeof value==='object' && !Array.isArray(value)) return {settings:value,problem:null};
++  } catch { /* contenu JSON invalide : conservé ci-dessous */ }
++  return {settings:{},problem:await preserveSettings(file,folder,'contenu')};
++}
++
++export async function preserveSettings(file,folder,reason) {
++  const copy=join(folder,'settings.corrompu-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json');
++  try {
++    await copyFile(file,copy,constants.COPYFILE_EXCL);
++    return {reason,copy,locked:false};
++  } catch {
++    return {reason,copy:'',locked:true};
++  }
++}

@@ -1,0 +1,68 @@
+--- a/desktop/main.mjs
++++ b/desktop/main.mjs
+@@ -544,7 +544,7 @@
+     listen('assistant:send',async(id,provider,model,messages,maxTokens)=>{
+       if (typeof id!=='string' || !/^[a-f0-9-]{36}$/.test(id) || chats.size || !Object.hasOwn(providers,provider)) throw new Error('Demande invalide ou conversation en cours.');
+       const key = provider==='ollama' ? '' : secret(provider);
+-      if (provider!=='ollama' && !key) throw new Error('Ajoutez la clé du fournisseur dans les réglages.');
++      if (provider!=='ollama' && !key) throw new Error('Ajoute la clé du fournisseur dans les réglages.');
+       const controller = new AbortController();
+       chats.set(id,controller);
+       try {
+@@ -552,7 +552,7 @@
+       } catch (error) {
+         if (controller.signal.aborted) return {cancelled:true};
+         if (error.name==='TimeoutError') throw new Error('Délai de réponse dépassé.');
+-        if (error instanceof TypeError) throw new Error('Connexion impossible. Vérifiez le réseau ou le serveur Ollama.');
++        if (error instanceof TypeError) throw new Error('Connexion impossible. Vérifie le réseau ou le serveur Ollama.');
+         throw error;
+       } finally { chats.delete(id); }
+       return {cancelled:false};
+@@ -873,7 +873,7 @@
+       const target = file.filePath;
+       if (extname(target).toLowerCase()!=='.'+kind) throw new Error('Extension de fichier incorrecte.');
+       const relative = resolve(target).toLowerCase();
+-      if (kind==='md' && (relative.startsWith(vault.root.toLowerCase()+'/') || relative.startsWith(vault.root.toLowerCase()+'\\'))) throw new Error('Choisissez un emplacement hors du coffre pour cet export.');
++      if (kind==='md' && (relative.startsWith(vault.root.toLowerCase()+'/') || relative.startsWith(vault.root.toLowerCase()+'\\'))) throw new Error('Choisis un emplacement hors du coffre pour cet export.');
+       await atomicWrite(target,Buffer.from(bytes));
+       return true;
+     });
+--- a/desktop/providers.mjs
++++ b/desktop/providers.mjs
+@@ -13,7 +13,7 @@
+ 
+ async function request(fetcher,url,init) {
+   const response = await fetcher(url,{...init,redirect:'error'});
+-  if (!response.ok) throw new Error('Le service a répondu avec le code HTTP '+response.status+'. Vérifiez les accès, le modèle et les quotas.');
++  if (!response.ok) throw new Error('Le service a répondu avec le code HTTP '+response.status+'. Vérifie les accès, le modèle et les quotas.');
+   return response;
+ }
+ 
+@@ -47,7 +47,7 @@
+ 
+ export async function streamChat({id,model,messages,key,signal,onText,maxTokens},fetcher = fetch) {
+   if (typeof model!=='string' || !model.trim() || model.length>250 || !Array.isArray(messages) || !messages.length || messages.length>50 || messages.some(m=>!['user','assistant'].includes(m?.role) || typeof m.content!=='string') || messages.reduce((total,m)=>total+m.content.length,0)>240_000) {
+-    throw new Error('Sélectionnez un modèle. Limite de contexte de 240 000 caractères et 50 messages.');
++    throw new Error('Sélectionne un modèle. Limite de contexte de 240 000 caractères et 50 messages.');
+   }
+   if(maxTokens!==undefined&&(!Number.isInteger(maxTokens)||maxTokens<64||maxTokens>2048)) throw new Error('Choisis une longueur de réponse valide.');
+   const [url,body] = chatRequest(id,model.trim(),messages,maxTokens);
+--- a/desktop/vault.mjs
++++ b/desktop/vault.mjs
+@@ -238,14 +238,14 @@
+   async checked(relative,expected) {
+     const file=await this.securePath(relative);
+     const raw=await fs.readFile(file);
+-    if(revision(raw)!==expected) throw new Error('Le fichier a changé sur le disque. Réessayez après sa mise à jour.');
++    if(revision(raw)!==expected) throw new Error('Le fichier a changé sur le disque. Réessaie après sa mise à jour.');
+     return {file,raw};
+   }
+ 
+   relocate(relative,next,expected) {
+     return this.serial(async()=>{
+       if(relative.normalize('NFC').toLowerCase()===next.normalize('NFC').toLowerCase()) {
+-        throw new Error('Choisissez un nouveau chemin. Pour modifier uniquement la casse, utilisez un nom intermédiaire.');
++        throw new Error('Choisis un nouveau chemin. Pour modifier uniquement la casse, passe par un nom intermédiaire.');
+       }
+       const {file,raw}=await this.checked(relative,expected);
+       const target=await this.securePath(next,true);

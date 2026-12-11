@@ -7,7 +7,7 @@
   "scripts": {
     "natif:prepare": "node natif/scripts/prepare.mjs",
     "test:natif": "node --test --test-concurrency=1 natif/tests/*.test.mjs",
-    "test:natif:base": "ASTERELLE_APP_DIR=natif/.work/app-0.7.2 node --test --test-concurrency=1 natif/tests/*.test.mjs",
+    "test:natif:base": "ASTERELLE_APP_DIR=natif/.work/app-0.8.2 node --test --test-concurrency=1 natif/tests/*.test.mjs",
     "natif:smoke": "node natif/scripts/smoke.mjs",
     "natif:rc": "node natif/scripts/build-rc.mjs",
     "test:site": "node tests/site.test.mjs",

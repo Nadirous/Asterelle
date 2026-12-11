@@ -129,7 +129,7 @@ test('fournisseurs IA : flux SSE Anthropic/OpenAI et NDJSON Ollama décodés, er
   await streamChat({ id: 'ollama', model: 'llama', messages: [{ role: 'user', content: 'x' }], key: '', onText: t => ollama.push(t) },
     async () => stream(['{"message":{"content":"a"}}\n{"message":{"content":"b"}}\n']));
   assert.equal(ollama.join(''), 'ab');
-  await assert.rejects(streamChat({ id: 'openai', model: '', messages: [{ role: 'user', content: 'x' }], onText() {} }, async () => stream([])), /Sélectionnez un modèle/);
+  await assert.rejects(streamChat({ id: 'openai', model: '', messages: [{ role: 'user', content: 'x' }], onText() {} }, async () => stream([])), /Sélectionne(z)? un modèle/);
   await assert.rejects(testProvider('openai', 'k', async () => ({ ok: false, status: 401 })), /code HTTP 401/);
   await assert.rejects(testProvider('inconnu', 'k'), /Fournisseur inconnu/);
 });

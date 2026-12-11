@@ -1,0 +1,6 @@
+{
+  "description": "Affiche dans Réglages → Sauvegardes chiffrées le dernier échec de sauvegarde automatique et les notes ignorées (correctif natif 0003).",
+  "file": "dist/assets/index-3vl61-1Y.js",
+  "find": "n=t.last?`<p>Dernière copie · `+w(tv.format(t.last))+`</p>`:``;",
+  "replace": "n=(t.last?`<p>Dernière copie · `+w(tv.format(t.last))+`</p>`:``)+(t.failure?`<p class=\"small-copy\" role=\"alert\">Dernière tentative échouée · `+w(tv.format(t.failure.at))+` · `+w(t.failure.message)+`</p>`:``)+(t.skipped?.length?`<p class=\"small-copy\">`+t.skipped.length+` note(s) au nom non pris en charge par Windows ne sont pas incluses : `+w(t.skipped.slice(0,3).join(`, `))+`</p>`:``);"
+}

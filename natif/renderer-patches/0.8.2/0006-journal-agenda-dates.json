@@ -1,0 +1,38 @@
+{
+  "description": "Styles 0.8.2 : boutons « Aujourd’hui » et « Se concentrer » lisibles dans l’en-tête du Journal ; jour sélectionné de l’Agenda contrasté ; carte du jour sans l’ancienne couleur bleue ; dates en français (« Jeudi 10 décembre », majuscule initiale seulement).",
+  "file": "dist/assets/index-BKdnGuFx.css",
+  "edits": [
+    {
+      "find": ".calendar-nav button{width:36px;min-height:35px;padding:0;font-size:22px;line-height:1}",
+      "replace": ".calendar-nav button{width:36px;min-height:35px;padding:0;font-size:22px;line-height:1}.calendar-nav{flex-wrap:wrap;justify-content:flex-end}.calendar-nav :is(.text-button,[data-action=journal-concentration]){width:auto;padding-inline:12px;font-size:13px;white-space:nowrap}.calendar-week-grid h3::first-letter,.studio-today-head p::first-letter,.studio-greeting time::first-letter,.agenda-week-date::first-letter{text-transform:uppercase}"
+    },
+    {
+      "find": "#content-view .calendar-grid button:is(:hover,[aria-pressed=true],[aria-current=date],.selected){background:var(--warm-bg)}",
+      "replace": "#content-view .calendar-grid button:is(:hover,[aria-pressed=true],[aria-current=date],.selected){background:var(--warm-bg)}#content-view .calendar-grid button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}"
+    },
+    {
+      "find": ".agenda-day{background:var(--ice);color:var(--ice-ink)}",
+      "replace": ".agenda-day{background:var(--ice);color:var(--text)}"
+    },
+    {
+      "find": ".calendar-week-grid h3{text-transform:capitalize;",
+      "replace": ".calendar-week-grid h3{text-transform:none;"
+    },
+    {
+      "find": ".studio-today-head p{text-transform:capitalize;",
+      "replace": ".studio-today-head p{text-transform:none;"
+    },
+    {
+      "find": ".studio-greeting time{color:var(--quiet);text-transform:capitalize;",
+      "replace": ".studio-greeting time{color:var(--quiet);text-transform:none;display:inline-block;"
+    },
+    {
+      "find": "text-transform:capitalize}",
+      "replace": "text-transform:none;display:inline-block}"
+    },
+    {
+      "find": ".agenda-week-date{text-transform:capitalize;",
+      "replace": ".agenda-week-date{text-transform:none;display:inline-block;"
+    }
+  ]
+}

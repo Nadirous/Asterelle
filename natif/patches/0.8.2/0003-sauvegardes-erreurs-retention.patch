@@ -1,0 +1,174 @@
+--- a/desktop/main.mjs
++++ b/desktop/main.mjs
+@@ -28,7 +28,7 @@
+ import { providers, readConnector, streamChat, testProvider } from './providers.mjs';
+ 
+ const tauriService=!process.versions.electron;
+-const {app,BrowserWindow,clipboard,dialog,globalShortcut,ipcMain,Menu,net,safeStorage,shell,nativeCore}=
++const {app,BrowserWindow,clipboard,dialog,globalShortcut,ipcMain,Menu,net,Notification,safeStorage,shell,nativeCore}=
+   tauriService?await import('./tauri-platform.mjs'):await import('electron');
+ 
+ const data = app.getPath('userData');
+@@ -67,7 +67,18 @@
+ const teamSharing=new TeamSharing();
+ const runRecovery=new RunRecovery(data);
+ const backups=new EncryptedBackups({vault:()=>vault,settings:()=>settings.backup,
+-  unprotect:value=>Buffer.from(safeStorage.decryptString(Buffer.from(value,'base64')),'base64'),persist:()=>persist(),onError:()=>{}});
++  unprotect:value=>Buffer.from(safeStorage.decryptString(Buffer.from(value,'base64')),'base64'),persist:()=>persist(),onError:()=>{},
++  discard:file=>shell.trashItem(file),
++  onResult:(_result,error)=>{
++    // Une seule alerte système par série d'échecs ; elle se réarme après une sauvegarde réussie.
++    if(!error) {backupAlerted=false;return;}
++    if(backupAlerted||smoke) return;
++    backupAlerted=true;
++    try {
++      if(Notification?.isSupported?.()) new Notification({title:'Sauvegarde chiffrée non effectuée',body:String(error.message||error).slice(0,180)}).show();
++    } catch { /* l'état reste visible dans Réglages → Sauvegardes chiffrées */ }
++  }});
++let backupAlerted=false;
+ const calendarOAuth=new CalendarOAuth({openExternal:url=>shell.openExternal(url),
+   readCredentials:()=>{
+     if(!settings.calendarOAuth||!encryptionAvailable()) return null;
+@@ -421,8 +432,10 @@
+     });
+     listen('recovery:status',()=>({crashed:runRecovery.prior}));
+     listen('backups:status',()=>{
+-      const {enabled,folder,hours,last,lastFile,root}=settings.backup||{};
+-      return {available:encryptionAvailable(),enabled:!!enabled&&root===vault.root,folder,hours,last,lastFile};
++      const {enabled,folder,hours,last,lastFile,root,failure,skipped}=settings.backup||{};
++      const current=root===vault.root;
++      return {available:encryptionAvailable(),enabled:!!enabled&&current,folder,hours,last,lastFile,
++        failure:current&&failure?.message?failure:null,skipped:current&&Array.isArray(skipped)?skipped:[]};
+     });
+     listen('backups:configure',async(passphrase,hours)=>{
+       if(!encryptionAvailable()) throw new Error('Le stockage de clés du système est indisponible.');
+--- a/desktop/encrypted-backups.mjs
++++ b/desktop/encrypted-backups.mjs
+@@ -1,13 +1,56 @@
+ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
+ import { gzip, gunzip } from 'node:zlib';
+ import { promisify } from 'node:util';
+-import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
++import { mkdir, mkdtemp, open, readdir, readFile, writeFile, rm } from 'node:fs/promises';
+ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+ import { atomicWrite, validatePath } from './vault.mjs';
+ 
+ const zip=promisify(gzip),unzip=promisify(gunzip);
+ const magic=Buffer.from('ASTRBACK1');
+ const maxBytes=150_000_000;
++export const backupRetention=30;
++
++// Sépare les notes sauvegardables de celles dont le chemin est refusé (nom Windows réservé, caractère interdit…).
++// Une seule note au nom inhabituel ne doit plus bloquer toutes les sauvegardes automatiques.
++export function backupNotes(snapshot) {
++  const notes=[],skipped=[];
++  for(const note of snapshot.notes) {
++    try {validatePath(note.path);notes.push(note);} catch {skipped.push(note.path);}
++  }
++  return {notes,skipped};
++}
++
++// Traduit les erreurs système en messages compréhensibles (A02.08) : l'utilisateur sait quoi faire.
++export function backupProblem(error) {
++  const known={
++    ENOSPC:'Le disque de sauvegarde est plein. Libère de la place ou choisis un autre dossier.',
++    EACCES:'Asterelle n’a pas le droit d’écrire dans le dossier de sauvegarde.',
++    EPERM:'Asterelle n’a pas le droit d’écrire dans le dossier de sauvegarde.',
++    EROFS:'Le dossier de sauvegarde est en lecture seule.',
++    ENOENT:'Le dossier de sauvegarde est introuvable (disque débranché ou dossier déplacé ?).',
++    ENOTDIR:'Le dossier de sauvegarde est introuvable (disque débranché ou dossier déplacé ?).',
++    EBUSY:'Un fichier de sauvegarde est verrouillé par une autre application. Nouvel essai au prochain passage.',
++  };
++  return known[error?.code]||String(error?.message||error||'Sauvegarde impossible.');
++}
++
++// Liste les copies créées avec la même clé (même sel) dans le dossier, de la plus récente à la plus ancienne.
++export async function ownBackups(folder,salt) {
++  const names=(await readdir(folder,{withFileTypes:true})).filter(entry=>entry.isFile()&&/^Sauvegarde-.+\.asterelle-backup$/.test(entry.name)).map(entry=>entry.name);
++  const own=[];
++  for(const name of names) {
++    const file=join(folder,name);
++    let handle;
++    try {
++      handle=await open(file,'r');
++      const header=Buffer.alloc(magic.length+16);
++      const {bytesRead}=await handle.read(header,0,header.length,0);
++      if(bytesRead===header.length&&header.subarray(0,magic.length).equals(magic)&&header.subarray(magic.length).equals(salt)) own.push(file);
++    } catch { /* copie illisible : jamais supprimée */ }
++    finally {await handle?.close().catch(()=>{});}
++  }
++  return own.sort().reverse();
++}
+ 
+ export function backupKey(passphrase,salt=randomBytes(16)) {
+   if(typeof passphrase!=='string'||passphrase.length<10||passphrase.length>256) throw new Error('Choisis une phrase secrète de 10 caractères ou plus.');
+@@ -65,7 +108,7 @@
+ }
+ 
+ export class EncryptedBackups {
+-  constructor({vault,settings,unprotect,persist,onError}) {Object.assign(this,{vault,settings,unprotect,persist,onError});}
++  constructor({vault,settings,unprotect,persist,onError,onResult,discard}) {Object.assign(this,{vault,settings,unprotect,persist,onError,onResult,discard});}
+ 
+   start() {
+     this.stop();
+@@ -85,22 +128,55 @@
+     if(this.current) return this.current;
+     if(!force&&Date.now()-config.last<config.hours*3600_000) return null;
+     this.current=this.write(config,vault);
+-    try {return await this.current;}finally {this.current=null;}
++    try {
++      const result=await this.current;
++      this.onResult?.(result,null);
++      return result;
++    } catch(error) {
++      // L'échec reste consultable dans les réglages au lieu de disparaître silencieusement.
++      config.failure={at:Date.now(),message:backupProblem(error).slice(0,300)};
++      await Promise.resolve(this.persist()).catch(()=>{});
++      this.onResult?.(null,error);
++      throw error;
++    } finally {this.current=null;}
+   }
+ 
+   async write(config,vault) {
+-    const key=this.unprotect(config.key),salt=Buffer.from(config.salt,'base64');
++    let key;
++    try {key=this.unprotect(config.key);}
++    catch {
++      // Profil Windows déplacé ou réinitialisé : la clé protégée par le système n'est plus lisible.
++      throw new Error('La clé de sauvegarde n’est plus lisible sur cette session Windows. Réactive la sauvegarde avec ta phrase secrète.');
++    }
++    const salt=Buffer.from(config.salt||'','base64');
+     if(key.length!==32||salt.length!==16) throw new Error('La clé chiffrée de sauvegarde est invalide.');
+     const folder=backupDestination(vault,config.folder);
+     const snapshot=await vault.snapshot();
+-    const bytes=await sealBackup(snapshot,{key,salt});
++    const {notes,skipped}=backupNotes(snapshot);
++    const bytes=await sealBackup({...snapshot,notes},{key,salt});
+     const name=basename(vault.root).replace(/[^\p{L}\p{N}-]/gu,'-').slice(0,45)||'Coffre';
+     const target=join(folder,'Sauvegarde-'+name+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.asterelle-backup');
+     await atomicWrite(target,bytes);
+     const stored=await readFile(target);
+     if(!bytes.equals(stored)) throw new Error('Impossible de relire la copie chiffrée.');
+-    config.last=Date.now();config.lastFile=target;
++    config.last=Date.now();config.lastFile=target;config.skipped=skipped.slice(0,20);delete config.failure;
++    const removed=await this.prune(folder,salt,target);
+     await this.persist();
+-    return {file:target,notes:snapshot.notes.length,on:config.last};
++    return {file:target,notes:notes.length,skipped:skipped.length,removed,on:config.last};
++  }
++
++  // Conserve les `backupRetention` copies les plus récentes de cette configuration.
++  // Les plus anciennes partent dans la corbeille du système (récupérables), jamais supprimées définitivement.
++  async prune(folder,salt,keep) {
++    if(typeof this.discard!=='function') return 0;
++    let removed=0;
++    try {
++      const own=await ownBackups(folder,salt);
++      for(const file of own.slice(backupRetention)) {
++        if(file===keep) continue;
++        try {await this.discard(file);removed++;} catch { /* une copie verrouillée reste en place */ }
++      }
++    } catch { /* la rétention ne doit jamais faire échouer une sauvegarde réussie */ }
++    return removed;
+   }
+ }

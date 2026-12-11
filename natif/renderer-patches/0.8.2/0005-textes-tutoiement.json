@@ -1,0 +1,82 @@
+{
+  "description": "Textes de l’interface 0.8.2 : tutoiement partout, « Google Agenda », raccourci affiché « Ctrl+Alt+N » au lieu de « CommandOrControl+Alt+N », titre « Tâches de mes notes ».",
+  "file": "dist/assets/index-3vl61-1Y.js",
+  "edits": [
+    {
+      "find": "Comment vous sentez-vous ?",
+      "replace": "Comment te sens-tu ?"
+    },
+    {
+      "find": "placeholder=\"Écrivez votre message…\"",
+      "replace": "placeholder=\"Écris ton message…\""
+    },
+    {
+      "find": "Une note a changé sur le disque. Votre brouillon a été conservé.",
+      "replace": "Une note a changé sur le disque. Ton brouillon a été conservé."
+    },
+    {
+      "find": "Le fichier a changé sur le disque. Votre brouillon est conservé.",
+      "replace": "Le fichier a changé sur le disque. Ton brouillon est conservé."
+    },
+    {
+      "find": "Exportez votre texte avant de fermer.",
+      "replace": "Exporte ton texte avant de fermer."
+    },
+    {
+      "find": "Liaison prête. Lancez Claude Code depuis votre projet.",
+      "replace": "Liaison prête. Lance Claude Code depuis ton projet."
+    },
+    {
+      "find": "Copiez la commande, puis lancez-la dans votre projet.",
+      "replace": "Copie la commande, puis lance-la dans ton projet."
+    },
+    {
+      "find": "Commande copiée. Collez-la dans votre terminal de projet.",
+      "replace": "Commande copiée. Colle-la dans ton terminal de projet."
+    },
+    {
+      "find": "Le bouton Envoyer transmet votre message",
+      "replace": "Le bouton Envoyer transmet ton message"
+    },
+    {
+      "find": "Vérifiez le microphone.",
+      "replace": "Vérifie le microphone."
+    },
+    {
+      "find": "Vérifiez son accès dans Windows.",
+      "replace": "Vérifie son accès dans Windows."
+    },
+    {
+      "find": "Indiquez le modèle à utiliser pour ",
+      "replace": "Indique le modèle à utiliser pour "
+    },
+    {
+      "find": "Enregistrez ou récupérez le brouillon",
+      "replace": "Enregistre ou récupère le brouillon"
+    },
+    {
+      "find": "Créez ou ouvrez une note pour peupler l’atlas.",
+      "replace": "Crée ou ouvre une note pour peupler l’Atlas."
+    },
+    {
+      "find": "Choisissez un fournisseur.",
+      "replace": "Choisis un fournisseur."
+    },
+    {
+      "find": "Ajoutez la clé de ",
+      "replace": "Ajoute la clé de "
+    },
+    {
+      "find": "calendar:`Google Calendar`",
+      "replace": "calendar:`Google Agenda`"
+    },
+    {
+      "find": "value=\"`+V(n)+`\" placeholder=\"CommandOrControl+Alt+N\"",
+      "replace": "value=\"`+V(String(n||``).replace(/CommandOrControl|CmdOrCtrl/g,`Ctrl`))+`\" placeholder=\"Ctrl+Alt+N\""
+    },
+    {
+      "find": "Tâches Markdown</h2>",
+      "replace": "Tâches de mes notes</h2>"
+    }
+  ]
+}
