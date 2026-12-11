@@ -14,6 +14,13 @@ on:
         description: "Release dont on reprend le launcher (empreinte vérifiée)"
         required: true
         default: "0.8.2"
+  # Ou : pousser sur main une modification de natif/release/demande-publication.txt
+  # (lignes « version: X.Y.Z » et « launcher_from: X.Y.Z »).
+  push:
+    branches:
+      - main
+    paths:
+      - natif/release/demande-publication.txt
 
 permissions: {}
 
@@ -32,16 +39,24 @@ jobs:
       VERSION: ${{ inputs.version }}
       LAUNCHER_FROM: ${{ inputs.launcher_from }}
     steps:
-      - name: Contrôler la version demandée
-        run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version attendue : X.Y.Z"; exit 1; }
-          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "La release v$VERSION existe déjà."; exit 1; fi
-        env:
-          GH_TOKEN: ${{ github.token }}
-
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+
+      - name: Lire la demande et contrôler la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$VERSION" ]; then
+            VERSION="$(sed -n 's/^version: *//p' natif/release/demande-publication.txt | tr -d '[:space:]')"
+            LAUNCHER_FROM="$(sed -n 's/^launcher_from: *//p' natif/release/demande-publication.txt | tr -d '[:space:]')"
+            echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+            echo "LAUNCHER_FROM=$LAUNCHER_FROM" >> "$GITHUB_ENV"
+          fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version attendue : X.Y.Z (lu : « $VERSION »)"; exit 1; }
+          [[ "$LAUNCHER_FROM" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "launcher_from attendu : X.Y.Z"; exit 1; }
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "La release v$VERSION existe déjà."; exit 1; fi
+          echo "Publication de la version $VERSION (launcher repris de la $LAUNCHER_FROM)."
 
       - uses: actions/setup-node@v4
         with:
