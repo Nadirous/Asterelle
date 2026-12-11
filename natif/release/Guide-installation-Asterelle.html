@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181429">
+  <title>Guide d’installation · Asterelle __VERSION__</title>
+  <link rel="icon" href="apercu/studio-mark.png" type="image/png">
+  <style>
+    :root { color-scheme: light; color: #2b2339; background: #f7f4fc; font: 16px/1.65 system-ui, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body, h1, h2, p { margin: 0; }
+    .shell { width: min(100% - 36px, 940px); margin-inline: auto; }
+    header { color: #fcf8ff; background: radial-gradient(ellipse at 91% 31%, #4e3276 0%, transparent 58%), #181429; padding: 38px 0 42px; }
+    header .guide-home { color: #eee0fb; display: inline-flex; min-height: 36px; align-items: center; margin-bottom: 8px; }
+    header .version { color: #d7bbef; margin-bottom: 4px; font-size: .92em; font-weight: 720; }
+    h1 { font-size: clamp(2.4rem, 8vw, 4.8rem); line-height: 1.05; letter-spacing: -.062em; }
+    header p { margin-top: 12px; color: #e1d3eb; }
+    .layout { display: grid; grid-template-columns: minmax(0, .35fr) minmax(0, 1fr); align-items: start; gap: 27px; padding-block: 36px 46px; }
+    nav { position: sticky; top: 16px; padding: 13px 15px; border: 1px solid #e4d8ed; border-radius: 12px; background: #fffdfd; }
+    nav a { display: block; padding-block: 4px; }
+    a { color: #5b3488; text-underline-offset: .2em; }
+    a:focus-visible, summary:focus-visible { outline: 3px solid #8e56cc; outline-offset: 3px; }
+    section + section { margin-top: 30px; padding-top: 24px; border-top: 1px solid #dfd5eb; }
+    h2 { font-size: 1.5rem; line-height: 1.22; letter-spacing: -.035em; margin-bottom: 10px; }
+    p + p, p + details, details + p { margin-top: 9px; }
+    ol, ul { padding-left: 1.6em; }
+    li + li { margin-top: 7px; }
+    code { background: #efe7f8; padding: 1px 5px; border-radius: 4px; font-size: .9em; overflow-wrap: anywhere; }
+    pre { max-width: 100%; padding: 12px; border: 1px solid #e4d8ed; border-radius: 8px; background: #fffdfd; white-space: pre-wrap; overflow-wrap: anywhere; }
+    pre code { background: none; padding: 0; }
+    details { border: 1px solid #e4d8ed; border-radius: 9px; padding: 9px 13px; background: #fffdfd; }
+    details + details { margin-top: 8px; }
+    summary { font-weight: 680; cursor: pointer; }
+    details p { padding: 8px 0 4px; }
+    @media (max-width: 690px) { .layout { grid-template-columns: 1fr; gap: 23px; padding-top: 24px; } nav { position: static; } }
+    @media print { :root, header { background: white; color: black; } header .version, header p { color: black; } nav { display: none; } .layout { display: block; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell">
+      <a class="guide-home" href="https://nadirous.github.io/Asterelle/">← Portail de téléchargement</a>
+      <p class="version">Asterelle __VERSION__</p>
+      <h1>Guide d’installation</h1>
+      <p>Pour Windows 11 64 bits, sur processeur Intel ou AMD.</p>
+    </div>
+  </header>
+
+  <div class="shell layout">
+    <nav aria-label="Sommaire du guide">
+      <a href="#installer">Installer l’app</a>
+      <a href="#mise-a-jour">Mettre Asterelle à jour</a>
+      <a href="#coffre">Retrouver ses notes</a>
+      <a href="#portable">Version portable</a>
+      <a href="#claude-code">Connecter Claude Code</a>
+      <a href="#premiers-pas">Premiers pas</a>
+      <a href="#atlas">Explorer l’Atlas</a>
+      <a href="#moteurs">Unity et Unreal Engine</a>
+      <a href="#depannage">Dépannage</a>
+      <a href="#integrite">Vérifier le ZIP</a>
+    </nav>
+
+    <main>
+      <section id="installer">
+        <h2>Installer Asterelle</h2>
+        <p>Pour recevoir les nouvelles versions, installe <a href="https://github.com/Nadirous/Asterelle/releases/download/v__VERSION__/Asterelle-Launcher-Setup-x64.exe">Asterelle Launcher</a>. Cherche-le dans le menu <strong>Démarrer</strong>, puis clique sur <strong>Installer Asterelle</strong>. Le ZIP ci-dessous convient à une installation manuelle.</p>
+        <ol>
+          <li>Dans le dossier <strong>Téléchargements</strong>, fais un clic droit sur <code>Asterelle-__VERSION__-Installation-Windows-x64.zip</code>, puis choisis <strong>Extraire tout</strong>.</li>
+          <li>Ouvre le dossier extrait. Tu y trouveras ce guide et <code>Asterelle-Setup-__VERSION__-x64.exe</code>. Double-clique sur l’exécutable et laisse l’installation se terminer.</li>
+          <li>Ouvre le menu <strong>Démarrer</strong>, cherche <strong>Asterelle</strong> et lance l’app. La version s’affiche en bas à droite.</li>
+        </ol>
+        <p>Les boutons latéraux <strong>Retour</strong> et <strong>Suivant</strong> de la souris suivent l’historique des espaces, des notes et des projets.</p>
+      </section>
+
+      <section id="mise-a-jour">
+        <h2>Mettre Asterelle à jour</h2>
+        <p>Ouvre <strong>Asterelle Launcher</strong> et laisse <strong>Mettre Asterelle à jour automatiquement</strong> coché. Le launcher consulte les publications officielles à l’ouverture et toutes les 15 minutes. Il vérifie la taille et l’empreinte SHA‑256 du téléchargement. S’il trouve Asterelle ouverte, il attend sa fermeture avant d’installer.</p>
+        <p>La mise à jour automatique fonctionne pendant que le launcher est ouvert. Tu peux aussi cliquer sur <strong>Vérifier les versions</strong> pour lancer la recherche à la demande.</p>
+        <p>Ferme Asterelle et lance l’installateur __VERSION__. L’installateur prépare la nouvelle version à côté de l’ancienne. Le raccourci du menu Démarrer bascule après la copie des fichiers. Les notes et le profil d’Asterelle restent dans leurs dossiers habituels.</p>
+        <p>Ouvre ensuite <strong>Asterelle</strong> depuis le menu Démarrer. Vérifie que le même coffre apparaît en haut de la fenêtre. Si l’app ouvre la démonstration et signale un dossier indisponible, sélectionne à nouveau ton ancien dossier depuis le bandeau d’accueil.</p>
+        <p>Regarde le numéro en bas à droite. Si tu vois encore <strong>une version antérieure</strong> avec un ancien raccourci, quitte Asterelle. Appuie sur <kbd>Windows</kbd> + <kbd>R</kbd>, colle le chemin ci-dessous et valide pour ouvrir directement la version installée.</p>
+        <pre><code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle&#92;Versions&#92;__VERSION__&#92;Asterelle.exe</code></pre>
+      </section>
+
+      <section id="coffre">
+        <h2>Où sont stockés tes fichiers ?</h2>
+        <ul>
+          <li><strong>Tes notes et projets</strong> sont dans le dossier que tu as ouvert. Clique sur son nom dans la barre du haut, puis sur <strong>Afficher le dossier actif</strong>. En mode démo, les fichiers sont dans <code>%APPDATA%&#92;Asterelle&#92;Démonstration</code>.</li>
+          <li><strong>Les réglages, brouillons et copies de récupération</strong> sont dans <code>%APPDATA%&#92;Asterelle</code>. Clique sur <strong>Ouvrir les données d’Asterelle</strong> pour y accéder.</li>
+          <li><strong>Le programme</strong> s’installe dans <code>%LOCALAPPDATA%&#92;Programs&#92;Asterelle&#92;Versions&#92;__VERSION__</code>.</li>
+        </ul>
+        <p>Pour retrouver tes notes après une mise à jour, ouvre le même dossier de notes. Pour une sauvegarde complète, ferme Asterelle et copie aussi le dossier de ses données.</p>
+      </section>
+
+      <section id="portable">
+        <h2>Ouvrir la version portable</h2>
+        <p>Extrais tout le ZIP portable. Dans le dossier extrait, ouvre <code>Asterelle.exe</code>. Garde les autres fichiers à côté de l’exécutable. Asterelle retrouve ses réglages et ses coffres sur le même compte Windows.</p>
+      </section>
+
+      <section id="claude-code">
+        <h2>Connecter Claude Code</h2>
+        <ol>
+          <li>Dans Asterelle pour Windows, ouvre <strong>Coworking → Configurer Claude Code</strong>.</li>
+          <li>Si Claude Code manque, clique sur <strong>Installer Claude Code</strong>. Si tu l’as déjà dans un autre dossier, ouvre <strong>Une autre installation ou besoin d’aide ?</strong> et choisis ton fichier <code>claude.exe</code>.</li>
+          <li>Clique sur <strong>Connecter mon compte</strong>, termine la connexion chez Claude dans ton navigateur, puis reviens dans Asterelle. Si Claude affiche un code, utilise <strong>Claude m’affiche un code</strong> dans Asterelle.</li>
+        </ol>
+        <p>Les missions utilisent ton propre compte Claude et ses limites.</p>
+        <p>Dans Asterelle, clique sur <strong>Claude Code</strong>. Choisis un espace et un projet, puis prépare ta mission et confirme le dossier de travail. Le mode Éco démarre avec un budget estimé de 0,25 USD par session. Tu peux ajuster la limite avant d’envoyer ta première consigne.</p>
+        <p><a href="https://code.claude.com/docs/en/setup">Installation officielle de Claude Code</a></p>
+      </section>
+
+      <section id="premiers-pas">
+        <h2>Premiers pas</h2>
+        <p>Au premier démarrage, suis les cinq étapes du guide dans l’app. Tu peux le reprendre via <strong>Premiers pas → Revoir le guide pas à pas</strong>.</p>
+        <p>Clique sur <strong>Asterelle</strong> dans la barre de titre pour ouvrir le menu de la fenêtre. Ses commandes de réduction, d’agrandissement et de fermeture restent en haut à droite.</p>
+        <p>Dans <strong>Mon atelier</strong>, choisis <strong>Nouveau projet</strong> si tu veux organiser un jeu, un dessin ou un devoir, ou <strong>Nouvelle note</strong> pour écrire une idée. Le bouton <strong>Premiers pas</strong> reste dans la barre du haut.</p>
+        <p>Pour retirer un fichier ou un projet, ouvre <strong>Fichiers</strong> depuis la page du projet, puis choisis <strong>Mettre à la corbeille</strong>. Tu peux récupérer ces éléments dans la corbeille Windows. La démo web a sa propre corbeille dans <strong>Premiers pas</strong>.</p>
+      </section>
+
+      <section id="atlas">
+        <h2>Explorer l’Atlas</h2>
+        <p>Ouvre <strong>Atlas</strong> dans le menu. Les touches <kbd>1</kbd>, <kbd>2</kbd> et <kbd>3</kbd> changent la projection, <kbd>G</kbd> rejoue l’introduction et <kbd>C</kbd> ouvre le mode cinéma. Clique sur une étoile pour lire son aperçu ou double-clique pour ouvrir sa note.</p>
+      </section>
+
+      <section id="moteurs">
+        <h2>Ouvrir un jeu dans Unity ou Unreal Engine</h2>
+        <ol>
+          <li>Installe Unity 6 LTS ou Unreal Engine 5.6. Pour Unreal, installe aussi les outils de compilation C++ pour Windows.</li>
+          <li>Dans Asterelle, ouvre un projet <strong>Jeu</strong> et clique sur <strong>Ouvrir dans un moteur de jeu</strong>.</li>
+          <li>Choisis ton moteur et le contenu du projet. Tu peux créer et ouvrir le projet sur ton PC ou télécharger le ZIP à transmettre.</li>
+        </ol>
+        <p>Pour un projet <strong>Jeu Roblox</strong>, utilise le bouton <strong>Atelier Roblox Studio</strong>.</p>
+      </section>
+
+      <section id="depannage">
+        <h2>Dépannage</h2>
+        <details open>
+          <summary>Le ZIP ou l’installateur refuse de s’ouvrir</summary>
+          <p>Vérifie que le téléchargement est terminé et que tu as extrait l’intégralité du ZIP. En cas d’erreur à l’extraction, retélécharge l’archive depuis le lien de téléchargement de la bêta.</p>
+        </details>
+        <details open>
+          <summary>Windows affiche un avertissement</summary>
+          <p>L’installateur est non signé. Si SmartScreen signale un éditeur inconnu, vérifie que le ZIP vient du lien de téléchargement de la bêta et compare son empreinte SHA‑256 avec celle qui y est publiée.</p>
+        </details>
+        <details open>
+          <summary>Windows indique qu’un fichier est utilisé</summary>
+          <p>Consulte l’espace disque disponible et vérifie que tu peux écrire dans ton dossier utilisateur. Si la mise à jour échoue avant la copie complète, le raccourci et l’ancienne installation restent disponibles.</p>
+        </details>
+        <details open>
+          <summary>Vérifier le type de processeur</summary>
+          <p>Dans Windows, ouvre <strong>Paramètres → Système → Informations système</strong> et regarde <strong>Type du système</strong>. Choisis ce ZIP si Windows indique un système 64 bits et un processeur x64.</p>
+        </details>
+      </section>
+
+      <section id="integrite">
+        <h2>Vérifier le ZIP téléchargé</h2>
+        <p>Dans le dossier où se trouve le ZIP, ouvre PowerShell et lance cette commande.</p>
+        <pre><code>Get-FileHash -LiteralPath ".&#92;Asterelle-__VERSION__-Installation-Windows-x64.zip" -Algorithm SHA256</code></pre>
+        <p>Compare la valeur <strong>Hash</strong> avec celle du ZIP d’installation dans le fichier <code>SHA256SUMS-__VERSION__.txt</code> fourni à côté du lien de téléchargement.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

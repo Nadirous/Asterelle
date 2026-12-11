@@ -1,0 +1,99 @@
+# Publie une version d'Asterelle pour le launcher : reconstruit l'app corrigée depuis la
+# release de référence, la vérifie, puis crée la release GitHub avec ses fichiers.
+# Se lance uniquement à la main : onglet Actions → « Publier une version » → Run workflow.
+name: Publier une version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à publier (X.Y.Z)"
+        required: true
+        default: "0.8.3"
+      launcher_from:
+        description: "Release dont on reprend le launcher (empreinte vérifiée)"
+        required: true
+        default: "0.8.2"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publier-version
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version }}
+      LAUNCHER_FROM: ${{ inputs.launcher_from }}
+    steps:
+      - name: Contrôler la version demandée
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version attendue : X.Y.Z"; exit 1; }
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "La release v$VERSION existe déjà."; exit 1; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Outils (NSIS, 7-Zip, écran virtuel)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis p7zip-full xvfb
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Dépendances
+        run: |
+          npm ci
+          npm i --no-save electron@45.7.0 playwright@1.63.0
+          mkdir -p tests/.artefacts
+
+      - name: Préparer l'app corrigée
+        run: npm run natif:prepare
+
+      - name: Tests du code natif
+        run: npm run test:natif
+
+      - name: Test de fumée de l'app corrigée
+        run: xvfb-run -a npm run natif:smoke
+
+      - name: Construire le ZIP portable et l'installateur
+        run: |
+          npm run natif:rc -- --version "$VERSION"
+          npm run natif:installer -- --version "$VERSION"
+
+      - name: Vérifier la version empaquetée
+        run: |
+          export ASTERELLE_ELECTRON="$(node -p "require('electron')")"
+          xvfb-run -a npm run natif:rc:verify -- --version "$VERSION"
+
+      - name: Rassembler les fichiers de la release
+        run: node natif/scripts/assemble-release.mjs --version "$VERSION" --launcher-from "$LAUNCHER_FROM"
+
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="natif/.work/release/$VERSION"
+          notes="natif/release/notes-$VERSION.md"
+          [ -f "$notes" ] || { echo "Notes de version absentes : $notes"; exit 1; }
+          title="$(sed -n 's/^title: //p' "natif/release/titre-$VERSION.txt" 2>/dev/null)"
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "${title:-Asterelle $VERSION}" \
+            --notes-file "$notes" \
+            --latest \
+            "$dir/Asterelle-Launcher-Setup-x64.exe" \
+            "$dir/Asterelle-Setup-$VERSION-x64.exe" \
+            "$dir/Asterelle-$VERSION-Installation-Windows-x64.zip" \
+            "$dir/Asterelle-$VERSION-Windows-x64-portable.zip" \
+            "$dir/SHA256SUMS-$VERSION.txt"
+          cat "$dir/SHA256SUMS-$VERSION.txt" >> "$GITHUB_STEP_SUMMARY"
