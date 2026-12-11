@@ -42,7 +42,10 @@ async function builtInSmoke() {
   const capture = join(artefacts, 'natif-atlas.png');
   const run = spawnSync(electron, [...appArgs, ...sandbox, '--user-data-dir=' + dir, '--asterelle-smoke', '--asterelle-capture=' + capture], { env, encoding: 'utf8', timeout: 90_000 });
   const line = (run.stdout + run.stderr).split('\n').find(row => row.includes('Electron :') || row.includes('Error')) || '';
-  record('test de fumée intégré (--asterelle-smoke)', run.status === 0, line.trim());
+  // En cas d'échec, dire pourquoi : code de sortie, signal, délai dépassé, dernières lignes d'erreur.
+  const why = run.status === 0 ? '' : ` [sortie ${run.status ?? '—'}${run.signal ? ', signal ' + run.signal : ''}${run.error ? ', ' + run.error.message : ''}] `
+    + (run.stderr || '').trim().split('\n').filter(Boolean).slice(-6).join(' | ');
+  record('test de fumée intégré (--asterelle-smoke)', run.status === 0, (line.trim() + why).trim());
   await rm(dir, { recursive: true, force: true });
 }
 
