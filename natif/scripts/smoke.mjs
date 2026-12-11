@@ -62,6 +62,14 @@ async function launch(dir) {
 
 // 0.8.x ouvre un guide de bienvenue (et parfois le guide de mise à jour) au premier lancement.
 const dismiss = page => page.evaluate(() => { for (const box of document.querySelectorAll('dialog[open]')) box.close(); });
+// Sur une machine lente, le guide peut s'ouvrir après la fermeture : on le referme et on réessaie le clic.
+async function clickPast(page, selector) {
+  for (let attempt = 1; ; attempt++) {
+    await dismiss(page);
+    try { return await page.click(selector, { timeout: 3_000 }); }
+    catch (error) { if (attempt >= 8) throw error; await page.waitForTimeout(500); }
+  }
+}
 
 async function views() {
   const dir = await profile();
@@ -74,16 +82,14 @@ async function views() {
     await page.waitForTimeout(400);
     await dismiss(page);
     for (const view of ['notes', 'atlas', 'agenda', 'journal', 'coworking', 'assistant', 'home']) {
-      await dismiss(page);
-      await page.click(`.station-rail [data-view="${view}"]`);
+      await clickPast(page, `.station-rail [data-view="${view}"]`);
       await page.waitForTimeout(700);
       const title = await page.evaluate(() => document.querySelector('.view:not([hidden]) h1')?.textContent?.trim() || '');
       record(`vue ${view}`, title.length > 0, title);
     }
     record('légende Atlas (5 constellations)', (await page.locator('.legend-row').count()) === 5);
     // Atlas : projection Réseau et filtre de carte (correctif 0007-atlas-reseau).
-    await dismiss(page);
-    await page.click('.station-rail [data-view="atlas"]');
+    await clickPast(page, '.station-rail [data-view="atlas"]');
     await page.waitForTimeout(900);
     const network = await page.evaluate(async () => {
       const button = document.querySelector('[data-action=network]');
@@ -99,7 +105,7 @@ async function views() {
     record('Atlas : projection Réseau et filtre de carte', network.ok, network.detail);
     await page.evaluate(() => { const field = document.querySelector('#atlas-query'); if (field) { field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); } document.querySelector('[data-action=galaxy]')?.click(); });
     // Fenêtre Claude Code : limites de session et explication du budget estimé (A11.05).
-    await page.click('[data-action="claude-mission"]');
+    await clickPast(page, '[data-action="claude-mission"]');
     await page.waitForTimeout(1200);
     const budget = await page.evaluate(() => ({
       value: document.querySelector('[name=budget]')?.value || '',
