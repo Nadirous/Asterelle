@@ -1,3 +1,4 @@
 # Pousser une modification de ce fichier sur main lance le workflow « Publier une version ».
 version: 0.8.3
 launcher_from: 0.8.2
+# Deuxième demande : la première s’est arrêtée au test de fumée (capture d’écran sans carte graphique), corrigé depuis.
