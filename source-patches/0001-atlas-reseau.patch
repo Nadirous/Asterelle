@@ -1,4 +1,4 @@
-From cca4cd55dc6ba8a0ac4b447edabb4714c4881776 Mon Sep 17 00:00:00 2001
+From 5de85ae6deea72ee4b8f93b73c80ea4723274242 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 11 Dec 2026 00:00:04 +0000
 Subject: [PATCH] =?UTF-8?q?Atlas=20:=20projection=20R=C3=A9seau,=20filtre?=
@@ -53,7 +53,7 @@ index dbb4e0f..f56868d 100644
            </div>
 diff --git a/src/atlas-graph.mjs b/src/atlas-graph.mjs
 new file mode 100644
-index 0000000..18088df
+index 0000000..6ecd565
 --- /dev/null
 +++ b/src/atlas-graph.mjs
 @@ -0,0 +1,297 @@
@@ -327,8 +327,8 @@ index 0000000..18088df
 +  return result;
 +}
 +
-+// Ramène une disposition dans le cadre de l’Atlas (ellipse d’environ 12,8 × 7,4 unités), centrée.
-+export function fitLayout(layout,{width=6.4,height=3.7,quantile=.985}={}) {
++// Ramène une disposition dans le cadre de l’Atlas (environ 14,8 × 9 unités), centrée.
++export function fitLayout(layout,{width=7.4,height=4.5,quantile=.985}={}) {
 +  const points=[...layout.values()];
 +  if(!points.length) return new Map();
 +  const mx=points.reduce((sum,p)=>sum+p.x,0)/points.length,my=points.reduce((sum,p)=>sum+p.y,0)/points.length;
@@ -1082,7 +1082,7 @@ index 53928d8..2128fb9 100644
  const reEscape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 diff --git a/test/atlas-graph.test.mjs b/test/atlas-graph.test.mjs
 new file mode 100644
-index 0000000..9312cc5
+index 0000000..6e04697
 --- /dev/null
 +++ b/test/atlas-graph.test.mjs
 @@ -0,0 +1,101 @@
@@ -1163,7 +1163,7 @@ index 0000000..9312cc5
 +  const moved=[...before].reduce((sum,[path,p])=>sum+Math.hypot(p.x-after.get(path).x,p.y-after.get(path).y),0)/before.size;
 +  assert.ok(moved<.6,'déplacement moyen '+moved.toFixed(3));
 +  const fitted=fitLayout(new Map([['a',{x:-50,y:0}],['b',{x:50,y:10}]]));
-+  for(const point of fitted.values()) assert.ok(Math.abs(point.x)<=6.5&&Math.abs(point.y)<=3.8);
++  for(const point of fitted.values()) assert.ok(Math.abs(point.x)<=7.5&&Math.abs(point.y)<=4.6);
 +});
 +
 +test('La projection Réseau place chaque étoile et chaque constellation',()=>{

@@ -22,7 +22,7 @@ Les correctifs de rendu (`renderer-patches/*.json`) ciblent le bundle compilé :
 
 ## Correctifs 0.8.2
 
-Mesure sur l’application réelle (`xvfb-run -a node natif/scripts/smoke.mjs …`) : la 0.8.2 d’origine échoue sur 4 points (test de fumée intégré, budget Claude Code présenté comme un plafond, CSP avec `ws://localhost:3000`, `settings.json` corrompu perdu) ; la 0.8.2 corrigée réussit les 17 vérifications. `npm run test:natif` : 41 réussis, 0 échec.
+Mesure sur l’application réelle (`xvfb-run -a node natif/scripts/smoke.mjs …`) : la 0.8.2 d’origine échoue sur 4 points (test de fumée intégré, budget Claude Code présenté comme un plafond, CSP avec `ws://localhost:3000`, `settings.json` corrompu perdu) ; la 0.8.2 corrigée réussit les 18 vérifications (dont la projection Réseau, absente de l’originale). `npm run test:natif` : 41 réussis, 0 échec.
 
 | Fichier (`0.8.2/`) | Effet |
 |---|---|
@@ -34,6 +34,7 @@ Mesure sur l’application réelle (`xvfb-run -a node natif/scripts/smoke.mjs �
 | `renderer-patches/0004-accueil-jours-nom-accessible.json` | Jours de l’accueil : nom accessible qui commence par le texte visible (WCAG 2.5.3, 7 erreurs axe). |
 | `renderer-patches/0005-textes-tutoiement.json` | 19 textes passés au tutoiement ; raccourci affiché « Ctrl+Alt+N » au lieu de « CommandOrControl » ; « Google Agenda ». |
 | `renderer-patches/0006-journal-agenda-dates.json` | Journal : boutons « Aujourd’hui » et « Se concentrer » lisibles ; Agenda : jour sélectionné contrasté, titre du jour lisible, dates qui ne mettent plus une majuscule à chaque mot. |
+| `renderer-patches/0007-atlas-reseau.json` (+ `files/atlas-graph-reseau.js`) | Atlas : nouvelle projection **Réseau** (touche 4), une disposition par forces façon Obsidian, stable d’une ouverture à l’autre, avec flèches de sens au survol et titres qui se densifient au zoom. Ajoute aussi un **filtre de carte** (`/`) avec syntaxe (`#tag`, `dossier:`, `titre:`, `liens:0`, `liens:>3`, `"expression"`, `-exclure`, `A OU B`), « n’afficher que les résultats », les notes sans lien masquables, des **repères** (notes pivots, ponts entre constellations), un voisinage jusqu’à 3 liens, un tri naturel des dossiers (Dossier 2 avant Dossier 10), un extrait de survol sans balises Markdown et la projection mémorisée. Mesuré dans Electron : 160 et 5 000 notes à 53–60 i/s (canvas 2D), WebGL fonctionnel, 0 erreur console. |
 
 La 0.8.2 corrige déjà le suivi Roblox corrompu : le correctif 0.7.2 `0004-roblox-suivi-corrompu.patch` n’est pas reporté.
 

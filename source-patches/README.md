@@ -1,10 +1,14 @@
-# Correctifs du code source (en attente de la source 0.8.2)
+# Correctifs du code source
 
 La source de la 0.8.2 n'est pas sur GitHub. Ces correctifs s'appliquent à la branche
-`source/refonte-atelier` (5f97578). Son module Atlas 3D compilé est identique, octet pour octet,
-à celui de la 0.8.2 : les correctifs de l'Atlas se reporteront tels quels sur la source 0.8.2.
+`source/refonte-atelier` (5f97578), plus ancienne que la 0.8.2 : l'Atlas de la 0.8.2 y ajoute
+notamment les points de vue, l'export CSV et les thèmes chauds.
 
-Appliquer : `git checkout origin/source/refonte-atelier && git am source-patches/0001-atlas-reseau.patch`
+Pour la 0.8.2 elle-même, le même travail est greffé sur l'application compilée par
+`natif/renderer-patches/0.8.2/0007-atlas-reseau.json`. Le calcul du graphe y est le module
+`files/atlas-graph-reseau.js`, compilé depuis `src/atlas-graph.mjs` de ce correctif.
+
+Appliquer à la source : `git checkout origin/source/refonte-atelier && git am source-patches/0001-atlas-reseau.patch`
 
 | Correctif | Contenu | Preuves |
 |---|---|---|

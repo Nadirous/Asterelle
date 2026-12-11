@@ -78,6 +78,23 @@ async function views() {
       record(`vue ${view}`, title.length > 0, title);
     }
     record('légende Atlas (5 constellations)', (await page.locator('.legend-row').count()) === 5);
+    // Atlas : projection Réseau et filtre de carte (correctif 0007-atlas-reseau).
+    await dismiss(page);
+    await page.click('.station-rail [data-view="atlas"]');
+    await page.waitForTimeout(900);
+    const network = await page.evaluate(async () => {
+      const button = document.querySelector('[data-action=network]');
+      if (!button) return { ok: false, detail: 'bouton Réseau absent' };
+      button.click();
+      await new Promise(done => setTimeout(done, 1500));
+      const field = document.querySelector('#atlas-query');
+      if (field) { field.value = 'liens:0'; field.dispatchEvent(new Event('input', { bubbles: true })); }
+      await new Promise(done => setTimeout(done, 600));
+      return { ok: button.getAttribute('aria-pressed') === 'true' && /RÉSEAU/.test(document.querySelector('#projection-label')?.textContent || '') && !!field,
+        detail: (document.querySelector('#projection-label')?.textContent || '') + ' · ' + (document.querySelector('#atlas-query-count')?.textContent || 'pas de filtre') };
+    });
+    record('Atlas : projection Réseau et filtre de carte', network.ok, network.detail);
+    await page.evaluate(() => { const field = document.querySelector('#atlas-query'); if (field) { field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); } document.querySelector('[data-action=galaxy]')?.click(); });
     // Fenêtre Claude Code : limites de session et explication du budget estimé (A11.05).
     await page.click('[data-action="claude-mission"]');
     await page.waitForTimeout(1200);

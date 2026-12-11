@@ -97,16 +97,26 @@ async function main() {
   const rendererDir = join(repo, 'natif', 'renderer-patches', version);
   const rendererPatches = existsSync(rendererDir) ? (await readdir(rendererDir)).filter(name => name.endsWith('.json')).sort() : [];
   for (const name of rendererPatches) {
-    // Format : {file, find, replace} ou {file, edits:[{find, replace}, …]} appliqués dans l’ordre.
-    const { file, find, replace, edits } = JSON.parse(await readFile(join(rendererDir, name), 'utf8'));
-    const target = join(patched, ...file.split('/'));
-    let source = await readFile(target, 'utf8');
-    for (const [index, edit] of (edits || [{ find, replace }]).entries()) {
-      const count = source.split(edit.find).length - 1;
-      if (count !== 1) throw new Error(`Correctif de rendu ${name} (modification ${index + 1}) : texte attendu trouvé ${count} fois dans ${file}.`);
-      source = source.replace(edit.find, () => edit.replace);
+    // Format : {file, find, replace} ou {file, edits:[{find, replace}, …]} appliqués dans l’ordre ;
+    // {targets:[{file, edits}, …]} pour plusieurs fichiers ; {add:[{file, from}]} ajoute un fichier
+    // nouveau (pris dans renderer-patches/<version>/files/), refusé s’il existe déjà.
+    const patch = JSON.parse(await readFile(join(rendererDir, name), 'utf8'));
+    for (const { file, from } of patch.add || []) {
+      const target = join(patched, ...file.split('/'));
+      if (existsSync(target)) throw new Error(`Correctif de rendu ${name} : ${file} existe déjà.`);
+      await cp(join(rendererDir, 'files', from), target);
     }
-    await writeFile(target, source);
+    const targets = patch.targets || (patch.file ? [patch] : []);
+    for (const { file, find, replace, edits } of targets) {
+      const target = join(patched, ...file.split('/'));
+      let source = await readFile(target, 'utf8');
+      for (const [index, edit] of (edits || [{ find, replace }]).entries()) {
+        const count = source.split(edit.find).length - 1;
+        if (count !== 1) throw new Error(`Correctif de rendu ${name} (modification ${index + 1}) : texte attendu trouvé ${count} fois dans ${file}.`);
+        source = source.replace(edit.find, () => edit.replace);
+      }
+      await writeFile(target, source);
+    }
     log('Correctif de rendu appliqué : ' + name);
   }
   await writeFile(join(work, 'state.json'), JSON.stringify({ version, archive: archiveName, sha256: actual, patches, rendererPatches, preparedAt: new Date().toISOString() }, null, 2));

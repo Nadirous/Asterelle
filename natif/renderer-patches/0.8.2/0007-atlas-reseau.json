@@ -1,0 +1,218 @@
+{
+ "description": "Atlas — projection « Réseau » (disposition par forces façon Obsidian, flèches de sens, titres selon le zoom), filtre de carte avec syntaxe (#tag, dossier:, liens:0, OU, -exclusion), notes sans lien masquables, repères (notes pivots, ponts), voisinage jusqu’à 3 liens, tri naturel des dossiers, extrait de survol sans balises Markdown, projection mémorisée. Le calcul du graphe est le module ajouté atlas-graph-reseau.js (source : src/atlas-graph.mjs).",
+ "add": [
+  {
+   "file": "dist/assets/atlas-graph-reseau.js",
+   "from": "atlas-graph-reseau.js"
+  }
+ ],
+ "targets": [
+  {
+   "file": "dist/assets/index-3vl61-1Y.js",
+   "edits": [
+    {
+     "find": "import{r as e}from\"./rolldown-runtime-DUjHZjTj.js\";",
+     "replace": "import{r as e}from\"./rolldown-runtime-DUjHZjTj.js\";import*as zAg from\"./atlas-graph-reseau.js\";"
+    },
+    {
+     "find": "f=r.now??Date.now(),p=i.length?r.flat?",
+     "replace": "f=r.now??Date.now(),zAgW=e.filter(e=>f-e.modified<133e6).length<=Math.max(12,e.length*.15),p=i.length?r.flat?"
+    },
+    {
+     "find": "u=n.path===r.rediscover||l>.78?`#f5b860`:e.color,",
+     "replace": "u=n.path===r.rediscover||zAgW&&l>.78?`#f5b860`:e.color,"
+    },
+    {
+     "find": "function Pt(e,t,n){",
+     "replace": "function zAgN(model,edges){if(!model||model.network)return model;let layout=zAg.networkLayout(model.records.map(row=>row.note),edges,note=>model.byPath.get(note.path).group.name);for(let row of model.records){let p=layout.get(row.note.path)||{x:0,y:0};row.positions.network=wt(p.x,p.y,0)}for(let group of model.groups){let rows=group.notes.map(note=>model.byPath.get(note.path)).filter(Boolean),center=wt();for(let row of rows)center.add(row.positions.network);group.positions.network=rows.length?center.multiplyScalar(1/rows.length):wt()}for(let row of model.dust)row.positions.network=row.group.positions.network;return model.network=!0,model}function zAgA(){let layer=new ee(new v,Bt());return layer.renderOrder=7,layer.frustumCulled=!1,layer.visible=!1,layer}function zAgR(atlas,elapsed){let ease=atlas.reducedMotion?1:1-Math.exp(-elapsed*7);atlas.rotation.x-=atlas.rotation.x*ease,atlas.rotation.y-=atlas.rotation.y*ease,Math.abs(atlas.rotation.x)+Math.abs(atlas.rotation.y)<1e-4?atlas.rotation.x=atlas.rotation.y=0:atlas.dirty=!0}function Pt(e,t,n){"
+    },
+    {
+     "find": "a=r.clone().lerp(i,n);if(e.arc){",
+     "replace": "a=r.clone().lerp(i,n);if(e.arc&&t!==`network`){"
+    },
+    {
+     "find": "render(o,l,u){let d=t.background",
+     "replace": "render(o,l,u,zG=1){let d=t.background"
+    },
+    {
+     "find": "bloom.value=u?0:r.bloom,",
+     "replace": "bloom.value=u?0:r.bloom*zG,"
+    },
+    {
+     "find": "drawOrbit(e,t){if(t===`brain`)return;",
+     "replace": "drawOrbit(e,t){if(t===`brain`||t===`network`)return;"
+    },
+    {
+     "find": "drawClouds(e,t){let n=",
+     "replace": "drawClouds(e,t){if(e.mode===`network`)return;let n="
+    },
+    {
+     "find": "drawLinks(e,t){let n=this.context,r=this.coords,i=e.model.records.length>1500,a=t?[!1,!0]:[!1];for(let o of a){n.lineWidth=o?1.35:.8;for(let[a,s]of this.lines){n.beginPath();let c=0,l=o||e.filter?1:Math.max(1,Math.ceil(s.length/(i?170:360)));for(let a=0;a<s.length;a++){let{a:u,b:d,arc:f}=s[a];if((!!t&&(u===t||d===t))!==o||!o&&a%l||u.rank>=e.visibleCount||d.rank>=e.visibleCount||e.filter&&u.group.name!==e.filter&&d.group.name!==e.filter)continue;let p=u.index*3,m=d.index*3;if(r[p+2]<.1||r[m+2]<.1)continue;let h=r[p],g=r[p+1],_=r[m],v=r[m+1];n.moveTo(h,g),f&&!i?n.quadraticCurveTo((h+_)*.5,Math.min(g,v)-Math.min(46,Math.abs(_-h)*.12),_,v):n.lineTo(_,v),c++}c&&(n.strokeStyle=a+(o?`cf`:t?`1c`:e.filter?`4c`:`32`),n.stroke())}}}",
+     "replace": "drawLinks(e,t){let n=this.context,r=this.coords,i=e.model.records.length>1500,zw=e.mode===`network`,zr=[],a=t?[!1,!0]:[!1];for(let o of a){n.lineWidth=o?zw?1.6:1.35:zw?.7:.8;for(let[a,s]of this.lines){n.beginPath();let c=0,l=o||e.filter?1:zw?Math.max(1,Math.ceil(s.length/9e3)):Math.max(1,Math.ceil(s.length/(i?170:360)));for(let a=0;a<s.length;a++){let{a:u,b:d,arc:f}=s[a];if((!!t&&(u===t||d===t))!==o||!o&&a%l||u.rank>=e.visibleCount||d.rank>=e.visibleCount||e.filter&&u.group.name!==e.filter&&d.group.name!==e.filter||e.highlight&&!o&&!(e.highlight.has(u.note.path)&&e.highlight.has(d.note.path)))continue;let p=u.index*3,m=d.index*3;if(r[p+2]<.1||r[m+2]<.1)continue;let h=r[p],g=r[p+1],_=r[m],v=r[m+1];n.moveTo(h,g),zw&&o&&zr.push(h,g,_,v,d.size),f&&!i&&!zw?n.quadraticCurveTo((h+_)*.5,Math.min(g,v)-Math.min(46,Math.abs(_-h)*.12),_,v):n.lineTo(_,v),c++}c&&(n.strokeStyle=a+(o?zw?`e6`:`cf`:t?zw?`26`:`1c`:e.filter?`4c`:zw?s.length>1500?`24`:`5c`:`32`),n.stroke())}}zr.length&&this.drawArrows(zr,e.zoom)}drawArrows(e,t){let n=this.context,r=Math.min(9,4+t*1.6);n.fillStyle=`#fff1e0d0`,n.beginPath();for(let t=0;t<e.length;t+=5){let i=e[t],a=e[t+1],o=e[t+2],s=e[t+3],c=o-i,l=s-a,u=Math.hypot(c,l);if(u<14)continue;let d=c/u,f=l/u,p=Math.min(u*.4,4+e[t+4]*.55),m=o-d*p,h=s-f*p;n.moveTo(m,h),n.lineTo(m-d*r-f*r*.5,h-f*r+d*r*.5),n.lineTo(m-d*r+f*r*.5,h-f*r-d*r*.5),n.closePath()}n.fill()}"
+    },
+    {
+     "find": "o=e.model.records.length<=1800;",
+     "replace": "zw=e.mode===`network`,zz=e.zoom,o=e.model.records.length<=(zw?2600:1800);"
+    },
+    {
+     "find": "let t=d<14?1.8:1.24;r.fillRect",
+     "replace": "let t=zw?Math.min(6,1.3+Math.log2(1+n.linked.size)*(.45+zz*.3)):d<14?1.8:1.24;r.fillRect"
+    },
+    {
+     "find": "r.globalAlpha=(p||m?.21:.96)*(.87+.13*Math.cos(a+n.phase*10));let h=Math.max(5,Math.min(28,n.size*23/d+(n===t?8:0)));r.drawImage(c,l-h*.5,u-h*.5,h,h)}",
+     "replace": "r.globalAlpha=(p||m?.16:.96)*(.87+.13*Math.cos(a+n.phase*10));let h=Math.max(zw?7:5,Math.min(zw?34:28,n.size*(zw?30:23)/d+(n===t?8:0)));r.drawImage(c,l-h*.5,u-h*.5,h,h),e.highlight&&!(p||m)&&(r.globalAlpha=.85,r.strokeStyle=`#fff3e2`,r.lineWidth=1.2,r.beginPath(),r.arc(l,u,Math.max(5,h*.34),0,Math.PI*2),r.stroke())}"
+    },
+    {
+     "find": "this.model=kt(e,t,n,{...r,flat:!!this.context}),",
+     "replace": "this.index=t,this.model=kt(e,t,n,{...r,flat:!!this.context}),this.mode===`network`&&zAgN(this.model,t.edges),"
+    },
+    {
+     "find": "this.graph.add(...this.veils,this.filaments,this.arcs,this.hubStems,this.dust,this.cores,this.stars,this.hubLayer),",
+     "replace": "this.arrows=zAgA(),this.arrowKey=``,this.graph.add(...this.veils,this.filaments,this.arcs,this.hubStems,this.dust,this.cores,this.stars,this.hubLayer,this.arrows),"
+    },
+    {
+     "find": "length:12},()=>this.label(`map-note-label`)",
+     "replace": "length:40},()=>this.label(`map-note-label`)"
+    },
+    {
+     "find": "this.drag.moved&&(this.drag.pan?(",
+     "replace": "this.drag.moved&&(this.drag.pan||this.mode===`network`?("
+    },
+    {
+     "find": "setMode(e,t=performance.now()){if(e!==this.mode){if(this.interact(),this.leaveHover(),",
+     "replace": "setMode(e,t=performance.now()){if(e!==this.mode){if(this.interact(),this.leaveHover(),e===`network`&&(zAgN(this.model,this.index?.edges||[]),this.rotation.y=Math.atan2(Math.sin(this.rotation.y),Math.cos(this.rotation.y)),this.reducedMotion&&(this.rotation={x:0,y:0})),"
+    },
+    {
+     "find": "!this.reducedMotion&&!this.power&&(this.cinema||!this.focused&&e-this.lastInteraction>yn.resume)&&(this.rotation.y+=t*yn.orbit),",
+     "replace": "this.mode===`network`?zAgR(this,t):!this.reducedMotion&&!this.power&&(this.cinema||!this.focused&&e-this.lastInteraction>yn.resume)&&(this.rotation.y+=t*yn.orbit),"
+    },
+    {
+     "find": "let{x:a,y:o,z:s}=t,c=r===`hub`?126:r===`note`?107:100,",
+     "replace": "let{x:a,y:o,z:s}=t,zL=e.textContent.length,c=r===`hub`?126:r===`note`?Math.min(e.classList.contains(`is-focus`)?220:170,18+zL*6.6):Math.min(260,26+zL*7.6),"
+    },
+    {
+     "find": "y:l-16,w:c,h:32}",
+     "replace": "y:l-(r===`note`?12:16),w:c,h:r===`note`?24:32}"
+    },
+    {
+     "find": "for(let e of t){if(this.mode===`galaxy`&&this.zoom<.82",
+     "replace": "let zS=r.get(this.selected),zC=this.hovered||zS,zA=zC?[zC,...[...zC.linked].map(e=>r.get(e)).filter(Boolean)]:[],zD=[];if(this.mode===`network`){let e=Math.round(this.noteLabels.length*vn((this.zoom-.62)/2.2,.18,1)),t=e=>(!this.filter||e.group.name===this.filter)&&(!this.highlight||this.highlight.has(e.note.path));zD=[...zA,...this.ranked().filter(t).slice(0,e)]}else o?zD=zC?zA:this.model.records.slice(0,12):this.hovered&&(zD=zA);zD=[...new Set(zD)].slice(0,this.noteLabels.length);let zP=new Set(zA),zN=e=>zD.forEach((t,n)=>{if(zP.has(t)!==e)return;let i=this.noteLabels[n];i.hidden=!0,t.rank>=this.visibleCount||(i.textContent=t.title,i.classList.toggle(`is-focus`,t===zC),s(i,this.project(this.position(t)),t===zC?1:e?.92:.72,`note`))});for(let e of this.noteLabels.slice(zD.length))e.hidden=!0;zN(!0);for(let e of t){if(this.mode===`galaxy`&&this.zoom<.82"
+    },
+    {
+     "find": "let c=r.get(this.selected),l=o?c?[c,...[...c.linked].map(e=>r.get(e)).filter(Boolean)]:this.model.records.slice(0,12):[];for(let[e,t]of this.noteLabels.entries()){let n=l[e];t.hidden=!0,!n||n.rank>=this.visibleCount||(t.textContent=n.title,s(t,this.project(this.position(n)),n===c?1:.75,`note`))}}amplify(){let e=[this.filter,",
+     "replace": "zN(!1)}ranked(){return this.model.ranked||=[...this.model.records].sort((e,t)=>t.linked.size-e.linked.size||e.rank-t.rank)}updateArrows(e){if(!this.arrows)return;let t=this.mode===`network`&&this.morph>=1&&!!e,n=t?e.note.path+`|`+this.zoom.toFixed(2):``;if(this.arrows.visible=t,n===this.arrowKey||(this.arrowKey=n,!t))return;let r=[],i=.16/Math.max(.6,this.zoom);for(let t of this.model.edges){if(t.a!==e&&t.b!==e)continue;let n=t.a.positions.network,a=t.b.positions.network,o=a.x-n.x,s=a.y-n.y,c=Math.hypot(o,s);if(c<.001)continue;let l=o/c,u=s/c,d=Math.min(c*.45,.11/Math.max(.6,this.zoom)),f=a.x-l*d,p=a.y-u*d;for(let e of[-1,1]){let t=Math.cos(.45*e),n=Math.sin(.45*e);r.push(f,p,0,f-(l*t-u*n)*i,p-(u*t+l*n)*i,0)}}let a=new v,o=r.length/3,s=Pt(a,{position:3,destination:3,shade:3,rank:1,phase:1,alpha:1,emphasis:1},o);for(let e=0;e<o;e++)s.position.setXYZ(e,r[e*3],r[e*3+1],r[e*3+2]),s.destination.setXYZ(e,r[e*3],r[e*3+1],r[e*3+2]),s.shade.setXYZ(e,1,.95,.9),s.alpha.setX(e,.9),s.emphasis.setX(e,1);this.arrows.geometry.dispose(),this.arrows.geometry=a}amplify(){let e=[this.mode,this.filter,"
+    },
+    {
+     "find": "let o=t&&(e.a===t||e.b===t)?4.2:Math.min(n(e.a),n(e.b));",
+     "replace": "let o=(t&&(e.a===t||e.b===t)?4.2:Math.min(n(e.a),n(e.b)))*(this.mode===`network`?2.4:1);"
+    },
+    {
+     "find": "this.ring.visible=this.mode!==`brain`,",
+     "replace": "this.ring.visible=this.mode!==`brain`&&this.mode!==`network`,this.dust.visible=this.cores.visible=this.mode!==`network`,this.updateArrows(this.hovered||this.focused||this.model.byPath.get(this.selected)),"
+    },
+    {
+     "find": "e.material.uniforms.opening.value=xt(vn(this.opening/.43))*(r?.25:1)}this.comets",
+     "replace": "e.visible=this.mode!==`network`,e.material.uniforms.opening.value=xt(vn(this.opening/.43))*(r?.25:1)}this.comets"
+    },
+    {
+     "find": "this.effects.render(e,this.reducedMotion,!1)}renderFrame",
+     "replace": "this.effects.render(e,this.reducedMotion,!1,this.mode===`network`?.32:1)}renderFrame"
+    },
+    {
+     "find": "return r(e)-r(n)||e.localeCompare(n,`fr`)}).map(([e,t],n)=>({name:e,notes:t,index:n}))",
+     "replace": "return r(e)-r(n)||(lt.order||=new Intl.Collator(`fr`,{numeric:!0,sensitivity:`base`})).compare(e,n)}).map(([e,t],n)=>({name:e,notes:t,index:n}))"
+    },
+    {
+     "find": "return[...t].sort((e,t)=>e.localeCompare(t,`fr`))}var Le=",
+     "replace": "return[...t].sort(new Intl.Collator(`fr`,{numeric:!0,sensitivity:`base`}).compare)}var Le="
+    },
+    {
+     "find": "sparkles:`<path d=\"m12 2 2.6",
+     "replace": "graph:`<circle cx=\"6\" cy=\"7\" r=\"2.2\"/><circle cx=\"18\" cy=\"6\" r=\"2.2\"/><circle cx=\"12\" cy=\"18\" r=\"2.2\"/><circle cx=\"19\" cy=\"16\" r=\"1.6\"/><path d=\"m8.2 6.8 7.6-.6M7 9l4 7m2.8-9.7L12.6 15.8m1.6 1.6 3.3-1\"/>`,sparkles:`<path d=\"m12 2 2.6"
+    },
+    {
+     "find": "var Bk={galaxy:`Galaxie`,space:`Univers`,brain:`Cerveau`}",
+     "replace": "var Bk={galaxy:`Galaxie`,space:`Univers`,brain:`Cerveau`,network:`Réseau`}"
+    },
+    {
+     "find": "Hk=e=>e.text.split(`\n`).map(e=>e.replace(/^[\\s#>*-]+/,``)).filter(t=>t&&t!==T(e.path)).slice(0,2).join(` `).slice(0,190);",
+     "replace": "Hk=e=>e.text.replace(/^﻿?---\\n[\\s\\S]*?\\n---\\n/,``).split(`\n`).map(e=>e.replace(/^\\s*(?:#{1,6}\\s+|>\\s*|[-*+]\\s+(?:\\[[ xX]\\]\\s+)?)/,``).replace(/!?\\[\\[([^\\]|#]+)(?:#[^\\]|]*)?(?:\\|([^\\]]+))?\\]\\]/g,(e,t,n)=>n||t.split(`/`).at(-1)).replace(/[*_`]{1,2}/g,``).trim()).filter(t=>t&&t!==T(e.path)).slice(0,2).join(` `).slice(0,190);var zAgI=0;function zAgM(){let e=zAg.parseAtlasQuery(G.atlasQuery);if(!e)return null;let t=zAg.degrees(G.index.edges);return new Map(G.notes.filter(n=>zAg.matchAtlasQuery(n,e,t)).map(e=>[e.path,1]))}function zAgS(){if(!G.atlasQuery.trim())return`Toutes les notes sont affichées.`;let e=zAgM()?.size??0;return e?e+(e===1?` note correspond`:` notes correspondent`)+` à la recherche.`:`Aucune note ne correspond. Essaie un autre mot.`}function zAgT(){return`<section class=\"atlas-tools\" aria-label=\"Filtrer la carte\"><label class=\"field atlas-query\">Filtrer la carte<input id=\"atlas-query\" type=\"search\" value=\"`+V(G.atlasQuery)+`\" placeholder=\"Mot, #tag, dossier:cours, liens:0\" autocomplete=\"off\" spellcheck=\"false\" aria-describedby=\"atlas-query-count\"></label><p id=\"atlas-query-count\" class=\"small-copy\" role=\"status\">`+V(zAgS())+`</p><details class=\"atlas-query-help\"><summary>Comment chercher</summary><ul><li><code>projet rendu</code> : les deux mots</li><li><code>\"mot exact\"</code> : l’expression entière</li><li><code>#idée</code> ou <code>tag:idée</code> : une étiquette</li><li><code>dossier:cours</code>, <code>titre:plan</code></li><li><code>liens:0</code>, <code>liens:&gt;3</code> : selon le nombre de liens</li><li><code>-brouillon</code> : exclure, <code>A OU B</code> : l’un ou l’autre</li></ul></details><label class=\"atlas-check\"><input type=\"checkbox\" id=\"atlas-only\"`+(G.atlasOnlyMatches?` checked`:``)+`> N’afficher que les résultats</label><label class=\"atlas-check\"><input type=\"checkbox\" id=\"atlas-orphans\"`+(G.atlasOrphans?` checked`:``)+`> Afficher les notes sans lien</label></section>`}function zAgL(){let e=yA();if(e.length<3)return``;let{hubs:t,bridges:n,orphans:r}=zAg.atlasInsights(e,G.index.edges,e=>de(e.path),4),i=({note:e,degree:t,reach:n})=>`<button class=\"link-row\" type=\"button\" data-action=\"atlas-pick\" data-value=\"`+V(e.path)+`\"><span class=\"ellipsis\">`+V(T(e.path))+`</span><span class=\"quantity\">`+(n!==void 0&&n>0?n+(n===1?` constellation`:` constellations`):t+(t===1?` lien`:` liens`))+`</span></button>`;return`<section class=\"inspector-section atlas-landmarks\"><div class=\"overline\">REPÈRES</div>`+(t.length?`<h3>Notes pivots</h3><p class=\"small-copy\">Les notes les plus reliées.</p>`+t.map(e=>i({...e,reach:void 0})).join(``):``)+(n.length?`<h3>Ponts</h3><p class=\"small-copy\">Elles relient plusieurs constellations.</p>`+n.map(i).join(``):``)+(r.length?q(`atlas-query`,r.length+(r.length===1?` note sans lien`:` notes sans lien`)+` à relier`,`link`,`text-button`,`data-value=\"liens:0\"`):``)+`</section>`}function zAgQ(e,t=!0){G.atlasQuery=String(e).slice(0,300),xA(),Gk();let n=B(`#atlas-query-count`);n&&(n.textContent=zAgS()),t&&zk()}"
+    },
+    {
+     "find": "`+e.linked.size+` liens</div>",
+     "replace": "`+(e.linked.size?e.linked.size+(e.linked.size===1?` lien`:` liens`):`aucun lien`)+`</div>"
+    },
+    {
+     "find": "let i=B(`#map`);n.style.transform=",
+     "replace": "let i=B(`#map`);if(G.mode===`network`){n.style.transform=`translate(16px,`+Math.max(75,i.clientHeight-n.offsetHeight-64)+`px)`;return}n.style.transform="
+    },
+    {
+     "find": "[0,1,2].map(e=>q(`atlas-local`,e===0?`Tout l’Atlas`:e===1?`À 1 lien`:`À 2 liens`,``,`button ghost`,`data-value=\"`+e+`\" aria-pressed=\"`+(e===(r?.depth||0))+`\"`))",
+     "replace": "[0,1,2,3].map(e=>q(`atlas-local`,e===0?`Tout`:e+(e===1?` lien`:` liens`),``,`button ghost`,`data-value=\"`+e+`\" aria-pressed=\"`+(e===(r?.depth||0))+`\"`+(e?` title=\"Notes à `+e+(e===1?` lien`:` liens`)+` au plus de la note choisie\"`:``)))"
+    },
+    {
+     "find": "<h2>Constellations</h2>`+(r?",
+     "replace": "<h2>Constellations</h2>`+zAgT()+(r?"
+    },
+    {
+     "find": "`<div class=\"legend\">`+a.map(({name:e",
+     "replace": "zAgL()+`<div class=\"legend\">`+a.map(({name:e"
+    },
+    {
+     "find": "function yA(){let e=G.atlasLocal;return e&&J(e.path)?(e.index!==G.index&&(e.network=j1(G.index,e.path),e.index=G.index),G.notes.filter(t=>e.network.get(t.path)<=e.depth)):G.atlasMap?M1(G.notes,G.atlasMap):G.notes}",
+     "replace": "function yA(){let e=G.atlasLocal,t;if(e&&J(e.path)){(e.index!==G.index||e.reach!==e.depth)&&(e.network=e.depth>2?zAg.neighbourhood(G.index.edges,e.path,e.depth):j1(G.index,e.path),e.index=G.index,e.reach=e.depth);t=G.notes.filter(t=>e.network.get(t.path)<=e.depth)}else t=G.atlasMap?M1(G.notes,G.atlasMap):G.notes;if(!G.atlasOrphans){let n=zAg.degrees(G.index.edges);t=t.filter(t=>n.get(t.path)||t.path===e?.path||t.path===G.atlasSelection)}if(G.atlasOnlyMatches){let e=zAgM();e&&(t=t.filter(t=>e.has(t.path)))}return t}"
+    },
+    {
+     "find": "K.highlight=G.atlasHighlight,K.dirty=!0)}",
+     "replace": "K.highlight=(G.atlasOnlyMatches?null:zAgM())||G.atlasHighlight,K.dirty=!0)}"
+    },
+    {
+     "find": "function FA(e){G.mode=e,K?.setMode(e),Gk()}",
+     "replace": "function FA(e){G.mode=e,O.write(`atlas-mode`,e),K?.setMode(e),Gk()}"
+    },
+    {
+     "find": "mode:`galaxy`,theme:",
+     "replace": "mode:[`galaxy`,`space`,`brain`,`network`].includes(O.read(`atlas-mode`,`galaxy`))?O.read(`atlas-mode`,`galaxy`):`galaxy`,atlasQuery:``,atlasOnlyMatches:!1,atlasOrphans:O.read(`atlas-orphans`,!0)!==!1,theme:"
+    },
+    {
+     "find": "galaxy:()=>FA(`galaxy`),space:()=>FA(`space`),brain:()=>FA(`brain`),",
+     "replace": "galaxy:()=>FA(`galaxy`),space:()=>FA(`space`),brain:()=>FA(`brain`),network:()=>FA(`network`),\"atlas-pick\":e=>{J(e)&&(EA(e,!0),B(`#map`).focus({preventScroll:!0}))},\"atlas-query\":e=>{zAgQ(e||``);let t=B(`#atlas-query`);t&&(t.value=G.atlasQuery,t.focus())},"
+    },
+    {
+     "find": "[0,1,2].includes(t)&&n&&(G.atlasLocal=",
+     "replace": "[0,1,2,3].includes(t)&&n&&(G.atlasLocal="
+    },
+    {
+     "find": "if([`1`,`2`,`3`].includes(t)){e.preventDefault(),FA([`galaxy`,`space`,`brain`][Number(t)-1]);return}",
+     "replace": "if([`1`,`2`,`3`,`4`].includes(t)){e.preventDefault(),FA([`galaxy`,`space`,`brain`,`network`][Number(t)-1]);return}if(t===`/`){e.preventDefault(),Rk({inspector:!0}),zk(),B(`#atlas-query`)?.focus();return}"
+    },
+    {
+     "find": "document.addEventListener(`input`,e=>{let t=e.target;",
+     "replace": "document.addEventListener(`input`,e=>{let t=e.target;t.id===`atlas-query`&&(clearTimeout(zAgI),zAgI=setTimeout(()=>zAgQ(t.value,!1),G.notes.length>1500?220:90));"
+    },
+    {
+     "find": "document.addEventListener(`change`,e=>{let t=e.target;",
+     "replace": "document.addEventListener(`change`,e=>{let t=e.target;(t.id===`atlas-only`||t.id===`atlas-orphans`)&&(t.id===`atlas-only`?G.atlasOnlyMatches=t.checked:(G.atlasOrphans=t.checked,O.write(`atlas-orphans`,t.checked)),xA(),Gk(),zk(),B(`#`+t.id)?.focus({preventScroll:!0}));"
+    }
+   ]
+  },
+  {
+   "file": "dist/index.html",
+   "edits": [
+    {
+     "find": "<button data-action=\"brain\" data-symbol=\"brain\" aria-pressed=\"false\">Cerveau</button>",
+     "replace": "<button data-action=\"brain\" data-symbol=\"brain\" aria-pressed=\"false\">Cerveau</button>\n              <button data-action=\"network\" data-symbol=\"graph\" aria-pressed=\"false\" title=\"Réseau : les liens d’abord, comme un plan (4)\">Réseau</button>"
+    }
+   ]
+  },
+  {
+   "file": "dist/assets/index-BKdnGuFx.css",
+   "edits": [
+    {
+     "find": "#atlas-view .atlas-assistant{width:100%}#atlas-view .map-tools{width:max-content}}",
+     "replace": "#atlas-view .atlas-assistant{width:100%}#atlas-view .map-tools{width:max-content}}#atlas-view .map-label{font:650 11px var(--mono);letter-spacing:.6px;padding:2px 7px;border-radius:7px;background:#1a1226c4;text-shadow:0 1px 6px #0d0716}#atlas-view .map-note-label{font:550 11px/1.25 var(--ui,system-ui);max-width:170px;padding:3px 7px;color:#f8efff;background:#1c1428e8;border:1px solid #cbb2e526}#atlas-view .map-note-label.is-focus{color:#2a1d3f;background:#f2e6ff;border-color:#fff;font-weight:700;max-width:220px}.atlas-tools{display:grid;gap:7px;padding:10px 0 12px;border-bottom:1px solid var(--line-soft);margin-bottom:9px}.atlas-query{display:grid;gap:5px;font-size:12px;color:var(--text)}.atlas-query input{width:100%;min-height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:#140d20;color:#fbf3ff}.atlas-query input::placeholder{color:#b9a5cf}#atlas-query-count{margin:0;color:var(--muted)}.atlas-query-help summary{cursor:pointer;color:var(--muted);font-size:12px}.atlas-query-help ul{margin:6px 0 0;padding-left:16px;display:grid;gap:3px;font-size:11.5px;color:var(--text)}.atlas-query-help code{font:11px var(--mono);color:#fff3dc;background:#2c2140;padding:0 4px;border-radius:4px}.atlas-check{display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--text)}.atlas-check input{width:16px;height:16px;accent-color:#dcd0ff}.atlas-landmarks h3{font-size:13px;margin:9px 0 1px;color:var(--text)}.atlas-landmarks .small-copy{margin:0 0 3px;color:var(--muted)}.atlas-landmarks .link-row{display:flex;gap:8px;width:100%;color:var(--text)}.atlas-landmarks .link-row .quantity{margin-left:auto;color:var(--muted);font-size:10.5px;white-space:nowrap}.atlas-local-controls{flex-wrap:wrap}.atlas-local-controls .button[aria-pressed=true]{background:#dcd0ff;color:#2c1f46}"
+    }
+   ]
+  }
+ ]
+}
