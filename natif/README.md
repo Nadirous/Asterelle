@@ -8,7 +8,8 @@ La version de référence est la **0.8.2** (la 0.7.2 reste préparable avec `nod
 2. `npm run test:natif` exécute les tests `node:test` sur la version corrigée ; `npm run test:natif:base` les exécute sur la référence (les tests « référence » y démontrent les défauts corrigés).
 3. `xvfb-run -a npm run natif:smoke` (ou `ASTERELLE_ELECTRON=… npm run natif:smoke`) lance l’application Electron réelle avec un profil jetable : test de fumée intégré, parcours des vues, scénario de réglages corrompus. Ajouter un argument (`natif/.work/app-0.8.2`) pour comparer avec la référence.
 4. `npm run natif:rc` reconstruit une version candidate portable locale (non publiée, 0.8.3-rc.1 par défaut) dans `natif/.work/out`, puis `xvfb-run -a npm run natif:rc:verify` (avec `ASTERELLE_ELECTRON`) la vérifie en mode empaqueté et sur un binaire aux fusibles durcis. Voir `docs/RELEASE-CANDIDATE.md`.
-5. `natif/scripts/inventaire.mjs` clique chaque action visible de chaque vue et consigne erreurs et effets (`docs/INVENTAIRE-NATIF.md`).
+5. `npm run natif:installer -- --version X.Y.Z` construit, à partir du ZIP portable de la même version, l’installateur `Asterelle-Setup-X.Y.Z-x64.exe` que le launcher télécharge (script NSIS repris de la source, `makensis` requis), puis vérifie qu’il contient tous les fichiers du ZIP. Rien n’est publié.
+6. `natif/scripts/inventaire.mjs` clique chaque action visible de chaque vue et consigne erreurs et effets (`docs/INVENTAIRE-NATIF.md`).
 
 ## Reporter les correctifs dans le dépôt source
 
