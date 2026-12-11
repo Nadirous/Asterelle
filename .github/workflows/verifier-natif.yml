@@ -1,0 +1,73 @@
+# Vérifie le code natif corrigé sans rien publier : même chaîne que « Publier une version »
+# (préparation, tests, test de fumée, construction, vérification, assemblage), en lecture seule.
+name: Vérifier le code natif
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'claude/**'
+    paths:
+      - 'natif/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/verifier-natif.yml'
+
+permissions: {}
+
+jobs:
+  verifier:
+    runs-on: ubuntu-24.04
+    if: github.repository == 'Nadirous/Asterelle'
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      VERSION: "0.8.3"
+      LAUNCHER_FROM: "0.8.2"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Outils (NSIS, 7-Zip, écran virtuel)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis p7zip-full xvfb
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Dépendances
+        run: |
+          npm ci
+          npm i --no-save electron@45.7.0 playwright@1.63.0
+          mkdir -p tests/.artefacts
+
+      - name: Préparer l'app corrigée
+        run: npm run natif:prepare
+
+      - name: Tests du code natif
+        run: npm run test:natif
+
+      - name: Test de fumée de l'app corrigée
+        run: xvfb-run -a npm run natif:smoke
+
+      - name: Construire le ZIP portable et l'installateur
+        run: |
+          npm run natif:rc -- --version "$VERSION"
+          npm run natif:installer -- --version "$VERSION"
+
+      - name: Vérifier la version empaquetée
+        run: |
+          export ASTERELLE_ELECTRON="$(node -p "require('electron')")"
+          xvfb-run -a npm run natif:rc:verify -- --version "$VERSION"
+
+      - name: Rassembler les fichiers de la release
+        run: node natif/scripts/assemble-release.mjs --version "$VERSION" --launcher-from "$LAUNCHER_FROM"
+
+      - name: Empreintes obtenues
+        if: always()
+        run: cat "natif/.work/release/$VERSION/SHA256SUMS-$VERSION.txt" >> "$GITHUB_STEP_SUMMARY" || true
