@@ -15,8 +15,7 @@ on:
         required: true
         default: "0.8.2"
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: publier-version
@@ -25,7 +24,10 @@ concurrency:
 jobs:
   publier:
     runs-on: ubuntu-24.04
+    if: github.repository == 'Nadirous/Asterelle'
     timeout-minutes: 60
+    permissions:
+      contents: write
     env:
       VERSION: ${{ inputs.version }}
       LAUNCHER_FROM: ${{ inputs.launcher_from }}
@@ -37,7 +39,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
