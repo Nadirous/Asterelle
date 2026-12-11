@@ -1,0 +1,1192 @@
+From cca4cd55dc6ba8a0ac4b447edabb4714c4881776 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 11 Dec 2026 00:00:04 +0000
+Subject: [PATCH] =?UTF-8?q?Atlas=20:=20projection=20R=C3=A9seau,=20filtre?=
+ =?UTF-8?q?=20de=20carte,=20rep=C3=A8res=20et=20tri=20naturel=20des=20doss?=
+ =?UTF-8?q?iers?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Nouvelle projection « Réseau » (touche 4) : disposition par forces déterministe
+  (Barnes-Hut), stable quand une note change, mémorisée entre les sessions.
+- Filtre de carte : mots, "expression", #tag, dossier:, titre:, liens:0/>3, -exclusion, OU ;
+  surlignage des résultats ou affichage des seuls résultats.
+- Afficher/masquer les notes sans lien ; voisinage jusqu'à 3 liens.
+- Repères : notes pivots, ponts entre constellations, notes sans lien.
+- Survol : titres des voisines prioritaires, flèches de sens des liens.
+- Tri naturel des dossiers (Dossier 2 avant Dossier 10) ; extraits sans syntaxe [[ ]].
+- La couleur « récente » ne colore plus tout un coffre importé.
+- Tests : test/atlas-graph.test.mjs (8 tests).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01BeZGwrvKC6U6VSkSPEVGpy
+---
+ index.html                |   1 +
+ src/atlas-graph.mjs       | 297 ++++++++++++++++++++++++++++++++++++++
+ src/atlas.mjs             |   3 +-
+ src/galaxy-atlas.css      |  20 +++
+ src/galaxy-atlas.mjs      | 108 +++++++++++---
+ src/galaxy-canvas.mjs     |  49 +++++--
+ src/galaxy-layers.mjs     |   2 +-
+ src/galaxy-model.mjs      |  26 +++-
+ src/galaxy-post.mjs       |   4 +-
+ src/icons.mjs             |   1 +
+ src/main.mjs              | 113 ++++++++++++---
+ src/model.mjs             |   2 +-
+ test/atlas-graph.test.mjs | 101 +++++++++++++
+ 13 files changed, 675 insertions(+), 52 deletions(-)
+ create mode 100644 src/atlas-graph.mjs
+ create mode 100644 test/atlas-graph.test.mjs
+
+diff --git a/index.html b/index.html
+index dbb4e0f..f56868d 100644
+--- a/index.html
++++ b/index.html
+@@ -75,6 +75,7 @@
+               <button data-action="galaxy" data-symbol="sparkles" aria-pressed="true">Galaxie</button>
+               <button data-action="space" data-symbol="orbit" aria-pressed="false">Univers</button>
+               <button data-action="brain" data-symbol="brain" aria-pressed="false">Cerveau</button>
++              <button data-action="network" data-symbol="graph" aria-pressed="false" title="Réseau : les liens d’abord, comme un plan (4)">Réseau</button>
+             </div>
+             <button type="button" class="map-control atlas-cinema" data-action="atlas-cinema" data-symbol="play" title="Mode cinéma (C)" aria-label="Mode cinéma" aria-pressed="false"></button>
+           </div>
+diff --git a/src/atlas-graph.mjs b/src/atlas-graph.mjs
+new file mode 100644
+index 0000000..18088df
+--- /dev/null
++++ b/src/atlas-graph.mjs
+@@ -0,0 +1,297 @@
++// Outils de graphe de l’Atlas : tri naturel, requêtes, voisinage, indicateurs et disposition par forces.
++// Ce module ne dépend ni du DOM ni de Three.js : il est testé directement sous Node.
++import {folderOf,noteTags,titleOf} from './model.mjs';
++
++const collator=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
++export const naturalCompare=(a,b)=>collator.compare(String(a??''),String(b??''));
++export const fold=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('fr').trim();
++
++export function adjacency(edges) {
++  const graph=new Map();
++  const add=(a,b)=>{let set=graph.get(a);if(!set) graph.set(a,set=new Set());set.add(b);};
++  for(const [a,b] of edges) {if(a===b) continue;add(a,b);add(b,a);}
++  return graph;
++}
++
++export function degrees(edges) {
++  const graph=adjacency(edges),result=new Map();
++  for(const [path,set] of graph) result.set(path,set.size);
++  return result;
++}
++
++// Distance (en nombre de liens) de chaque note à l’origine, jusqu’à `depth` liens.
++export function neighbourhood(edges,origin,depth=1,direction='both') {
++  const forward=new Map(),backward=new Map();
++  const add=(map,a,b)=>{let set=map.get(a);if(!set) map.set(a,set=new Set());set.add(b);};
++  for(const [a,b] of edges) if(a!==b) {add(forward,a,b);add(backward,b,a);}
++  const next=path=>[...(direction!=='in'?forward.get(path)||[]:[]),...(direction!=='out'?backward.get(path)||[]:[])];
++  const distance=new Map([[origin,0]]);
++  let frontier=[origin];
++  for(let level=1;level<=depth&&frontier.length;level++) {
++    const following=[];
++    for(const path of frontier) for(const other of next(path)) {
++      if(distance.has(other)) continue;
++      distance.set(other,level);following.push(other);
++    }
++    frontier=following;
++  }
++  return distance;
++}
++
++const tagCache=new WeakMap();
++function tagsOf(note) {
++  const cached=tagCache.get(note);
++  if(cached&&cached.text===note.text) return cached.tags;
++  const tags=new Set(noteTags(note.text||'').map(fold));
++  tagCache.set(note,{text:note.text,tags});
++  return tags;
++}
++
++const fields={tag:'tag',etiquette:'tag',dossier:'path',chemin:'path',path:'path',folder:'path',titre:'title',title:'title',file:'title',
++  fichier:'title',liens:'links',links:'links',texte:'text',text:'text'};
++
++// Syntaxe : mots (ET implicite), "expression exacte", -exclusion, #tag, tag:x, dossier:x, titre:x, liens:0, liens:>3, A OU B.
++export function parseAtlasQuery(text) {
++  const source=String(text??'').trim();
++  if(!source) return null;
++  const alternatives=source.split(/\s+(?:OU|OR)\s+/).map(part=>{
++    const terms=[];
++    for(const match of part.matchAll(/(-?)(?:([\p{L}]+):)?(?:"([^"]*)"|(\S+))/gu)) {
++      const negate=match[1]==='-';
++      let field=match[2]?fields[fold(match[2])]:'text';
++      let value=match[3]??match[4]??'';
++      if(match[2]&&!field) {field='text';value=match[2]+':'+value;}
++      if(field==='text'&&value.startsWith('#')&&value.length>1) {field='tag';}
++      if(field==='tag') value=value.replace(/^#/,'');
++      if(field==='links') {
++        const rule=/^([<>]=?|=)?(\d+)$/.exec(value.trim());
++        if(!rule) continue;
++        terms.push({field,negate,op:rule[1]||'=',count:Number(rule[2])});
++        continue;
++      }
++      value=fold(value);
++      if(value) terms.push({field,negate,value});
++    }
++    return terms;
++  }).filter(terms=>terms.length);
++  return alternatives.length?alternatives:null;
++}
++
++function termMatches(term,note,degree) {
++  switch(term.field) {
++  case 'tag': {
++    const tags=tagsOf(note);
++    for(const tag of tags) if(tag===term.value||tag.startsWith(term.value+'/')) return true;
++    return false;
++  }
++  case 'path': return fold(folderOf(note.path)).includes(term.value);
++  case 'title': return fold(titleOf(note.path)).includes(term.value);
++  case 'links': {
++    const n=degree.get(note.path)||0;
++    return term.op==='>'?n>term.count:term.op==='>='?n>=term.count:term.op==='<'?n<term.count:term.op==='<='?n<=term.count:n===term.count;
++  }
++  default: return fold(note.path+'\n'+note.text).includes(term.value);
++  }
++}
++
++export function matchAtlasQuery(note,query,degree=new Map()) {
++  if(!query) return true;
++  return query.some(terms=>terms.every(term=>termMatches(term,note,degree)!==term.negate));
++}
++
++export function filterAtlasNotes(notes,text,edges=[]) {
++  const query=parseAtlasQuery(text);
++  if(!query) return notes;
++  const degree=degrees(edges);
++  return notes.filter(note=>matchAtlasQuery(note,query,degree));
++}
++
++// Repères de lecture : notes pivots (les plus liées), ponts entre constellations, notes isolées.
++export function atlasInsights(notes,edges,groupOf=note=>folderOf(note.path),limit=5) {
++  const graph=adjacency(edges);
++  const byPath=new Map(notes.map(note=>[note.path,note]));
++  const rows=notes.map(note=>{
++    const neighbours=[...(graph.get(note.path)||[])].filter(path=>byPath.has(path));
++    const own=groupOf(note);
++    const reach=new Set(neighbours.map(path=>groupOf(byPath.get(path))).filter(group=>group!==own));
++    return {note,degree:neighbours.length,reach:reach.size};
++  });
++  const hubs=rows.filter(row=>row.degree>0).sort((a,b)=>b.degree-a.degree||naturalCompare(a.note.path,b.note.path)).slice(0,limit);
++  const bridges=rows.filter(row=>row.reach>=2||row.reach>=1&&row.degree>=3)
++    .sort((a,b)=>b.reach-a.reach||b.degree-a.degree||naturalCompare(a.note.path,b.note.path)).slice(0,limit);
++  const orphans=rows.filter(row=>!row.degree).map(row=>row.note);
++  return {hubs,bridges,orphans};
++}
++
++// ---------- Disposition par forces (ForceAtlas2 simplifié, Barnes-Hut, déterministe) ----------
++
++function random(seed) {
++  let value=2166136261;
++  for(const char of String(seed)) value=Math.imul(value^char.charCodeAt(0),16777619);
++  return ()=>((value=Math.imul(value,1664525)+1013904223>>>0)/4294967296);
++}
++
++function buildTree(x,y,mass,count) {
++  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
++  for(let i=0;i<count;i++) {
++    if(x[i]<minX) minX=x[i];if(x[i]>maxX) maxX=x[i];
++    if(y[i]<minY) minY=y[i];if(y[i]>maxY) maxY=y[i];
++  }
++  const size=Math.max(maxX-minX,maxY-minY,1e-6)*1.0001;
++  // Nœuds stockés dans des tableaux plats : 4 enfants, masse, centre de masse, corps unique.
++  const capacity=count*4+8;
++  const child=new Int32Array(capacity*4).fill(-1);
++  const cx=new Float64Array(capacity),cy=new Float64Array(capacity),cm=new Float64Array(capacity);
++  const ox=new Float64Array(capacity),oy=new Float64Array(capacity),width=new Float64Array(capacity);
++  const body=new Int32Array(capacity).fill(-1);
++  let used=1;ox[0]=minX;oy[0]=minY;width[0]=size;
++  const quadrant=(node,i)=>{const half=width[node]/2;return (x[i]>=ox[node]+half?1:0)+(y[i]>=oy[node]+half?2:0);};
++  const make=(node,q)=>{
++    const id=used++,half=width[node]/2;
++    ox[id]=ox[node]+(q&1?half:0);oy[id]=oy[node]+(q&2?half:0);width[id]=half;
++    child[node*4+q]=id;return id;
++  };
++  for(let i=0;i<count;i++) {
++    let node=0,depth=0;
++    for(;;) {
++      const m=mass[i];
++      cx[node]=(cx[node]*cm[node]+x[i]*m)/(cm[node]+m);cy[node]=(cy[node]*cm[node]+y[i]*m)/(cm[node]+m);cm[node]+=m;
++      const leaf=child[node*4]<0&&child[node*4+1]<0&&child[node*4+2]<0&&child[node*4+3]<0;
++      if(leaf&&body[node]<0&&cm[node]===m) {body[node]=i;break;}
++      if(leaf&&body[node]>=0) {
++        const other=body[node];body[node]=-1;
++        if(depth>40||used+2>=capacity) {body[node]=other;break;}
++        const q=quadrant(node,other);
++        const id=make(node,q);body[id]=other;cx[id]=x[other];cy[id]=y[other];cm[id]=mass[other];
++      }
++      const q=quadrant(node,i);
++      const next=child[node*4+q];
++      node=next<0?make(node,q):next;depth++;
++      if(next<0) {cx[node]=x[i];cy[node]=y[i];cm[node]=m;body[node]=i;break;}
++    }
++  }
++  return {child,cx,cy,cm,width,body};
++}
++
++export function forceLayout(paths,edges,{groups=new Map(),previous=new Map(),iterations,seed='atlas',cohesion=.06,gravity=1,repulsion=1.4}={}) {
++  const count=paths.length;
++  const result=new Map();
++  if(!count) return result;
++  const at=new Map(paths.map((path,i)=>[path,i]));
++  const links=[];
++  for(const [a,b] of edges) {
++    const i=at.get(a),j=at.get(b);
++    if(i!==undefined&&j!==undefined&&i!==j) links.push(i,j);
++  }
++  const x=new Float64Array(count),y=new Float64Array(count),mass=new Float64Array(count).fill(1);
++  for(let k=0;k<links.length;k++) mass[links[k]]++;
++  const groupIndex=new Int32Array(count);
++  const groupNames=[...new Set(paths.map(path=>groups.get(path)??''))].sort(naturalCompare);
++  const groupId=new Map(groupNames.map((name,i)=>[name,i]));
++  paths.forEach((path,i)=>{groupIndex[i]=groupId.get(groups.get(path)??'');});
++  const spread=Math.sqrt(count)*1.6;
++  const draw=random(seed+':'+count);
++  let known=0;
++  const counters=new Int32Array(groupNames.length);
++  paths.forEach((path,i)=>{
++    const old=previous.get(path);
++    if(old) {x[i]=old.x;y[i]=old.y;known++;return;}
++    const g=groupIndex[i],angle=2*Math.PI*g/Math.max(1,groupNames.length);
++    const anchor=groupNames.length>1?spread*.55:0;
++    const k=counters[g]++,r=Math.sqrt(k+1)*.9,phi=k*2.399963;
++    x[i]=anchor*Math.cos(angle)+r*Math.cos(phi)+(draw()-.5)*.1;
++    y[i]=anchor*Math.sin(angle)+r*Math.sin(phi)+(draw()-.5)*.1;
++  });
++  // Une nouvelle note se place près de ses voisins déjà placés.
++  if(known&&known<count) {
++    const sum=new Float64Array(count*2),seen=new Int32Array(count);
++    for(let k=0;k<links.length;k+=2) {
++      const a=links[k],b=links[k+1];
++      if(previous.has(paths[b])) {sum[a*2]+=x[b];sum[a*2+1]+=y[b];seen[a]++;}
++      if(previous.has(paths[a])) {sum[b*2]+=x[a];sum[b*2+1]+=y[a];seen[b]++;}
++    }
++    paths.forEach((path,i)=>{
++      if(previous.has(path)||!seen[i]) return;
++      x[i]=sum[i*2]/seen[i]+(draw()-.5)*.8;y[i]=sum[i*2+1]/seen[i]+(draw()-.5)*.8;
++    });
++  }
++  const warm=known/count;
++  const steps=iterations??Math.round((count<=300?320:count<=1500?180:count<=4000?110:80)*(warm>.9?.35:warm>.5?.6:1));
++  const fx=new Float64Array(count),fy=new Float64Array(count);
++  const gx=new Float64Array(groupNames.length),gy=new Float64Array(groupNames.length),gn=new Float64Array(groupNames.length);
++  const theta2=1.1**2;
++  let temperature=(warm>.5?.25:1)*spread*.12;
++  const cooling=Math.pow(.02/Math.max(temperature,.02),1/Math.max(1,steps));
++  for(let step=0;step<steps;step++) {
++    fx.fill(0);fy.fill(0);
++    const tree=buildTree(x,y,mass,count);
++    const {child,cx,cy,cm,width,body}=tree;
++    const stack=new Int32Array(count*4+8);
++    for(let i=0;i<count;i++) {
++      let top=0;stack[top++]=0;
++      const mi=mass[i],xi=x[i],yi=y[i];
++      let ax=0,ay=0;
++      while(top) {
++        const node=stack[--top];
++        if(!cm[node]||body[node]===i) continue;
++        const dx=xi-cx[node],dy=yi-cy[node];
++        const d2=dx*dx+dy*dy+.01;
++        const leaf=child[node*4]<0&&child[node*4+1]<0&&child[node*4+2]<0&&child[node*4+3]<0;
++        if(leaf||width[node]*width[node]<theta2*d2) {
++          const f=repulsion*mi*cm[node]/d2;
++          ax+=dx*f;ay+=dy*f;
++        } else for(let q=0;q<4;q++) {const c=child[node*4+q];if(c>=0) stack[top++]=c;}
++      }
++      fx[i]+=ax;fy[i]+=ay;
++    }
++    for(let k=0;k<links.length;k+=2) {
++      const a=links[k],b=links[k+1];
++      const dx=x[b]-x[a],dy=y[b]-y[a];
++      fx[a]+=dx;fy[a]+=dy;fx[b]-=dx;fy[b]-=dy;
++    }
++    gx.fill(0);gy.fill(0);gn.fill(0);
++    for(let i=0;i<count;i++) {const g=groupIndex[i];gx[g]+=x[i];gy[g]+=y[i];gn[g]++;}
++    for(let i=0;i<count;i++) {
++      const d=Math.hypot(x[i],y[i])||1;
++      fx[i]-=gravity*mass[i]*x[i]/d*.35;fy[i]-=gravity*mass[i]*y[i]/d*.35;
++      const g=groupIndex[i];
++      if(gn[g]>1) {fx[i]+=cohesion*mass[i]*(gx[g]/gn[g]-x[i]);fy[i]+=cohesion*mass[i]*(gy[g]/gn[g]-y[i]);}
++      const vx=fx[i]/mass[i],vy=fy[i]/mass[i];
++      const length=Math.hypot(vx,vy);
++      if(!length) continue;
++      const move=Math.min(length*.12,temperature)/length;
++      x[i]+=vx*move;y[i]+=vy*move;
++    }
++    temperature*=cooling;
++  }
++  paths.forEach((path,i)=>result.set(path,{x:x[i],y:y[i]}));
++  return result;
++}
++
++// Ramène une disposition dans le cadre de l’Atlas (ellipse d’environ 12,8 × 7,4 unités), centrée.
++export function fitLayout(layout,{width=6.4,height=3.7,quantile=.985}={}) {
++  const points=[...layout.values()];
++  if(!points.length) return new Map();
++  const mx=points.reduce((sum,p)=>sum+p.x,0)/points.length,my=points.reduce((sum,p)=>sum+p.y,0)/points.length;
++  const spanX=points.map(p=>Math.abs(p.x-mx)).sort((a,b)=>a-b),spanY=points.map(p=>Math.abs(p.y-my)).sort((a,b)=>a-b);
++  const pick=list=>list[Math.min(list.length-1,Math.floor(list.length*quantile))]||1;
++  // Étirement horizontal limité pour occuper l’écran sans déformer la lecture des liens.
++  const sx0=width/Math.max(pick(spanX),1e-6),sy=Math.min(height/Math.max(pick(spanY),1e-6),points.length<3?1.5:Infinity);
++  const sx=Math.min(sx0,sy*1.45);
++  return new Map([...layout].map(([path,p])=>[path,{x:(p.x-mx)*sx,y:(p.y-my)*Math.min(sy,sx0*1.45)}]));
++}
++
++// Mémoire de la dernière disposition : la carte reste stable quand une note change.
++let memory={key:'',raw:new Map(),fitted:new Map()};
++export function networkLayout(notes,edges,groupOf=note=>folderOf(note.path)) {
++  const paths=notes.map(note=>note.path).sort(naturalCompare);
++  const present=new Set(paths);
++  const kept=edges.filter(([a,b])=>present.has(a)&&present.has(b)&&a!==b).map(([a,b])=>a+'\u0000'+b).sort();
++  const key=paths.join('\u0001')+'\u0002'+kept.join('\u0001');
++  if(key===memory.key) return memory.fitted;
++  const groups=new Map(notes.map(note=>[note.path,groupOf(note)]));
++  const raw=forceLayout(paths,edges,{groups,previous:memory.raw});
++  memory={key,raw,fitted:fitLayout(raw)};
++  return memory.fitted;
++}
++export function forgetNetworkLayout() {memory={key:'',raw:new Map(),fitted:new Map()};}
+diff --git a/src/atlas.mjs b/src/atlas.mjs
+index 6fd893c..982a483 100644
+--- a/src/atlas.mjs
++++ b/src/atlas.mjs
+@@ -33,6 +33,7 @@ function rng(value) {
+   };
+ }
+ 
++const naturalFolders=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
+ export function collections(notes) {
+   const preferred = ['Études','Alternance','Création','Montage','Journal'];
+   const groups = new Map();
+@@ -43,7 +44,7 @@ export function collections(notes) {
+   }
+   return [...groups].sort(([a],[b])=>{
+     const rank = name => preferred.includes(name) ? preferred.indexOf(name) : preferred.length;
+-    return rank(a)-rank(b)||a.localeCompare(b,'fr');
++    return rank(a)-rank(b)||naturalFolders.compare(a,b);
+   }).map(([name,notes],i)=>({name,notes,index:i}));
+ }
+ 
+diff --git a/src/galaxy-atlas.css b/src/galaxy-atlas.css
+index c2499e3..8df6647 100644
+--- a/src/galaxy-atlas.css
++++ b/src/galaxy-atlas.css
+@@ -232,3 +232,23 @@ body:has(#atlas-view:not([hidden]))::after { animation-play-state:paused; }
+ .atlas-local-controls { margin-block:8px; gap:4px; }
+ .atlas-local-controls .button { min-height:30px; padding:4px 7px; }
+ .atlas-local-controls .button[aria-pressed=true] { border-color:var(--accent); background:var(--warm-bg); }
++
++/* Lisibilité des titres et outils de filtre (Réseau, recherche, repères) */
++#atlas-view .map-label { font:650 11px var(--mono); letter-spacing:.6px; padding:2px 7px; border-radius:7px; background:#1a1226c4; text-shadow:0 1px 6px #0d0716; }
++.map-note-label { font:550 11px/1.25 var(--ui); max-width:170px; padding:3px 7px; color:#f8efff; background:#1c1428e8; border:1px solid #cbb2e526; }
++.map-note-label.is-focus { color:#2a1d3f; background:#f2e6ff; border-color:#fff; font-weight:700; max-width:220px; }
++.atlas-tools { display:grid; gap:7px; padding:10px 0 12px; border-bottom:1px solid #b799d24d; margin-bottom:9px; }
++.atlas-query { display:grid; gap:5px; font-size:12px; color:#e9dcf7; }
++.atlas-query input { width:100%; min-height:34px; padding:0 10px; border-radius:9px; border:1px solid #b99be04d; background:#140d20; color:#fbf3ff; }
++.atlas-query input::placeholder { color:#b9a5cf; }
++#atlas-query-count { margin:0; color:#d7c5ea; }
++.atlas-query-help summary { cursor:pointer; color:#d9c5ef; font-size:12px; }
++.atlas-query-help ul { margin:6px 0 0; padding-left:16px; display:grid; gap:3px; font-size:11.5px; color:#e6d8f4; }
++.atlas-query-help code { font:11px var(--mono); color:#fff3dc; background:#2c2140; padding:0 4px; border-radius:4px; }
++.atlas-check { display:flex; gap:7px; align-items:center; font-size:12.5px; color:#efe3fa; }
++.atlas-check input { width:16px; height:16px; accent-color:#dcd0ff; }
++.atlas-landmarks h3 { font-size:13px; margin:9px 0 1px; color:#f3e8ff; }
++.atlas-landmarks .small-copy { margin:0 0 3px; color:#cdb9e2; }
++.atlas-landmarks .link-row { color:#eadcf8; }
++.atlas-landmarks .link-row .quantity { margin-left:auto; color:#cdb9e2; font-size:10.5px; white-space:nowrap; }
++.atlas-local-controls .button[aria-pressed=true] { background:#dcd0ff; color:#2c1f46; }
+diff --git a/src/galaxy-atlas.mjs b/src/galaxy-atlas.mjs
+index a10a144..25ff15b 100644
+--- a/src/galaxy-atlas.mjs
++++ b/src/galaxy-atlas.mjs
+@@ -1,6 +1,6 @@
+ import * as T from 'three';
+ import {icon} from './icons.mjs';
+-import {atlasMotion,easeFocus,galaxyModel,morphFraction,nearestStar,screenTree,smooth,vector} from './galaxy-model.mjs';
++import {atlasMotion,easeFocus,ensureNetwork,galaxyModel,morphFraction,nearestStar,screenTree,smooth,vector} from './galaxy-model.mjs';
+ import {ambientStars,filaments,openingAt,orbit,pointLayer,retarget,retargetFilaments,veil} from './galaxy-layers.mjs';
+ import {galaxyPost} from './galaxy-post.mjs';
+ import {GalaxyComets} from './galaxy-comets.mjs';
+@@ -71,7 +71,9 @@ export class GalaxyAtlas {
+     const focused=this.focused?.note.path;
+     const timeline=this.model&&this.limit<this.model.records.length?this.limit:notes.length;
+     clear(this.graph);
++    this.index=index;
+     this.model=galaxyModel(notes,index,theme,{...extras,flat:!!this.context});
++    if(this.mode==='network') ensureNetwork(this.model,index.edges);
+     this.limit=Math.min(timeline,notes.length);this.visibleCount=this.limit;
+     this.morph=1;this.morphStart=0;this.intro=0;
+     this.focused=this.model.byPath.get(focused)||null;this.flight=null;this.leaveHover();this.tree=null;
+@@ -94,7 +96,9 @@ export class GalaxyAtlas {
+         const nebula=veil(this.renderer,group.color,group.positions[this.mode],group.scale*2.85,i*5.2,.39);
+         nebula.userData.group=group;return nebula;
+       })];
+-      this.graph.add(...this.veils,this.filaments,this.arcs,this.hubStems,this.dust,this.cores,this.stars,this.hubLayer);
++      this.arrows=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#fff4e8',transparent:true,opacity:.86,depthTest:false,depthWrite:false}));
++      this.arrows.renderOrder=7;this.arrows.frustumCulled=false;this.arrowKey='';
++      this.graph.add(...this.veils,this.filaments,this.arcs,this.hubStems,this.dust,this.cores,this.stars,this.hubLayer,this.arrows);
+       this.updateDensity();
+     } else this.canvasView.configure(this.model);
+     if(this.labels) this.setupLabels();
+@@ -104,7 +108,7 @@ export class GalaxyAtlas {
+ 
+   setupLabels() {
+     const {groups,hubs}=this.model;
+-    const notePool=Array.from({length:12},()=>this.label('map-note-label'));
++    const notePool=Array.from({length:40},()=>this.label('map-note-label'));
+     const folderLabels=groups.slice(0,24).map(group=>{
+       const label=this.label('map-label');label.textContent=group.name;
+       label.style.setProperty('--cluster',group.color);group.element=label;return label;
+@@ -184,7 +188,7 @@ export class GalaxyAtlas {
+       const dx=event.clientX-this.drag.x,dy=event.clientY-this.drag.y;
+       if(Math.hypot(event.clientX-this.drag.startX,event.clientY-this.drag.startY)>=4) this.drag.moved=true;
+       if(!this.drag.moved) return;
+-      if(this.drag.pan) {this.pan.x+=dx*.021/this.zoom;this.pan.y-=dy*.021/this.zoom;}
++      if(this.drag.pan||this.mode==='network') {this.pan.x+=dx*.021/this.zoom;this.pan.y-=dy*.021/this.zoom;}
+       else {this.rotation.y+=dx*.005;this.rotation.x=clamp(this.rotation.x+dy*.005,-1.2,1.2);}
+       this.drag.x=event.clientX;this.drag.y=event.clientY;this.dirty=true;
+     },{signal});
+@@ -267,6 +271,11 @@ export class GalaxyAtlas {
+   setMode(mode,now=performance.now()) {
+     if(mode===this.mode) return;
+     this.interact();this.leaveHover();
++    if(mode==='network') {
++      ensureNetwork(this.model,this.index?.edges||[]);
++      this.rotation.y=Math.atan2(Math.sin(this.rotation.y),Math.cos(this.rotation.y));
++      if(this.reducedMotion) this.rotation={x:0,y:0};
++    }
+     this.previousMode=this.mode;
+     if(this.model) {
+       for(const group of this.model.groups) group.morphFrom=this.groupPosition(group);
+@@ -355,7 +364,13 @@ export class GalaxyAtlas {
+       this.zoom=T.MathUtils.lerp(move.zoom,1.66,easeFocus(u));
+       if(u===1) this.flight=null;
+     }
+-    if(!this.reducedMotion&&!this.power&&(this.cinema||!this.focused&&now-this.lastInteraction>duration.resume)) {
++    if(this.mode==='network') {
++      // Le réseau se lit à plat : la carte revient face à l’écran.
++      const ease=this.reducedMotion?1:1-Math.exp(-elapsed*7);
++      this.rotation.x-=this.rotation.x*ease;this.rotation.y-=this.rotation.y*ease;
++      if(Math.abs(this.rotation.x)+Math.abs(this.rotation.y)<1e-4) this.rotation.x=this.rotation.y=0;
++      else this.dirty=true;
++    } else if(!this.reducedMotion&&!this.power&&(this.cinema||!this.focused&&now-this.lastInteraction>duration.resume)) {
+       this.rotation.y+=elapsed*duration.orbit;
+     }
+     this.world.rotation.set(this.rotation.x,this.rotation.y,0);
+@@ -377,11 +392,14 @@ export class GalaxyAtlas {
+     const close=this.zoom>1.43;
+     const place=(el,point,weight,style)=>{
+       if(!el)return;
+-      const {x,y,z}=point,w=style==='hub'?126:style==='note'?107:100;
++      // Boîte estimée d’après la longueur du titre, pour éviter les chevauchements.
++      const length=el.textContent.length;
++      const {x,y,z}=point,w=style==='hub'?126:style==='note'?Math.min(el.classList.contains('is-focus')?220:170,18+length*6.6):Math.min(260,26+length*7.6);
+       const Y=style==='hub'?y:y-20;
+       const left=style==='hub'&&x>this.width*.48;
+       const offset=style==='hub'?(left?31-w:-15):-w*.5;
+-      const box={x:x+offset,y:Y-16,w,h:32};
++      const h=style==='note'?24:32;
++      const box={x:x+offset,y:Y-h/2,w,h};
+       const collision=occupied.some(other=>box.x<other.x+other.w&&box.x+box.w>other.x&&box.y<other.y+other.h&&box.y+box.h>other.y);
+       const show=!collision&&weight>.13&&box.x>=9&&box.x+w<=this.width-9&&Y>88&&Y<this.height-78&&Math.abs(z)<1;
+       el.hidden=!show;
+@@ -396,6 +414,32 @@ export class GalaxyAtlas {
+       const birth=clamp((this.opening-.64-i*.22/Math.max(1,hubs.length-1))/.14);
+       place(hub.element,this.project(hub.position),birth*(this.filter&&this.filter!==hub.group.name?.32:.93),'hub');
+     }
++    const selection=byPath.get(this.selected);
++    const focus=this.hovered||selection;
++    const around=focus?[focus,...[...focus.linked].map(path=>byPath.get(path)).filter(Boolean)]:[];
++    const network=this.mode==='network';
++    let detail=[];
++    if(network) {
++      // Comme un plan : les notes les plus liées d’abord, davantage de titres en zoomant.
++      const budget=Math.round(this.noteLabels.length*clamp((this.zoom-.62)/2.2,.18,1)*(this.labelDensity??1));
++      const visible=row=>(!this.filter||row.group.name===this.filter)&&(!this.highlight||this.highlight.has(row.note.path));
++      detail=[...around,...this.ranked().filter(visible).slice(0,budget)];
++    } else if(close) detail=focus?around:this.model.records.slice(0,12);
++    else if(this.hovered) detail=around;
++    detail=[...new Set(detail)].slice(0,this.noteLabels.length);
++    // La note active et ses voisines passent avant les noms de constellation ; les autres après.
++    const first=new Set(around);
++    const placeNotes=primary=>detail.forEach((row,i)=>{
++      if(first.has(row)!==primary) return;
++      const label=this.noteLabels[i];label.hidden=true;
++      if(row.rank>=this.visibleCount) return;
++      label.textContent=row.title;
++      label.classList.toggle('is-focus',row===focus);
++      place(label,this.project(this.position(row)),row===focus?1:primary?.92:.72,'note');
++    });
++    for(const label of this.noteLabels.slice(detail.length)) label.hidden=true;
++    placeNotes(true);
++
+     for(const group of groups) {
+       if(this.mode==='galaxy'&&this.zoom<.82) {if(group.element) group.element.hidden=true;continue;}
+       if(far&&hubs.some(hub=>hub.group===group&&hub.kind==='folder'&&!hub.element.hidden)) {
+@@ -405,18 +449,42 @@ export class GalaxyAtlas {
+       const center=this.groupPosition(group);
+       place(group.element,this.project(center),(this.filter&&this.filter!==group.name?.30:far?.76:1)*smooth(this.opening),'folder');
+     }
+-    const selection=byPath.get(this.selected);
+-    const detail=close?(selection?[selection,...[...selection.linked].map(path=>byPath.get(path)).filter(Boolean)]:this.model.records.slice(0,12)):[];
+-    for(const [i,label] of this.noteLabels.entries()) {
+-      const row=detail[i];label.hidden=true;
+-      if(!row||row.rank>=this.visibleCount) continue;
+-      label.textContent=row.title;
+-      place(label,this.project(this.position(row)),row===selection?1:.75,'note');
++    placeNotes(false);
++  }
++
++  ranked() {
++    if(this.model.ranked) return this.model.ranked;
++    return this.model.ranked=[...this.model.records].sort((a,b)=>b.linked.size-a.linked.size||a.rank-b.rank);
++  }
++
++  updateArrows(hit) {
++    if(!this.arrows) return;
++    const show=this.mode==='network'&&this.morph>=1&&!!hit;
++    const key=show?hit.note.path+'|'+this.zoom.toFixed(2):'';
++    this.arrows.visible=show;
++    if(key===this.arrowKey) return;
++    this.arrowKey=key;
++    if(!show) return;
++    const points=[],size=.16/Math.max(.6,this.zoom);
++    for(const edge of this.model.edges) {
++      if(edge.a!==hit&&edge.b!==hit) continue;
++      const from=edge.a.positions.network,to=edge.b.positions.network;
++      const dx=to.x-from.x,dy=to.y-from.y,length=Math.hypot(dx,dy);
++      if(length<1e-3) continue;
++      const ux=dx/length,uy=dy/length,back=Math.min(length*.45,.11/Math.max(.6,this.zoom));
++      const tipX=to.x-ux*back,tipY=to.y-uy*back;
++      for(const side of [-1,1]) {
++        const c=Math.cos(.45*side),s=Math.sin(.45*side);
++        points.push(tipX,tipY,0,tipX-(ux*c-uy*s)*size,tipY-(uy*c+ux*s)*size,0);
++      }
+     }
++    this.arrows.geometry.dispose();
++    this.arrows.geometry=new T.BufferGeometry();
++    this.arrows.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(points),3));
+   }
+ 
+   amplify() {
+-    const key=[this.filter,this.selected,this.hovered?.note.path,this.focused?.note.path,this.highlight].join('|');
++    const key=[this.mode,this.filter,this.selected,this.hovered?.note.path,this.focused?.note.path,this.highlight].join('|');
+     if(key===this.key&&this.highlight===this.lastHighlight) return;
+     this.key=key;this.lastHighlight=this.highlight;
+     const hit=this.hovered||this.focused||this.model.byPath.get(this.selected);
+@@ -434,7 +502,7 @@ export class GalaxyAtlas {
+     for(const layer of [this.filaments,this.arcs]) {
+       const {rows,segments}=layer.userData,a=layer.geometry.attributes.emphasis;
+       rows.forEach((edge,i)=>{
+-        const weight=hit&&(edge.a===hit||edge.b===hit)?4.2:Math.min(brightness(edge.a),brightness(edge.b));
++        const weight=(hit&&(edge.a===hit||edge.b===hit)?4.2:Math.min(brightness(edge.a),brightness(edge.b)))*(this.mode==='network'?2.4:1);
+         for(let j=0;j<segments*2;j++) a.setX(i*segments*2+j,weight);
+       });
+       a.needsUpdate=true;
+@@ -457,7 +525,10 @@ export class GalaxyAtlas {
+       const u=layer.material.uniforms;
+       u.morph.value=this.morph;u.limit.value=this.visibleCount;u.opening.value=this.opening;
+     }
+-    this.ring.visible=this.mode!=='brain';
++    const network=this.mode==='network';
++    this.ring.visible=this.mode!=='brain'&&!network;
++    this.dust.visible=this.cores.visible=!network;
++    this.updateArrows(this.hovered||this.focused||this.model.byPath.get(this.selected));
+     this.ring.geometry.setDrawRange(0,Math.ceil(this.ring.userData.segments*smooth(clamp((this.opening-.40)/.38)))*2);
+     this.hubStems.visible=this.hubLayer.visible=this.mode==='galaxy';
+     this.hubLayer.material.uniforms.opening.value=.68*smooth(clamp((this.opening-.62)/.30));
+@@ -469,11 +540,12 @@ export class GalaxyAtlas {
+       }
+       const focus=this.hovered||this.focused||this.model.byPath.get(this.selected);
+       const dim=group&&(this.filter&&group.name!==this.filter||focus&&group!==focus.group);
++      mesh.visible=!network;
+       mesh.material.uniforms.opening.value=smooth(clamp(this.opening/.43))*(dim?.25:1);
+     }
+     this.comets.update(now,this.ratio,this.camera.aspect);
+     if(this.power||this.quality>=3) this.renderer.render(this.scene,this.camera);
+-    else this.effects.render(now,this.reducedMotion,false);
++    else this.effects.render(now,this.reducedMotion,false,network?.32:1);
+   }
+ 
+   renderFrame(now,force=false) {
+diff --git a/src/galaxy-canvas.mjs b/src/galaxy-canvas.mjs
+index 9668ef9..194eeb8 100644
+--- a/src/galaxy-canvas.mjs
++++ b/src/galaxy-canvas.mjs
+@@ -80,7 +80,7 @@ export class AtlasCanvas {
+   }
+ 
+   drawOrbit(opening,mode) {
+-    if(mode==='brain') return;
++    if(mode==='brain'||mode==='network') return;
+     const end=Math.floor((orbit.length-1)*smooth(clamp((opening-.36)/.42)));
+     if(end<1) return;
+     const g=this.context;
+@@ -94,6 +94,7 @@ export class AtlasCanvas {
+   }
+ 
+   drawClouds(atlas,active) {
++    if(atlas.mode==='network') return;
+     const g=this.context;
+     const opening=smooth(clamp(atlas.opening/.43));
+     const shape=atlas.mode==='brain'?1-smooth(atlas.morph):atlas.previousMode==='brain'?smooth(atlas.morph):1;
+@@ -122,39 +123,64 @@ export class AtlasCanvas {
+ 
+   drawLinks(atlas,active) {
+     const g=this.context,coords=this.coords;
++    const network=atlas.mode==='network';
+     const dense=atlas.model.records.length>1500;
+     const passes=active?[false,true]:[false];
++    const arrows=[];
+     for(const focused of passes) {
+-      g.lineWidth=focused?1.35:.8;
++      g.lineWidth=focused?(network?1.6:1.35):network?.7:.8;
+       for(const [color,edges] of this.lines) {
+         g.beginPath();
+         let drawn=0;
+-        const step=focused||atlas.filter?1:Math.max(1,Math.ceil(edges.length/(dense?170:360)));
++        const step=focused||atlas.filter?1:network?Math.max(1,Math.ceil(edges.length/9000)):Math.max(1,Math.ceil(edges.length/(dense?170:360)));
+         for(let i=0;i<edges.length;i++){
+           const {a,b,arc}=edges[i];
+           const connected=!!active&&(a===active||b===active);
+           if(connected!==focused||(!focused&&i%step)) continue;
+           if(a.rank>=atlas.visibleCount||b.rank>=atlas.visibleCount) continue;
+           if(atlas.filter&&a.group.name!==atlas.filter&&b.group.name!==atlas.filter) continue;
++          if(atlas.highlight&&!focused&&!(atlas.highlight.has(a.note.path)&&atlas.highlight.has(b.note.path))) continue;
+           const p=a.index*3,q=b.index*3;
+           if(coords[p+2]<.1||coords[q+2]<.1) continue;
+           const x=coords[p],y=coords[p+1],tx=coords[q],ty=coords[q+1];
+           g.moveTo(x,y);
+-          if(arc&&!dense) g.quadraticCurveTo((x+tx)*.5,Math.min(y,ty)-Math.min(46,Math.abs(tx-x)*.12),tx,ty);
++          if(network&&focused) arrows.push(x,y,tx,ty,b.size);
++          if(arc&&!dense&&!network) g.quadraticCurveTo((x+tx)*.5,Math.min(y,ty)-Math.min(46,Math.abs(tx-x)*.12),tx,ty);
+           else g.lineTo(tx,ty);
+           drawn++;
+         }
+         if(!drawn) continue;
+-        g.strokeStyle=color+(focused?'cf':active?'1c':atlas.filter?'4c':'32');
++        g.strokeStyle=color+(focused?(network?'e6':'cf'):active?(network?'26':'1c'):atlas.filter?'4c':network?(edges.length>1500?'24':'5c'):'32');
+         g.stroke();
+       }
+     }
++    if(arrows.length) this.drawArrows(arrows,atlas.zoom);
++  }
++
++  drawArrows(list,zoom) {
++    // Pointe de flèche : le sens du lien (de la note qui cite vers la note citée).
++    const g=this.context,size=Math.min(9,4+zoom*1.6);
++    g.fillStyle='#fff1e0d0';
++    g.beginPath();
++    for(let i=0;i<list.length;i+=5) {
++      const x=list[i],y=list[i+1],tx=list[i+2],ty=list[i+3];
++      const dx=tx-x,dy=ty-y,length=Math.hypot(dx,dy);
++      if(length<14) continue;
++      const ux=dx/length,uy=dy/length,back=Math.min(length*.4,4+list[i+4]*.55);
++      const px=tx-ux*back,py=ty-uy*back;
++      g.moveTo(px,py);
++      g.lineTo(px-ux*size-uy*size*.5,py-uy*size+ux*size*.5);
++      g.lineTo(px-ux*size+uy*size*.5,py-uy*size-ux*size*.5);
++      g.closePath();
++    }
++    g.fill();
+   }
+ 
+   drawStars(atlas,active,now) {
+     const g=this.context,coords=this.coords;
+     const motion=atlas.reducedMotion||atlas.power?0:now/740;
+-    const detailed=atlas.model.records.length<=1800;
++    const network=atlas.mode==='network';
++    const detailed=atlas.model.records.length<=(network?2600:1800);
+     for(const [tint,rows] of this.stars) {
+       g.fillStyle=tint;
+       const sprite=this.flares.get(tint);
+@@ -168,13 +194,18 @@ export class AtlasCanvas {
+         if(!detailed&&row!==active&&!linked) {
+           const opacity=dim||neighborhood ? .21 : .79;
+           if(g.globalAlpha!==opacity) g.globalAlpha=opacity;
+-          const size=w<14 ? 1.8 : 1.24;
++          const size=network?Math.min(6,1.3+Math.log2(1+row.linked.size)*(.45+atlas.zoom*.3)):w<14 ? 1.8 : 1.24;
+           g.fillRect(x-size*.5,y-size*.5,size,size);
+           continue;
+         }
+-        g.globalAlpha=(dim||neighborhood ? .21 : .96)*(.87+.13*Math.cos(motion+row.phase*10));
+-        const size=Math.max(5,Math.min(28,row.size*23/w+(row===active ? 8 : 0)));
++        g.globalAlpha=(dim||neighborhood ? .16 : .96)*(.87+.13*Math.cos(motion+row.phase*10));
++        const size=Math.max(network?7:5,Math.min(network?34:28,row.size*(network?30:23)/w+(row===active ? 8 : 0)));
+         g.drawImage(sprite,x-size*.5,y-size*.5,size,size);
++        if(atlas.highlight&&!neighborhood&&!dim) {
++          // Anneau autour des notes trouvées : on les repère même petites.
++          g.globalAlpha=.85;g.strokeStyle='#fff3e2';g.lineWidth=1.2;
++          g.beginPath();g.arc(x,y,Math.max(5,size*.34),0,Math.PI*2);g.stroke();
++        }
+       }
+     }
+     g.globalAlpha=1;
+diff --git a/src/galaxy-layers.mjs b/src/galaxy-layers.mjs
+index 2f68e24..e1c7e06 100644
+--- a/src/galaxy-layers.mjs
++++ b/src/galaxy-layers.mjs
+@@ -188,7 +188,7 @@ function edgeMaterial() {
+ function linePoint(edge,mode,t) {
+   const a=edge.a.positions[mode], b=edge.b.positions[mode];
+   const point=a.clone().lerp(b,t);
+-  if(edge.arc) {
++  if(edge.arc&&mode!=='network') {
+     const arch=t*(1-t)*a.distanceTo(b);
+     point.y+=arch*.53;point.z+=arch*.42;
+   }
+diff --git a/src/galaxy-model.mjs b/src/galaxy-model.mjs
+index ff65475..4c1c9cb 100644
+--- a/src/galaxy-model.mjs
++++ b/src/galaxy-model.mjs
+@@ -1,8 +1,10 @@
+ import {Vector3} from 'three';
+ import {collections,palettes} from './atlas.mjs';
+ import {titleOf} from './model.mjs';
++import {networkLayout} from './atlas-graph.mjs';
+ 
+ export const projections=['galaxy','space','brain'];
++export const flatProjections=new Set(['network']);
+ const turn=2*Math.PI;
+ const legacyCenters=[[-4.6,2.1,.4],[3.7,2.55,-.2],[.85,-.15,.6],[-3.6,-2.25,.1],[4.5,-2.3,-.5]];
+ const spiralCenters=[[-4.44,-1.32,.42],[-3.05,1.86,-.52],[.08,.14,.95],[3.17,-1.68,-.08],[4.38,1.54,.02]];
+@@ -63,6 +65,9 @@ export function galaxyModel(notes,index,theme,extras={}) {
+   const ranks=new Map(order.map((note,index)=>[note.path,index]));
+   const records=[], dust=[], hubs=[], byPath=new Map();
+   const now=extras.now??Date.now();
++  // La couleur « récente » ne garde son sens que si peu de notes sont concernées (pas après un import massif).
++  const recent=notes.filter(note=>now-note.modified<133_000_000).length;
++  const warmActivity=recent<=Math.max(12,notes.length*.15);
+   const dustCount=groups.length?(extras.flat?Math.min(3600,groups.length*400):60_000):0;
+   groups.forEach((group,i)=>{
+     const {name}=group;
+@@ -82,7 +87,7 @@ export function galaxyModel(notes,index,theme,extras={}) {
+       const local=seeded(note.path);
+       const linked=new Set([...(index.links.get(note.path)||[]).map(link=>link.to?.path).filter(Boolean),...(index.incoming.get(note.path)||[]).map(link=>link.path)]);
+       const activity=Math.max(0,1-(now-note.modified)/604_800_000);
+-      const color=note.path===extras.rediscover||activity>.78?'#f5b860':group.color;
++      const color=note.path===extras.rediscover||warmActivity&&activity>.78?'#f5b860':group.color;
+       const row={index:records.length,note,title:titleOf(note.path),group,linked,color,phase:local(),rank:ranks.get(note.path),
+         brightness:.72+.08*(k%5),size:5.6+Math.min(6,Math.log2(1+linked.size)*1.5)+activity*1.1,
+         positions:particlePositions(group,k,group.notes.length,local,false)};
+@@ -110,6 +115,25 @@ export function galaxyModel(notes,index,theme,extras={}) {
+   return {groups,records,dust,hubs,edges,order,byPath};
+ }
+ 
++// Projection « Réseau » : disposition par forces, calculée à la demande puis gardée en mémoire.
++export function ensureNetwork(model,edges) {
++  if(!model||model.network) return model;
++  const layout=networkLayout(model.records.map(row=>row.note),edges,note=>model.byPath.get(note.path).group.name);
++  for(const row of model.records) {
++    const p=layout.get(row.note.path)||{x:0,y:0};
++    row.positions.network=vector(p.x,p.y,0);
++  }
++  for(const group of model.groups) {
++    const rows=group.notes.map(note=>model.byPath.get(note.path)).filter(Boolean);
++    const center=vector();
++    for(const row of rows) center.add(row.positions.network);
++    group.positions.network=rows.length?center.multiplyScalar(1/rows.length):vector();
++  }
++  for(const row of model.dust) row.positions.network=row.group.positions.network;
++  model.network=true;
++  return model;
++}
++
+ export function screenTree(items) {
+   if(!items.length) return null;
+   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+diff --git a/src/galaxy-post.mjs b/src/galaxy-post.mjs
+index 9e0e4df..e07a02b 100644
+--- a/src/galaxy-post.mjs
++++ b/src/galaxy-post.mjs
+@@ -47,7 +47,7 @@ export function galaxyPost(renderer,scene,camera,config=atlasEffects) {
+       const x=Math.max(2,Math.round(width*ratio*scale)),y=Math.max(2,Math.round(height*ratio*scale));
+       target.setSize(x,y);output.uniforms.texel.value.set(1/x,1/y);
+     },
+-    render(now,reduced,lowPower) {
++    render(now,reduced,lowPower,glow=1) {
+       const background=scene.background,layerMask=camera.layers.mask;
+       renderer.getClearColor(originalClear);
+       const clearAlpha=renderer.getClearAlpha(),originalTarget=renderer.getRenderTarget();
+@@ -58,7 +58,7 @@ export function galaxyPost(renderer,scene,camera,config=atlasEffects) {
+         camera.layers.mask=layerMask;scene.background=background;
+         renderer.setClearColor(originalClear,clearAlpha);renderer.setRenderTarget(originalTarget);
+       }
+-      output.uniforms.bloom.value=lowPower?0:config.bloom;
++      output.uniforms.bloom.value=lowPower?0:config.bloom*glow;
+       output.uniforms.clock.value=reduced?0:now/1000;
+       composer.render();
+     },
+diff --git a/src/icons.mjs b/src/icons.mjs
+index 42c15a2..3f0b963 100644
+--- a/src/icons.mjs
++++ b/src/icons.mjs
+@@ -20,6 +20,7 @@ const paths = {
+   expand:'<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
+   collapse:'<path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/>',
+   bolt:'<path d="m13 2-8 12h6l-1 8 9-12h-6z"/>',
++  graph:'<circle cx="6" cy="7" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><circle cx="19" cy="16" r="1.6"/><path d="m8.2 6.8 7.6-.6M7 9l4 7m2.8-9.7L12.6 15.8m1.6 1.6 3.3-1"/>',
+   brain:'<path d="M12 5c-1-3-5-3-6 1-2 0-3 4-2 6-2 2 0 6 2 6 0 4 5 4 6 1V5Zm0 0c1-3 5-3 6 1 2 0 3 4 2 6 2 2 0 6-2 6 0 4-5 4-6 1M6 6v3m12-3v3M4 12l3 2m13-2-3 2"/>',
+   play:'<path d="m8 5 12 7-12 7z"/>',
+   target:'<circle cx="12" cy="12" r="6"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
+diff --git a/src/main.mjs b/src/main.mjs
+index 850e929..9d5b929 100644
+--- a/src/main.mjs
++++ b/src/main.mjs
+@@ -8,6 +8,7 @@ import './galaxy-atlas.css';
+ import './desktop-title.css';
+ import { collections, palettes } from './atlas.mjs';
+ import { GalaxyAtlas } from './galaxy-atlas.mjs';
++import { atlasInsights, degrees, matchAtlasQuery, neighbourhood, parseAtlasQuery } from './atlas-graph.mjs';
+ import { MusicDock } from './music-dock.mjs';
+ import { icon, populate } from './icons.mjs';
+ import { brokenNoteLinks,dayKey,dayPath,escapeHtml,folderOf,fromDay,getJournal,indexNotes,linksIn,markdown,relatedNotes,shiftDay,titleOf,unlinkedMentions,writeJournal } from './model.mjs';
+@@ -31,7 +32,7 @@ import { portfolioPath, writePortfolio } from './portfolio.mjs';
+ import { PortfolioStudio } from './portfolio-studio.mjs';
+ import { LayoutStudio } from './layout-studio.mjs';
+ import { designPath, writeDesign as writeLayout } from './layout-design.mjs';
+-import { NoteOrganizer, notesByFilter, twoHop } from './note-organizer.mjs';
++import { NoteOrganizer, notesByFilter } from './note-organizer.mjs';
+ import { rememberVersions } from './note-versions.mjs';
+ import { VaultTablesStudio } from './vault-tables-studio.mjs';
+ import { TeamStudio } from './team-studio.mjs';
+@@ -116,9 +117,9 @@ const homeArt=()=>{
+   return Object.hasOwn(homeArtLabels,saved)?saved:'original';
+ };
+ const state={
+-  view:'home', mode:'galaxy', theme:Object.hasOwn(palettes,themePref)?themePref:'Spectrum',power:store.read('power',false),
++  view:'home', mode:['galaxy','space','brain','network'].includes(store.read('atlas-mode','galaxy'))?store.read('atlas-mode','galaxy'):'galaxy', theme:Object.hasOwn(palettes,themePref)?themePref:'Spectrum',power:store.read('power',false),
+   vault:null,index:indexNotes([]),notes:[],groups:[],night:newPocket(),settings:{tokens:[],shortcut:'',secure:false},
+-  atlasLocal:null,
++  atlasLocal:null,atlasQuery:'',atlasOnlyMatches:false,atlasOrphans:store.read('atlas-orphans',true)!==false,
+   projectShelf:'all',noteFilter:'',noteScope:'all',linkedNotes:new Set(),brokenNotes:new Set(),
+   drafts:new Map(), expanded:new Set(), journalEdits:{}, project:'', activeProject:'', robloxSlot:'', selected:null, editor:false, filter:'', busy:false,
+ };
+@@ -241,9 +242,10 @@ function rightPanel() {
+     const visible=local?new Set(atlasNotes().map(note=>note.path)):null;
+     const groups=visible?state.groups.map(group=>({...group,notes:group.notes.filter(note=>visible.has(note.path))})).filter(group=>group.notes.length):state.groups;
+     const localControls=state.atlasSelection||local?'<div class="field-line atlas-local-controls" role="group" aria-label="Voisinage de la note">'+
+-      [0,1,2].map(depth=>button('atlas-local',depth===0?'Tout l’Atlas':depth===1?'À 1 lien':'À 2 liens','','button ghost',
+-        'data-value="'+depth+'" aria-pressed="'+(depth===(local?.depth||0))+'"')).join('')+'</div>':'';
+-    target.innerHTML='<div class="overline">DANS CET ATLAS</div><h2>Constellations</h2>'+
++      [0,1,2,3].map(depth=>button('atlas-local',depth===0?'Tout':depth+(depth===1?' lien':' liens'),'','button ghost',
++        'data-value="'+depth+'" aria-pressed="'+(depth===(local?.depth||0))+'"'+(depth?' title="Notes à '+depth+(depth===1?' lien':' liens')+' au plus de la note choisie"':'')))
++        .join('')+'</div>':'';
++    target.innerHTML='<div class="overline">DANS CET ATLAS</div><h2>Constellations</h2>'+atlasTools()+
+       (local?'<p>Autour de '+e(titleOf(local.path))+' · '+visible.size+' notes</p>':
+         state.atlasMap?'<p>'+e(state.atlasMap.name)+' · '+atlasNotes().length+' notes</p>'+button('atlas-clear-map','Afficher tout l’atlas','orbit'):'<p>Un dossier par constellation. Une étoile par note.</p>')+
+       (state.atlasSelection&&noteByPath(state.atlasSelection)?atlasPreview(noteByPath(state.atlasSelection)):'')+
+@@ -253,6 +255,7 @@ function rightPanel() {
+         [1,2].map(distance=>'<h4>'+distance+(distance===1?' lien':' liens')+'</h4>'+[...network].filter(([,depth])=>depth===distance).map(([path])=>
+           '<button class="link-row" type="button" data-note="'+e(path)+'">'+e(titleOf(path))+'</button>').join('')).join('')+
+         button('atlas-clear-network','Quitter la mise en évidence','close')+'</section>':'')+
++      atlasLandmarks()+
+       '<div class="legend">'+groups.map(({name,notes,index})=>'<button class="legend-row" style="--group:'+groupColor(index)+'" data-action="filter" data-value="'+e(name)+'" aria-pressed="'+(state.filter===name)+'"><span class="color-dot"></span><span class="ellipsis">'+e(name)+'</span><span class="quantity">'+notes.length+'</span></button>').join('')+'</div>'+
+       (revisit?'<section class="inspector-section"><div class="overline">'+icon('clock')+' À REDÉCOUVRIR</div><button class="revisit-card" data-note="'+e(revisit.path)+'"><span class="mini">'+icon('sparkles')+' Note à revisiter</span><strong>'+e(titleOf(revisit.path))+'</strong><small>'+e(folderOf(revisit.path))+' · Markdown</small></button>'+
+       button('surprise','Une autre note','shuffle','text-button right-action')+'</section>':'');
+@@ -272,9 +275,46 @@ function rightPanel() {
+   }
+ }
+ 
+-const atlasProjections={galaxy:'Galaxie',space:'Univers',brain:'Cerveau'};
++const atlasProjections={galaxy:'Galaxie',space:'Univers',brain:'Cerveau',network:'Réseau'};
++function atlasMatches() {
++  const query=parseAtlasQuery(state.atlasQuery);
++  if(!query) return null;
++  const degree=degrees(state.index.edges);
++  return new Map(state.notes.filter(note=>matchAtlasQuery(note,query,degree)).map(note=>[note.path,1]));
++}
++function atlasQueryStatus() {
++  if(!state.atlasQuery.trim()) return 'Toutes les notes sont affichées.';
++  const found=atlasMatches()?.size??0;
++  return found?found+(found===1?' note correspond':' notes correspondent')+' à la recherche.':'Aucune note ne correspond. Essaie un autre mot.';
++}
++function atlasTools() {
++  return '<section class="atlas-tools" aria-label="Filtrer la carte">'+
++    '<label class="field atlas-query">Filtrer la carte<input id="atlas-query" type="search" value="'+e(state.atlasQuery)+'" placeholder="Mot, #tag, dossier:cours, liens:0" autocomplete="off" spellcheck="false" aria-describedby="atlas-query-count"></label>'+
++    '<p id="atlas-query-count" class="small-copy" role="status">'+e(atlasQueryStatus())+'</p>'+
++    '<details class="atlas-query-help"><summary>Comment chercher</summary><ul>'+
++      '<li><code>projet rendu</code> : les deux mots</li><li><code>"mot exact"</code> : l’expression entière</li>'+
++      '<li><code>#idée</code> ou <code>tag:idée</code> : une étiquette</li><li><code>dossier:cours</code>, <code>titre:plan</code></li>'+
++      '<li><code>liens:0</code>, <code>liens:&gt;3</code> : selon le nombre de liens</li><li><code>-brouillon</code> : exclure, <code>A OU B</code> : l’un ou l’autre</li></ul></details>'+
++    '<label class="atlas-check"><input type="checkbox" id="atlas-only"'+(state.atlasOnlyMatches?' checked':'')+'> N’afficher que les résultats</label>'+
++    '<label class="atlas-check"><input type="checkbox" id="atlas-orphans"'+(state.atlasOrphans?' checked':'')+'> Afficher les notes sans lien</label>'+
++    '</section>';
++}
++function atlasLandmarks() {
++  const notes=atlasNotes();
++  if(notes.length<3) return '';
++  const {hubs,bridges,orphans}=atlasInsights(notes,state.index.edges,note=>folderOf(note.path),4);
++  const row=({note,degree,reach})=>'<button class="link-row" type="button" data-action="atlas-pick" data-value="'+e(note.path)+'"><span class="ellipsis">'+e(titleOf(note.path))+'</span><span class="quantity">'+
++    (reach!==undefined&&reach>0?reach+(reach===1?' constellation':' constellations'):degree+(degree===1?' lien':' liens'))+'</span></button>';
++  return '<section class="inspector-section atlas-landmarks"><div class="overline">REPÈRES</div>'+
++    (hubs.length?'<h3>Notes pivots</h3><p class="small-copy">Les notes les plus reliées.</p>'+hubs.map(item=>row({...item,reach:undefined})).join(''):'')+
++    (bridges.length?'<h3>Ponts</h3><p class="small-copy">Elles relient plusieurs constellations.</p>'+bridges.map(row).join(''):'')+
++    (orphans.length?button('atlas-query',orphans.length+(orphans.length===1?' note sans lien':' notes sans lien')+' à relier','link','text-button','data-value="liens:0"'):'')+
++    '</section>';
++}
+ const atlasDate=new Intl.DateTimeFormat('fr',{day:'numeric',month:'short',year:'numeric'});
+-const atlasExcerpt=note=>note.text.split('\n').map(line=>line.replace(/^[\s#>*-]+/,'')).filter(line=>line&&line!==titleOf(note.path)).slice(0,2).join(' ').slice(0,190);
++const atlasExcerpt=note=>note.text.replace(/^\uFEFF?---\n[\s\S]*?\n---\n/,'').split('\n').map(line=>line.replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+(?:\[[ xX]\]\s+)?)/,'')
++  .replace(/!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g,(_,target,alias)=>alias||target.split('/').at(-1)).replace(/[*_`]{1,2}/g,'').trim())
++  .filter(line=>line&&line!==titleOf(note.path)).slice(0,2).join(' ').slice(0,190);
+ function atlasPreview(note) {
+   return '<section class="atlas-note-preview"><h3>'+e(titleOf(note.path))+'</h3><p>'+e(atlasExcerpt(note)||folderOf(note.path))+'</p>'+
+     '<button type="button" class="button" data-note="'+e(note.path)+'">'+icon('file')+' Ouvrir</button></section>';
+@@ -283,8 +323,14 @@ function atlasHover(row,hit) {
+   const panel=$('#atlas-hover');panel.hidden=!row;
+   if(!row)return;
+   const date=row.note.modified>0?atlasDate.format(row.note.modified):'';
+-  panel.innerHTML='<strong>'+e(row.title)+'</strong><div class="atlas-meta">'+e(row.group.name)+(date?' · '+e(date):'')+' · '+row.linked.size+' liens</div><p>'+e(atlasExcerpt(row.note))+'</p>';
++  const links=row.linked.size;
++  panel.innerHTML='<strong>'+e(row.title)+'</strong><div class="atlas-meta">'+e(row.group.name)+(date?' · '+e(date):'')+' · '+(links?links+(links===1?' lien':' liens'):'aucun lien')+'</div><p>'+e(atlasExcerpt(row.note))+'</p>';
+   const inner=$('#map');
++  if(state.mode==='network') {
++    // En réseau, la fiche se range dans un coin pour laisser voir les notes voisines.
++    panel.style.transform='translate(16px,'+(inner.clientHeight-panel.offsetHeight-64)+'px)';
++    return;
++  }
+   panel.style.transform='translate('+Math.max(4,Math.min(inner.clientWidth-panel.offsetWidth-7,hit.x+10))+'px,'+
+     Math.max(75,Math.min(inner.clientHeight-panel.offsetHeight-44,hit.y+14))+'px)';
+ }
+@@ -910,14 +956,23 @@ function setTheme() {
+ 
+ function atlasNotes() {
+   const local=state.atlasLocal;
++  let notes;
+   if(local&&noteByPath(local.path)) {
+-    if(local.index!==state.index) {
+-      local.network=twoHop(state.index,local.path);
+-      local.index=state.index;
++    if(local.index!==state.index||local.reach!==local.depth) {
++      local.network=neighbourhood(state.index.edges,local.path,local.depth);
++      local.index=state.index;local.reach=local.depth;
+     }
+-    return state.notes.filter(note=>local.network.get(note.path)<=local.depth);
++    notes=state.notes.filter(note=>local.network.get(note.path)<=local.depth);
++  } else notes=state.atlasMap?notesByFilter(state.notes,state.atlasMap):state.notes;
++  if(!state.atlasOrphans) {
++    const linked=degrees(state.index.edges);
++    notes=notes.filter(note=>linked.get(note.path)||note.path===local?.path||note.path===state.atlasSelection);
++  }
++  if(state.atlasOnlyMatches) {
++    const matches=atlasMatches();
++    if(matches) notes=notes.filter(note=>matches.has(note.path));
+   }
+-  return state.atlasMap?notesByFilter(state.notes,state.atlasMap):state.notes;
++  return notes;
+ }
+ function atlasExtras() {
+   const sessions=state.atlasAgents??coworking.snapshot.sessions;
+@@ -930,7 +985,7 @@ function configureAtlas(reset=false) {
+   if(reset) {atlas.reset();atlas.limit=undefined;}
+   atlas.configure(atlasNotes(),state.index,state.theme,atlasExtras());
+   if(state.atlasSelection&&!atlas.model.byPath.has(state.atlasSelection)) state.atlasSelection=null;
+-  atlas.filter=state.filter;atlas.selected=state.atlasSelection;atlas.highlight=state.atlasHighlight;atlas.dirty=true;
++  atlas.filter=state.filter;atlas.selected=state.atlasSelection;atlas.highlight=(state.atlasOnlyMatches?null:atlasMatches())||state.atlasHighlight;atlas.dirty=true;
+ }
+ 
+ function mountAtlas(flat=false) {
+@@ -1046,7 +1101,7 @@ function rediscoverCandidate(random=false) {
+ }
+ 
+ function setMode(mode) {
+-  state.mode=mode;
++  state.mode=mode;store.write('atlas-mode',mode);
+   atlas?.setMode(mode);
+   atlasLabels();
+ }
+@@ -1559,7 +1614,7 @@ const actions={
+   'atlas-clear-map':()=>{state.atlasMap=null;configureAtlas();rightPanel();},
+   'atlas-local':value=>{
+     const depth=Number(value),path=state.atlasLocal?.path??state.atlasSelection;
+-    if(![0,1,2].includes(depth)||!path) return;
++    if(![0,1,2,3].includes(depth)||!path) return;
+     state.atlasLocal=depth?{path,depth}:null;
+     state.atlasMap=null;state.atlasHighlight=null;state.filter='';
+     configureAtlas();atlasLabels();rightPanel();
+@@ -1654,7 +1709,9 @@ const actions={
+     atlasLabels();rightPanel();
+     if(origin?.classList.contains('legend-row')) [...document.querySelectorAll('.legend-row')].find(row=>row.dataset.value===name)?.focus();
+   },
+-  galaxy:()=>setMode('galaxy'),space:()=>setMode('space'),brain:()=>setMode('brain'),
++  galaxy:()=>setMode('galaxy'),space:()=>setMode('space'),brain:()=>setMode('brain'),network:()=>setMode('network'),
++  'atlas-pick':path=>{if(noteByPath(path)) {chooseAtlasNote(path,true);$('#map').focus({preventScroll:true});}},
++  'atlas-query':value=>{setAtlasQuery(value||'');const field=$('#atlas-query');if(field) {field.value=state.atlasQuery;field.focus();}},
+   'zoom-out':()=>atlas?.magnify(1/1.26),'zoom-in':()=>atlas?.magnify(1.26),reset:resetAtlasFocus,
+   replay:()=>{setView('atlas');atlas?.play();toast('Chronologie en cours');},
+   surprise:()=>{const note=rediscoverCandidate(true);if(note) openNote(note.path);else toast('Aucune autre note à redécouvrir.');},
+@@ -2343,8 +2400,20 @@ document.addEventListener('submit',event=>{
+     type==='mission-template'?()=>coworking.saveTemplate(new FormData(node)):()=>forms[type](new FormData(node),node);
+   void Promise.resolve().then(task).catch(report);
+ });
++let atlasQueryTimer=0;
++function setAtlasQuery(value,{panel=true}={}) {
++  state.atlasQuery=String(value).slice(0,300);
++  configureAtlas();atlasLabels();
++  const status=$('#atlas-query-count');
++  if(status) status.textContent=atlasQueryStatus();
++  if(panel) rightPanel();
++}
+ document.addEventListener('input',event=>{
+   const target=event.target;
++  if(target.id==='atlas-query') {
++    clearTimeout(atlasQueryTimer);
++    atlasQueryTimer=setTimeout(()=>setAtlasQuery(target.value,{panel:false}),state.notes.length>1500?220:90);
++  }
+   if(target.id==='notes-title-filter') {
+     state.noteFilter=target.value;
+     $('#notes-shelves').innerHTML=noteShelves();
+@@ -2355,6 +2424,11 @@ document.addEventListener('input',event=>{
+ });
+ document.addEventListener('change',event=>{
+   const target=event.target;
++  if(target.id==='atlas-only'||target.id==='atlas-orphans') {
++    if(target.id==='atlas-only') state.atlasOnlyMatches=target.checked;
++    else {state.atlasOrphans=target.checked;store.write('atlas-orphans',target.checked);}
++    configureAtlas();atlasLabels();rightPanel();$('#'+target.id)?.focus({preventScroll:true});
++  }
+   if(target.id==='theme') preferences.set('palette',target.value);
+   if(target.id==='appearance') preferences.set('appearance',target.value);
+   if(target.id==='home-art'&&Object.hasOwn(homeArtLabels,target.value)) {
+@@ -2419,7 +2493,8 @@ document.addEventListener('keydown',event=>{
+   if(editing||command||event.altKey)return;
+   if(state.view==='atlas') {
+     const key=event.key.toLowerCase();
+-    if(['1','2','3'].includes(key)) {event.preventDefault();setMode(['galaxy','space','brain'][Number(key)-1]);return;}
++    if(['1','2','3','4'].includes(key)) {event.preventDefault();setMode(['galaxy','space','brain','network'][Number(key)-1]);return;}
++    if(key==='/') {event.preventDefault();showPanels({inspector:true});rightPanel();$('#atlas-query')?.focus();return;}
+     if(key==='t'||key==='c') {event.preventDefault();actions[key==='t'?'atlas-titles':'atlas-cinema']();return;}
+     if(key==='g') {event.preventDefault();actions.replay();return;}
+     if(key==='f'&&state.atlasSelection) {event.preventDefault();atlas?.focus(state.atlasSelection);return;}
+diff --git a/src/model.mjs b/src/model.mjs
+index 53928d8..2128fb9 100644
+--- a/src/model.mjs
++++ b/src/model.mjs
+@@ -192,7 +192,7 @@ export function searchFolders(notes) {
+     const directories=path.split('/').slice(0,-1);
+     for(let i=1;i<=directories.length;i++) folders.add(directories.slice(0,i).join('/'));
+   }
+-  return [...folders].sort((a,b)=>a.localeCompare(b,'fr'));
++  return [...folders].sort(new Intl.Collator('fr',{numeric:true,sensitivity:'base'}).compare);
+ }
+ 
+ const reEscape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+diff --git a/test/atlas-graph.test.mjs b/test/atlas-graph.test.mjs
+new file mode 100644
+index 0000000..9312cc5
+--- /dev/null
++++ b/test/atlas-graph.test.mjs
+@@ -0,0 +1,101 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { atlasInsights, filterAtlasNotes, fitLayout, forceLayout, forgetNetworkLayout, naturalCompare, neighbourhood, networkLayout, parseAtlasQuery } from '../src/atlas-graph.mjs';
++import { collections } from '../src/atlas.mjs';
++import { ensureNetwork, galaxyModel } from '../src/galaxy-model.mjs';
++import { indexNotes, searchFolders } from '../src/model.mjs';
++
++const note=(path,text='',created=0)=>({path,text,created,modified:created});
++
++test('Les dossiers numérotés sont triés dans l’ordre naturel',()=>{
++  const notes=['Dossier 10/a.md','Dossier 2/b.md','Dossier 1/c.md','Dossier 11/d.md'].map(path=>note(path));
++  assert.deepEqual(collections(notes).map(group=>group.name),['Dossier 1','Dossier 2','Dossier 10','Dossier 11']);
++  assert.deepEqual(searchFolders(notes),['Dossier 1','Dossier 2','Dossier 10','Dossier 11']);
++  assert.ok(naturalCompare('Chapitre 9','Chapitre 10')<0);
++});
++
++test('Le voisinage suit les liens dans les deux sens jusqu’à la profondeur demandée',()=>{
++  const edges=[['A','B'],['B','C'],['C','D'],['E','A']];
++  assert.deepEqual([...neighbourhood(edges,'A',1)].sort(),[['A',0],['B',1],['E',1]]);
++  assert.equal(neighbourhood(edges,'A',3).get('D'),3);
++  assert.equal(neighbourhood(edges,'A',2).has('D'),false);
++  assert.deepEqual([...neighbourhood(edges,'A',3,'out').keys()].sort(),['A','B','C','D']);
++  assert.deepEqual([...neighbourhood(edges,'A',3,'in').keys()].sort(),['A','E']);
++});
++
++test('La recherche de l’Atlas comprend étiquettes, dossiers, liens, exclusions et alternatives',()=>{
++  const notes=[note('Cours/Optique.md','#cours Lumière et prisme'),note('Cours/Maths.md','#cours brouillon'),
++    note('Jeu/Niveau 1.md','#jeu/niveau [[Optique]]'),note('Idées/Seule.md','Une idée isolée')];
++  const edges=[['Jeu/Niveau 1.md','Cours/Optique.md']];
++  const paths=query=>filterAtlasNotes(notes,query,edges).map(item=>item.path).sort();
++  assert.deepEqual(paths('#cours'),['Cours/Maths.md','Cours/Optique.md']);
++  assert.deepEqual(paths('tag:cours -brouillon'),['Cours/Optique.md']);
++  assert.deepEqual(paths('tag:jeu'),['Jeu/Niveau 1.md'],'une étiquette parente couvre ses sous-étiquettes');
++  assert.deepEqual(paths('dossier:idees'),['Idées/Seule.md'],'les accents ne gênent pas');
++  assert.deepEqual(paths('liens:0'),['Cours/Maths.md','Idées/Seule.md']);
++  assert.deepEqual(paths('liens:>0'),['Cours/Optique.md','Jeu/Niveau 1.md']);
++  assert.deepEqual(paths('titre:maths OU dossier:jeu'),['Cours/Maths.md','Jeu/Niveau 1.md']);
++  assert.deepEqual(paths('"idée isolée"'),['Idées/Seule.md']);
++  assert.equal(parseAtlasQuery('   '),null);
++  assert.equal(filterAtlasNotes(notes,'',edges).length,4);
++});
++
++test('Les repères signalent pivots, ponts entre constellations et notes isolées',()=>{
++  const notes=['A/hub.md','A/a1.md','A/a2.md','B/b1.md','C/c1.md','C/seule.md'].map(path=>note(path));
++  const edges=[['A/hub.md','A/a1.md'],['A/hub.md','A/a2.md'],['A/hub.md','B/b1.md'],['C/c1.md','A/hub.md']];
++  const {hubs,bridges,orphans}=atlasInsights(notes,edges);
++  assert.equal(hubs[0].note.path,'A/hub.md');
++  assert.equal(hubs[0].degree,4);
++  assert.equal(bridges[0].note.path,'A/hub.md');
++  assert.equal(bridges[0].reach,2);
++  assert.deepEqual(orphans.map(item=>item.path),['C/seule.md']);
++});
++
++test('La disposition par forces est déterministe, finie et rapproche les notes liées',()=>{
++  const paths=Array.from({length:120},(_,i)=>'D'+(i%4)+'/N'+i);
++  const edges=paths.map((path,i)=>[path,paths[(i+4)%paths.length]]);
++  const groups=new Map(paths.map(path=>[path,path.slice(0,2)]));
++  const first=forceLayout(paths,edges,{groups});
++  const second=forceLayout(paths,edges,{groups});
++  assert.deepEqual([...first],[...second]);
++  for(const point of first.values()) assert.ok(Number.isFinite(point.x)&&Number.isFinite(point.y));
++  const distance=(a,b)=>Math.hypot(first.get(a).x-first.get(b).x,first.get(a).y-first.get(b).y);
++  const linked=edges.reduce((sum,[a,b])=>sum+distance(a,b),0)/edges.length;
++  let random=0;
++  for(let i=0;i<300;i++) random+=distance(paths[(i*37)%120],paths[(i*53+11)%120]);
++  assert.ok(linked<random/300*.5,'les notes liées sont nettement plus proches que la moyenne');
++});
++
++test('La carte reste stable quand une seule note est ajoutée',()=>{
++  forgetNetworkLayout();
++  const notes=Array.from({length:200},(_,i)=>note('D'+(i%5)+'/N'+i+'.md'));
++  const edges=notes.map((item,i)=>[item.path,notes[(i*7+5)%200].path]);
++  const before=networkLayout(notes,edges);
++  const after=networkLayout([...notes,note('D0/Nouvelle.md')],[...edges,['D0/Nouvelle.md',notes[3].path]]);
++  const moved=[...before].reduce((sum,[path,p])=>sum+Math.hypot(p.x-after.get(path).x,p.y-after.get(path).y),0)/before.size;
++  assert.ok(moved<.6,'déplacement moyen '+moved.toFixed(3));
++  const fitted=fitLayout(new Map([['a',{x:-50,y:0}],['b',{x:50,y:10}]]));
++  for(const point of fitted.values()) assert.ok(Math.abs(point.x)<=6.5&&Math.abs(point.y)<=3.8);
++});
++
++test('La projection Réseau place chaque étoile et chaque constellation',()=>{
++  forgetNetworkLayout();
++  const notes=[note('Cours/A.md','[[B]]',1),note('Cours/B.md','',2),note('Jeu/C.md','[[A]]',3),note('Jeu/D.md','',4)];
++  const index=indexNotes(notes);
++  const model=galaxyModel(notes,index,'Spectrum',{flat:true,now:10});
++  assert.equal(model.network,undefined);
++  ensureNetwork(model,index.edges);
++  assert.ok(model.records.every(row=>row.positions.network&&Number.isFinite(row.positions.network.x)));
++  assert.ok(model.groups.every(group=>group.positions.network));
++  assert.ok(model.dust.every(row=>row.positions.network));
++});
++
++test('La couleur « récente » ne colore pas tout un coffre fraîchement importé',()=>{
++  const now=Date.UTC(2026,11,10);
++  const notes=Array.from({length:40},(_,i)=>({path:'D/N'+i+'.md',text:'',created:now-1000,modified:now-1000}));
++  const model=galaxyModel(notes,indexNotes(notes),'Spectrum',{flat:true,now});
++  assert.equal(model.records.filter(row=>row.color==='#f5b860').length,0);
++  const few=notes.map((item,i)=>({...item,modified:i<3?now-1000:now-30*864e5}));
++  const second=galaxyModel(few,indexNotes(few),'Spectrum',{flat:true,now});
++  assert.equal(second.records.filter(row=>row.color==='#f5b860').length,3);
++});
+-- 
+2.43.0
+
