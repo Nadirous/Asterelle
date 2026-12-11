@@ -47,6 +47,11 @@ Environnement de tous les lots : Linux x64, Node 22.23.5, Electron 45.7.0 Linux,
 - Captures 0.8.2 neuves dans `apercu-images/0.8.2/` (anciennes images conservées). Liens de téléchargement inchangés (v0.8.2).
 - Preuves : `npm run check:site` 133/133 ; `npm run test:site` 31/32, seul échec connu : axe sur les boutons de semaine de la démo 0.8.2.
 
+### Publication 0.8.3 (validée par l’utilisateur le 11 décembre 2026)
+- Release `v0.8.3` : `Asterelle-Setup-0.8.3-x64.exe` (lu par le launcher), ZIP d’installation (installateur + guide hors ligne), ZIP portable, `Asterelle-Launcher-Setup-x64.exe` (identique à la 0.8.2, empreinte `ae498b23…`), `SHA256SUMS-0.8.3.txt`.
+- Site passé en 0.8.3 ; la démo du navigateur reste la 0.8.2 (`demoVersion` dans `package.json`). Captures déplacées dans `apercu-images/app/`.
+- Preuves : `npm test` — natif 41 réussis, 0 échec ; site 139/139 ; navigateur 31/32 (échec connu de la démo 0.8.2).
+
 ## Blocages
 
 - **[S]** Dépôt source de l’application inaccessible : refontes et nouvelles fonctions impossibles ; seuls des correctifs ciblés du code livré.

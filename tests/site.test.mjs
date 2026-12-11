@@ -94,7 +94,7 @@ for (const path of ['index.html', 'guide-installation.html']) {
 {
   const { context, page, problems } = await open('apercu/index.html');
   await page.waitForSelector('#app-version:not(:empty)', { timeout: 30_000 });
-  record('démo : version affichée', (await page.textContent('#app-version')) === 'v' + JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, await page.textContent('#app-version'));
+  record('démo : version affichée', (await page.textContent('#app-version')) === 'v' + (pkg => pkg.demoVersion || pkg.version)(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))), await page.textContent('#app-version'));
   await page.waitForTimeout(1200);
   await page.evaluate(() => document.querySelector('#modal')?.open && document.querySelector('#modal').close());
   for (const view of ['notes', 'atlas', 'agenda', 'journal', 'coworking', 'assistant', 'home']) {

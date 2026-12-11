@@ -1,0 +1,4 @@
+ae498b23dfe5dfe5081ec524c859dc0f3a3219fe348dc8ffe49f901837848429  Asterelle-Launcher-Setup-x64.exe
+317033e3fe4714dfbf32f5813b7a05560296de2021f27e6e1744f2e25ee6a36b  Asterelle-Setup-0.8.3-x64.exe
+91a7dd68b15c12b71caab371333bc4cfceed59064c1844377c1c7c003bdfa408  Asterelle-0.8.3-Installation-Windows-x64.zip
+f47feec252a9bc137078307b8fa2f5d5b4fa3a39480a081b112b23926bffd943  Asterelle-0.8.3-Windows-x64-portable.zip
