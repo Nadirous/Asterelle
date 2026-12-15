@@ -9,7 +9,7 @@
 | 0 | Inventaire de parité `rust/PARITE.md` | fait (`50450d9`) |
 | 1 | Démo GPUI : Bureau, Notes, Atlas, Ctrl+K, feuille Mode Duo, thèmes nuit et papier | fait, validé par Nadir (« fini le dev ») |
 | 2 | Cœur : coffre sur disque, écriture atomique, conflits, révisions, surveillance, corbeille, sauvegardes chiffrées, profil, agenda, journal, données de la 0.8.3 | fait (`a99ad8b`, `c203014`) |
-| 3 | Shell : Agenda, Journal, Espaces, Réglages, formulaires (nouvelle note, renommer, corbeille, rendez-vous, capture rapide, sauvegardes), cases du Bureau | en cours : vues, Atlas (4 projections, filtre, repères, voisinage, touches), musique et guide de premier démarrage faits ; reste le raccourci global Ctrl+Alt+N |
+| 3 | Shell : Agenda, Journal, Espaces, Réglages, formulaires (nouvelle note, renommer, corbeille, rendez-vous, capture rapide, sauvegardes), cases du Bureau | fait : vues, Atlas (4 projections, filtre, repères, voisinage, touches), musique, guide de premier démarrage, raccourci global Ctrl+Alt+N (prouvé sous X11, Windows en CI au Lot 7) |
 | 4–7 | Agents, ateliers, distribution, parité | à faire |
 
 Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aperçu dans le launcher, en préversion séparée qui laisse la 0.8.3 par défaut.
@@ -18,9 +18,10 @@ Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aper�
 
 ```sh
 cd rust
-cargo test --workspace                                   # 109 tests
+cargo test --workspace                                   # 113 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
+xvfb-run -a cargo run -p asterelle-app --example raccourci_x11   # raccourci global réel
 cargo run --release -p asterelle-app                     # la démo
 ASTERELLE_THEME=papier cargo run --release -p asterelle-app
 ASTERELLE_MOUVEMENT_REDUIT=1 cargo run --release -p asterelle-app
@@ -75,6 +76,7 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 | Projections et filtre gardés au rechargement | `atlas_projections_filter_and_reload_keep_their_state` (coffre temporaire) |
 | Touches de l’Atlas | 1 à 4, T, F, G, C, flèches ; `keyboard_titles_centre_replay_and_arrows` |
 | Projection de l’Atlas gardée | clé `atlas-mode` de la 0.8.3 (galaxy, space, brain, network) lue au démarrage et écrite au changement ; `atlas_projection_is_written_with_the_0_8_3_key`, `music_favorites_follow_the_0_8_3_rules_and_storage` |
+| Raccourci global de capture | format `CommandOrControl+Alt+N` de la 0.8.3 (`shortcut::tests`), `hotkey::tests`, `global_shortcut_opens_quick_capture_from_anywhere` ; exemple `raccourci_x11` : rien sans enregistrement, reçu en 49 ms après, doublon refusé |
 | Guide de premier démarrage | cinq étapes sur le modèle de `update-guide.mjs`, ouvert une fois (`rust:guide`), rouvert par « Premiers pas », flèches, Tab gardé, Entrée active le bouton d’étape ; `first_launch_guide_opens_once_and_works_with_the_keyboard` ; captures `guide-*`, `guide-atlas-*` |
 | Musique | liens Spotify, Apple Music, Deezer validés comme `musicLink()` ; favoris `music-favorites` repris et écrits au même format ; doublons refusés ; ouverture chez le service (D-19) ; captures `musique-*` |
 

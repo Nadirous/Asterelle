@@ -17,6 +17,8 @@ gpui_platform.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 serde.workspace = true
+futures = "0.3"
+global-hotkey = "0.11"
 serde_json.workspace = true
 asterelle-core.workspace = true
 asterelle-search.workspace = true
@@ -26,6 +28,9 @@ asterelle-atlas.workspace = true
 [dev-dependencies]
 tempfile = "3"
 gpui = { workspace = true, features = ["test-support"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+x11rb = { version = "0.13", features = ["xtest"] }
 
 [lints]
 workspace = true

@@ -58,8 +58,10 @@ fn main() {
                 None,
             ),
         };
+        // Raccourci global de capture lu dans settings.json, comme la 0.8.3.
+        let shortcut = profile.as_ref().map_or_else(|| asterelle_core::shortcut::DEFAULT.to_owned(), |(_, s)| s.shortcut());
         let first_name = std::env::var("ASTERELLE_PRENOM").unwrap_or_else(|_| whoami_first_name());
-        cx.open_window(options, |window, cx| {
+        let opening = cx.open_window(options, |window, cx| {
             let shell = cx.new(|cx| {
                 Shell::new(
                     Options {
@@ -80,6 +82,23 @@ fn main() {
             });
             window.focus(&shell.focus_handle(cx), cx);
             shell
+        });
+        cx.spawn(async move |cx| {
+            let handle = match opening.await {
+                Ok(handle) => handle,
+                Err(e) => return eprintln!("Fenêtre non ouverte : {e}"),
+            };
+            cx.update(|cx| {
+                if let Err(message) = asterelle_app::hotkey::register(&shortcut, handle, cx) {
+                    // Le raccourci manque, l’application reste utilisable : on le dit sans masquer un autre message.
+                    let _ = handle.update(cx, |shell, _, cx| {
+                        if shell.notice.is_none() {
+                            shell.notice = Some(asterelle_app::Notice { text: message.into(), problem: true });
+                            cx.notify();
+                        }
+                    });
+                }
+            });
         })
         .detach();
         cx.activate(true);

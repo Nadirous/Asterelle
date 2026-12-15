@@ -12,6 +12,7 @@ pub mod duo;
 mod espaces;
 pub mod forms;
 mod guide;
+pub mod hotkey;
 mod journal;
 mod music;
 mod notes;
@@ -1194,6 +1195,25 @@ mod tests {
             Shell::new(Options { kv, first_launch_guide: true, reduced_motion: true, ..Options::memory(asterelle_core::demo::vault()) }, cx)
         });
         assert_eq!(again.read_with(cx, |s, _| s.guide_page()), None);
+    }
+
+    #[gpui::test]
+    fn global_shortcut_opens_quick_capture_from_anywhere(cx: &mut TestAppContext) {
+        let (shell, cx) = shell(cx);
+        // Palette ouverte dans l’Atlas : le raccourci la ferme et ouvre la capture.
+        shell.update_in(cx, |s, w, cx| {
+            s.go(View::Atlas, w, cx);
+            s.open_palette("opt", w, cx);
+            s.global_capture(w, cx);
+        });
+        let form = shell.read_with(cx, |s, _| {
+            assert!(s.palette.is_none());
+            s.form.clone().expect("capture ouverte")
+        });
+        assert!(matches!(form.read_with(cx, |f, _| f.kind.clone()), forms::Kind::Capture));
+        // Pressé une seconde fois : la capture en cours reste, rien n’est perdu.
+        shell.update_in(cx, |s, w, cx| s.global_capture(w, cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.form.as_ref().map(|f| f.entity_id())), Some(form.entity_id()));
     }
 
     #[gpui::test]

@@ -57,3 +57,16 @@ Parité vérifiée avec `cargo run --release -p asterelle-atlas --example reseau
 ### Niveaux de détail de l’Atlas
 
 Voiles, 60 000 grains de poussière et ciel lointain sont cuits dans une texture de 3072×1920 (D-18). Au-delà de 600 notes, les étoiles des notes sont cuites dans une seconde texture. Quand 2 000 étoiles ou moins sont visibles, elles sont peintes une à une en sprites nets. Les liens sont tous tracés jusqu’à 4 000 ; au-delà, seuls ceux de l’étoile choisie. Avant ce découpage, la peinture de 10 000 étoiles prenait 41 ms.
+
+### Raccourci global de capture
+
+`xvfb-run -a cargo run -p asterelle-app --example raccourci_x11` (serveur X virtuel, frappe envoyée par un autre client X via XTest) :
+
+| Mesure | Résultat |
+|---|---|
+| Ctrl+Alt+N sans enregistrement (témoin) | rien reçu |
+| Ctrl+Alt+N après enregistrement | reçu en 49 ms |
+| Même raccourci pris une seconde fois | refusé (« déjà utilisé ») |
+
+Sous Windows, la même crate passe par `RegisterHotKey` ; ce chemin n’a pas pu tourner ici (pas de Windows dans ce conteneur) et sera vérifié par la CI Windows du Lot 7.
+
