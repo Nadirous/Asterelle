@@ -240,3 +240,65 @@ pub fn list_row(
         row.hover(move |s| s.bg(hover))
     }
 }
+
+/// Champ de formulaire : libellé au-dessus, éditeur d’une ligne dans un cadre de contrôle.
+pub fn field(label: impl Into<SharedString>, input: impl gpui::IntoElement, cx: &App) -> Div {
+    let t = cx.theme();
+    div()
+        .flex()
+        .flex_col()
+        .gap(space::S2)
+        .child(div().text_size(px(13.)).text_color(t.text_secondary).child(label.into()))
+        .child(
+            div()
+                .min_h(px(40.))
+                .px(space::S3)
+                .py(space::S2)
+                .flex()
+                .items_center()
+                .rounded(radius::CONTROL)
+                .border_1()
+                .border_color(t.hairline_strong)
+                .bg(t.raised)
+                .child(div().flex_1().child(input)),
+        )
+}
+
+/// Titre et pied d’une feuille de formulaire : le pied reste visible, le contenu défile au-dessus.
+pub fn sheet_layout(
+    title: impl Into<SharedString>,
+    body: impl gpui::IntoElement,
+    actions: impl IntoIterator<Item = gpui::AnyElement>,
+    cx: &App,
+) -> Div {
+    let t = cx.theme();
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .flex_none()
+                .px(space::S6)
+                .pt(space::S6)
+                .pb(space::S4)
+                .text_size(px(20.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(t.text)
+                .child(title.into()),
+        )
+        .child(div().id("feuille-contenu").flex_1().min_h(px(0.)).overflow_y_scroll().px(space::S6).pb(space::S4).child(body))
+        .child(
+            div()
+                .flex_none()
+                .h(px(72.))
+                .px(space::S6)
+                .flex()
+                .items_center()
+                .justify_end()
+                .gap(space::S2)
+                .border_t_1()
+                .border_color(t.hairline)
+                .children(actions),
+        )
+}

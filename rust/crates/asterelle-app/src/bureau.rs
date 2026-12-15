@@ -6,7 +6,7 @@ use asterelle_ui::components::{card_title, chip, icon, meta};
 use asterelle_ui::scene;
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
 use gpui::{
-    Context, FontStyle, FontWeight, HighlightStyle, InteractiveElement, IntoElement, ParentElement, Role,
+    Context, FontStyle, FontWeight, HighlightStyle, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
     StatefulInteractiveElement, Styled, StyledText, Window, div, px,
 };
 
@@ -148,7 +148,14 @@ impl Shell {
 
         let tasks = self.vault.tasks();
         let done = tasks.iter().filter(|t| t.done).count();
-        let open: Vec<_> = tasks.iter().filter(|t| !t.done).take(rows).cloned().collect();
+        // Rang de chaque case dans sa note, pour la cocher dans le fichier.
+        let open: Vec<_> = tasks
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| !t.done)
+            .take(rows)
+            .map(|(i, task)| (task.clone(), tasks[..i].iter().filter(|o| o.note == task.note).count()))
+            .collect();
         let todo = card("carte-faire")
             .child(
                 div()
@@ -158,8 +165,9 @@ impl Shell {
                     .child(card_title(Icon::ListChecks, "À faire", cx))
                     .child(meta(format!("{done} sur {} faites", tasks.len()), cx)),
             )
-            .child(div().flex().flex_col().children(open.into_iter().enumerate().map(|(i, task)| {
+            .child(div().flex().flex_col().children(open.into_iter().enumerate().map(|(i, (task, nth))| {
                 let note = task.note;
+                let hover = t.text_secondary;
                 div()
                     .id(("tache", i))
                     .h(px(32.))
@@ -168,7 +176,24 @@ impl Shell {
                     .gap(space::S3)
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, w, cx| this.open_note(note, w, cx)))
-                    .child(div().size(px(16.)).flex_none().rounded(px(5.)).border_1().border_color(t.text_muted))
+                    .child(
+                        div()
+                            .id(("cocher", i))
+                            .role(Role::CheckBox)
+                            .aria_label(SharedString::from(format!("Cocher {}", task.label)))
+                            .tab_index(0)
+                            .size(px(16.))
+                            .flex_none()
+                            .rounded(px(5.))
+                            .border_1()
+                            .border_color(t.text_muted)
+                            .hover(move |s| s.border_color(hover))
+                            .focus_visible(|s| s.border_color(t.accent))
+                            .on_click(cx.listener(move |this, _, w, cx| {
+                                cx.stop_propagation();
+                                this.toggle_task(note, nth, w, cx);
+                            })),
+                    )
                     .child(div().flex_1().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(px(14.)).text_color(t.text).child(task.label.clone()))
                     .child(div().flex_none().text_size(px(12.)).text_color(t.text_muted).child(self.vault.note(note).title.clone()))
             })));

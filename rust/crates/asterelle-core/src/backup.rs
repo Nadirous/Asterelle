@@ -285,6 +285,54 @@ pub fn write(config: &mut Config, snapshot: &Snapshot, key: &[u8], discard: impl
     result
 }
 
+/// Active les sauvegardes d’un coffre, comme `backups:configure` de la 0.8.3.
+/// `protect` reçoit la clé en base64 et rend le secret protégé par le système.
+pub fn configure(root: &Path, folder: &Path, passphrase: &str, hours: u32, protect: impl FnOnce(&[u8]) -> Result<String>) -> Result<Config> {
+    use base64::Engine;
+    if ![1, 6, 24].contains(&hours) {
+        bail!("Choisis une fréquence de sauvegarde.");
+    }
+    let folder = destination(root, folder)?;
+    let BackupKey { salt, key } = backup_key(passphrase, None)?;
+    let b64 = base64::engine::general_purpose::STANDARD;
+    Ok(Config {
+        root: root.to_path_buf(),
+        folder,
+        hours: hours as f64,
+        salt: b64.encode(salt),
+        key: protect(b64.encode(key).as_bytes())?,
+        enabled: true,
+        last: 0.0,
+        ..Default::default()
+    })
+}
+
+/// Lance une copie si elle est due (ou tout de suite avec `force`).
+/// `unprotect` rend la clé en base64 protégée par `configure`.
+pub fn run(
+    config: &mut Config,
+    snapshot: &Snapshot,
+    force: bool,
+    unprotect: impl FnOnce(&str) -> Result<Vec<u8>>,
+    discard: impl Fn(&Path) -> Result<()>,
+) -> Result<Option<Written>> {
+    use base64::Engine;
+    if !due(config, &snapshot.root, force)? {
+        return Ok(None);
+    }
+    let key = unprotect(&config.key)
+        .ok()
+        .and_then(|k| base64::engine::general_purpose::STANDARD.decode(k).ok())
+        .ok_or_else(|| anyhow!("La clé de sauvegarde est illisible sur cette session."));
+    match key {
+        Ok(key) => write(config, snapshot, &key, discard).map(Some),
+        Err(e) => {
+            config.failure = Some(Failure { at: now_ms(), message: e.to_string() });
+            Err(e)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -374,5 +422,29 @@ mod tests {
         config.folder = root.join("dedans");
         assert!(write(&mut config, &snap, &key.key, |_| Ok(())).is_err());
         assert!(config.failure.as_ref().unwrap().message.contains("hors du coffre"));
+    }
+
+    #[test]
+    fn configure_then_run_writes_a_copy_node_can_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Coffre");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("Été.md"), "# Été\n").unwrap();
+        let vault = DiskVault::open(&root, &dir.path().join("recup")).unwrap();
+        let snapshot = vault.snapshot(None).unwrap().unwrap();
+        fs::create_dir_all(dir.path().join("copies")).unwrap();
+        let fake = |plain: &[u8]| Ok(format!("protégé:{}", String::from_utf8(plain.to_vec()).unwrap()));
+        assert!(configure(&snapshot.root, &snapshot.root.join("copies"), "phrase secrète", 6, fake).unwrap_err().to_string().contains("hors du coffre"));
+        assert!(configure(&snapshot.root, &dir.path().join("copies"), "phrase secrète", 5, fake).is_err());
+        let mut config = configure(&snapshot.root, &dir.path().join("copies"), "phrase secrète", 6, fake).unwrap();
+        assert!(config.key.starts_with("protégé:"), "seule la clé protégée est gardée");
+        let unprotect = |v: &str| Ok(v.trim_start_matches("protégé:").as_bytes().to_vec());
+        let written = run(&mut config, &snapshot, false, unprotect, |_| Ok(())).unwrap().expect("première copie due");
+        assert_eq!(written.notes, 1);
+        assert!(run(&mut config, &snapshot, false, unprotect, |_| Ok(())).unwrap().is_none(), "pas de nouvelle copie avant 6 h");
+        let content = read(&fs::read(&written.file).unwrap(), "phrase secrète").unwrap();
+        assert_eq!(content.notes[0].text, "# Été\n");
+        let broken = run(&mut config, &snapshot, true, |_| anyhow::bail!("DPAPI"), |_| Ok(()));
+        assert!(broken.is_err() && config.failure.is_some(), "l’échec est noté dans la configuration");
     }
 }

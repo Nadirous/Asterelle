@@ -3,11 +3,18 @@
 //! L’interface ne touche jamais au disque : lectures et écritures du coffre passent par
 //! `asterelle_core::store`, sur l’exécuteur d’arrière-plan.
 
+mod actions;
+mod agenda;
 mod bureau;
 mod chrome;
 pub mod duo;
+mod espaces;
+pub mod forms;
+mod journal;
 mod notes;
 pub mod palette;
+mod reglages;
+pub use reglages::Secrets;
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -31,7 +38,10 @@ use gpui::{
 use duo::{Duo, DuoEvent, Subject};
 use palette::{Catalog, Command, Palette, PaletteEvent};
 
-actions!(asterelle, [OuvrirPalette, VueBureau, VueNotes, VueAtlas, ModeDuo, BasculerTheme, Suivant, Precedent, Enregistrer]);
+actions!(
+    asterelle,
+    [OuvrirPalette, VueBureau, VueNotes, VueAtlas, VueAgenda, VueJournal, VueEspaces, VueReglages, ModeDuo, BasculerTheme, Suivant, Precedent, Enregistrer, NouvelleNote, CaptureRapide]
+);
 
 /// Message affiché sous la barre du haut (enregistrement, conflit, coffre introuvable).
 #[derive(Clone, Debug, PartialEq)]
@@ -45,6 +55,10 @@ pub enum View {
     Bureau,
     Notes,
     Atlas,
+    Agenda,
+    Journal,
+    Espaces,
+    Reglages,
 }
 
 /// Rectangles mesurés au dernier dessin, pour vérifier la mise en page sans regarder.
@@ -96,6 +110,10 @@ impl Clock {
 
 pub struct Options {
     pub vault: Vault,
+    /// Agenda, journal en cours, préférences ; en mémoire sans profil.
+    pub kv: asterelle_core::kv::Kv,
+    /// Réglages et dossier du profil ; `None` pour la démonstration en mémoire.
+    pub profile: Option<(PathBuf, asterelle_core::profile::Settings)>,
     /// Coffre sur disque et révision de chaque note ; `None` pour un coffre en mémoire.
     pub store: Option<(Arc<asterelle_core::store::Store>, Vec<String>)>,
     pub notice: Option<Notice>,
@@ -103,6 +121,8 @@ pub struct Options {
     pub scene_cache: Option<PathBuf>,
     pub clock: Option<Clock>,
     pub reduced_motion: bool,
+    /// Protection des secrets (sauvegardes) ; le système par défaut.
+    pub secrets: reglages::Secrets,
 }
 
 /// Message de démarrage : coffre introuvable, arrêt brutal, réglages repris de la 0.8.3.
@@ -136,6 +156,24 @@ pub fn startup_notice(start: &asterelle_core::store::Startup) -> Option<Notice> 
     None
 }
 
+impl Options {
+    /// Coffre en mémoire, sans profil : tests, captures, démonstration de secours.
+    pub fn memory(vault: Vault) -> Self {
+        Self {
+            vault,
+            kv: asterelle_core::kv::Kv::memory(),
+            profile: None,
+            store: None,
+            notice: None,
+            first_name: "Nadir".into(),
+            scene_cache: None,
+            clock: None,
+            reduced_motion: false,
+            secrets: reglages::Secrets::system(),
+        }
+    }
+}
+
 pub fn catalog(vault: &Vault) -> Catalog {
     let notes = vault.notes();
     Catalog {
@@ -161,6 +199,12 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-3", VueAtlas, None),
         KeyBinding::new("ctrl-shift-d", ModeDuo, None),
         KeyBinding::new("ctrl-s", Enregistrer, None),
+        KeyBinding::new("ctrl-4", VueAgenda, None),
+        KeyBinding::new("ctrl-5", VueJournal, None),
+        KeyBinding::new("ctrl-6", VueEspaces, None),
+        KeyBinding::new("ctrl-,", VueReglages, None),
+        KeyBinding::new("ctrl-n", NouvelleNote, None),
+        KeyBinding::new("ctrl-alt-n", CaptureRapide, None),
         KeyBinding::new("escape", palette::Fermer, Some("Palette")),
         KeyBinding::new("escape", palette::Fermer, Some("Feuille")),
     ]);
@@ -169,10 +213,21 @@ pub fn init(cx: &mut App) {
 pub struct Shell {
     pub(crate) vault: Arc<Vault>,
     pub(crate) store: Option<Arc<asterelle_core::store::Store>>,
+    /// Réglages Obsidian de la note du jour.
+    pub(crate) daily: Option<asterelle_core::disk::Daily>,
+    pub(crate) secrets: reglages::Secrets,
     /// Révision sur disque de chaque note (vide pour un coffre en mémoire).
     pub(crate) revs: Vec<String>,
     pub notice: Option<Notice>,
     pub(crate) vault_name: SharedString,
+    /// Clé du coffre pour l’agenda et le journal, comme `vault.root` dans la 0.8.3.
+    pub(crate) vault_key: String,
+    pub(crate) kv: Arc<std::sync::Mutex<asterelle_core::kv::Kv>>,
+    pub(crate) profile: Option<(PathBuf, Arc<std::sync::Mutex<asterelle_core::profile::Settings>>)>,
+    pub form: Option<Entity<forms::Form>>,
+    form_subscription: Option<Subscription>,
+    pub(crate) agenda: agenda::AgendaState,
+    pub(crate) journal: journal::JournalState,
     galaxy_subscription: Subscription,
     pub(crate) first_name: String,
     catalog: Catalog,
@@ -207,8 +262,12 @@ impl Focusable for Shell {
 
 impl Shell {
     pub fn new(options: Options, cx: &mut Context<Self>) -> Self {
-        let Options { vault, store, notice, first_name, scene_cache, clock, reduced_motion } = options;
+        let Options { vault, kv, profile, store, notice, first_name, scene_cache, clock, reduced_motion, secrets } = options;
         let (store, revs) = store.map_or((None, Vec::new()), |(s, r)| (Some(s), r));
+        // Apparence choisie dans l’aperçu (nuit par défaut).
+        if kv.read::<String>(reglages::MATTER_KEY).as_deref() == Some("papier") {
+            cx.set_global(Theme::for_matter(Matter::Papier));
+        }
         let vault_name = store
             .as_ref()
             .filter(|s| !s.is_demo())
@@ -225,6 +284,9 @@ impl Shell {
         let subscriptions = vec![cx.subscribe(&duo, Self::on_duo)];
         if let Some(store) = store.clone() {
             Self::watch(store, cx);
+        }
+        if profile.is_some() {
+            Self::schedule_backups(cx);
         }
         let note = vault.notes().iter().position(|n| n.title == "Optique").map_or(NoteId(0), NoteId);
         let fixed_clock = clock.is_some();
@@ -246,11 +308,22 @@ impl Shell {
             })
             .detach();
         }
+        let vault_key = store.as_ref().map(|s| s.root().to_string_lossy().into_owned()).unwrap_or_else(|| "demo".into());
+        let daily = store.as_ref().and_then(|s| s.snapshot().ok()).and_then(|s| s.daily);
         Self {
             vault: Arc::new(vault),
+            daily,
+            secrets,
             store,
             revs,
             vault_name,
+            vault_key,
+            kv: Arc::new(std::sync::Mutex::new(kv)),
+            profile: profile.map(|(dir, settings)| (dir, Arc::new(std::sync::Mutex::new(settings)))),
+            form: None,
+            form_subscription: None,
+            agenda: agenda::AgendaState::today(),
+            journal: journal::JournalState::today(),
             notice,
             galaxy_subscription,
             first_name,
@@ -350,10 +423,18 @@ impl Shell {
     }
 
     pub fn open_duo(&mut self, subject: Option<Subject>, cx: &mut Context<Self>) {
-        let subject = subject.unwrap_or_else(|| {
-            let n = self.vault.note(self.note);
-            Subject::Note { id: self.note, title: n.title.clone(), text: n.text.clone() }
-        });
+        let subject = match subject {
+            Some(s) => s,
+            None if self.vault.is_empty() => {
+                self.notice = Some(Notice { text: "Crée d’abord une note à faire relire".into(), problem: false });
+                cx.notify();
+                return;
+            }
+            None => {
+                let n = self.vault.note(self.note);
+                Subject::Note { id: self.note, title: n.title.clone(), text: n.text.clone() }
+            }
+        };
         self.duo.update(cx, |d, cx| d.set_subject(subject, cx));
         self.duo_open = true;
         self.focus_sheet = true;
@@ -362,8 +443,7 @@ impl Shell {
 
     pub fn toggle_theme(&mut self, cx: &mut Context<Self>) {
         let next = if cx.theme().matter == Matter::Nuit { Matter::Papier } else { Matter::Nuit };
-        cx.set_global(Theme::for_matter(next));
-        cx.refresh_windows();
+        self.set_matter(next, cx);
     }
 
     fn run(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
@@ -372,6 +452,8 @@ impl Shell {
             Command::Go(view) => self.go(view, window, cx),
             Command::Duo => self.open_duo(None, cx),
             Command::ToggleTheme => self.toggle_theme(cx),
+            Command::NewNote => self.open_form(forms::Kind::NewNote, window, cx),
+            Command::Capture => self.open_form(forms::Kind::Capture, window, cx),
             Command::Note(id) => self.open_note(id, window, cx),
             Command::Ask(q) => self.open_duo(Some(Subject::Question(q)), cx),
         }
@@ -480,24 +562,28 @@ impl Shell {
     }
 
     /// Relit le coffre quand le système signale un changement, au plus deux fois par seconde.
-    fn watch(store: Arc<asterelle_core::store::Store>, cx: &mut Context<Self>) {
+    pub(crate) fn watch(store: Arc<asterelle_core::store::Store>, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(std::time::Duration::from_millis(500)).await;
                 if !store.take_dirty() {
-                    if this.upgrade().is_none() {
+                    let current = this.read_with(cx, |this, _| this.store.as_ref().is_some_and(|s| Arc::ptr_eq(s, &store)));
+                    if !current.unwrap_or(false) {
                         break;
                     }
                     continue;
                 }
                 let s = store.clone();
                 let loaded = cx.background_spawn(async move { s.refresh().map(|l| l.map(|l| (catalog(&l.vault), l))) }).await;
-                let alive = this.update(cx, |this, cx| {
-                    if let Ok(Some((catalog, loaded))) = loaded {
+                let current = this.update(cx, |this, cx| {
+                    // Un autre coffre a été ouvert : cette surveillance s’arrête.
+                    let current = this.store.as_ref().is_some_and(|s| Arc::ptr_eq(s, &store));
+                    if current && let Ok(Some((catalog, loaded))) = loaded {
                         this.apply(loaded, catalog, cx);
                     }
+                    current
                 });
-                if alive.is_err() {
+                if !current.unwrap_or(false) {
                     break;
                 }
             }
@@ -525,6 +611,7 @@ impl Shell {
         let current = self.vault.notes().get(self.note.0).map(|n| n.path.clone());
         self.vault = Arc::new(loaded.vault);
         self.revs = loaded.revs;
+        self.daily = loaded.daily;
         self.catalog = catalog;
         self.note = current
             .and_then(|p| self.vault.notes().iter().position(|n| n.path == p))
@@ -553,7 +640,9 @@ impl Shell {
     }
 
     fn on_close_sheet(&mut self, _: &palette::Fermer, window: &mut Window, cx: &mut Context<Self>) {
-        if self.duo_open {
+        if self.form.is_some() {
+            self.close_form(window, cx);
+        } else if self.duo_open {
             self.duo_open = false;
             window.focus(&self.focus_handle, cx);
             cx.notify();
@@ -577,6 +666,10 @@ impl Render for Shell {
             View::Bureau => self.render_bureau(window, cx).into_any_element(),
             View::Notes => self.render_notes(window, cx).into_any_element(),
             View::Atlas => self.render_atlas(window, cx).into_any_element(),
+            View::Agenda => self.render_agenda(window, cx).into_any_element(),
+            View::Journal => self.render_journal(window, cx).into_any_element(),
+            View::Espaces => self.render_espaces(window, cx).into_any_element(),
+            View::Reglages => self.render_reglages(window, cx).into_any_element(),
         };
 
         let mut root = div()
@@ -587,6 +680,12 @@ impl Render for Shell {
             .on_action(cx.listener(|this, _: &VueBureau, w, cx| this.go(View::Bureau, w, cx)))
             .on_action(cx.listener(|this, _: &VueNotes, w, cx| this.go(View::Notes, w, cx)))
             .on_action(cx.listener(|this, _: &VueAtlas, w, cx| this.go(View::Atlas, w, cx)))
+            .on_action(cx.listener(|this, _: &VueAgenda, w, cx| this.go(View::Agenda, w, cx)))
+            .on_action(cx.listener(|this, _: &VueJournal, w, cx| this.go(View::Journal, w, cx)))
+            .on_action(cx.listener(|this, _: &VueEspaces, w, cx| this.go(View::Espaces, w, cx)))
+            .on_action(cx.listener(|this, _: &VueReglages, w, cx| this.go(View::Reglages, w, cx)))
+            .on_action(cx.listener(|this, _: &NouvelleNote, w, cx| this.open_form(forms::Kind::NewNote, w, cx)))
+            .on_action(cx.listener(|this, _: &CaptureRapide, w, cx| this.open_form(forms::Kind::Capture, w, cx)))
             .on_action(cx.listener(|this, _: &ModeDuo, _, cx| this.open_duo(None, cx)))
             .on_action(cx.listener(|this, _: &BasculerTheme, _, cx| this.toggle_theme(cx)))
             .on_action(cx.listener(Self::on_close_sheet))
@@ -610,6 +709,9 @@ impl Render for Shell {
         }
         root = root.child(self.dock(over_scene, cx));
 
+        if let Some(form) = self.form.clone() {
+            root = root.child(self.form_sheet(form, over_scene, cx));
+        }
         if !self.duo_open && self.sheet_focus.contains_focused(window, cx) {
             // Feuille fermée par un bouton ou le voile : le clavier revient au Shell.
             window.focus(&self.focus_handle, cx);
@@ -726,15 +828,7 @@ mod tests {
         });
         let (shell, cx) = cx.add_window_view(|_, cx| {
             Shell::new(
-                Options {
-                    vault: asterelle_core::demo::vault(),
-                    store: None,
-                    notice: None,
-                    first_name: "Nadir".into(),
-                    scene_cache: None,
-                    clock: Some(Clock::fixed(2026, 12, 15, 21, 4)),
-                    reduced_motion: true,
-                },
+                Options { clock: Some(Clock::fixed(2026, 12, 15, 21, 4)), reduced_motion: true, ..Options::memory(asterelle_core::demo::vault()) },
                 cx,
             )
         });
@@ -798,13 +892,10 @@ mod tests {
         let (shell, cx) = cx.add_window_view(|_, cx| {
             Shell::new(
                 Options {
-                    vault: loaded.vault,
                     store: Some((store, loaded.revs)),
-                    notice: None,
-                    first_name: "Nadir".into(),
-                    scene_cache: None,
                     clock: Some(Clock::fixed(2026, 12, 15, 21, 4)),
                     reduced_motion: true,
+                    ..Options::memory(loaded.vault)
                 },
                 cx,
             )
@@ -837,6 +928,305 @@ mod tests {
             assert_eq!(s.vault.len(), 2, "la note créée ailleurs apparaît");
             assert_eq!(s.vault.note(s.note).title, "Optique", "la note ouverte reste ouverte");
         });
+    }
+
+    /// Shell sur un coffre temporaire ; la corbeille est un dossier à côté.
+    fn disk_shell<'a>(cx: &'a mut TestAppContext, dir: &std::path::Path) -> (Entity<Shell>, &'a mut gpui::VisualTestContext) {
+        let (store, loaded) = asterelle_core::store::Store::open(&dir.join("coffre"), &dir.join("recup")).unwrap();
+        store.set_trash_folder(dir.join("corbeille"));
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(
+                Options {
+                    store: Some((store, loaded.revs)),
+                    clock: Some(Clock::fixed(2026, 12, 15, 21, 4)),
+                    reduced_motion: true,
+                    ..Options::memory(loaded.vault)
+                },
+                cx,
+            )
+        });
+        shell.update_in(cx, |s, w, cx| w.focus(&s.focus_handle, cx));
+        cx.run_until_parked();
+        (shell, cx)
+    }
+
+    fn submit(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext) {
+        let form = shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+        form.update(cx, |f, cx| f.submit(cx));
+        cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn ctrl_n_creates_a_note_on_disk_and_opens_it_for_editing(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("coffre/Études")).unwrap();
+        std::fs::write(dir.path().join("coffre/Études/Optique.md"), "# Optique\n").unwrap();
+        let (shell, cx) = disk_shell(cx, dir.path());
+        cx.simulate_keystrokes("ctrl-n");
+        cx.run_until_parked();
+        cx.simulate_input("Ondes");
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        form.update(cx, |f, cx| f.set_field(1, "Études", cx));
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert_eq!(std::fs::read_to_string(dir.path().join("coffre/Études/Ondes.md")).unwrap(), "# Ondes\n\n");
+        shell.read_with(cx, |s, _| {
+            assert!(s.form.is_none());
+            assert_eq!(s.view, View::Notes);
+            assert_eq!(s.vault.note(s.note).path, "Études/Ondes.md");
+            assert!(s.editor.is_some(), "la note vide s’ouvre en édition");
+        });
+
+        // Le même titre ne remplace jamais la note existante.
+        shell.update_in(cx, |s, w, cx| s.open_form(forms::Kind::NewNote, w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        form.update(cx, |f, cx| {
+            f.set_field(0, "Optique", cx);
+            f.set_field(1, "Études", cx);
+        });
+        submit(&shell, cx);
+        assert!(dir.path().join("coffre/Études/Optique 2.md").exists(), "un nom libre est choisi");
+        assert_eq!(std::fs::read_to_string(dir.path().join("coffre/Études/Optique.md")).unwrap(), "# Optique\n");
+    }
+
+    #[gpui::test]
+    fn an_empty_title_is_refused_with_a_message(cx: &mut TestAppContext) {
+        let (shell, cx) = shell(cx);
+        cx.simulate_keystrokes("ctrl-n");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        let form = shell.read_with(cx, |s, _| s.form.clone().expect("le formulaire reste ouvert"));
+        assert_eq!(form.read_with(cx, |f, _| f.error.clone()).as_deref(), Some("Donne un titre à la note"));
+        cx.simulate_keystrokes("escape");
+        assert!(shell.read_with(cx, |s, _| s.form.is_none()), "Échap ferme le formulaire");
+    }
+
+    #[gpui::test]
+    fn rename_moves_the_file_and_trash_keeps_a_copy(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("coffre")).unwrap();
+        std::fs::write(dir.path().join("coffre/Brouillon.md"), "# Brouillon\ntexte\n").unwrap();
+        let (shell, cx) = disk_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| {
+            s.open_note(NoteId(0), w, cx);
+            s.open_form(forms::Kind::Rename { note: NoteId(0), path: "Brouillon.md".into() }, w, cx);
+        });
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        form.update(cx, |f, cx| f.set_field(0, "Projets/Plan", cx));
+        submit(&shell, cx);
+        assert!(!dir.path().join("coffre/Brouillon.md").exists());
+        assert_eq!(std::fs::read_to_string(dir.path().join("coffre/Projets/Plan.md")).unwrap(), "# Brouillon\ntexte\n");
+        assert_eq!(shell.read_with(cx, |s, _| s.vault.note(s.note).path.clone()), "Projets/Plan.md");
+
+        // Un nom refusé par Windows reste dans le formulaire.
+        shell.update_in(cx, |s, w, cx| s.open_form(forms::Kind::Rename { note: NoteId(0), path: "Projets/Plan.md".into() }, w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        form.update(cx, |f, cx| f.set_field(0, "Projets/aux", cx));
+        submit(&shell, cx);
+        assert!(shell.read_with(cx, |s, _| s.form.is_some()), "aux est un nom réservé");
+        cx.simulate_keystrokes("escape");
+
+        shell.update_in(cx, |s, w, cx| s.open_form(forms::Kind::Trash { note: NoteId(0), title: "Plan".into() }, w, cx));
+        submit(&shell, cx);
+        assert!(!dir.path().join("coffre/Projets/Plan.md").exists());
+        let trashed: Vec<_> = std::fs::read_dir(dir.path().join("corbeille")).unwrap().collect();
+        assert_eq!(trashed.len(), 1, "le fichier est dans la corbeille");
+        let copies = std::fs::read_dir(dir.path().join("recup")).unwrap().count();
+        assert_eq!(copies, 2, "comme la 0.8.3, déplacer et jeter gardent chacun une copie de récupération");
+        assert_eq!(shell.read_with(cx, |s, _| s.vault.len()), 0);
+    }
+
+    #[gpui::test]
+    fn quick_capture_writes_to_the_inbox(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("coffre")).unwrap();
+        let (shell, cx) = disk_shell(cx, dir.path());
+        cx.simulate_keystrokes("ctrl-alt-n");
+        cx.run_until_parked();
+        cx.simulate_input("Relire le chapitre 3");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        let inbox: Vec<_> = std::fs::read_dir(dir.path().join("coffre/Boîte de réception")).unwrap().map(|e| e.unwrap().path()).collect();
+        assert_eq!(inbox.len(), 1);
+        let name = inbox[0].file_name().unwrap().to_string_lossy().into_owned();
+        assert!(name.starts_with("Capture ") && name.ends_with(".md") && !name.contains(':'), "{name}");
+        assert_eq!(std::fs::read_to_string(&inbox[0]).unwrap(), "# Capture rapide\n\nRelire le chapitre 3\n");
+        assert_eq!(shell.read_with(cx, |s, _| s.view), View::Bureau, "la capture ne change pas de vue");
+    }
+
+    #[gpui::test]
+    fn agenda_events_are_stored_in_the_0_8_3_format(cx: &mut TestAppContext) {
+        let (shell, cx) = shell(cx);
+        shell.update_in(cx, |s, w, cx| {
+            s.go(View::Agenda, w, cx);
+            s.open_form(forms::Kind::Event { existing: None, day: "2026-12-15".into() }, w, cx);
+        });
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        form.update(cx, |f, cx| {
+            f.set_field(0, "Partiel d’optique", cx);
+            f.set_field(2, "9:00", cx);
+            f.set_field(3, "120", cx);
+        });
+        submit(&shell, cx);
+        let raw = shell.read_with(cx, |s, _| s.kv.lock().unwrap().raw("events:demo").cloned().expect("rendez-vous enregistré"));
+        let event = &raw[0];
+        assert_eq!(event["title"], "Partiel d’optique");
+        assert_eq!(event["day"], "2026-12-15");
+        assert_eq!(event["time"], "09:00", "l’heure est normalisée comme dans la 0.8.3");
+        assert_eq!(event["duration"], 120);
+        let today = shell.read_with(cx, |s, _| s.occurrences("2026-12-15", "2026-12-15"));
+        assert_eq!(today.len(), 1);
+
+        let existing = shell.read_with(cx, |s, _| s.events()[0].clone());
+        let id = existing.id.clone();
+        shell.update_in(cx, |s, w, cx| s.open_form(forms::Kind::Event { existing: Some(Box::new(existing)), day: "2026-12-15".into() }, w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        form.update(cx, |f, cx| f.set_field(0, "Partiel d’optique, salle B", cx));
+        submit(&shell, cx);
+        let events = shell.read_with(cx, |s, _| s.events());
+        assert_eq!(events.len(), 1, "modifier ne duplique pas");
+        assert_eq!(events[0].title, "Partiel d’optique, salle B");
+        shell.update(cx, |s, cx| s.delete_event(&id, cx));
+        cx.run_until_parked();
+        assert!(shell.read_with(cx, |s, _| s.events().is_empty()));
+    }
+
+    #[gpui::test]
+    fn journal_answers_go_into_the_daily_note(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("coffre/.obsidian")).unwrap();
+        std::fs::write(dir.path().join("coffre/.obsidian/daily-notes.json"), r#"{"folder":"Quotidien","format":"YYYY-MM-DD"}"#).unwrap();
+        let (shell, cx) = disk_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| {
+            s.journal.day = "2026-12-15".into();
+            s.go(View::Journal, w, cx);
+        });
+        cx.run_until_parked();
+        shell.update(cx, |s, cx| {
+            let first = s.journal.answers[1].clone();
+            first.update(cx, |e, cx| e.set_text("Finir le TP", cx));
+            s.journal.mood = 4;
+        });
+        shell.update_in(cx, |s, w, cx| s.save_journal(w, cx));
+        cx.run_until_parked();
+        let text = std::fs::read_to_string(dir.path().join("coffre/Quotidien/2026-12-15.md")).unwrap();
+        assert!(text.starts_with("# mardi 15 décembre\n\n<!-- Asterelle journal début -->"), "{text}");
+        assert!(text.contains("Humeur : 4/5") && text.contains("### Quelle est ma priorité de la journée ?\n\n> Finir le TP"), "{text}");
+        let record = asterelle_core::journal::get_journal(&text);
+        assert_eq!(record["focus"], "Finir le TP");
+    }
+
+    #[gpui::test]
+    fn ticking_a_bureau_task_writes_the_checkbox(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("coffre")).unwrap();
+        std::fs::write(dir.path().join("coffre/À faire.md"), "# À faire\r\n- [x] lu\r\n- [ ] Réviser\r\n  - [ ] Ranger\r\n").unwrap();
+        let (shell, cx) = disk_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.toggle_task(NoteId(0), 2, w, cx));
+        cx.run_until_parked();
+        let text = std::fs::read_to_string(dir.path().join("coffre/À faire.md")).unwrap();
+        assert_eq!(text, "# À faire\r\n- [x] lu\r\n- [ ] Réviser\r\n  - [x] Ranger\r\n", "seule la bonne case change, CRLF gardé");
+    }
+
+    fn fake_secrets() -> reglages::Secrets {
+        reglages::Secrets {
+            available: || true,
+            protect: |plain| Ok(format!("test:{}", String::from_utf8_lossy(plain))),
+            unprotect: |value| Ok(value.trim_start_matches("test:").as_bytes().to_vec()),
+        }
+    }
+
+    /// Shell avec un vrai profil dans un dossier temporaire.
+    fn profile_shell<'a>(cx: &'a mut TestAppContext, dir: &std::path::Path) -> (Entity<Shell>, &'a mut gpui::VisualTestContext) {
+        let start = asterelle_core::store::startup(&dir.join("profils")).unwrap();
+        start.store.set_trash_folder(dir.join("corbeille"));
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(
+                Options {
+                    store: Some((start.store, start.loaded.revs)),
+                    kv: start.kv,
+                    profile: Some((start.profile, start.settings)),
+                    clock: Some(Clock::fixed(2026, 12, 15, 21, 4)),
+                    reduced_motion: true,
+                    secrets: fake_secrets(),
+                    ..Options::memory(start.loaded.vault)
+                },
+                cx,
+            )
+        });
+        cx.run_until_parked();
+        (shell, cx)
+    }
+
+    #[gpui::test]
+    fn switching_vault_is_remembered_and_backups_follow_the_0_8_3_settings(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("Mes notes");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Été.md"), "# Été\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("copies")).unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        assert_eq!(shell.read_with(cx, |s, _| s.vault_name.clone()), "Démonstration");
+
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        shell.read_with(cx, |s, _| {
+            assert_eq!(s.vault_name, "Mes notes");
+            assert_eq!(s.vault.len(), 1);
+            assert_eq!(s.view, View::Bureau);
+        });
+        let settings: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(dir.path().join("profils/Asterelle Rust Aperçu/settings.json")).unwrap()).unwrap();
+        assert_eq!(settings["root"], std::fs::canonicalize(&coffre).unwrap().to_string_lossy().as_ref(), "le coffre est retenu");
+
+        // Formulaire : deux phrases différentes sont refusées.
+        shell.update_in(cx, |s, w, cx| s.open_form(forms::Kind::Backup, w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        form.update(cx, |f, cx| {
+            f.set_field(0, "phrase secrète longue", cx);
+            f.set_field(1, "phrase secrete longue", cx);
+            f.submit(cx);
+        });
+        assert_eq!(form.read_with(cx, |f, _| f.error.clone()).as_deref(), Some("Les deux phrases ne sont pas identiques"));
+        cx.simulate_keystrokes("escape");
+
+        // Le dossier choisi est passé directement (la boîte de dialogue est celle du système).
+        shell.update(cx, |s, cx| s.enable_backups(dir.path().join("copies"), "phrase secrète longue".into(), 6, cx));
+        cx.run_until_parked();
+        let notice = shell.read_with(cx, |s, _| s.notice.clone().unwrap());
+        assert!(!notice.problem && notice.text.starts_with("Sauvegarde chiffrée faite : 1 notes"), "{notice:?}");
+        let copies: Vec<_> = std::fs::read_dir(dir.path().join("copies")).unwrap().map(|e| e.unwrap().path()).collect();
+        assert_eq!(copies.len(), 1);
+        let content = asterelle_core::backup::read(&std::fs::read(&copies[0]).unwrap(), "phrase secrète longue").unwrap();
+        assert_eq!(content.name, "Mes notes");
+        let config = shell.read_with(cx, |s, _| s.backup_config().expect("réglage backup du coffre"));
+        assert!(config.enabled && config.hours == 6.0 && config.last > 0.0 && config.key.starts_with("test:"));
+
+        // Restauration dans un nouveau dossier, sans toucher au coffre.
+        shell.update(cx, |s, cx| s.restore_into(copies[0].clone(), dir.path().to_path_buf(), "phrase secrète longue".into(), cx));
+        cx.run_until_parked();
+        let notice = shell.read_with(cx, |s, _| s.notice.clone().unwrap());
+        assert!(notice.text.starts_with("1 notes restaurées dans"), "{notice:?}");
+        let restored = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).find(|n| n.starts_with("Asterelle-Restauration-"));
+        let restored = dir.path().join(restored.expect("dossier restauré"));
+        assert_eq!(std::fs::read_to_string(restored.join("Été.md")).unwrap(), "# Été\n");
+        shell.update(cx, |s, cx| s.restore_into(copies[0].clone(), dir.path().to_path_buf(), "mauvaise phrase".into(), cx));
+        cx.run_until_parked();
+        assert!(shell.read_with(cx, |s, _| s.notice.clone().unwrap().problem), "mauvaise phrase signalée");
+
+        // L’apparence est gardée pour le prochain lancement.
+        shell.update(cx, |s, cx| s.toggle_theme(cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.kv.lock().unwrap().read::<String>("rust:matiere")), Some("papier".into()));
+        shell.update(cx, |s, cx| s.toggle_theme(cx));
     }
 
     #[test]

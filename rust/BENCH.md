@@ -24,6 +24,19 @@ Chaque lot ajoute ses mesures ici. Une valeur sans méthode ne compte pas.
 | Mémoire au repos | < 250 MB | Windows : 62,5 Mo (`WorkingSet64` après 8 s, runner windows-2025 sans GPU). Linux : 204 Mo (Vulkan logiciel lavapipe) | tenu |
 | Taille | installateur < 40 Mo | `asterelle.exe` 16,1 Mo (polices et icônes comprises). Linux : 43 Mo, 34 Mo sans symboles | tenu pour l’exécutable ; installateur au Lot 6 |
 
+## Lots 2 et 3 — coffre sur disque et vues (15 décembre 2026)
+
+Même méthode, avec Agenda, Journal et Espaces ajoutés aux changements de vue.
+
+| Mesure | Budget | Résultat | État |
+|---|---|---|---|
+| Premier dessin | < 300 ms à chaud | médiane 281 ms sur 6 ouvertures (161–361 ms) | tenu, à reprendre sur Windows |
+| Changement de vue (6 vues) | ≤ 8 ms | médiane 0,67 ms, max 1,25 ms | tenu |
+| Ctrl+K à 10 000 notes | < 16 ms | médiane 1,23 ms, max 1,53 ms | tenu |
+| Ouverture d’une note de 4 Mo | < 50 ms | 47,4 ms | tenu (de justesse) |
+| Atlas 10 000, vue d’ensemble / de près | 8,3 ms | 0,52 ms / 1,48 ms par image | tenu (CPU) |
+| Index et catalogue d’un coffre rechargé | hors fil d’interface | construits sur l’exécuteur de fond ; modèle de galaxie 10 000 : ~5 ms au moment de l’appliquer | tenu |
+
 ### Mises en page
 
 - Bureau sans défilement à 1024×700, 1440×900 et 1920×1080, en thème nuit et papier : 6 sur 6.

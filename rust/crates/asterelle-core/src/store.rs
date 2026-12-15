@@ -3,6 +3,7 @@
 //! avec contrôle de révision. Tout passe par l’exécuteur d’arrière-plan :
 //! l’interface ne lit jamais le disque elle-même.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -21,6 +22,8 @@ pub struct Loaded {
     pub warnings: Vec<String>,
     pub name: String,
     pub demo: bool,
+    /// Réglages Obsidian de la note du jour, s’il y en a.
+    pub daily: Option<crate::disk::Daily>,
 }
 
 impl Loaded {
@@ -31,6 +34,7 @@ impl Loaded {
             warnings: snapshot.warnings.clone(),
             name: snapshot.name.clone(),
             demo,
+            daily: snapshot.daily.clone(),
         }
     }
 }
@@ -39,6 +43,8 @@ pub struct Store {
     disk: DiskVault,
     known: Mutex<String>,
     dirty: Arc<AtomicBool>,
+    /// Dossier qui remplace la corbeille du système (tests, coffre portable).
+    trash_folder: Mutex<Option<PathBuf>>,
     _watcher: Option<notify::RecommendedWatcher>,
 }
 
@@ -58,7 +64,7 @@ impl Store {
             .ok()
             .and_then(|mut w| w.watch(disk.root(), notify::RecursiveMode::Recursive).ok().map(|_| w))
         };
-        let store = Self { disk, known: Mutex::new(snapshot.revision), dirty, _watcher: watcher };
+        let store = Self { disk, known: Mutex::new(snapshot.revision), dirty, trash_folder: Mutex::new(None), _watcher: watcher };
         Ok((Arc::new(store), loaded))
     }
 
@@ -100,7 +106,25 @@ impl Store {
     }
 
     pub fn trash(&self, path: &str, expected: &str) -> Result<PathBuf> {
-        self.disk.trash(path, expected, system_trash)
+        let folder = self.trash_folder.lock().unwrap().clone();
+        match folder {
+            None => self.disk.trash(path, expected, system_trash),
+            Some(dir) => self.disk.trash(path, expected, |file| {
+                fs::create_dir_all(&dir)?;
+                let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                fs::rename(file, dir.join(format!("{}-{name}", uuid::Uuid::new_v4())))?;
+                Ok(())
+            }),
+        }
+    }
+
+    pub fn trash_folder(&self) -> Option<PathBuf> {
+        self.trash_folder.lock().unwrap().clone()
+    }
+
+    /// Envoie les notes supprimées dans `dir` plutôt que dans la corbeille du système.
+    pub fn set_trash_folder(&self, dir: PathBuf) {
+        *self.trash_folder.lock().unwrap() = Some(dir);
     }
 
     pub fn snapshot(&self) -> Result<Snapshot> {

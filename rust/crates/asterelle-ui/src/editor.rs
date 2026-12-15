@@ -67,6 +67,8 @@ pub struct TextEditor {
     /// Une seule ligne (champ de recherche, demande) : Entrée n’insère rien.
     single_line: bool,
     placeholder: SharedString,
+    /// Champ secret (phrase de sauvegarde) : texte masqué, copie refusée.
+    secret: bool,
 }
 
 struct LaidLine {
@@ -96,6 +98,7 @@ impl TextEditor {
             revision: 0,
             single_line: false,
             placeholder: SharedString::default(),
+            secret: false,
         }
     }
 
@@ -104,6 +107,26 @@ impl TextEditor {
         self.single_line = true;
         self.placeholder = placeholder.into();
         self
+    }
+
+    /// Masque le texte à l’écran et refuse la copie.
+    pub fn secret(mut self) -> Self {
+        self.secret = true;
+        self
+    }
+
+    /// Texte affiché : chaque caractère masqué garde sa longueur en octets,
+    /// pour que positions et sélections restent valables.
+    fn shown(&self) -> std::borrow::Cow<'_, str> {
+        if !self.secret {
+            return std::borrow::Cow::Borrowed(&self.content);
+        }
+        std::borrow::Cow::Owned(self.content.chars().map(|c| match c.len_utf8() {
+            1 => '*',
+            2 => '·',
+            3 => '∗',
+            _ => '𐄁',
+        }).collect())
     }
 
     pub fn text(&self) -> &str {
@@ -243,11 +266,17 @@ impl TextEditor {
         self.replace_text_in_range(None, "\n", w, cx);
     }
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
+        if self.secret {
+            return;
+        }
         if !self.selected.is_empty() {
             cx.write_to_clipboard(ClipboardItem::new_string(self.content[self.selected.clone()].to_owned()));
         }
     }
     fn cut(&mut self, _: &Cut, w: &mut Window, cx: &mut Context<Self>) {
+        if self.secret {
+            return;
+        }
         if !self.selected.is_empty() {
             cx.write_to_clipboard(ClipboardItem::new_string(self.content[self.selected.clone()].to_owned()));
             self.replace_text_in_range(None, "", w, cx);
@@ -336,7 +365,7 @@ impl EntityInputHandler for TextEditor {
     fn text_for_range(&mut self, r: Range<usize>, actual: &mut Option<Range<usize>>, _: &mut Window, _: &mut Context<Self>) -> Option<String> {
         let r = self.range_from_utf16(&r);
         actual.replace(self.range_to_utf16(&r));
-        Some(self.content[r].to_owned())
+        Some(self.shown()[r].to_owned())
     }
     fn selected_text_range(&mut self, _: bool, _: &mut Window, _: &mut Context<Self>) -> Option<UTF16Selection> {
         Some(UTF16Selection { range: self.range_to_utf16(&self.selected), reversed: self.reversed })
@@ -529,7 +558,7 @@ impl Element for EditorElement {
 
     fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&gpui::InspectorElementId>, window: &mut Window, cx: &mut App) -> (LayoutId, ()) {
         let ed = self.editor.read(cx);
-        let content = ed.content.clone();
+        let content = ed.shown().into_owned();
         let marked = ed.marked.clone();
         let placeholder = ed.placeholder.clone();
         let single = ed.single_line;
@@ -552,7 +581,8 @@ impl Element for EditorElement {
         let t = cx.theme();
         let colors = Colors { text: t.text, muted: t.text_muted };
         self.editor.update(cx, |ed, _| {
-            let (lines, _) = lay_out(&ed.content, ed.marked.as_ref(), &ed.placeholder, ed.single_line, bounds.size.width, &colors, window);
+            let shown = ed.shown().into_owned();
+            let (lines, _) = lay_out(&shown, ed.marked.as_ref(), &ed.placeholder, ed.single_line, bounds.size.width, &colors, window);
             ed.layout = lines;
             ed.origin = bounds.origin;
         });
@@ -613,6 +643,21 @@ mod tests {
     fn themed(cx: &mut TestAppContext) -> &mut TestAppContext {
         cx.update(|cx| cx.set_global(crate::Theme::nuit()));
         cx
+    }
+
+    #[gpui::test]
+    fn secret_fields_hide_the_text_and_refuse_copy(cx: &mut TestAppContext) {
+        let (editor, cx) = themed(cx).add_window_view(|_, cx| TextEditor::new("", cx).single_line("Phrase").secret());
+        editor.update_in(cx, |e, w, cx| {
+            e.replace_text_in_range(None, "été 日本 ok", w, cx);
+            assert_eq!(e.text(), "été 日本 ok", "le texte réel est gardé");
+            let shown = e.shown().into_owned();
+            assert_eq!(shown.len(), e.text().len(), "mêmes positions en octets");
+            assert!(!shown.contains('é') && !shown.contains('o'), "{shown}");
+            e.selected = 0..e.text().len();
+            e.copy(&Copy, w, cx);
+        });
+        assert!(cx.read_from_clipboard().is_none(), "rien n’est copié");
     }
 
     #[gpui::test]

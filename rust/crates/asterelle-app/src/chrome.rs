@@ -164,6 +164,26 @@ impl Shell {
                     .child(icon(ic, 16., ink.text_secondary))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_theme(cx)))
             })
+            .child({
+                let hover = ink.raised;
+                div()
+                    .id("reglages-bouton")
+                    .role(Role::Button)
+                    .aria_label("Réglages")
+                    .tab_index(0)
+                    .size(px(32.))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .rounded(radius::CONTROL)
+                    .cursor_pointer()
+                    .when(self.view == View::Reglages, |d| d.bg(ink.raised))
+                    .hover(move |s| s.bg(hover))
+                    .focus_visible(|s| s.border_2().border_color(t.accent))
+                    .child(icon(Icon::Settings, 16., ink.text_secondary))
+                    .on_click(cx.listener(|this, _, w, cx| this.go(View::Reglages, w, cx)))
+            })
             .child(
                 div()
                     .font_family(font::MONO)
@@ -179,6 +199,9 @@ impl Shell {
             (View::Bureau, Icon::House, "Bureau"),
             (View::Notes, Icon::NotebookPen, "Notes"),
             (View::Atlas, Icon::Orbit, "Atlas"),
+            (View::Agenda, Icon::Calendar, "Agenda"),
+            (View::Journal, Icon::Journal, "Journal"),
+            (View::Espaces, Icon::Spaces, "Espaces"),
         ];
         let item = |id: &'static str, ic: Icon, label: &'static str, active: bool| {
             let hover = t.raised;

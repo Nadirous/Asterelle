@@ -59,7 +59,8 @@ pub fn read_local_storage(leveldb: &Path) -> Result<BTreeMap<String, String>> {
 
 /// Magasin clé → valeur JSON, écrit de façon atomique.
 pub struct Kv {
-    file: PathBuf,
+    /// `None` : magasin en mémoire (démonstration sans profil, tests).
+    file: Option<PathBuf>,
     values: BTreeMap<String, Value>,
 }
 
@@ -67,7 +68,11 @@ impl Kv {
     pub fn open(profile: &Path) -> Self {
         let file = profile.join("etat.json");
         let values = fs::read(&file).ok().and_then(|raw| serde_json::from_slice(&raw).ok()).unwrap_or_default();
-        Self { file, values }
+        Self { file: Some(file), values }
+    }
+
+    pub fn memory() -> Self {
+        Self { file: None, values: BTreeMap::new() }
     }
 
     pub fn read<T: serde::de::DeserializeOwned>(&self, key: &str) -> Option<T> {
@@ -91,8 +96,9 @@ impl Kv {
     }
 
     fn persist(&self) -> Result<()> {
-        fs::create_dir_all(self.file.parent().unwrap())?;
-        atomic_write(&self.file, &serde_json::to_vec(&self.values)?, || Ok(()))
+        let Some(file) = &self.file else { return Ok(()) };
+        fs::create_dir_all(file.parent().unwrap())?;
+        atomic_write(file, &serde_json::to_vec(&self.values)?, || Ok(()))
     }
 
     /// Reprend les clés de la 0.8.3 absentes ici. Les valeurs illisibles sont ignorées.

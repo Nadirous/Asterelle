@@ -26,6 +26,8 @@ pub enum Command {
     Go(View),
     Duo,
     ToggleTheme,
+    NewNote,
+    Capture,
     Note(NoteId),
     Ask(String),
 }
@@ -77,6 +79,12 @@ fn commands(paper: bool) -> Vec<Item> {
         item(Icon::House, "Aller au Bureau", Command::Go(View::Bureau)),
         item(Icon::NotebookPen, "Ouvrir les notes", Command::Go(View::Notes)),
         item(Icon::Orbit, "Ouvrir l’Atlas", Command::Go(View::Atlas)),
+        item(Icon::Calendar, "Ouvrir l’agenda", Command::Go(View::Agenda)),
+        item(Icon::Journal, "Écrire le journal du jour", Command::Go(View::Journal)),
+        item(Icon::Spaces, "Voir les espaces", Command::Go(View::Espaces)),
+        item(Icon::FilePlus, "Nouvelle note", Command::NewNote),
+        item(Icon::Inbox, "Capture rapide", Command::Capture),
+        item(Icon::Settings, "Ouvrir les réglages", Command::Go(View::Reglages)),
         item(Icon::Compare, "Mode Duo", Command::Duo),
         if paper {
             item(Icon::Moon, "Passer au thème nuit", Command::ToggleTheme)

@@ -25,7 +25,7 @@ struct Harness {
 }
 
 fn options(vault: Vault) -> Options {
-    Options { vault, store: None, notice: None, first_name: "Nadir".into(), scene_cache: None, clock: Some(Clock::fixed(2026, 12, 15, 21, 4)), reduced_motion: true }
+    Options { clock: Some(Clock::fixed(2026, 12, 15, 21, 4)), reduced_motion: true, ..Options::memory(vault) }
 }
 
 impl Harness {
@@ -188,6 +188,41 @@ fn main() -> Result<()> {
                 failures.push(format!("Pied de la feuille Duo invisible en {tag} ({theme})"));
             }
 
+            // Vues du lot 3 : agenda (trois rendez-vous), journal, espaces, réglages, formulaires.
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.duo_open = false;
+                let events: Vec<asterelle_core::agenda::Event> = serde_json::from_value(json!([
+                    { "id": "a", "title": "Partiel d’optique", "day": "2026-12-15", "time": "09:00", "duration": 120, "category": "Études" },
+                    { "id": "b", "title": "Rendu du TP ondes", "day": "2026-12-15", "time": "17:30", "duration": 30, "category": "Études" },
+                    { "id": "c", "title": "Course à pied", "day": "2026-12-01", "time": "07:00", "duration": 45, "repeat": { "frequency": "weekly", "interval": 1 } }
+                ]))
+                .unwrap();
+                let _ = s.kv_write_events(events);
+                s.show_agenda_day(2026, 12, 15);
+                s.go(View::Agenda, w, cx);
+            })?;
+            h.shot(window, &out.join(format!("agenda-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| s.open_form(asterelle_app::forms::Kind::Event { existing: None, day: "2026-12-15".into() }, w, cx))?;
+            h.shot(window, &out.join(format!("agenda-formulaire-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.close_form_public(w, cx);
+                s.go(View::Journal, w, cx);
+            })?;
+            h.shot(window, &out.join(format!("journal-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| s.go(View::Espaces, w, cx))?;
+            h.shot(window, &out.join(format!("espaces-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
+            h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.go(View::Notes, w, cx);
+                s.open_form(asterelle_app::forms::Kind::NewNote, w, cx);
+            })?;
+            h.shot(window, &out.join(format!("nouvelle-note-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.close_form_public(w, cx);
+                s.go(View::Bureau, w, cx);
+            })?;
+
             // Changement de vue : médiane de 12 allers-retours Bureau → Notes → Atlas.
             if matter == Matter::Nuit {
                 h.with_shell(window, &shell, |s, _, cx| {
@@ -195,7 +230,7 @@ fn main() -> Result<()> {
                     cx.notify();
                 })?;
                 for i in 0..12 {
-                    let view = [View::Notes, View::Atlas, View::Bureau][i % 3];
+                    let view = [View::Notes, View::Atlas, View::Bureau, View::Agenda, View::Journal, View::Espaces][i % 6];
                     h.with_shell(window, &shell, |s, w, cx| s.go(view, w, cx))?;
                     switches.push(h.draw(window)?);
                 }

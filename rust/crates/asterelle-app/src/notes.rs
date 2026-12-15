@@ -22,6 +22,9 @@ use crate::{DOCK_ZONE, Shell, TOP_BAR, View, probe, section_label};
 
 impl Shell {
     pub(crate) fn start_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.vault.is_empty() {
+            return;
+        }
         let text = self.vault.note(self.note).text.clone();
         let editor = cx.new(|cx| TextEditor::new(text, cx));
         window.focus(&editor.focus_handle(cx), cx);
@@ -46,7 +49,10 @@ impl Shell {
         }
     }
 
-    pub(crate) fn render_notes(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn render_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
+        if self.vault.is_empty() {
+            return self.render_empty_vault(window, cx).into_any_element();
+        }
         let t = cx.theme().clone();
         let vault = self.vault.clone();
         let current = self.note;
@@ -213,6 +219,27 @@ impl Shell {
             .gap(space::S4)
             .child(list_pane)
             .child(note_pane)
+            .into_any_element()
+    }
+
+    /// Coffre sans aucune note : une seule action, en créer une.
+    fn render_empty_vault(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme().clone();
+        div()
+            .id("notes-vide")
+            .size_full()
+            .pt(px(TOP_BAR))
+            .pb(px(DOCK_ZONE))
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(space::S4)
+            .child(div().font_family(font::DISPLAY).text_size(px(28.)).text_color(t.text).child("Ton coffre est vide"))
+            .child(div().text_size(px(15.)).text_color(t.text_secondary).child(format!("{} ne contient encore aucune note Markdown", self.vault_name)))
+            .child(button("vide-nouvelle", "Nouvelle note", ButtonKind::Primary, cx).on_click(cx.listener(|this, _, w, cx| {
+                this.open_form(crate::forms::Kind::NewNote, w, cx)
+            })))
     }
 
     fn more_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -257,6 +284,22 @@ impl Shell {
                 this.go(View::Atlas, w, cx);
                 let note = this.note;
                 this.galaxy.update(cx, |g, cx| g.select_note(Some(note), cx));
+            })))
+            .child(entry("plus-renommer", Icon::Pencil, "Renommer ou déplacer").on_click(cx.listener(|this, _, w, cx| {
+                this.more_open = false;
+                let note = this.note;
+                let path = this.vault.note(note).path.clone();
+                this.open_form(crate::forms::Kind::Rename { note, path }, w, cx);
+            })))
+            .child(entry("plus-nouvelle", Icon::FilePlus, "Nouvelle note").on_click(cx.listener(|this, _, w, cx| {
+                this.more_open = false;
+                this.open_form(crate::forms::Kind::NewNote, w, cx);
+            })))
+            .child(entry("plus-corbeille", Icon::Trash, "Mettre à la corbeille").on_click(cx.listener(|this, _, w, cx| {
+                this.more_open = false;
+                let note = this.note;
+                let title = this.vault.note(note).title.clone();
+                this.open_form(crate::forms::Kind::Trash { note, title }, w, cx);
             })))
             .child(entry("plus-copier", Icon::Copy, "Copier le lien").on_click(cx.listener(|this, _, _, cx| {
                 let title = this.vault.note(this.note).title.clone();

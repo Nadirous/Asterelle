@@ -7,15 +7,18 @@
 | Lot | Contenu | État |
 |---|---|---|
 | 0 | Inventaire de parité `rust/PARITE.md` | fait (`50450d9`) |
-| 1 | Démo GPUI : Bureau, Notes, Atlas, Ctrl+K, feuille Mode Duo, thèmes nuit et papier | fait, **en attente de validation par Nadir** |
-| 2 | Cœur : coffre, écriture atomique, conflits, index | à faire, après validation |
-| 3–7 | Shell complet, agents, ateliers, distribution, parité | à faire |
+| 1 | Démo GPUI : Bureau, Notes, Atlas, Ctrl+K, feuille Mode Duo, thèmes nuit et papier | fait, validé par Nadir (« fini le dev ») |
+| 2 | Cœur : coffre sur disque, écriture atomique, conflits, révisions, surveillance, corbeille, sauvegardes chiffrées, profil, agenda, journal, données de la 0.8.3 | fait (`a99ad8b`, `c203014`) |
+| 3 | Shell : Agenda, Journal, Espaces, Réglages, formulaires (nouvelle note, renommer, corbeille, rendez-vous, capture rapide, sauvegardes), cases du Bureau | en cours : vues faites ; restent projections de l’Atlas, musique, guide de premier lancement, raccourci global |
+| 4–7 | Agents, ateliers, distribution, parité | à faire |
+
+Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aperçu dans le launcher, en préversion séparée qui laisse la 0.8.3 par défaut.
 
 ## Commandes
 
 ```sh
 cd rust
-cargo test --workspace                                   # 41 tests
+cargo test --workspace                                   # 89 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
 cargo run --release -p asterelle-app                     # la démo
@@ -53,15 +56,26 @@ Toolchain épinglée : Rust 1.100.0 (`rust/rust-toolchain.toml`), GPUI 0.3.0. So
 
 Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’était atteignable au clavier. Ajout des actions `Suivant` et `Precedent`.
 
+## Ce que les Lots 2 et 3 prouvent
+
+| Exigence | Preuve |
+|---|---|
+| Coffre 0.8.3 ouvert sans conversion | `disk::tests` (9 tests traduits de `natif/tests/vault.test.mjs`) : BOM et fins de ligne gardés, chemins Windows refusés, conflit sans écrasement |
+| Sauvegardes lisibles dans les deux sens | Rust lit le fichier écrit par `encrypted-backups.mjs` ; Node relit la copie scellée par Rust ; `configure_then_run_writes_a_copy_node_can_read` |
+| Agenda et journal identiques à la 0.8.3 | ICS octet pour octet identique à `calendarFile` ; bloc journal identique ; `agenda::tests`, `journal::tests` |
+| Données de l’Electron reprises | `kv::tests` lit un vrai `Local Storage/leveldb` d’Electron (UTF-16 compris) |
+| Écritures depuis l’interface | `ctrl_n_creates_a_note_on_disk_and_opens_it_for_editing`, `rename_moves_the_file_and_trash_keeps_a_copy`, `quick_capture_writes_to_the_inbox`, `journal_answers_go_into_the_daily_note`, `ticking_a_bureau_task_writes_the_checkbox`, `agenda_events_are_stored_in_the_0_8_3_format` |
+| Changer de coffre, sauvegardes, restauration, thème gardé | `switching_vault_is_remembered_and_backups_follow_the_0_8_3_settings` (profil temporaire, jamais `%APPDATA%`) |
+| Phrase secrète masquée | `secret_fields_hide_the_text_and_refuse_copy` |
+| Captures | `agenda-*`, `agenda-formulaire-*`, `journal-*`, `espaces-*`, `reglages-*`, `nouvelle-note-*` aux 3 tailles et dans les 2 thèmes |
+
 ## Limites connues
 
-- Aucune écriture disque : la démo modifie les notes en mémoire seulement.
+- Hors Windows, le stockage de clés du système manque : les sauvegardes chiffrées s’activent seulement sous Windows (comme `safeStorage` dans la 0.8.3). La restauration marche partout.
 - Les réponses du Mode Duo sont des exemples marqués « Exemple » ; aucun appel réel.
-- Ouverture d’une note de 4 Mo : 54,8 ms pour un budget de 50 ms. Virtualisation au Lot 2.
 - Les i/s de l’Atlas sur vrai GPU restent à mesurer sur une machine réelle : ni le conteneur ni les runners CI n’ont de GPU. Sous Windows, la CI prouve que l’exécutable démarre et tient 8 s (62,5 Mo, 16,1 Mo sur disque).
 - Le moteur headless de GPUI ne tourne pas sous Windows : les captures sont faites sous Linux.
 
-## Questions pour Nadir
+## Ordre du Lot 5
 
-1. La direction visuelle et l’interaction de la démo te conviennent-elles pour lancer le Lot 2 ?
-2. Ordre des ateliers du Lot 5 : projets et modèles, Jeu, cours, dessin, montage, budget et business, autres. À confirmer ou à changer.
+Par défaut, faute d’autre consigne : projets et modèles, Jeu, cours, dessin, montage, budget et business, autres.

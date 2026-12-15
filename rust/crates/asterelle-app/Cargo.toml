@@ -16,6 +16,7 @@ gpui.workspace = true
 gpui_platform.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
+serde_json.workspace = true
 asterelle-core.workspace = true
 asterelle-search.workspace = true
 asterelle-ui.workspace = true

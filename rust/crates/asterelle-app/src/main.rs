@@ -38,7 +38,7 @@ fn main() {
         let opened = asterelle_core::profile::base_dir()
             .ok_or_else(|| anyhow::anyhow!("dossier de profil introuvable"))
             .and_then(|base| asterelle_core::store::startup(&base));
-        let (vault, store, notice) = match opened {
+        let (vault, store, notice, kv, profile) = match opened {
             Ok(start) => {
                 let notice = asterelle_app::startup_notice(&start);
                 // La marque de session est retirée à la fermeture normale.
@@ -48,12 +48,14 @@ fn main() {
                     async {}
                 })
                 .detach();
-                (start.loaded.vault, Some((start.store, start.loaded.revs)), notice)
+                (start.loaded.vault, Some((start.store, start.loaded.revs)), notice, start.kv, Some((start.profile, start.settings)))
             }
             Err(e) => (
                 asterelle_core::demo::vault(),
                 None,
                 Some(asterelle_app::Notice { text: format!("Coffre non ouvert : {e}. Démonstration en mémoire.").into(), problem: true }),
+                asterelle_core::kv::Kv::memory(),
+                None,
             ),
         };
         let first_name = std::env::var("ASTERELLE_PRENOM").unwrap_or_else(|_| whoami_first_name());
@@ -62,12 +64,15 @@ fn main() {
                 Shell::new(
                     Options {
                         vault,
+                        kv,
+                        profile,
                         store,
                         notice,
                         first_name,
                         scene_cache: cache,
                         clock: None,
                         reduced_motion: std::env::var("ASTERELLE_MOUVEMENT_REDUIT").is_ok(),
+                        secrets: asterelle_app::Secrets::system(),
                     },
                     cx,
                 )
