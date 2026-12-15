@@ -2,6 +2,7 @@ import { makeMemory, intent, newPath, MAX_FILES } from './memory.mjs'
 import { esc, elements, star, names } from './pieces.mjs'
 import { desktopBody, dailyList } from './home.mjs'
 import { paintSky } from './sky.mjs'
+import { mountRelations } from './relations.mjs'
 import { mountPanels } from './panels.mjs'
 import { mountMissions } from './missions.mjs'
 
@@ -122,7 +123,7 @@ export function mountDesktop(api){
     const view=api.state().view
     if(view==='notes'){
       add('.note-index-head .field-line',button('memory','Mémoire','graph')+button('route','Relier','route'))
-      add('.note-toolbar',button('ask-current','Interroger','sparkles'))
+      add('.note-toolbar',tool('relations','Chercher des correspondances','graph')+button('ask-current','Interroger','sparkles'))
     }
     if(view==='assistant'||view==='coworking'){
       add('.'+(view==='assistant'?'assistant':'cowork')+'-heading',button('duo','Mode Duo','split')+button('accounts','Mes connexions','agents'))
@@ -225,6 +226,7 @@ export function mountDesktop(api){
     actions[alias]=leave(()=>api.action(id))
   }
   mountPanels(os)
+  mountRelations(os)
   mountMissions(os)
   function submit(){
     const q=os.prompt.trim()

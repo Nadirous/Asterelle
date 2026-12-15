@@ -1,8 +1,9 @@
 import { esc, count, names, stamp, mapSvg } from './pieces.mjs'
 import { title, search, route, nice, link, newPath, strip, MAX_FILES } from './memory.mjs'
 
+import {itinerary,readGroup} from './matches.mjs'
 const presets=[['memory','Ma mémoire','graph'],['create','Noter une idée','edit'],['day','Ma journée','calendar'],['duo','Mode Duo','split'],
-  ['route','Relier deux idées','route'],['capture','Capture rapide','bolt'],['fresh','Créer un projet','plus'],['roblox','Créer sur Roblox','play'],
+  ['route','Relier deux idées','route'],['relations','Correspondances','graph'],['capture','Capture rapide','bolt'],['fresh','Créer un projet','plus'],['roblox','Créer sur Roblox','play'],
   ['courses','Réviser mes cours','book'],['timer','Me concentrer','clock'],['music','Musique','music'],['sources','Choisir mes sources','paperclip'],
   ['connect','Mission Claude Code','sparkles'],['accounts','Connecter mes IA','agents'],['share','Dossier partagé','folder'],
   ['personalize','Personnaliser le bureau','sliders'],['settings','Réglages','settings'],['export','Exporter','download'],['vault','Choisir mon coffre','box'],['bureau','Bureau','screen'],['atelier','Mon atelier','apps'],['spaces','Tous les espaces','apps'],['help','Premiers pas','help']]
@@ -37,13 +38,13 @@ export function mountPanels(os){
     const seen=matches.filter(r=>searchMode!=='sources'||!os.selection.has(r.path))
     node.innerHTML=(actions.length?'<div class="os-actions-grid">'+actions.map(([key,label,symbol])=>b(key,label,symbol)).join('')+'</div>':'')+
       (searchMode==='control'&&!terms?'':`<h3>${terms?'Dans le coffre':'Notes récentes'}</h3>`+
-      (seen.length?seen.map(row=>docRow(row,{excerpt:!!terms&&searchMode!=='sources',choose:searchMode==='sources'?'toggle':'note'})).join(''):'<p>Aucune note correspondante.</p>'))
+      (seen.length?seen.map(row=>docRow(row,{excerpt:!!terms&&searchMode!=='sources',source:searchMode!=='related',choose:searchMode==='related'?'relations':searchMode==='sources'?'toggle':'note'})).join(''):'<p>Aucune note correspondante.</p>'))
   }
   function explore(start='',mode='search'){
     query=start;searchMode=mode
     const selecting=mode==='sources'
     let intro=selecting?`<p>Choisis jusqu’à six notes. Tu pourras vérifier chaque extrait avant l’envoi.</p><div id="os-picked">${selectedLine()}</div>`:''
-    const heading=({control:'Commandes',search:'Recherche locale',recent:'À reprendre',sources:'Sources de la mission'})[mode]
+    const heading=({control:'Commandes',related:'Choisir la note de départ',search:'Recherche locale',recent:'À reprendre',sources:'Sources de la mission'})[mode]
     show(mode,heading,`${intro}<form data-do="first">
       ${prompt('os-find',mode==='control'?'Notes et actions':'Rechercher une note','Titre, contenu, #tag, dossier:Études…',start)}
     </form>
@@ -55,19 +56,32 @@ export function mountPanels(os){
   }
   os.explore=explore
   os.pills=pills
+  function groups(){
+    const items=os.memory.recent.filter(row=>row.path.startsWith('Mémoire/Dossiers/'))
+    if(!items.length)return ''
+    return '<h3>Groupes enregistrés</h3>'+items.slice(0,5).map(row=>{
+      const group=readGroup(os.memory,row.path)
+      const problem=group.missing.length?' · source introuvable':''
+      return `<div class="os-line">
+        <button type="button" class="os-result" data-os="note" data-arg="${esc(row.path)}">${icon('folder')}<span><strong>${esc(group.title)}</strong><small>${count(group.paths.length,'source')}${problem}</small></span></button>
+        ${group.valid&&!problem?b('load-group','Reprendre','paperclip','',row.path):b('note','Vérifier','edit','',row.path)}
+      </div>`
+    }).join('')+(items.length>5?b('folder','Tous mes groupes','folder','','Mémoire/Dossiers'):'')
+  }
   function memory(){
     const m=os.memory, chosen=[...os.selection]
-    const main=m.hubs.map(hub=>`<div class="os-line">
+    const main=m.hubs.slice(0,32).map(hub=>`<div class="os-line">
       <button type="button" class="os-result" data-os="folder" data-arg="${esc(hub.name)}">${icon('folder')}<span><strong>${esc(hub.name)}</strong><small>${count(hub.count,'note')} · Pivot · ${esc(hub.pivot.title)}</small></span></button>
       ${tool('focus','Centrer sur '+hub.pivot.title,'orbit',hub.pivot.path)}
     </div>`).join('')
     show('memory','Ma mémoire',`<div class="os-overview">
       <div><strong>${count(m.byPath.size,'note')}</strong><span>${count(m.edges.length,'lien')} · ${count(m.groups.size,'dossier')}</span></div>
       ${mapSvg(m)}</div>
-      ${line(b('view','Atlas','orbit','','atlas'),b('route','Relier deux idées','route'),b('share','Dossier partagé','folder'))}
+      ${line(b('view','Atlas','orbit','','atlas'),b('route','Relier deux idées','route'),b('relations','Correspondances','graph'),b('share','Dossier partagé','folder'))}
       <h3>Sources de travail</h3>${selectedLine()}
       ${line(b('sources','Choisir les sources','plus'),chosen.length?b('bundle','Mémoriser ce groupe','pin'):'',b('isolated','Notes isolées','file'))}
-      <h3>Constellations</h3>${main||'<p>Crée ou ouvre une note pour commencer la carte.</p>'}
+      ${groups()}
+      <h3>Constellations</h3>${main||'<p>Crée ou ouvre une note pour commencer la carte.</p>'}${m.hubs.length>32?b('view','Tous les dossiers','folder','','notes'):''}
       <footer class="os-footer">${b('create','Créer une note','edit')}${b('refresh','Actualiser','clock')}</footer>`)
   }
   const anchor=(side,path)=>`<button type="button" class="os-endpoint" data-os="choose-point" data-arg="${side}" aria-pressed="${routeSide===side}">
@@ -80,17 +94,19 @@ export function mountPanels(os){
     const rows=search(os.memory,q,25).filter(r=>r.path!==os[routeSide==='A'?'pathB':'pathA'])
     container.innerHTML=rows.map(r=>docRow(r,{choose:'set-point',source:false})).join('')||'<p>Aucune note disponible.</p>'
   }
-  function journey(){
+  function journey(offset=0){
     const m=os.memory
     const [x,y]=[os.pathA,os.pathB].map(p=>m.byPath.has(p)?p:null)
     const chain=route(m,x,y)
     const choose=routeSide==='A'||routeSide==='B'
     const paths=chain.length?chain:[x,y].filter(Boolean)
+    const page=itinerary(paths,offset)
     const text=chain.length?chain.length===2?'Ces notes sont directement reliées.':count(chain.length-1,'lien')+' pour passer d’une idée à l’autre.':'Aucun chemin entre ces notes. Une note-pont peut les rapprocher.'
     show('route','Relier deux idées',`<div class="os-endpoints">${anchor('A',x)}${icon('route')}${anchor('B',y)}</div>
       ${choose?prompt('os-point-search','Recherche','Quelle note choisir ?')+'<div id="os-choices"></div>':''}
       ${!choose&&x&&y?`<p>${esc(text)}</p>
-        <div class="os-itinerary" data-connected="${!!chain.length}">${paths.map((path,i)=>`<div class="os-stop"><span>${i+1}</span>${docRow(m.byPath.get(path))}</div>`).join('')}</div>
+        <div class="os-itinerary" data-connected="${!!chain.length}">${page.items.map((path,i)=>`<div class="os-stop"><span>${i+page.start+1}</span>${docRow(m.byPath.get(path))}</div>`).join('')}</div>
+        ${page.before!=null||page.after!=null?line(page.before!=null?b('page-route','Précédentes','back','',page.before):'',page.after!=null?b('page-route','Suivantes','arrow','',page.after):''):''}
         <footer class="os-footer">${b('bridge','Créer une note-pont','link')+b('discuss','Examiner avec mes IA','split','os-primary')}</footer>`:''}`,choose?'#os-point-search':null)
     choices()
   }
@@ -174,7 +190,14 @@ export function mountPanels(os){
     clear:()=>{os.selection.clear();os.draw();os.refresh();get('#os-picked').innerHTML=selectedLine();results()},
     first:()=>{query=value('#os-find');results();get('#os-results button')?.click()},
     question:()=>os.compose('assistant',value('#os-find')||os.prompt),
-    isolated:()=>explore('liens:0'),folder:label=>explore(label==='Sans dossier'?'':'dossier:"'+label+'"'),
+    isolated:()=>explore('liens:0'),folder:label=>explore(label==='Sans dossier'?'dossier:.':'dossier:"'+label+'"'),
+    'load-group':path=>{
+      const group=readGroup(os.memory,path)
+      if(!group?.valid||group.missing.length)throw Error('Ce groupe a changé. Vérifie ses liens.')
+      os.selection=new Set(group.paths)
+      os.draw();os.refresh();a.sources()
+    },
+    'page-route':offset=>journey(offset),
     route:()=>{
       const pair=[...os.selection]
       os.pathA=pair[0]||os.selected()||'';os.pathB=pair[1]||''

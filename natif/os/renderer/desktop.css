@@ -1,5 +1,4 @@
 /* Asterelle · matière commune au bureau et aux panneaux */
-@import './panels.css';
 @import './studio.css';
 :root {
   --os-cream:#fff6ea;--os-soft:#f5dcd6;--os-peach:#ffd0ad;--os-rose:#f5b5ad;
@@ -18,12 +17,12 @@
   font-family:var(--ui);font-weight:550;line-height:1.35;cursor:pointer;letter-spacing:normal;
   transition:background-color .18s,box-shadow .24s,color .18s,transform .24s var(--os-ease),border-color .2s
 }
-:is(#app.os-shell,#os-sheet) .os-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+:is(#app:where(.os-shell),#os-sheet) .os-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
   min-height:36px;padding:8px 13px;color:inherit;border:1px solid var(--os-line);border-radius:13px;
   background:#ffdfce0d;font-size:13px;white-space:normal;text-align:center;min-width:0}
-:is(#app.os-shell,#os-sheet) .os-btn:hover{background:#ffdfce1c;border-color:#ffe6d84a}
-:is(#app.os-shell,#os-sheet) .os-btn:active,:is(#app.os-shell,#os-sheet) button.os-tool:active{transform:scale(.97)}
-:is(#app.os-shell,#os-sheet) .os-tool{width:34px;height:34px;min-height:34px;padding:0;flex-shrink:0;border-color:transparent;border-radius:12px;background:transparent}
+:is(#app:where(.os-shell),#os-sheet) .os-btn:hover{background:#ffdfce1c;border-color:#ffe6d84a}
+:is(#app:where(.os-shell),#os-sheet) .os-btn:active,:is(#app:where(.os-shell),#os-sheet) button.os-tool:active{transform:scale(.97)}
+:is(#app:where(.os-shell),#os-sheet) .os-tool{width:34px;height:34px;min-height:34px;padding:0;flex-shrink:0;border-color:transparent;border-radius:12px;background:transparent}
 :is(#os-bureau,#os-sheet,.os-shell) .icon{width:18px;height:18px;flex-shrink:0;stroke-width:1.5}
 :is(#os-bureau,#os-sheet,.os-shell) .os-star{display:block;flex-shrink:0;filter:drop-shadow(0 0 10px #ffb59650)}
 #app.os-shell [hidden],#os-sheet [hidden]{display:none!important}

@@ -24,7 +24,7 @@ export async function install({os,dest,version,js,main,preload,html,bundle,sha})
   ]
   const indexed=replaceOnce(js,searchStart,searchStart+commands.map(row=>JSON.stringify(row)).join(',')+',')
   const enhanced=replaceOnce(indexed,'Pj.mount()}function $k()','Pj.mount();osDesktop?.refresh()}function $k()')+'\n'+bridge
-  const head=replaceOnce(html,'</head>','  <link rel="stylesheet" href="./os/desktop.css">\n</head>')
+  const head=replaceOnce(html,'</head>','  <link rel="stylesheet" href="./os/desktop.css">\n  <link rel="stylesheet" href="./os/panels.css">\n</head>')
   let wired=replaceOnce(main,"function watchVault() {","function watchVault() {\n  osNative?.stopAll();")
   // Une préversion ne doit pas ouvrir automatiquement le dernier coffre de la version stable.
   const dataMarker="const data = app.getPath('userData');"

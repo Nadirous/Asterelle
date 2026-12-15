@@ -76,11 +76,15 @@ function queryTerms(q) {
 const body = row => row.body ??= strip((row.note.text || '').slice(0,24000))
 export function search(memory,q,limit=12) {
   const {terms,excludes,folders,phrases,tags,lonely}=queryTerms(q)
-  if(!(terms.length+excludes.length+folders.length+phrases.length+tags.length+Number(lonely))) return memory.recent.slice(0,limit)
+  if(!(terms.length+excludes.length+folders.length+phrases.length+tags.length+Number(lonely))) {
+    if(!q.trim())return memory.recent.slice(0,limit)
+    const phrase=strip(q.trim())
+    return memory.recent.filter(row=>row.key.includes(phrase)||body(row).includes(phrase)).slice(0,limit)
+  }
   const results=[]
   for(const row of memory.recent) {
     if(lonely&&row.degree>0) continue
-    if(folders.length&&!folders.some(f=>strip(row.group)===f||row.key.startsWith(f+'/'))) continue
+    if(folders.length&&!folders.some(f=>f==='.'?!row.path.includes('/'):strip(row.group)===f||row.key.startsWith(f+'/'))) continue
     if(excludes.some(x=>row.key.includes(x)||body(row).includes(x))) continue
     if(!phrases.every(x=>row.key.includes(x)||body(row).includes(x))) continue
     if(tags.length){
