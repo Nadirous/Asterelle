@@ -38,7 +38,10 @@ await cp(join(work, 'rc', 'app.asar.unpacked'), join(layout, 'resources', 'app.a
 const plain = join(layout, 'electron');
 const hard = join(layout, 'electron-durci');
 const binary = Buffer.from(await readFile(plain));
-const wanted = Object.fromEntries(Object.entries(report.fuses.after).filter(([name, value]) => report.fuses.before[name] !== value));
+// Depuis la 0.8.3 le ZIP source Windows est déjà durci. Comparer aux réglages
+// réels du témoin Linux pour lui appliquer toutes les protections de la cible.
+const linuxFuses = readFuses(binary);
+const wanted = Object.fromEntries(Object.entries(report.fuses.after).filter(([name, value]) => linuxFuses[name] !== value));
 setFuses(binary, wanted);
 await writeFile(hard, binary);
 await chmod(hard, 0o755);

@@ -31,3 +31,8 @@ Navigation et historique, recherche, capture, réglages et thèmes, notes et jou
 - [Exécution 49440487525](https://github.com/Nadirous/Asterelle/actions/runs/49440487525) · 16 tests, 18 contrôles de lancement, sept étapes du parcours interactif. Passage Bureau/Atelier, personnalisation persistante, recherche et sélection de deux sources, dossier du Duo sans envoi web, création et ouverture Markdown, index de travail et navigation arrière. L’ambiguïté du sélecteur Accueil du test a été corrigée en ciblant le dock.
 - Les commandes du bureau sont ajoutées à Ctrl K. Les sources sont accessibles depuis les notes et les aperçus de l’Atlas. Le Coworking et l’Assistant proposent les connexions et le Duo.
 - Préparation d’un premier test du ZIP et de l’installateur 0.9.0-rc.1. Raccourcis, profil et dossier distincts de la version stable. Les livrables de test restent dans les artefacts du contrôle GitHub. Aucun déploiement.
+
+## Essai 0.9.0-rc.1
+
+- [Exécution 49441429656](https://github.com/Nadirous/Asterelle/actions/runs/49441429656) · tests du bureau et du coffre, sept boutons de la mini-semaine corrigés dans la démo, tests du site réussis. Les groupes de sources et le calcul local des correspondances sont utilisables. Aucun transfert automatique vers GitHub.
+- Le ZIP source de Claude est déjà durci. La comparaison entre les deux exécutables Windows ne suffisait donc plus à configurer le témoin Linux nu. Le vérificateur doit calculer la différence à partir de ce témoin, puis relire et comparer la totalité des protections avant de valider l’archive.
