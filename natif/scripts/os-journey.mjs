@@ -14,6 +14,8 @@ export async function journey(page,preview){
   await page.setViewportSize({width:1440,height:900})
   await page.waitForTimeout(300)
   try {
+    await click('.station-rail .tabs [data-view="home"]')
+    await page.locator('#os-bureau:visible').waitFor()
     await go('atelier')
     await page.locator('.workshop.dashboard:visible').waitFor()
     await go('bureau')
