@@ -24,7 +24,7 @@ jobs:
         run: |
           npm ci
           npm i --no-save electron@45.7.0 playwright@1.63.0
-          npm run natif:prepare
+          npm run os:prepare
       - name: Essai visuel du rendu avec le coffre de démonstration
         run: node natif/scripts/os-preview.mjs
       - name: Captures

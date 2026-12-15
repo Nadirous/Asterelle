@@ -10,3 +10,8 @@
 ## Parcours à conserver
 
 Navigation et historique, recherche, capture, réglages et thèmes, notes et journal, projets et éditeurs, agenda, liens et quatre projections de l’Atlas, coworking, missions, permissions et plafonds, musique, sauvegarde et corbeille. Les intégrations externes doivent rester volontaires. Les contenus du coffre restent locaux par défaut.
+
+## Mesure initiale
+
+- [Exécution 49434001549](https://github.com/Nadirous/Asterelle/actions/runs/49434001549) réussie. Quatorze captures avant modification sur la chaîne préparée par Claude. Deux formats, 1440 × 900 et 1024 × 700, sept vues. La projection Réseau est présente, le numéro du rendu avant empaquetage reste 0.8.2.
+- Décision pour le bureau : partir directement du ZIP portable 0.8.3 contrôlé par son empreinte publiée. Le raccourci `npm run os:prepare` reste distinct de la publication réelle pour éviter d'expédier la préversion par erreur.
