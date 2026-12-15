@@ -2,6 +2,7 @@
 //! instancié (sprites GPUI sur textures cuites), sélection et caméra.
 
 pub mod bake;
+pub mod graph;
 pub mod model;
 pub mod view;
 

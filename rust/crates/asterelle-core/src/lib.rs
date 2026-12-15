@@ -12,6 +12,7 @@ pub mod demo;
 pub mod profile;
 pub mod store;
 pub mod synthetic;
+pub mod tags;
 mod vault;
 
 pub use vault::{Note, NoteId, Task, Vault, wiki_links};

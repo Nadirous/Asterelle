@@ -37,6 +37,17 @@ Même méthode, avec Agenda, Journal et Espaces ajoutés aux changements de vue.
 | Atlas 10 000, vue d’ensemble / de près | 8,3 ms | 0,52 ms / 1,48 ms par image | tenu (CPU) |
 | Index et catalogue d’un coffre rechargé | hors fil d’interface | construits sur l’exécuteur de fond ; modèle de galaxie 10 000 : ~5 ms au moment de l’appliquer | tenu |
 
+### Atlas : Réseau, Univers, Cerveau (Lot 3)
+
+| Mesure | Résultat |
+|---|---|
+| Disposition Réseau, 48 notes | 2,4 ms (Rust) contre 30 ms (Node, `forceLayout` de la 0.8.3) ; écart maximal 4,6·10⁻⁷ unité |
+| Disposition Réseau, 2 000 notes | 166 ms contre 258 ms ; écart maximal 4,6·10⁻⁷ unité |
+| Disposition Réseau, 10 000 notes | 0,81 s, sur l’exécuteur de fond : l’interface ne l’attend pas |
+| Image entière, Réseau à 10 000 notes | 5,1 ms (peinture de la carte 3,2 ms) : tient 8,3 ms (CPU) |
+
+Parité vérifiée avec `cargo run --release -p asterelle-atlas --example reseau_parite [synthetique]`, dont la sortie est relue par `forceLayout` et `fitLayout` de `src/atlas-graph.mjs` (commit `5de85ae`) sous Node.
+
 ### Mises en page
 
 - Bureau sans défilement à 1024×700, 1440×900 et 1920×1080, en thème nuit et papier : 6 sur 6.

@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
 use asterelle_app::duo::Stage;
+use asterelle_atlas::model::Projection;
 use asterelle_app::palette::{Catalog, Palette};
 use asterelle_app::{Clock, Options, Probe, Shell, View, catalog, init};
 use asterelle_core::{Note, Vault, demo, synthetic};
@@ -165,6 +166,29 @@ fn main() -> Result<()> {
                 s.galaxy().clone().update(cx, |g, cx| g.select_note(note, cx));
             })?;
             h.shot(window, &out.join(format!("atlas-{theme}-{tag}.jpg")))?;
+            // Les trois autres projections, l’étoile d’Optique toujours choisie.
+            for projection in [Projection::Univers, Projection::Cerveau, Projection::Reseau] {
+                h.with_shell(window, &shell, |s, _, cx| s.set_projection(projection, cx))?;
+                for _ in 0..250 {
+                    if h.cx.update(|cx| shell.read(cx).galaxy().read(cx).network_ready()) || projection != Projection::Reseau {
+                        break;
+                    }
+                    h.draw(window)?;
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                let name = asterelle_core::tags::fold(projection.label());
+                h.shot(window, &out.join(format!("atlas-{name}-{theme}-{tag}.jpg")))?;
+            }
+            // Réseau filtré : la syntaxe de la 0.8.3.
+            h.with_shell(window, &shell, |s, _, cx| {
+                let filter = s.atlas_filter();
+                filter.update(cx, |f, cx| f.set_text("dossier:études OU liens:>6", cx));
+            })?;
+            h.shot(window, &out.join(format!("atlas-reseau-filtre-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.atlas_filter().update(cx, |f, cx| f.set_text("", cx));
+                s.set_projection(Projection::Galaxie, cx);
+            })?;
 
             h.with_shell(window, &shell, |s, w, cx| {
                 s.go(View::Bureau, w, cx);
@@ -292,11 +316,41 @@ fn main() -> Result<()> {
         near_paint.push(h.cx.update(|cx| shell.read(cx).galaxy().read(cx).last_paint_ms));
     }
     h.shot(window, &out.join("atlas-nuit-1920x1080-10000-proche.jpg"))?;
+    // Réseau à 10 000 notes : disposition en arrière-plan, puis dessin sans texture cuite.
+    let started = Instant::now();
+    h.with_shell(window, &shell, |s, _, cx| {
+        s.galaxy().clone().update(cx, |g, cx| {
+            g.select_note(None, cx);
+            g.reset_camera(cx);
+        });
+        s.set_projection(Projection::Reseau, cx);
+    })?;
+    let mut layout_ms = None;
+    for _ in 0..1000 {
+        if h.cx.update(|cx| shell.read(cx).galaxy().read(cx).network_ready()) {
+            layout_ms = Some(started.elapsed().as_secs_f32() * 1000.0);
+            break;
+        }
+        h.draw(window)?;
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    h.settle(window)?;
+    let mut net_frame = Vec::new();
+    let mut net_paint = Vec::new();
+    for _ in 0..30 {
+        net_frame.push(h.draw(window)?);
+        net_paint.push(h.cx.update(|cx| shell.read(cx).galaxy().read(cx).last_paint_ms));
+    }
+    h.shot(window, &out.join("atlas-reseau-nuit-1920x1080-10000.jpg"))?;
+    if layout_ms.is_none() {
+        failures.push("Réseau à 10 000 notes : disposition non terminée en 10 s".into());
+    }
     report.insert(
         "atlas_10000".into(),
         json!({
             "vue_d_ensemble": { "image_entiere_ms": median(frame.clone()), "peinture_galaxie_ms": median(paint) },
             "de_pres": { "image_entiere_ms": median(near_frame.clone()), "peinture_galaxie_ms": median(near_paint) },
+            "reseau": { "disposition_ms": layout_ms, "image_entiere_ms": median(net_frame.clone()), "peinture_ms": median(net_paint) },
         }),
     );
     h.close(window)?;

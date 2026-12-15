@@ -9,7 +9,7 @@
 | 0 | Inventaire de parité `rust/PARITE.md` | fait (`50450d9`) |
 | 1 | Démo GPUI : Bureau, Notes, Atlas, Ctrl+K, feuille Mode Duo, thèmes nuit et papier | fait, validé par Nadir (« fini le dev ») |
 | 2 | Cœur : coffre sur disque, écriture atomique, conflits, révisions, surveillance, corbeille, sauvegardes chiffrées, profil, agenda, journal, données de la 0.8.3 | fait (`a99ad8b`, `c203014`) |
-| 3 | Shell : Agenda, Journal, Espaces, Réglages, formulaires (nouvelle note, renommer, corbeille, rendez-vous, capture rapide, sauvegardes), cases du Bureau | en cours : vues faites ; restent projections de l’Atlas, musique, guide de premier lancement, raccourci global |
+| 3 | Shell : Agenda, Journal, Espaces, Réglages, formulaires (nouvelle note, renommer, corbeille, rendez-vous, capture rapide, sauvegardes), cases du Bureau | en cours : vues et Atlas faits (4 projections, filtre, repères, voisinage, touches) ; restent musique, guide de premier lancement, raccourci global |
 | 4–7 | Agents, ateliers, distribution, parité | à faire |
 
 Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aperçu dans le launcher, en préversion séparée qui laisse la 0.8.3 par défaut.
@@ -18,7 +18,7 @@ Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aper�
 
 ```sh
 cd rust
-cargo test --workspace                                   # 89 tests
+cargo test --workspace                                   # 103 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
 cargo run --release -p asterelle-app                     # la démo
@@ -68,6 +68,12 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 | Changer de coffre, sauvegardes, restauration, thème gardé | `switching_vault_is_remembered_and_backups_follow_the_0_8_3_settings` (profil temporaire, jamais `%APPDATA%`) |
 | Phrase secrète masquée | `secret_fields_hide_the_text_and_refuse_copy` |
 | Captures | `agenda-*`, `agenda-formulaire-*`, `journal-*`, `espaces-*`, `reglages-*`, `nouvelle-note-*` aux 3 tailles et dans les 2 thèmes |
+| Atlas Réseau identique à la 0.8.3 | disposition par forces comparée à `forceLayout` sous Node : écart ≤ 5·10⁻⁷ à 48 et 2 000 notes (BENCH) ; `force_layout_is_deterministic_separates_groups_and_fits_the_frame` |
+| Univers et Cerveau | formules `clusterLocation` et `brainPosition` reprises, même tirage par chemin ; `universe_and_brain_follow_the_0_8_3_formulas` |
+| Filtre de carte | syntaxe de la 0.8.3 (mots, "exact", -exclusion, #tag, tag:, dossier:, titre:, liens:>3, OU) ; `query_syntax_like_0_8_3`, `filters_select_the_right_notes`, étiquettes YAML et en ligne `tags::tests` |
+| Repères et voisinage | notes pivots, ponts, isolées ; voisins à un et deux liens ; `insights_find_hubs_bridges_and_orphans`, `filter_and_neighbourhood_dim_the_other_stars` |
+| Projections et filtre gardés au rechargement | `atlas_projections_filter_and_reload_keep_their_state` (coffre temporaire) |
+| Touches de l’Atlas | 1 à 4, T, F, G, C, flèches ; `keyboard_titles_centre_replay_and_arrows` |
 
 ## Limites connues
 

@@ -1,20 +1,19 @@
-//! Notes (liste et note ouverte) et Atlas.
+//! Notes : liste et note ouverte.
 //!
 //! La note ouverte n’a que deux actions visibles, « Modifier » et « Lier » ; le reste est
 //! dans « Plus ». Le lien d’évitement mène directement au texte.
 
 use std::rc::Rc;
 
-use asterelle_atlas::Galaxy;
 use asterelle_core::NoteId;
 use asterelle_ui::assets::Icon;
-use asterelle_ui::components::{ButtonKind, button, icon, icon_button, list_row, meta, segmented};
+use asterelle_ui::components::{ButtonKind, button, icon, icon_button, list_row, meta};
 use asterelle_ui::editor::TextEditor;
 use asterelle_ui::markdown::{self, LinkHandler};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AppContext, Context, Focusable, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
+    AppContext, Context, Focusable, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
     StatefulInteractiveElement, Styled, Window, div, px,
 };
 
@@ -307,102 +306,6 @@ impl Shell {
                 this.more_open = false;
                 cx.notify();
             })))
-    }
-
-    pub(crate) fn render_atlas(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = cx.theme().clone();
-        let galaxy: gpui::Entity<Galaxy> = self.galaxy().clone();
-        let g = galaxy.read(cx);
-        let stars = g.model().stars.len();
-        let paint_ms = g.last_paint_ms;
-        let selected = if self.large_atlas { None } else { g.selected_note() };
-
-        let switcher = segmented(
-            "atlas-taille",
-            [
-                (
-                    SharedString::from(format!("{} notes", self.vault.len())),
-                    div().id("atlas-demo").on_click(cx.listener(|this, _, _, cx| this.set_large_atlas(false, cx))),
-                ),
-                (
-                    SharedString::from("10\u{a0}000 notes"),
-                    div().id("atlas-grand").on_click(cx.listener(|this, _, _, cx| this.set_large_atlas(true, cx))),
-                ),
-            ],
-            usize::from(self.large_atlas),
-            cx,
-        );
-
-        let info = div()
-            .absolute()
-            .top(px(TOP_BAR + 16.))
-            .left(space::S6)
-            .flex()
-            .items_center()
-            .gap(space::S4)
-            .p(space::S1)
-            .pr(space::S4)
-            .rounded(radius::CARD)
-            .bg(t.deep.opacity(0.78))
-            .child(switcher)
-            .child(meta(format!("{} étoiles, dessin {} ms", milliers(stars), format!("{paint_ms:.1}").replace('.', ",")), cx));
-
-        let detail = selected.map(|id| {
-            let n = self.vault.note(id);
-            div()
-                .absolute()
-                .top(px(TOP_BAR + 16.))
-                .right(space::S6)
-                .w(px(320.))
-                .p(space::S5)
-                .rounded(radius::CARD)
-                .bg(t.card)
-                .border_1()
-                .border_color(t.hairline_strong)
-                .shadow_lg()
-                .flex()
-                .flex_col()
-                .gap(space::S3)
-                .child(meta(n.folder.clone(), cx))
-                .child(div().font_family(font::DISPLAY).text_size(px(24.)).line_height(px(30.)).text_color(t.text).child(n.title.clone()))
-                .child(div().text_size(px(14.)).line_height(px(21.)).text_color(t.text_secondary).child(n.summary().to_owned()))
-                .child(
-                    div()
-                        .flex()
-                        .gap(space::S2)
-                        .child(button("atlas-ouvrir", "Ouvrir", ButtonKind::Primary, cx).on_click(cx.listener(move |this, _, w, cx| this.open_note(id, w, cx))))
-                        .child(button("atlas-duo", "Mode Duo", ButtonKind::Secondary, cx).on_click(cx.listener(move |this, _, _, cx| {
-                            this.note = id;
-                            this.open_duo(None, cx);
-                        }))),
-                )
-        });
-
-        let hint = div()
-            .absolute()
-            .left(space::S6)
-            .bottom(px(DOCK_ZONE + 8.))
-            .flex()
-            .gap(space::S4)
-            .py(space::S1)
-            .px(space::S3)
-            .rounded(radius::CONTROL)
-            .bg(t.deep.opacity(0.78))
-            .text_size(px(12.))
-            .text_color(t.text_muted)
-            .child("Molette pour zoomer, glisser pour se déplacer, double-clic pour ouvrir")
-            .child(div().flex().items_center().gap(space::S1).child(icon(Icon::Enter, 14., t.text_muted)).child("ouvre l’étoile choisie"));
-
-        div()
-            .id("atlas")
-            .relative()
-            .size_full()
-            .bg(t.deep)
-            .child(div().absolute().inset_0().pt(px(TOP_BAR)).child(galaxy))
-            .child(info)
-            .children(detail)
-            .child(hint)
-            .font_weight(FontWeight::NORMAL)
     }
 }
 

@@ -5,6 +5,7 @@
 
 mod actions;
 mod agenda;
+mod atlas;
 mod bureau;
 mod chrome;
 pub mod duo;
@@ -228,6 +229,7 @@ pub struct Shell {
     form_subscription: Option<Subscription>,
     pub(crate) agenda: agenda::AgendaState,
     pub(crate) journal: journal::JournalState,
+    pub(crate) atlas: atlas::AtlasState,
     galaxy_subscription: Subscription,
     pub(crate) first_name: String,
     catalog: Catalog,
@@ -324,6 +326,7 @@ impl Shell {
             form_subscription: None,
             agenda: agenda::AgendaState::today(),
             journal: journal::JournalState::today(),
+            atlas: atlas::AtlasState::new(cx),
             notice,
             galaxy_subscription,
             first_name,
@@ -396,11 +399,13 @@ impl Shell {
         if large && self.galaxy_large.is_none() {
             let vault = asterelle_core::synthetic::vault(10_000, 7);
             let reduced = self.reduced_motion;
-            self.galaxy_large = Some(cx.new(|cx| {
+            let large = cx.new(|cx| {
                 let mut g = Galaxy::new(&vault, 60_000, cx);
                 g.reduced_motion = reduced;
                 g
-            }));
+            });
+            cx.subscribe(&large, Self::on_galaxy).detach();
+            self.galaxy_large = Some(large);
         }
         self.large_atlas = large;
         cx.notify();
@@ -475,6 +480,11 @@ impl Shell {
             self.view = View::Notes;
             cx.notify();
         } else {
+            match event {
+                GalaxyEvent::Projection(p) => self.atlas.projection = *p,
+                GalaxyEvent::Cinema => self.atlas.cinema = !self.atlas.cinema,
+                _ => {}
+            }
             cx.notify();
         }
     }
@@ -628,6 +638,7 @@ impl Shell {
         });
         self.galaxy_subscription = cx.subscribe(&galaxy, Self::on_galaxy);
         self.galaxy = galaxy;
+        self.restore_atlas(cx);
         cx.notify();
     }
 
@@ -928,6 +939,49 @@ mod tests {
             assert_eq!(s.vault.len(), 2, "la note créée ailleurs apparaît");
             assert_eq!(s.vault.note(s.note).title, "Optique", "la note ouverte reste ouverte");
         });
+    }
+
+    #[gpui::test]
+    fn atlas_projections_filter_and_reload_keep_their_state(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("coffre/Études")).unwrap();
+        std::fs::create_dir_all(dir.path().join("coffre/Création")).unwrap();
+        std::fs::write(dir.path().join("coffre/Études/Optique.md"), "# Optique\n#physique [[Spectre]] [[Atelier]]").unwrap();
+        std::fs::write(dir.path().join("coffre/Études/Spectre.md"), "#physique [[Optique]]").unwrap();
+        std::fs::write(dir.path().join("coffre/Création/Atelier.md"), "Un atelier").unwrap();
+        let (shell, cx) = disk_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.go(View::Atlas, w, cx));
+        // Le bouton « Réseau » de la barre de projections.
+        shell.update(cx, |s, cx| s.set_projection(asterelle_atlas::model::Projection::Reseau, cx));
+        cx.run_until_parked();
+        let galaxy = shell.read_with(cx, |s, _| s.galaxy.clone());
+        galaxy.read_with(cx, |g, _| assert!(g.network_ready()));
+        // Le filtre se tape comme un texte et éteint les autres étoiles.
+        let filter = shell.read_with(cx, |s, _| s.atlas.filter.clone());
+        filter.update(cx, |f, cx| f.set_text("#physique -titre:spectre", cx));
+        galaxy.read_with(cx, |g, _| assert_eq!(g.filtered_count(), 1));
+        // Une note ajoutée ailleurs recharge le coffre : projection et filtre restent.
+        std::fs::write(dir.path().join("coffre/Études/Prisme.md"), "#physique [[Optique]]").unwrap();
+        for _ in 0..40 {
+            cx.executor().advance_clock(std::time::Duration::from_millis(500));
+            cx.run_until_parked();
+            if shell.read_with(cx, |s, _| s.vault.len()) == 4 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        cx.run_until_parked();
+        let galaxy = shell.read_with(cx, |s, _| s.galaxy.clone());
+        galaxy.read_with(cx, |g, _| {
+            assert_eq!(g.model().note_count, 4);
+            assert_eq!(g.projection(), asterelle_atlas::model::Projection::Reseau);
+            assert!(g.network_ready());
+            assert_eq!(g.filtered_count(), 2, "Optique et Prisme");
+        });
+        // Au clavier, dans l’Atlas : 2 passe en Univers.
+        galaxy.update_in(cx, |g, w, cx| w.focus(&g.focus_handle(cx), cx));
+        cx.simulate_keystrokes("2");
+        assert_eq!(shell.read_with(cx, |s, _| s.atlas.projection), asterelle_atlas::model::Projection::Univers);
     }
 
     /// Shell sur un coffre temporaire ; la corbeille est un dossier à côté.
