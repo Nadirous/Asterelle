@@ -18,6 +18,22 @@ use gpui::{
 use crate::notes::milliers;
 use crate::{DOCK_ZONE, Shell, TOP_BAR};
 
+/// Clé de la 0.8.3 pour la projection choisie (`galaxy`, `space`, `brain`, `network`).
+pub(crate) const MODE_KEY: &str = "atlas-mode";
+
+pub(crate) fn projection_key(p: Projection) -> &'static str {
+    match p {
+        Projection::Galaxie => "galaxy",
+        Projection::Univers => "space",
+        Projection::Cerveau => "brain",
+        Projection::Reseau => "network",
+    }
+}
+
+pub(crate) fn projection_from_key(key: &str) -> Option<Projection> {
+    Projection::ALL.into_iter().find(|p| projection_key(*p) == key)
+}
+
 pub(crate) struct AtlasState {
     pub filter: Entity<TextEditor>,
     pub projection: Projection,
@@ -49,10 +65,16 @@ impl Shell {
     }
 
     pub fn set_projection(&mut self, projection: Projection, cx: &mut Context<Self>) {
-        self.atlas.projection = projection;
+        self.remember_projection(projection);
         let galaxy = self.galaxy().clone();
         galaxy.update(cx, |g, cx| g.set_projection(projection, cx));
         cx.notify();
+    }
+
+    /// Retient la projection comme la 0.8.3 (`store.write('atlas-mode', mode)`).
+    pub(crate) fn remember_projection(&mut self, projection: Projection) {
+        self.atlas.projection = projection;
+        let _ = self.kv.lock().unwrap().write(MODE_KEY, projection_key(projection));
     }
 
     fn atlas_facts(&mut self) -> Arc<Facts> {

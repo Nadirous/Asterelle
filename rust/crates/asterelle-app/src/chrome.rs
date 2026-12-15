@@ -144,6 +144,27 @@ impl Shell {
             )
             .child(div().flex_1())
             .child({
+                let hover = ink.raised;
+                div()
+                    .id("musique-bouton")
+                    .debug_selector(|| "musique-bouton".into())
+                    .role(Role::Button)
+                    .aria_label("Musique")
+                    .tab_index(0)
+                    .size(px(32.))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .rounded(radius::CONTROL)
+                    .cursor_pointer()
+                    .when(self.music.open, |d| d.bg(ink.raised))
+                    .hover(move |s| s.bg(hover))
+                    .focus_visible(|s| s.border_2().border_color(t.accent))
+                    .child(icon(Icon::Music, 16., ink.text_secondary))
+                    .on_click(cx.listener(|this, _, w, cx| this.toggle_music(w, cx)))
+            })
+            .child({
                 // Même bouton qu’`icon_button`, avec l’encre de la surface qu’il recouvre.
                 let hover = ink.raised;
                 let (ic, label) = if paper { (Icon::Moon, "Thème nuit") } else { (Icon::Sun, "Thème papier") };

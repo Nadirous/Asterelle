@@ -9,7 +9,7 @@
 | 0 | Inventaire de parité `rust/PARITE.md` | fait (`50450d9`) |
 | 1 | Démo GPUI : Bureau, Notes, Atlas, Ctrl+K, feuille Mode Duo, thèmes nuit et papier | fait, validé par Nadir (« fini le dev ») |
 | 2 | Cœur : coffre sur disque, écriture atomique, conflits, révisions, surveillance, corbeille, sauvegardes chiffrées, profil, agenda, journal, données de la 0.8.3 | fait (`a99ad8b`, `c203014`) |
-| 3 | Shell : Agenda, Journal, Espaces, Réglages, formulaires (nouvelle note, renommer, corbeille, rendez-vous, capture rapide, sauvegardes), cases du Bureau | en cours : vues et Atlas faits (4 projections, filtre, repères, voisinage, touches) ; restent musique, guide de premier lancement, raccourci global |
+| 3 | Shell : Agenda, Journal, Espaces, Réglages, formulaires (nouvelle note, renommer, corbeille, rendez-vous, capture rapide, sauvegardes), cases du Bureau | en cours : vues, Atlas (4 projections, filtre, repères, voisinage, touches) et musique faits ; restent guide de premier lancement, raccourci global |
 | 4–7 | Agents, ateliers, distribution, parité | à faire |
 
 Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aperçu dans le launcher, en préversion séparée qui laisse la 0.8.3 par défaut.
@@ -18,7 +18,7 @@ Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aper�
 
 ```sh
 cd rust
-cargo test --workspace                                   # 103 tests
+cargo test --workspace                                   # 107 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
 cargo run --release -p asterelle-app                     # la démo
@@ -74,6 +74,8 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 | Repères et voisinage | notes pivots, ponts, isolées ; voisins à un et deux liens ; `insights_find_hubs_bridges_and_orphans`, `filter_and_neighbourhood_dim_the_other_stars` |
 | Projections et filtre gardés au rechargement | `atlas_projections_filter_and_reload_keep_their_state` (coffre temporaire) |
 | Touches de l’Atlas | 1 à 4, T, F, G, C, flèches ; `keyboard_titles_centre_replay_and_arrows` |
+| Projection de l’Atlas gardée | clé `atlas-mode` de la 0.8.3 (galaxy, space, brain, network) lue au démarrage et écrite au changement ; `atlas_projection_is_written_with_the_0_8_3_key`, `music_favorites_follow_the_0_8_3_rules_and_storage` |
+| Musique | liens Spotify, Apple Music, Deezer validés comme `musicLink()` ; favoris `music-favorites` repris et écrits au même format ; doublons refusés ; ouverture chez le service (D-19) ; captures `musique-*` |
 
 ## Limites connues
 

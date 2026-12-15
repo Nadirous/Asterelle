@@ -12,6 +12,7 @@ pub mod duo;
 mod espaces;
 pub mod forms;
 mod journal;
+mod music;
 mod notes;
 pub mod palette;
 mod reglages;
@@ -230,6 +231,7 @@ pub struct Shell {
     pub(crate) agenda: agenda::AgendaState,
     pub(crate) journal: journal::JournalState,
     pub(crate) atlas: atlas::AtlasState,
+    pub(crate) music: music::MusicState,
     galaxy_subscription: Subscription,
     pub(crate) first_name: String,
     catalog: Catalog,
@@ -312,7 +314,9 @@ impl Shell {
         }
         let vault_key = store.as_ref().map(|s| s.root().to_string_lossy().into_owned()).unwrap_or_else(|| "demo".into());
         let daily = store.as_ref().and_then(|s| s.snapshot().ok()).and_then(|s| s.daily);
-        Self {
+        let favorites = kv.read::<Vec<serde_json::Value>>(music::FAVORITES_KEY);
+        let atlas_mode = kv.read::<String>(atlas::MODE_KEY).and_then(|m| atlas::projection_from_key(&m));
+        let mut shell = Self {
             vault: Arc::new(vault),
             daily,
             secrets,
@@ -327,6 +331,7 @@ impl Shell {
             agenda: agenda::AgendaState::today(),
             journal: journal::JournalState::today(),
             atlas: atlas::AtlasState::new(cx),
+            music: music::MusicState::new(favorites, cx),
             notice,
             galaxy_subscription,
             first_name,
@@ -351,7 +356,13 @@ impl Shell {
             focus_handle: cx.focus_handle(),
             content_focus: cx.focus_handle().tab_stop(false),
             _subscriptions: subscriptions,
+        };
+        // Projection de l’Atlas retenue par la 0.8.3 (`atlas-mode`) ou par l’aperçu.
+        if let Some(projection) = atlas_mode {
+            shell.atlas.projection = projection;
+            shell.galaxy.update(cx, |g, cx| g.set_projection(projection, cx));
         }
+        shell
     }
 
     pub fn scene(&self) -> &Entity<Scene> {
@@ -459,6 +470,11 @@ impl Shell {
             Command::ToggleTheme => self.toggle_theme(cx),
             Command::NewNote => self.open_form(forms::Kind::NewNote, window, cx),
             Command::Capture => self.open_form(forms::Kind::Capture, window, cx),
+            Command::Music => {
+                if !self.music.open {
+                    self.toggle_music(window, cx)
+                }
+            }
             Command::Note(id) => self.open_note(id, window, cx),
             Command::Ask(q) => self.open_duo(Some(Subject::Question(q)), cx),
         }
@@ -481,7 +497,7 @@ impl Shell {
             cx.notify();
         } else {
             match event {
-                GalaxyEvent::Projection(p) => self.atlas.projection = *p,
+                GalaxyEvent::Projection(p) => self.remember_projection(*p),
                 GalaxyEvent::Cinema => self.atlas.cinema = !self.atlas.cinema,
                 _ => {}
             }
@@ -720,6 +736,9 @@ impl Render for Shell {
         }
         root = root.child(self.dock(over_scene, cx));
 
+        if self.music.open {
+            root = root.child(self.render_music(cx));
+        }
         if let Some(form) = self.form.clone() {
             root = root.child(self.form_sheet(form, over_scene, cx));
         }
@@ -982,6 +1001,113 @@ mod tests {
         galaxy.update_in(cx, |g, w, cx| w.focus(&g.focus_handle(cx), cx));
         cx.simulate_keystrokes("2");
         assert_eq!(shell.read_with(cx, |s, _| s.atlas.projection), asterelle_atlas::model::Projection::Univers);
+    }
+
+    /// Shell en mémoire avec un stockage local déjà rempli (repris de la 0.8.3).
+    fn kv_shell(cx: &mut TestAppContext, kv: asterelle_core::kv::Kv) -> (Entity<Shell>, &mut gpui::VisualTestContext) {
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(
+                Options { kv, clock: Some(Clock::fixed(2026, 12, 15, 21, 4)), reduced_motion: true, ..Options::memory(asterelle_core::demo::vault()) },
+                cx,
+            )
+        });
+        shell.update_in(cx, |s, w, cx| w.focus(&s.focus_handle, cx));
+        cx.run_until_parked();
+        (shell, cx)
+    }
+
+    #[gpui::test]
+    fn music_favorites_follow_the_0_8_3_rules_and_storage(cx: &mut TestAppContext) {
+        let mut kv = asterelle_core::kv::Kv::memory();
+        // Favoris de la 0.8.3 : un valide, un d’une source inconnue, un illisible.
+        kv.write(
+            music::FAVORITES_KEY,
+            serde_json::json!([
+                {"url": "https://www.deezer.com/fr/playlist/3135558?utm_source=share", "title": "Soirée calme"},
+                {"url": "https://example.com/morceau", "title": "Inconnu"},
+                {"titre": "illisible"}
+            ]),
+        )
+        .unwrap();
+        kv.write(atlas::MODE_KEY, "network").unwrap();
+        let (shell, cx) = kv_shell(cx, kv);
+        shell.read_with(cx, |s, _| {
+            let items = s.music_items();
+            assert_eq!(items.len(), 1);
+            assert_eq!(items[0].link.url, "https://www.deezer.com/playlist/3135558");
+            assert_eq!(items[0].title, "Soirée calme");
+            // La projection de l’Atlas choisie en 0.8.3 est reprise au démarrage.
+            assert_eq!(s.atlas.projection, asterelle_atlas::model::Projection::Reseau);
+        });
+
+        // Le bouton de la barre du haut ouvre le panneau.
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        let button = cx.debug_bounds("musique-bouton").expect("bouton Musique dans la barre du haut");
+        cx.simulate_click(button.center(), gpui::Modifiers::none());
+        assert!(shell.read_with(cx, |s, _| s.music_open()));
+
+        // Adresse invalide : message, rien d’enregistré.
+        let (url, title) = shell.read_with(cx, |s, _| s.music_fields());
+        url.update(cx, |e, cx| e.set_text("https://open.spotify.com/track/court", cx));
+        shell.update(cx, |s, cx| s.add_favorite(cx));
+        shell.read_with(cx, |s, _| {
+            assert!(s.music_status().unwrap().starts_with("Copie l’adresse complète"));
+            assert_eq!(s.music_items().len(), 1);
+        });
+
+        // Adresse Spotify valide sans titre : titre par défaut, ajout en tête, stockage au format 0.8.3.
+        url.update(cx, |e, cx| e.set_text("https://open.spotify.com/intl-fr/track/11dFghVXANMlKmJXsNCbNl?si=abc", cx));
+        shell.update(cx, |s, cx| s.add_favorite(cx));
+        let saved = shell.read_with(cx, |s, _| s.kv.lock().unwrap().raw(music::FAVORITES_KEY).cloned().unwrap());
+        assert_eq!(
+            saved,
+            serde_json::json!([
+                {"url": "https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl", "title": "Morceau · Spotify"},
+                {"url": "https://www.deezer.com/playlist/3135558", "title": "Soirée calme"}
+            ])
+        );
+        assert_eq!(url.read_with(cx, |e, _| e.text().to_owned()), "");
+
+        // Doublon refusé, même écrit autrement.
+        url.update(cx, |e, cx| e.set_text("https://open.spotify.com/embed/track/11dFghVXANMlKmJXsNCbNl", cx));
+        title.update(cx, |e, cx| e.set_text("Autre titre", cx));
+        shell.update(cx, |s, cx| s.add_favorite(cx));
+        shell.read_with(cx, |s, _| {
+            assert_eq!(s.music_status(), Some("Ce lien figure déjà dans tes favoris"));
+            assert_eq!(s.music_items().len(), 2);
+        });
+
+        // « Écouter » confie l’adresse officielle au système, puis on retire le favori en écoute.
+        shell.update(cx, |s, cx| s.play_favorite(1, cx));
+        shell.read_with(cx, |s, _| {
+            assert_eq!(s.music.opened.as_deref(), Some("https://www.deezer.com/playlist/3135558"));
+            assert_eq!(s.music.playing.as_deref(), Some("https://www.deezer.com/playlist/3135558"));
+        });
+        shell.update(cx, |s, cx| s.remove_favorite(1, cx));
+        shell.read_with(cx, |s, _| {
+            assert_eq!(s.music_items().len(), 1);
+            assert_eq!(s.music.playing, None);
+            assert_eq!(s.kv.lock().unwrap().raw(music::FAVORITES_KEY).unwrap().as_array().unwrap().len(), 1);
+        });
+
+        // Échap ferme le panneau et rend la main au shell.
+        cx.simulate_keystrokes("escape");
+        assert!(!shell.read_with(cx, |s, _| s.music_open()));
+    }
+
+    #[gpui::test]
+    fn atlas_projection_is_written_with_the_0_8_3_key(cx: &mut TestAppContext) {
+        let (shell, cx) = shell(cx);
+        shell.update(cx, |s, cx| s.set_projection(asterelle_atlas::model::Projection::Cerveau, cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.kv.lock().unwrap().read::<String>(atlas::MODE_KEY)), Some("brain".into()));
+        // Palette : « Musique » ouvre le panneau.
+        shell.update_in(cx, |s, w, cx| s.run(palette::Command::Music, w, cx));
+        assert!(shell.read_with(cx, |s, _| s.music_open()));
     }
 
     /// Shell sur un coffre temporaire ; la corbeille est un dossier à côté.

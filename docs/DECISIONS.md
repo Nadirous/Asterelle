@@ -106,3 +106,13 @@ Nadir a trouvé la première galaxie Rust « vraiment moche » : un voile brun, 
 - Une grande famille s’ouvre en disque plutôt qu’en deux croissants.
 - La galaxie reste un ciel de nuit en thème papier, comme la scène du Bureau et comme la 0.8.3 ; seuls les panneaux suivent le thème.
 - Choisir une étoile approche la caméra (zoom 1,6) sans perdre les constellations voisines.
+
+## D-19 — Musique sans lecteur intégré dans l’aperçu Rust
+
+La 0.8.3 jouait les favoris dans un lecteur web (iframe Spotify, Apple Music ou Deezer). L’aperçu Rust n’embarque aucune vue web, donc pas ce lecteur :
+
+- Les favoris restent sous la même clé (`music-favorites`, liste `{url, title}`) : ceux de la 0.8.3 sont repris tels quels, les illisibles ou d’une source inconnue sont ignorés comme avant.
+- Les liens passent par la même validation que `musicLink()` (HTTPS officiel, sans port ni identifiants, paramètres de partage retirés).
+- « Écouter » ouvre l’adresse officielle dans l’application ou le navigateur du service. Rien n’est lu dans Asterelle.
+- Le panneau s’ouvre depuis la barre du haut ou la palette (« Musique »), Échap le ferme.
+

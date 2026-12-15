@@ -28,7 +28,7 @@ Un seul shell : barre supérieure, dock, feuilles modales. Chaque vue ci-dessous
 | Ctrl+K (recherche et commandes) | `search-palette.mjs`, `natif/os/renderer/desktop.mjs` (Ctrl+J) | search, ui | 1, 3 | P0 | premier résultat < 16 ms à 10 000 notes | démo |
 | Capture rapide (Ctrl+Alt+N) | `src/main.mjs` `capture`, `desktop/main.mjs` `capture:open` | core, ui | 3 | P1 | raccourci global Windows + écriture atomique | à faire |
 | Réglages et thèmes | `preferences.mjs`, `preferences.css` | ui, core | 3 | P1 | lecture du profil Electron existant, capture par thème | à faire |
-| Musique | `music-dock.mjs`, `music-links.mjs` | studios | 3 | P2 | test des liens (`test/music-links.test.mjs`) | à faire |
+| Musique | `music-dock.mjs`, `music-links.mjs` | app | 3 | P2 | test des liens (`test/music-links.test.mjs`) | fait : validation des liens traduite, favoris repris de la 0.8.3, ouverture chez le service (D-19) ; `music::tests`, `music_favorites_follow_the_0_8_3_rules_and_storage` |
 | Guide de premier démarrage | `update-guide.mjs`, action `getting-started` | ui | 3 | P1 | parcours clavier complet | à faire |
 | Assistant | `assistant.mjs`, `assistant-checks.mjs`, `desktop/providers.mjs` | agents | 4 | P1 | serveur SSE simulé | à faire |
 | Coworking et missions | `coworking*.mjs`, `cowork-*.mjs`, `natif/os/renderer/missions.mjs` | agents, ui | 4 | P1 | client Claude Code simulé | à faire |

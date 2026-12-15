@@ -237,6 +237,23 @@ fn main() -> Result<()> {
             h.shot(window, &out.join(format!("espaces-{theme}-{tag}.jpg")))?;
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
+            // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.go(View::Bureau, w, cx);
+                s.toggle_music(w, cx);
+                let (url, title) = s.music_fields();
+                for (u, t) in [
+                    ("https://www.deezer.com/fr/playlist/3135558", "Soirée de révision"),
+                    ("https://open.spotify.com/intl-fr/album/4m2880jivSbbyEGAKfITCa?si=x", ""),
+                ] {
+                    url.update(cx, |e, cx| e.set_text(u, cx));
+                    title.update(cx, |e, cx| e.set_text(t, cx));
+                    s.add_favorite(cx);
+                }
+                s.mark_playing(1, cx);
+            })?;
+            h.shot(window, &out.join(format!("musique-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| s.toggle_music(w, cx))?;
             h.with_shell(window, &shell, |s, w, cx| {
                 s.go(View::Notes, w, cx);
                 s.open_form(asterelle_app::forms::Kind::NewNote, w, cx);
