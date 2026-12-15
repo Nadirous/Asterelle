@@ -17,7 +17,9 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const work = join(repo, 'natif', '.work');
 const at = process.argv.indexOf('--version');
 const version = at > 0 ? process.argv[at + 1] : '';
-if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Version attendue : X.Y.Z (le launcher refuse les suffixes -rc).');
+const preview = process.argv.includes('--os-preview');
+const appLabel = preview ? 'Asterelle OS Apercu' : 'Asterelle';
+if (preview ? !/^0\.9\.0-rc\.[1-9]\d{0,3}$/.test(version) : !/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Version attendue : X.Y.Z (le launcher refuse les suffixes -rc).');
 const zipFile = join(work, 'out', `Asterelle-${version}-Windows-x64-portable.zip`);
 if (!existsSync(zipFile)) throw new Error(`Lance d’abord « npm run natif:rc -- --version ${version} ».`);
 
@@ -50,17 +52,17 @@ async function crawl(dir = '', windows = '') {
   }
 }
 await crawl();
-const registry = 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Asterelle';
+const registry = 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\' + appLabel;
 const source = `Unicode true
-Name "Asterelle ${version}"
+Name "${appLabel} ${version}"
 OutFile "${escaped(output)}"
-InstallDir "$LOCALAPPDATA\\Programs\\Asterelle"
+InstallDir "$LOCALAPPDATA\\Programs\\${appLabel}"
 RequestExecutionLevel user
 SetCompressor zlib
 Icon "${escaped(icon)}"
 UninstallIcon "${escaped(icon)}"
-VIProductVersion "${version}.0"
-VIAddVersionKey "ProductName" "Asterelle"
+VIProductVersion "${preview ? version.replace('-rc.', '.') : version+'.0'}"
+VIAddVersionKey "ProductName" "${appLabel}"
 VIAddVersionKey "FileDescription" "Programme d'installation d'Asterelle"
 VIAddVersionKey "FileVersion" "${version}"
 VIAddVersionKey "LegalCopyright" "Asterelle"
@@ -100,11 +102,11 @@ Section "Asterelle"
   StrCpy $StageDir ""
   installed:
   SetOutPath "$ReleaseDir"
-  CreateDirectory "$SMPROGRAMS\\Asterelle"
-  CreateShortcut "$SMPROGRAMS\\Asterelle\\Asterelle.lnk" "$ReleaseDir\\Asterelle.exe"
-  IfFileExists "$DESKTOP\\Asterelle.lnk" 0 +2
-  CreateShortcut "$DESKTOP\\Asterelle.lnk" "$ReleaseDir\\Asterelle.exe"
-  WriteRegStr HKCU "${registry}" "DisplayName" "Asterelle"
+  CreateDirectory "$SMPROGRAMS\\${appLabel}"
+  CreateShortcut "$SMPROGRAMS\\${appLabel}\\${appLabel}.lnk" "$ReleaseDir\\Asterelle.exe"
+  IfFileExists "$DESKTOP\\${appLabel}.lnk" 0 +2
+  CreateShortcut "$DESKTOP\\${appLabel}.lnk" "$ReleaseDir\\Asterelle.exe"
+  WriteRegStr HKCU "${registry}" "DisplayName" "${appLabel}"
   WriteRegStr HKCU "${registry}" "DisplayVersion" "${version}"
   WriteRegStr HKCU "${registry}" "DisplayIcon" "$ReleaseDir\\Asterelle.exe"
   WriteRegStr HKCU "${registry}" "InstallLocation" "$ReleaseDir"
@@ -127,9 +129,9 @@ Section "Uninstall"
   SetRegView 64
   ReadRegStr $0 HKCU "${registry}" "InstallLocation"
   StrCmp $0 "$INSTDIR" 0 removeFiles
-  Delete "$SMPROGRAMS\\Asterelle\\Asterelle.lnk"
-  RMDir "$SMPROGRAMS\\Asterelle"
-  Delete "$DESKTOP\\Asterelle.lnk"
+  Delete "$SMPROGRAMS\\${appLabel}\\${appLabel}.lnk"
+  RMDir "$SMPROGRAMS\\${appLabel}"
+  Delete "$DESKTOP\\${appLabel}.lnk"
   DeleteRegKey HKCU "${registry}"
   removeFiles:
 ${files.map(file => '  Delete "$INSTDIR\\' + escaped(file) + '"').join('\n')}

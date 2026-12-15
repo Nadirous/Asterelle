@@ -8,6 +8,8 @@ permissions:
 concurrency:
   group: asterelle-os-qa
   cancel-in-progress: true
+env:
+  VERSION: "0.9.0-rc.1"
 jobs:
   preview:
     runs-on: ubuntu-24.04
@@ -37,4 +39,69 @@ jobs:
         with:
           name: Asterelle-apercu
           path: tests/.artefacts/os/
-          retention-days: 10
+          retention-days: 14
+      - name: Image du vrai bureau
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: tests/.artefacts/os/bureau.jpg
+          include-hidden-files: true
+          retention-days: 30
+      - name: Tests du coffre et du site
+        if: contains(github.event.head_commit.message, '[windows]')
+        run: |
+          npx playwright install chromium --only-shell
+          npm test
+      - name: Fabriquer la préversion isolée
+        if: contains(github.event.head_commit.message, '[windows]')
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends nsis p7zip-full
+          npm run natif:rc -- --version "$VERSION"
+          npm run natif:installer -- --version "$VERSION" --os-preview
+          export ASTERELLE_ELECTRON="$(node -p "require('electron')")"
+          xvfb-run -a npm run natif:rc:verify -- --version "$VERSION"
+          (cd natif/.work/out && sha256sum --check "SHA256SUMS-$VERSION.txt")
+          mkdir livraison
+          cp natif/.work/out/{Asterelle-*.exe,Asterelle-*.zip,SHA256SUMS-*.txt} livraison/
+      - name: Installateur séparé
+        if: contains(github.event.head_commit.message, '[windows]')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: livraison/*.exe
+          if-no-files-found: error
+          retention-days: 30
+      - name: ZIP prêt à extraire
+        if: contains(github.event.head_commit.message, '[windows]')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: livraison/*.zip
+          if-no-files-found: error
+          retention-days: 30
+      - name: Empreintes
+        if: contains(github.event.head_commit.message, '[windows]')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: livraison/SHA256SUMS-*.txt
+          retention-days: 30
+  windows:
+    if: contains(github.event.head_commit.message, '[windows]')
+    needs: preview
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: Asterelle-*x64*
+          merge-multiple: true
+          skip-decompress: true
+      - name: Installer et lancer sur Windows
+        shell: pwsh
+        run: ./natif/scripts/os-windows.ps1

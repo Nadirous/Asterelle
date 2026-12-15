@@ -26,6 +26,17 @@ export async function install({os,dest,version,js,main,preload,html,bundle,sha})
   const enhanced=replaceOnce(indexed,'Pj.mount()}function $k()','Pj.mount();osDesktop?.refresh()}function $k()')+'\n'+bridge
   const head=replaceOnce(html,'</head>','  <link rel="stylesheet" href="./os/desktop.css">\n</head>')
   let wired=replaceOnce(main,"function watchVault() {","function watchVault() {\n  osNative?.stopAll();")
+  // Une préversion ne doit pas ouvrir automatiquement le dernier coffre de la version stable.
+  const dataMarker="const data = app.getPath('userData');"
+  wired=replaceOnce(wired,dataMarker,`
+import {mkdirSync as ensureOsDirectory} from 'node:fs';
+if(/^0[.]9[.]0-rc[.]/.test(app.getVersion())&&!process.argv.some(arg=>arg.startsWith('--user-data-dir'))){
+  const profile=join(app.getPath('appData'),'Asterelle OS Apercu');
+  ensureOsDirectory(profile,{recursive:true});
+  app.setPath('userData',profile);
+  app.setPath('sessionData',profile);
+}
+${dataMarker}`)
   wired=replaceOnce(wired,"listen('vault:read',",`
     osNative = registerAsterelleOS({
       listen, notify, app, shell, vault:()=>vault, claudePath:()=>claudeConnection.executable(),
