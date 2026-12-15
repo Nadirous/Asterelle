@@ -65,4 +65,7 @@ const osProvider = Object.freeze({
   }
 })
 osDesktop=osMountDesktop(osProvider)
+for(const name of ['bureau','memory','route','duo','accounts','share','personalize']){
+  kj['os-'+name]=()=>{Q();osDesktop.run(name)}
+}
 osDesktop.refresh()

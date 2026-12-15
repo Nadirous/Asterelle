@@ -12,7 +12,18 @@ export async function install({os,dest,version,js,main,preload,html,bundle,sha})
      sha(main)!=='476241d1d61a36634c4183a51d5e5910b51286baad2ac1e52d4f93e335adf5a2'||
      sha(preload)!=='d373b30865b349a53f7d91b6bfbdf0bb4ada5c7e70447da25832b03ca3eba0b7')throw Error('Les sources ne correspondent pas aux empreintes 0.8.3.')
   const bridge=await readFile(join(os,'adapter.js'),'utf8')
-  const enhanced=replaceOnce(js,'Pj.mount()}function $k()','Pj.mount();osDesktop?.refresh()}function $k()')+'\n'+bridge
+  const searchStart='function IA(e,t=!1){let n=['
+  const commands=[
+    ['os-bureau','Ouvrir mon bureau','accueil os'],
+    ['os-memory','Ma mémoire','notes dossiers sources'],
+    ['os-route','Relier deux idées','chemin pont entre notes'],
+    ['os-duo','Mode Duo','Claude Code Codex comparer'],
+    ['os-accounts','Mes connexions IA','comptes Claude Codex'],
+    ['os-share','Dossier partagé','mémoire git synchroniser'],
+    ['os-personalize','Personnaliser mon bureau','décor prénom widgets']
+  ]
+  const indexed=replaceOnce(js,searchStart,searchStart+commands.map(row=>JSON.stringify(row)).join(',')+',')
+  const enhanced=replaceOnce(indexed,'Pj.mount()}function $k()','Pj.mount();osDesktop?.refresh()}function $k()')+'\n'+bridge
   const head=replaceOnce(html,'</head>','  <link rel="stylesheet" href="./os/desktop.css">\n</head>')
   let wired=replaceOnce(main,"function watchVault() {","function watchVault() {\n  osNative?.stopAll();")
   wired=replaceOnce(wired,"listen('vault:read',",`

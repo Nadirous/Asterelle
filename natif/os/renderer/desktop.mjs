@@ -113,6 +113,30 @@ export function mountDesktop(api){
     activity.dataset.active=String(!!(active||jobs))
     setText(activity.querySelector('span'),jobs+active?String(jobs+active)+' en cours':'Résultats')
   }
+  function contextLinks(){
+    const add=(selector,html)=>{
+      const host=main.querySelector(selector)
+      if(!host||host.querySelector('.os-context-links'))return
+      host.insertAdjacentHTML('beforeend','<div class="os-context-links">'+html+'</div>')
+    }
+    const view=api.state().view
+    if(view==='notes'){
+      add('.note-index-head .field-line',button('memory','Mémoire','graph')+button('route','Relier','route'))
+      add('.note-toolbar',button('ask-current','Interroger','sparkles'))
+    }
+    if(view==='assistant'||view==='coworking'){
+      add('.'+(view==='assistant'?'assistant':'cowork')+'-heading',button('duo','Mode Duo','split')+button('accounts','Mes connexions','agents'))
+    }
+    if(view==='project'&&os.memory?.byPath.has(selected()))add('.project-heading',button('ask-current','Préparer un brief','sparkles'))
+  }
+  function atlasLinks(){
+    const host=$('#inspector .atlas-note-preview')
+    if(!host||host.querySelector('[data-os]'))return
+    const path=host.querySelector('[data-note]')?.dataset.note
+    if(path)host.insertAdjacentHTML('beforeend',button('source-path','Sources','paperclip','',path))
+  }
+  const inspector=$('#inspector')
+  if(inspector)new MutationObserver(atlasLinks).observe(inspector,{childList:true})
   function refresh(){
     sync()
     const state=api.state()
@@ -138,7 +162,7 @@ export function mountDesktop(api){
       el.setAttribute('aria-pressed',String(os.selection.has(path)))
       el.title=el.ariaLabel=(os.selection.has(path)?'Retirer des sources':'Ajouter aux sources')+(path?' · '+path:'')
     }
-    stats();tick()
+    contextLinks();stats();tick()
   }
   function selected(){
     const s=api.state()
@@ -182,6 +206,12 @@ export function mountDesktop(api){
       announce('Tâche terminée.')
     },
     'pin-current':()=>{sourceToggle(selected());actions.sources()},
+    'source-path':path=>{if(!os.selection.has(path))sourceToggle(path);actions.sources()},
+    'ask-current':()=>{
+      const path=selected()
+      if(!os.selection.has(path))sourceToggle(path)
+      os.compose('assistant',api.state().view==='project'?'Formule un brief avec les objectifs, les contraintes et la prochaine étape pour ce projet.':'')
+    },
     modes:()=>show('modes','Choisir une destination',modes.map(m=>`<button type="button" class="os-result os-option" data-os="mode" data-arg="${m}">${icon(m==='local'?'search':m==='duo'?'split':'sparkles')}<span><strong>${names[m]}</strong><small>${{
       local:'Retrouve tes notes hors ligne. Aucun envoi.',assistant:'Prépare un message dans ton assistant habituel.',
       duo:'Compare deux réponses à partir des mêmes sources.',claude:'Interroge Claude Code en lecture seule.',codex:'Interroge Codex CLI en lecture seule.'
@@ -210,6 +240,8 @@ export function mountDesktop(api){
     return run(Object.hasOwn(local,action)?local[action]:'control')
   }
   actions.submit=submit
+  $('.station-rail .brand')?.insertAdjacentHTML('afterbegin',star(32))
+  $('.map-shortcuts')?.insertAdjacentHTML('beforeend',tool('route','Relier deux idées','route'))
   $('.topbar').insertAdjacentHTML('afterbegin',`<button type="button" class="os-wordmark" data-os="bureau" aria-label="Retour au bureau">${star(32)}<strong>Asterelle</strong></button>
     <div class="os-switch" role="group" aria-label="Accueil">${button('bureau','Bureau','screen')+button('atelier','Atelier','apps')}</div>`)
   tools.insertAdjacentHTML('afterbegin',`<button type="button" class="os-activity os-btn" data-os="live" hidden><i></i><span></span></button>${tool('pin-current','Ajouter aux sources','paperclip','', 'os-pin')}${tool('control','Commandes du bureau · Ctrl + J','apps','','os-open')}`)

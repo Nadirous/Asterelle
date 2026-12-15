@@ -41,7 +41,7 @@ try {
     for(const view of ['home','notes','agenda','journal','assistant','coworking','atlas']) {
       await page.locator('.station-rail [data-view="'+view+'"]').first().evaluate(button=>button.click())
       await page.waitForTimeout(view==='atlas'?3000:600)
-      await preview(view+'-'+width, view==='notes'&&width===1440)
+      await preview(view+'-'+width, ['notes','assistant','coworking'].includes(view)&&width===1440)
     }
   }
   await journey(page,preview)

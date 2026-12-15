@@ -8,3 +8,118 @@
 #app.os-shell[data-bureau=atelier] .os-switch [data-os=bureau]{color:var(--accent);border:1px solid var(--surface-edge);background:var(--material-soft);box-shadow:var(--surface-lift)}
 #app.os-shell[data-bureau=atelier] .top-context{display:none}
 @media(max-width:900px){#app.os-shell[data-bureau=atelier] .os-switch [data-os=bureau]{padding:6px 9px}}
+
+/* Fenêtres de l’atelier · l’espace d’écriture conserve sa palette et les réglages du coffre. */
+:root #app.os-shell:not([data-bureau=on]){
+  position:relative;isolation:isolate;
+  --surface-lift:0 2px 6px #42112608,0 8px 26px #4c162d0e;
+  --os-studio:color-mix(in srgb,var(--paper) 89%,var(--panel-2));
+  --os-rail-bg:color-mix(in srgb,var(--rail) 79%,#170e1a);
+  --os-field:color-mix(in srgb,var(--paper) 64%,transparent);
+  --os-card-edge:color-mix(in srgb,var(--line) 33%,var(--paper));
+  --radius-card:21px;--radius-panel:25px;--radius-action:12px;
+}
+:root #app.os-shell:not([data-bureau=on]) .station-rail{
+  background:linear-gradient(165deg,#7342543d,#ffffff04 40%),color-mix(in srgb,var(--os-rail-bg) 82%,transparent);
+  box-shadow:inset 0 1px 0 #fff2,0 14px 40px #1a091924;
+  border:1px solid #fff3;border-radius:25px;color:#ffefe8;backdrop-filter:var(--os-blur)
+}
+#app.os-shell:not([data-bureau=on]) .station-rail .brand{gap:10px;font-size:23px}
+#app.os-shell:not([data-bureau=on]) .station-rail .brand img{display:none}
+#app.os-shell:not([data-bureau=on]) .station-rail .brand strong{font:650 23px/1 var(--display);letter-spacing:-.05em}
+#app.os-shell:not([data-bureau=on]) .station-rail .tabs button{border-radius:14px;letter-spacing:-.01em;font-weight:510}
+#app.os-shell:not([data-bureau=on]) .station-rail .tabs button[aria-current=page]{color:#fff3e7;background:linear-gradient(153deg,#ffe4c630,#ffbbaa1a);box-shadow:inset 0 1px 0 #fff4}
+#app.os-shell:not([data-bureau=on]) .station-rail .tabs:before{background:#ffdfc908;border:1px solid #ffdbc330;border-radius:14px;box-shadow:none}
+#app.os-shell:not([data-bureau=on]) .station-rail .rail-create{background:linear-gradient(135deg,#ffe8ce,#ffbdac);color:#42172c;border:1px solid #ffd3b8;box-shadow:var(--os-lit),0 6px 26px #ef9b821a;border-radius:15px}
+#app.os-shell:not([data-bureau=on]) .topbar{
+  border-radius:17px;border-color:var(--os-card-edge);
+  background:linear-gradient(140deg,#ffffff13,#ffffff04),var(--material-ambient);
+  box-shadow:var(--surface-sheen),0 4px 16px #2c0e1c0c
+}
+#app.os-shell:not([data-bureau=on]) .top-actions{gap:6px}
+#app.os-shell:not([data-bureau=on]) .top-actions :is(.button,.toolbar-search,.toolbar-vault,.os-open){border-radius:12px;box-shadow:0 1px 2px #41172b08;border-color:color-mix(in srgb,var(--line) 40%,transparent)}
+#app.os-shell:not([data-bureau=on]) #content-view{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
+#app.os-shell #content-view :is(.note-index-head,.diary-header,.agenda-heading,.cowork-heading,.assistant-heading){
+  position:relative;isolation:isolate;overflow:clip;
+  border-radius:24px;
+  background:linear-gradient(115deg,var(--os-studio) 0%,color-mix(in srgb,var(--panel) 64%,transparent) 53%,color-mix(in srgb,var(--studio-hue,var(--warm-bg)) 84%,transparent));
+  border:1px solid var(--os-card-edge);box-shadow:var(--surface-sheen),var(--surface-lift);
+  padding:clamp(20px,2.1vw,36px);gap:18px
+}
+#app.os-shell #content-view .workspace-hero:is(.note-index-head,.diary-header,.agenda-heading,.cowork-heading,.assistant-heading):after{
+  content:'';position:absolute;z-index:-1;pointer-events:none;
+  width:215px;height:215px;right:min(20%,260px);top:44%;border-radius:50%;
+  border:1px solid color-mix(in srgb,var(--accent) 15%,transparent);
+  box-shadow:0 0 0 22px var(--os-glaze),0 0 0 23px var(--os-hairline),0 0 0 50px var(--os-glaze),0 0 0 51px var(--os-hairline),0 0 0 89px var(--os-glaze),0 0 0 90px var(--os-hairline);
+  --os-glaze:color-mix(in srgb,var(--paper) 11%,transparent);--os-hairline:color-mix(in srgb,var(--accent) 11%,transparent)
+}
+#app.os-shell[data-view=notes]{--studio-hue:var(--coral)}
+#app.os-shell[data-view=agenda]{--studio-hue:var(--mint)}
+#app.os-shell[data-view=journal]{--studio-hue:var(--peach)}
+#app.os-shell[data-view=coworking]{--studio-hue:var(--ice)}
+#app.os-shell[data-view=assistant]{--studio-hue:var(--violet)}
+#app.os-shell #content-view :is(.note-index-head,.diary-header,.agenda-heading,.cowork-heading,.assistant-heading) h1{
+  color:var(--text);font:580 clamp(35px,3.8vw,54px)/1.07 var(--display);letter-spacing:-.055em;overflow-wrap:anywhere
+}
+#app.os-shell #content-view :is(.workspace-hero,.notes-workspace) .workspace-eyebrow{letter-spacing:.14em;text-transform:uppercase;font:550 11px/1.35 var(--mono);color:var(--muted)}
+#app.os-shell #content-view .diary-header h1{font:480 italic clamp(35px,3.8vw,52px)/1.12 "Atelier Italique",Georgia,serif;color:var(--accent);letter-spacing:-.044em}
+#app.os-shell #content-view .note-folder{border:1px solid var(--os-card-edge);border-radius:20px;box-shadow:var(--surface-sheen),var(--surface-lift);background:var(--os-field)}
+#app.os-shell #content-view .note-folder header>span{display:grid;place-items:center;background:color-mix(in srgb,var(--folder-color) 20%,var(--paper));border:1px solid color-mix(in srgb,var(--folder-color) 22%,var(--paper));color:var(--text);border-radius:11px;width:34px;height:34px;flex-shrink:0}
+#app.os-shell .note-folder header h2{font:620 19px/1.3 var(--display);letter-spacing:-.035em;color:var(--text)}
+#app.os-shell #content-view .note-row{padding-block:9px;min-height:36px;border-radius:10px;font:470 14px/1.4 var(--ui)}
+#app.os-shell #content-view .note-row:hover{background:color-mix(in srgb,var(--folder-color) 13%,var(--paper));color:var(--text)}
+#app.os-shell .notes-view-lenses{display:flex;flex-wrap:wrap;gap:6px}
+#app.os-shell .notes-view-lenses button{border-radius:99px;border:1px solid transparent;padding:8px 14px;font-weight:530;transition:background .2s}
+#app.os-shell .notes-view-lenses button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent)}
+#app.os-shell #content-view .note-paper{border:1px solid var(--os-card-edge);border-radius:22px;background:var(--os-studio);box-shadow:var(--surface-sheen),var(--surface-lift)}
+#app.os-shell #content-view .note-header{padding-bottom:18px;border-bottom:1px solid var(--line-soft)}
+#app.os-shell #content-view .note-header h1{font:560 clamp(33px,3.5vw,53px)/1.11 var(--display);letter-spacing:-.053em}
+#app.os-shell #content-view .note-body{line-height:1.75;color:var(--text)}
+#app.os-shell :is(.note-body,.message-body) pre{border-radius:15px;padding:18px;background:linear-gradient(145deg,#32202c,#1c141d);color:#fff2e4;overflow:auto}
+#app.os-shell :is(.note-body,.message-body) pre code{background:none;color:inherit;font:450 13px/1.65 var(--mono)}
+#app.os-shell .note-body blockquote{margin-inline:0;border-left:3px solid var(--accent);border-radius:0 15px 15px 0;background:color-mix(in srgb,var(--warm-bg) 58%,transparent);padding:10px 22px}
+#app.os-shell #content-view .diary-sheet{background:linear-gradient(170deg,var(--paper),var(--os-studio));padding:clamp(18px,2.5vw,40px)}
+#app.os-shell #content-view .diary-sheet textarea{background:transparent;line-height:1.75;border-radius:15px;padding:15px 18px;font-size:16px}
+#app.os-shell #content-view :is(.agenda-calendar,.agenda-day,.assistant-chat,.assistant-memory,.project-card,.cowork-activity,.cowork-link,.cowork-team,.level-controls,.drawing-tools,.study-sidebar,.montage-stage){
+  border-radius:21px;background:var(--os-field);border:1px solid var(--os-card-edge);box-shadow:var(--surface-sheen),var(--surface-lift)
+}
+#app.os-shell #content-view :is(.agenda-calendar,.agenda-week,.calendar-nav,.agenda-day){font-variant-numeric:tabular-nums}
+#app.os-shell #content-view .assistant-chat :is(.message,.workbench-start){border:1px solid var(--os-card-edge);border-radius:18px;background:var(--os-studio);padding:19px;color:var(--text)}
+#app.os-shell #content-view .assistant-chat .message.user{background:color-mix(in srgb,var(--warm-bg) 60%,var(--paper));margin-left:5%}
+#app.os-shell .assistant-chat #ai-prompt{border-radius:16px;border:1px solid var(--line);font-size:15px;line-height:1.6}
+#app.os-shell #content-view :is(.project-card,.studio-project,.card,.today-row,.workshop-row,.studio-recent,.dashboard-card,.studio-today,.studio-metric){box-shadow:var(--surface-sheen),var(--surface-lift)}
+#app.os-shell .os-context-links{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-left:auto}
+#app.os-shell .os-context-links .os-btn{background:var(--os-studio);border:1px solid var(--os-card-edge);color:var(--accent);font-weight:550;box-shadow:var(--surface-sheen)}
+#app.os-shell .os-context-links .os-btn:hover{color:var(--accent-ink);background:var(--accent)}
+#app.os-shell .cowork-heading .os-context-links{margin-left:0}
+#app.os-shell .map-shortcuts .os-tool{border:1px solid var(--night-edge);color:var(--night-ink);background:var(--night-raised)}
+#app.os-shell .atlas-note-preview .os-btn{background:#fff1;color:#ffe4cc;margin-left:6px}
+#app.os-shell[data-view=atlas] #atlas-view .atlas-head{background:linear-gradient(115deg,#231525eb,#331a29c7);color:#fff3e7}
+#app.os-shell[data-view=atlas] #inspector .legend-row{min-height:41px;border-radius:11px}
+#app.os-shell[data-view=atlas] #atlas-view .map-switch{border-radius:17px}
+#app.os-shell[data-view=atlas] #atlas-view .map-switch button{border-radius:12px}
+#app.os-shell .studio-project:hover{transform:translateY(-4px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg))}
+#app.os-shell .os-btn:not([disabled]):focus-visible{outline:2px solid currentColor;outline-offset:3px}
+#app.os-shell .os-btn .icon{width:17px;height:17px}
+#app.os-shell:not([data-bureau=on]) .top-actions .os-activity{color:var(--accent)}
+@media(max-width:1210px){
+  #app.os-shell:not([data-bureau=on]) .top-actions .toolbar-search{min-width:36px;width:36px;padding:6px}
+  #app.os-shell:not([data-bureau=on]) .top-actions .toolbar-search :is(span,kbd){display:none}
+  #app.os-shell:not([data-bureau=on]) .top-actions .toolbar-claude{min-width:36px;width:36px;padding:6px}
+  #app.os-shell:not([data-bureau=on]) .top-actions .toolbar-claude span{display:none}
+}
+@media(max-width:1050px){
+  #app.os-shell:not([data-bureau=on]) .top-actions{gap:4px}
+  #app.os-shell:not([data-bureau=on]) .station-rail .brand{justify-content:center;padding:0}
+  #app.os-shell #content-view :is(.agenda-heading,.assistant-heading,.diary-header,.cowork-heading,.note-index-head){flex-wrap:wrap}
+}
+@media(max-width:680px){
+  #app.os-shell:not([data-bureau=on]) .station-rail{border-radius:16px 16px 0 0}
+  #app.os-shell:not([data-bureau=on]) .top-actions .os-activity{width:25px;padding-inline:0}
+  #app.os-shell:not([data-bureau=on]) .top-actions .os-activity span{position:absolute;clip-path:inset(100%)}
+  #app.os-shell #content-view .os-context-links{margin:0}
+}
+:root:is([data-glass=off],[data-graphics=economy],[data-contrast=true]) #app.os-shell:not([data-bureau=on]) .station-rail{background:var(--rail);backdrop-filter:none}
+:root:is([data-glass=off],[data-graphics=economy]){--os-pane:#321b29;--os-blur:none}
+:root:is([data-glass=off],[data-graphics=economy]) #os-bureau .os-console{background:#462833}
+:root:is([data-glass=off],[data-graphics=economy]) #os-sheet{background:#281623;backdrop-filter:none}
