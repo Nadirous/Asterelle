@@ -7,7 +7,6 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use asterelle_core::{NoteId, Vault};
-use asterelle_ui::Matter;
 use asterelle_ui::theme::{ActiveTheme, Theme, font, motion};
 use gpui::{
     Task, App, BorderStyle, Bounds, Context, Corners, EventEmitter, FocusHandle, Focusable, FontWeight, Hsla,
@@ -15,9 +14,9 @@ use gpui::{
     ParentElement, PathBuilder, Pixels, Point, Render, RenderImage, ScrollEvent, SharedString, Styled,
     TextAlign, TextRun, Window, canvas, div, fill, outline, point, px, size,
 };
-use tiny_skia::{FillRule, GradientStop, Paint, PathBuilder as SkPath, Pixmap, Point as SkPoint, RadialGradient, Rect, SpreadMode, Transform};
 
-use crate::model::GalaxyModel;
+use crate::bake;
+use crate::model::{GalaxyModel, Seeded, hub_angles, orbit_point};
 
 pub enum GalaxyEvent {
     Selected(Option<NoteId>),
@@ -37,7 +36,7 @@ impl Camera {
     /// Pixels par unité de monde pour une vue donnée.
     pub fn scale(&self, view: gpui::Size<Pixels>, extent: f32) -> f32 {
         let (w, h) = (f32::from(view.width), f32::from(view.height));
-        (w * 0.92).min(h * 1.7) / (2.0 * extent) * self.zoom
+        (w * 0.84).min(h * 1.55) / (2.0 * extent) * self.zoom
     }
 
     /// Position écran d’un point du monde (projection plane : z ne sert qu’au tri).
@@ -67,6 +66,10 @@ pub fn pick(screen: &[Point<Pixels>], at: Point<Pixels>, radius: f32) -> Option<
     best
 }
 
+/// Zoom minimal quand on choisit une étoile : assez près pour lire les titres voisins,
+/// assez loin pour garder les constellations autour.
+pub const SELECT_ZOOM: f32 = 1.6;
+
 struct Flight {
     from: Camera,
     to: Camera,
@@ -82,8 +85,8 @@ struct Drag {
 pub struct Galaxy {
     model: Arc<GalaxyModel>,
     titles: Arc<Vec<SharedString>>,
-    nebula: Option<(Matter, Layers)>,
-    nebula_task: Option<(Matter, Task<()>)>,
+    nebula: Option<Layers>,
+    nebula_task: Option<Task<()>>,
     camera: Camera,
     flight: Option<Flight>,
     hover: Option<u32>,
@@ -148,7 +151,7 @@ impl Galaxy {
         self.selected = note.map(|n| self.model.star_of[n.0]);
         if let Some(s) = self.selected {
             let p = self.model.stars[s as usize].pos;
-            self.fly_to(Camera { x: p[0], y: p[1], zoom: self.camera.zoom.max(1.8) });
+            self.fly_to(Camera { x: p[0], y: p[1], zoom: self.camera.zoom.max(SELECT_ZOOM) });
         }
         cx.emit(GalaxyEvent::Selected(note));
         cx.notify();
@@ -256,93 +259,83 @@ impl Galaxy {
     }
 }
 
-/// Au-delà de ce nombre de notes, les étoiles sont cuites dans la texture et seules celles
-/// visibles de près redeviennent des quads.
+/// Au-delà de ce nombre de notes, les étoiles sont cuites dans une texture et seules celles
+/// visibles de près redeviennent des sprites.
 pub const BAKE_ABOVE: usize = 600;
 /// Nombre maximal d’étoiles dessinées une à une.
 pub const QUAD_BUDGET: usize = 2_000;
+/// Texture de la galaxie : 1,6 de rapport, comme le plan monde.
+const TEX: (usize, usize) = (3072, 1920);
+/// La texture déborde la galaxie : de près, ses bords ne se voient pas.
+const COVER: f32 = 1.5;
+/// Densité de référence (pixels de texture par unité) pour la taille des grains.
+const REF_PER_UNIT: f32 = 178.0;
+/// Taille d’une étoile de note à l’écran, en points par unité de `Star::size`, au zoom 1.
+const NOTE_PT: f32 = 1.7;
 
 #[derive(Clone)]
 struct Layers {
-    /// Nébuleuses et poussière.
+    /// Voiles, poussière et ciel lointain.
     background: Arc<RenderImage>,
     /// Étoiles des notes des grands coffres.
     stars: Option<Arc<RenderImage>>,
+    /// Sprite d’étoile par constellation.
+    flares: Arc<Vec<Arc<RenderImage>>>,
 }
 
-/// Nébuleuses, poussière et (gros coffres) étoiles des notes, en textures par thème.
-/// Calculée sur l’exécuteur d’arrière-plan : le fil d’interface n’attend jamais.
-fn nebula(model: &GalaxyModel, theme: &Theme) -> Layers {
-    let baked = model.note_count > BAKE_ABOVE;
-    let (w, h) = if baked { (2048u32, 1280u32) } else { (1024u32, 640u32) };
-    let mut pixmap = Pixmap::new(w, h).expect("taille fixe");
-    let ext = model.extent;
-    let strength = if theme.matter == Matter::Nuit { 0.30 } else { 0.18 };
-    for (g, group) in model.groups.iter().enumerate() {
-        let c: gpui::Rgba = theme.constellations[g % 8].into();
-        let cx = (group.center[0] / ext * 0.5 + 0.5) * w as f32;
-        let cy = (0.5 - group.center[1] / (ext / 1.6) * 0.5) * h as f32;
-        let rx = group.scale * 2.4 / ext * 0.5 * w as f32;
-        let ry = rx * 0.7;
-        let col = |a: f32| tiny_skia::Color::from_rgba(c.r, c.g, c.b, a).expect("couleur valide");
-        let stops = vec![
-            GradientStop::new(0.0, col(strength)),
-            GradientStop::new(0.5, col(strength * 0.35)),
-            GradientStop::new(1.0, col(0.0)),
-        ];
-        let tr = Transform::from_row(rx, 0.0, 0.0, ry, cx, cy);
-        let shader = RadialGradient::new(SkPoint::zero(), 0.0, SkPoint::zero(), 1.0, stops, SpreadMode::Pad, tr);
-        let oval = Rect::from_ltrb(cx - rx, cy - ry, cx + rx, cy + ry).and_then(SkPath::from_oval);
-        if let (Some(shader), Some(oval)) = (shader, oval) {
-            let paint = Paint { shader, anti_alias: true, ..Paint::default() };
-            pixmap.fill_path(&oval, &paint, FillRule::Winding, Transform::identity(), None);
+/// Position dans la texture d’un point du monde.
+fn texel(model: &GalaxyModel, p: [f32; 3]) -> (f32, f32) {
+    let ext = model.extent * COVER;
+    ((p[0] / ext * 0.5 + 0.5) * TEX.0 as f32, (0.5 - p[1] / (ext / 1.6) * 0.5) * TEX.1 as f32)
+}
+
+/// Cuisson des textures, sur l’exécuteur d’arrière-plan : le fil d’interface n’attend jamais.
+fn nebula(model: &GalaxyModel) -> Layers {
+    let per_unit = TEX.0 as f32 / (2.0 * model.extent * COVER);
+    let grain = per_unit / REF_PER_UNIT;
+    let mut acc = bake::Accum::new(TEX.0, TEX.1, bake::hex(bake::SKY));
+    // Ciel lointain : trois couches de 380 étoiles (`ambientStars`).
+    for layer in 0..3 {
+        let mut rng = Seeded::new(&format!("Atlas · couche {layer}"));
+        let tints = [0xcad8f3, 0xb898e8, 0xe5b3ba].map(bake::hex);
+        for k in 0..380 {
+            let (x, y) = (rng.unit() * TEX.0 as f32, rng.unit() * TEX.1 as f32);
+            let size = 1.0 + 4.0 * rng.unit().powi(3);
+            let brightness = 0.23 + rng.unit() * 0.36;
+            let _phase = rng.unit();
+            bake::splat(&mut acc, x, y, size * (1.6 - 0.3 * layer as f32) * grain, tints[k % 3], brightness * 0.7, bake::Kind::Dust);
         }
     }
-    // Étoiles : un pixel de texture vaut environ un pixel d’écran au zoom 1 en 1920 px.
-    let dark = theme.matter == Matter::Nuit;
-    let white = if dark { gpui::white() } else { theme.text };
-    let dust_colors: Vec<gpui::Rgba> = (0..8).map(|g| mix(theme.constellations[g], white, 0.5).into()).collect();
-    let core_colors: Vec<gpui::Rgba> =
-        (0..8).map(|g| (if dark { mix(theme.constellations[g], white, 0.55) } else { theme.constellations[g] }).into()).collect();
-    let halo_colors: Vec<gpui::Rgba> = (0..8).map(|g| theme.constellations[g].into()).collect();
-    let mut dot = |x: f32, y: f32, r: f32, c: gpui::Rgba, a: f32| {
-        let (px_, py) = ((x / ext * 0.5 + 0.5) * w as f32, (0.5 - y / (ext / 1.6) * 0.5) * h as f32);
-        if let Some(path) = SkPath::from_circle(px_, py, r.max(0.35)) {
-            let mut paint = Paint::default();
-            paint.set_color(tiny_skia::Color::from_rgba(c.r, c.g, c.b, (c.a * a).clamp(0.0, 1.0)).expect("couleur valide"));
-            paint.anti_alias = true;
-            pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
-        }
+    // Voiles : un voile violet d’ensemble, puis un par constellation (`veil`).
+    let veil = |acc: &mut bake::Accum, tint: u32, center: [f32; 3], radius: f32, salt: f32, alpha: f32| {
+        let (cx, cy) = texel(model, center);
+        let (w, h) = (radius * 2.7 * per_unit, radius * 1.56 * per_unit);
+        bake::veil(acc, bake::hex(tint), [cx - w / 2.0, cy - h / 2.0, w, h], salt, alpha);
     };
-    for s in &model.stars[model.note_count..] {
-        let alpha = s.brightness * if dark { 0.85 } else { 0.5 };
-        dot(s.pos[0], s.pos[1], s.size * 0.5, dust_colors[s.group as usize % 8], alpha);
+    veil(&mut acc, bake::VEIL, [0.0, 0.0, 0.0], 7.4, 8.2, 0.28);
+    for (g, group) in model.groups.iter().enumerate() {
+        veil(&mut acc, bake::constellation(g), group.center, group.scale * 2.85, g as f32 * 5.2, 0.39);
     }
-    let background = asterelle_ui::scene::to_render_image(&pixmap);
-    // Étoiles des notes dans une seconde texture, transparente, masquée quand on s’approche.
-    let stars = baked.then(|| {
-        let mut layer = Pixmap::new(w, h).expect("taille fixe");
+    // Poussière : des dizaines de milliers de grains additionnés.
+    let hues: Vec<[f32; 3]> = (0..model.groups.len().max(1)).map(|g| bake::hex(bake::constellation(g))).collect();
+    for s in &model.stars[model.note_count..] {
+        let (x, y) = texel(model, s.pos);
+        bake::splat(&mut acc, x, y, s.size * 3.2 * grain, hues[s.group as usize % hues.len()], s.brightness, bake::Kind::Dust);
+    }
+    let background = acc.opaque();
+    // Étoiles des grands coffres : un calque transparent, masqué quand on s’approche.
+    let stars = (model.note_count > BAKE_ABOVE).then(|| {
+        let mut layer = bake::Accum::new(TEX.0, TEX.1, [0.0; 3]);
+        let tex_per_pt = per_unit / 92.0;
         for s in &model.stars[..model.note_count] {
-            let g = s.group as usize % 8;
-            let (x, y) = ((s.pos[0] / ext * 0.5 + 0.5) * w as f32, (0.5 - s.pos[1] / (ext / 1.6) * 0.5) * h as f32);
-            for (r, c, a) in [(s.size * 1.6, halo_colors[g], 0.16 * s.brightness), (s.size * 0.5, core_colors[g], 1.0)] {
-                if let Some(path) = SkPath::from_circle(x, y, r.max(0.35)) {
-                    let mut paint = Paint::default();
-                    paint.set_color(tiny_skia::Color::from_rgba(c.r, c.g, c.b, (c.a * a).clamp(0.0, 1.0)).expect("couleur valide"));
-                    paint.anti_alias = true;
-                    layer.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
-                }
-            }
+            let (x, y) = texel(model, s.pos);
+            let size = (s.size * NOTE_PT * tex_per_pt * 0.6).max(2.0);
+            bake::splat(&mut layer, x, y, size, hues[s.group as usize % hues.len()], s.brightness, bake::Kind::Note);
         }
-        asterelle_ui::scene::to_render_image(&layer)
+        layer.transparent()
     });
-    Layers { background, stars }
-}
-
-fn mix(a: Hsla, b: Hsla, t: f32) -> Hsla {
-    let (a, b): (gpui::Rgba, gpui::Rgba) = (a.into(), b.into());
-    let l = |x: f32, y: f32| x + (y - x) * t;
-    gpui::Rgba { r: l(a.r, b.r), g: l(a.g, b.g), b: l(a.b, b.b), a: l(a.a, b.a) }.into()
+    let flares = Arc::new(hues.iter().map(|h| bake::flare(*h, 64)).collect());
+    Layers { background, stars, flares }
 }
 
 struct Label {
@@ -350,16 +343,26 @@ struct Label {
     at: Point<Pixels>,
     size: f32,
     color: Hsla,
-    centered: bool,
+    family: &'static str,
+    weight: FontWeight,
 }
 
-fn paint_label(label: Label, window: &mut Window, cx: &mut App) {
-    let mut f = gpui::font(font::UI);
-    f.weight = FontWeight::MEDIUM;
+/// Façonne puis peint une ligne de texte ; rend sa largeur.
+fn paint_label(label: Label, window: &mut Window, cx: &mut App) -> Pixels {
+    let mut f = gpui::font(label.family);
+    f.weight = label.weight;
     let run = TextRun { len: label.text.len(), font: f, color: label.color, background_color: None, underline: None, strikethrough: None };
     let line = window.text_system().shape_line(label.text, px(label.size), &[run], None);
-    let x = if label.centered { label.at.x - line.width / 2. } else { label.at.x };
-    let _ = line.paint(point(x, label.at.y), px(label.size * 1.4), TextAlign::Left, None, window, cx);
+    let width = line.width;
+    let _ = line.paint(label.at, px(label.size * 1.4), TextAlign::Left, None, window, cx);
+    width
+}
+
+fn measure(text: &SharedString, size: f32, family: &'static str, weight: FontWeight, window: &mut Window) -> Pixels {
+    let mut f = gpui::font(family);
+    f.weight = weight;
+    let run = TextRun { len: text.len(), font: f, color: gpui::white(), background_color: None, underline: None, strikethrough: None };
+    window.text_system().shape_line(text.clone(), px(size), &[run], None).width
 }
 
 /// Ce que la peinture lit de l’entité : une copie, pour ne pas la tenir pendant le dessin.
@@ -374,95 +377,184 @@ struct Frame {
     theme: Theme,
 }
 
+/// Paliers d’opacité des liens : un tracé GPU par couleur et par palier.
+const EDGE_LEVELS: [f32; 3] = [0.30, 0.16, 0.08];
+
 fn paint_frame(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) -> (Vec<Point<Pixels>>, f32) {
     let Frame { model, titles, nebula, camera, hover, selected, edge_limit, theme } = frame;
     let (camera, hover, selected) = (*camera, *hover, *selected);
-    let dark = theme.matter == Matter::Nuit;
     let center = bounds.center();
     let scale = camera.scale(bounds.size, model.extent);
     let project = |p: [f32; 3]| camera.project(p, center, scale);
+    let colors: Vec<Hsla> = (0..model.groups.len().max(1)).map(|g| bake::hsla(bake::constellation(g))).collect();
 
-    // Nébuleuses : l’image suit la caméra, le GPU l’étire.
-    let ext = model.extent;
+    // Voiles et poussière : l’image suit la caméra, le GPU l’étire.
+    let ext = model.extent * COVER;
     let image_bounds = Bounds::from_corners(project([-ext, ext / 1.6, 0.0]), project([ext, -ext / 1.6, 0.0]));
     if let Some(layers) = nebula {
         let _ = window.paint_image(bounds, image_bounds, Corners::default(), layers.background.clone(), 0, false);
     }
 
-    let screen: Vec<Point<Pixels>> = model.stars[..model.note_count].iter().map(|s| project(s.pos)).collect();
-
-    // Liens : un seul tracé pour tous, un second pour ceux de l’étoile choisie.
-    let draw_all = model.edges.len() <= *edge_limit;
-    let mut all = PathBuilder::stroke(px(1.));
-    let mut chosen = PathBuilder::stroke(px(1.5));
-    let (mut any_all, mut any_chosen) = (false, false);
-    for &(a, b) in &model.edges {
-        let touches = selected.is_some_and(|s| s == a || s == b);
-        if touches {
-            chosen.move_to(screen[a as usize]);
-            chosen.line_to(screen[b as usize]);
-            any_chosen = true;
-        } else if draw_all {
-            all.move_to(screen[a as usize]);
-            all.line_to(screen[b as usize]);
-            any_all = true;
+    // Orbite pointillée et ses graduations (`orbit()`), par paliers de lumière.
+    let orbit = bake::hsla(bake::ORBIT);
+    let mut rings: [PathBuilder; 4] = std::array::from_fn(|_| PathBuilder::stroke(px(1.)));
+    const SEGMENTS: usize = 192;
+    for i in 0..SEGMENTS {
+        let tick = i % 12 == 0;
+        let phase = i as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
+        let light = 0.37 + 0.46 * (0.5 + 0.5 * (phase * 2.0 + 0.75).sin()) + if tick { 0.17 } else { 0.0 };
+        let level = ((light - 0.37) / 0.64 * 3.0).round().clamp(0.0, 3.0) as usize;
+        let (a, b) = if tick {
+            (project(orbit_point(phase, 1.0)), project(orbit_point(phase, 1.012)))
+        } else {
+            (project(orbit_point(phase, 1.0)), project(orbit_point(phase + 0.53 * std::f32::consts::TAU / SEGMENTS as f32, 1.0)))
+        };
+        rings[level].move_to(a);
+        rings[level].line_to(b);
+    }
+    for (level, ring) in rings.into_iter().enumerate() {
+        if let Ok(path) = ring.build() {
+            window.paint_path(path, orbit.opacity(0.59 * (0.37 + 0.21 * level as f32)));
         }
     }
-    if any_all && let Ok(path) = all.build() {
-        window.paint_path(path, theme.text.opacity(if dark { 0.09 } else { 0.13 }));
-    }
-    if any_chosen && let Ok(path) = chosen.build() {
-        window.paint_path(path, theme.accent.opacity(0.75));
+
+    // Tiges des repères : du repère sur l’orbite au cœur de sa constellation.
+    let hubs: Vec<Point<Pixels>> = hub_angles(&model.groups).into_iter().map(|a| project(orbit_point(a, 1.0))).collect();
+    for (g, group) in model.groups.iter().enumerate() {
+        let mut stem = PathBuilder::stroke(px(1.));
+        stem.move_to(hubs[g]);
+        stem.line_to(project(group.center));
+        if let Ok(path) = stem.build() {
+            window.paint_path(path, colors[g].opacity(0.35));
+        }
     }
 
-    // La poussière est dans la texture. Étoiles des notes : quads (halo puis cœur) pour les
-    // petits coffres ; pour les grands, seulement de près, quand peu d’étoiles sont visibles.
-    let white = if dark { gpui::white() } else { theme.text };
-    let halo_colors: [Hsla; 8] = std::array::from_fn(|g| theme.constellations[g]);
-    let core_colors: [Hsla; 8] = std::array::from_fn(|g| if dark { mix(theme.constellations[g], white, 0.55) } else { theme.constellations[g] });
+    let screen: Vec<Point<Pixels>> = model.stars[..model.note_count].iter().map(|s| project(s.pos)).collect();
+
+    // Liens (`filaments`) : droits dans une constellation, en arc entre deux, d’autant plus
+    // discrets qu’ils sont longs. Ceux de l’étoile choisie passent devant, en accent.
+    let draw_all = model.edges.len() <= *edge_limit;
+    let groups = model.groups.len().max(1);
+    let mut buckets: Vec<PathBuilder> = (0..groups * EDGE_LEVELS.len()).map(|_| PathBuilder::stroke(px(1.))).collect();
+    let mut used = vec![false; buckets.len()];
+    let mut chosen = PathBuilder::stroke(px(1.5));
+    let mut any_chosen = false;
+    for &(a, b) in &model.edges {
+        let (sa, sb) = (&model.stars[a as usize], &model.stars[b as usize]);
+        let arc = sa.group != sb.group;
+        let touches = selected.is_some_and(|s| s == a || s == b);
+        if !touches && !draw_all {
+            continue;
+        }
+        let (pa, pb) = (screen[a as usize], screen[b as usize]);
+        let builder = if touches {
+            any_chosen = true;
+            &mut chosen
+        } else {
+            let d = ((sa.pos[0] - sb.pos[0]).powi(2) + (sa.pos[1] - sb.pos[1]).powi(2)).sqrt();
+            let alpha = if arc { 0.066 } else { 0.23 / (1.0 + d * 0.41) };
+            let level = EDGE_LEVELS.iter().position(|l| alpha >= l * 0.6).unwrap_or(EDGE_LEVELS.len() - 1);
+            let k = sa.group as usize % groups * EDGE_LEVELS.len() + level;
+            used[k] = true;
+            &mut buckets[k]
+        };
+        builder.move_to(pa);
+        if arc {
+            // Arc : la flèche monte de 0,53 fois la longueur, comme en 0.8.3.
+            let length = f32::from((pb - pa).x).hypot(f32::from((pb - pa).y));
+            for step in 1..=5 {
+                let t = step as f32 / 5.0;
+                let lift = t * (1.0 - t) * length * 0.53 * 0.5;
+                builder.line_to(point(pa.x + (pb.x - pa.x) * t, pa.y + (pb.y - pa.y) * t - px(lift)));
+            }
+        } else {
+            builder.line_to(pb);
+        }
+    }
+    for (k, builder) in buckets.into_iter().enumerate() {
+        if used[k] && let Ok(path) = builder.build() {
+            window.paint_path(path, colors[k / EDGE_LEVELS.len()].opacity(EDGE_LEVELS[k % EDGE_LEVELS.len()]));
+        }
+    }
+    if any_chosen && let Ok(path) = chosen.build() {
+        window.paint_path(path, theme.accent.opacity(0.8));
+    }
+
+    // Étoiles des notes : un sprite par étoile pour les petits coffres ; pour les grands,
+    // le calque cuit, et des sprites seulement de près, quand peu d’étoiles sont visibles.
     let baked = model.note_count > BAKE_ABOVE;
     let visible: Vec<usize> = (0..model.note_count).filter(|&i| bounds.contains(&screen[i])).collect();
-    let as_quads = !baked || visible.len() <= QUAD_BUDGET;
-    if !as_quads && let Some(stars) = nebula.as_ref().and_then(|l| l.stars.clone()) {
-        let _ = window.paint_image(bounds, image_bounds, Corners::default(), stars, 0, false);
-    }
-    if as_quads {
-        let grow = 0.8 + 0.25 * camera.zoom.min(4.0);
-        for &i in &visible {
-            let (s, p) = (&model.stars[i], screen[i]);
-            let g = s.group as usize % 8;
-            let r = s.size * grow;
-            // Deux halos superposés : une lueur qui s’éteint, pas un disque à bord net.
-            for (k, a) in [(3.0, 0.05), (1.9, 0.09)] {
-                let halo = px(r * k);
-                window.paint_quad(fill(Bounds::centered_at(p, size(halo, halo)), halo_colors[g].opacity(a * s.brightness)).corner_radii(halo / 2.));
+    let as_sprites = !baked || visible.len() <= QUAD_BUDGET;
+    if let Some(layers) = nebula {
+        if !as_sprites && let Some(stars) = layers.stars.clone() {
+            let _ = window.paint_image(bounds, image_bounds, Corners::default(), stars, 0, false);
+        }
+        if as_sprites {
+            let grow = 0.85 + 0.15 * camera.zoom.clamp(1.0, 4.0);
+            for &i in &visible {
+                let (s, p) = (&model.stars[i], screen[i]);
+                let d = px(s.size * NOTE_PT * grow);
+                let flare = layers.flares[s.group as usize % layers.flares.len()].clone();
+                let _ = window.paint_image(bounds, Bounds::centered_at(p, size(d, d)), Corners::default(), flare, 0, false);
             }
-            window.paint_quad(fill(Bounds::centered_at(p, size(px(r), px(r))), core_colors[g]).corner_radii(px(r / 2.)));
+        }
+        // Repères des constellations : une lueur dans un anneau.
+        for (g, hub) in hubs.iter().enumerate() {
+            let d = px(22.);
+            window.paint_quad(
+                fill(Bounds::centered_at(*hub, size(d, d)), bake::hsla(bake::SKY).opacity(0.85))
+                    .corner_radii(d / 2.)
+                    .border_widths(px(1.))
+                    .border_color(colors[g].opacity(0.55)),
+            );
+            let flare = layers.flares[g % layers.flares.len()].clone();
+            let _ = window.paint_image(bounds, Bounds::centered_at(*hub, size(px(20.), px(20.))), Corners::default(), flare, 0, false);
         }
     }
 
     // Repères : étoile choisie, puis survolée.
-    for (index, color) in [(selected, theme.accent), (hover, theme.text.opacity(0.55))] {
+    for (index, color) in [(selected, theme.accent), (hover, gpui::white().opacity(0.55))] {
         if let Some(i) = index {
-            let d = px(22.);
+            let d = px(24.);
             window.paint_quad(outline(Bounds::centered_at(screen[i as usize], size(d, d)), color, BorderStyle::Solid).corner_radii(d / 2.));
         }
     }
 
-    // Étiquettes : familles, puis titres.
-    for g in &model.groups {
-        let at = project([g.center[0], g.center[1] + g.scale * 1.25, g.center[2]]);
-        paint_label(Label { text: g.name.clone().into(), at, size: 13., color: theme.text_secondary, centered: true }, window, cx);
+    // Étiquettes des constellations, près de leur repère, tournées vers le centre.
+    let ink = gpui::rgb(0xf3e9f0).into();
+    let muted: Hsla = gpui::rgb(0xb7a6b6).into();
+    for (g, group) in model.groups.iter().enumerate() {
+        let name: SharedString = group.name.clone().into();
+        let meta: SharedString = format!("{} notes", group.count).into();
+        let name_w = measure(&name, 12., font::UI, FontWeight::SEMIBOLD, window);
+        let meta_w = measure(&meta, 10.5, font::MONO, FontWeight::NORMAL, window);
+        let w = name_w.max(meta_w + px(10.)) + px(20.);
+        let h = px(38.);
+        let toward_right = hubs[g].x < center.x;
+        let x = if toward_right { hubs[g].x + px(18.) } else { hubs[g].x - px(18.) - w };
+        let chip = Bounds::new(point(x, hubs[g].y - h / 2.), size(w, h));
+        window.paint_quad(
+            fill(chip, bake::hsla(bake::SKY).opacity(0.78))
+                .corner_radii(px(8.))
+                .border_widths(px(1.))
+                .border_color(gpui::white().opacity(0.10)),
+        );
+        paint_label(Label { text: name, at: point(x + px(10.), chip.top() + px(4.)), size: 12., color: ink, family: font::UI, weight: FontWeight::SEMIBOLD }, window, cx);
+        let dot = px(5.);
+        window.paint_quad(fill(Bounds::centered_at(point(x + px(12.5), chip.top() + px(27.)), size(dot, dot)), colors[g]).corner_radii(dot / 2.));
+        paint_label(Label { text: meta, at: point(x + px(20.), chip.top() + px(19.5)), size: 10.5, color: muted, family: font::MONO, weight: FontWeight::NORMAL }, window, cx);
     }
-    let all_titles = model.note_count <= 80 && camera.zoom >= 1.6;
+
+    // Titres : l’étoile survolée ou choisie, et tous les titres quand on s’approche assez.
+    let all_titles = model.note_count <= 80 && camera.zoom >= 2.2;
     for (i, s) in model.stars[..model.note_count].iter().enumerate() {
         let emphasized = Some(i as u32) == hover || Some(i as u32) == selected;
         if let Some(n) = s.note
             && (emphasized || all_titles)
         {
-            let at = point(screen[i].x + px(12.), screen[i].y - px(9.));
-            let color = if emphasized { theme.text } else { theme.text_muted };
-            paint_label(Label { text: titles[n.0].clone(), at, size: 12., color, centered: false }, window, cx);
+            let at = point(screen[i].x + px(14.), screen[i].y - px(9.));
+            let color = if emphasized { ink } else { muted };
+            paint_label(Label { text: titles[n.0].clone(), at, size: 12., color, family: font::UI, weight: FontWeight::MEDIUM }, window, cx);
         }
     }
     (screen, scale)
@@ -474,26 +566,19 @@ impl Render for Galaxy {
             window.request_animation_frame();
         }
         let theme = cx.theme().clone();
-        let nebula = match &self.nebula {
-            Some((matter, image)) if *matter == theme.matter => Some(image.clone()),
-            _ => {
-                if self.nebula_task.as_ref().is_none_or(|(m, _)| *m != theme.matter) {
-                    let (model, job_theme, matter) = (self.model.clone(), theme.clone(), theme.matter);
-                    let job = cx.background_executor().spawn(async move { nebula(&model, &job_theme) });
-                    let task = cx.spawn(async move |this, cx| {
-                        let image = job.await;
-                        let _ = this.update(cx, |this, cx| {
-                            this.nebula = Some((matter, image));
-                            this.nebula_task = None;
-                            cx.notify();
-                        });
-                    });
-                    self.nebula_task = Some((matter, task));
-                }
-                // L’ancienne texture reste affichée pendant le calcul de la nouvelle.
-                self.nebula.as_ref().map(|(_, image)| image.clone())
-            }
-        };
+        if self.nebula.is_none() && self.nebula_task.is_none() {
+            let model = self.model.clone();
+            let job = cx.background_executor().spawn(async move { nebula(&model) });
+            self.nebula_task = Some(cx.spawn(async move |this, cx| {
+                let layers = job.await;
+                let _ = this.update(cx, |this, cx| {
+                    this.nebula = Some(layers);
+                    this.nebula_task = None;
+                    cx.notify();
+                });
+            }));
+        }
+        let nebula = self.nebula.clone();
         let frame = Frame {
             model: self.model.clone(),
             titles: self.titles.clone(),
@@ -509,7 +594,7 @@ impl Render for Galaxy {
             .id("atlas-galaxie")
             .track_focus(&self.focus_handle)
             .size_full()
-            .bg(theme.deep)
+            .bg(bake::hsla(bake::SKY))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_down))
             .on_mouse_move(cx.listener(Self::on_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_up))
@@ -576,7 +661,7 @@ mod tests {
             let star = g.model().stars[g.model().star_of[3] as usize].pos;
             assert_eq!(g.selected_note(), Some(target));
             assert_eq!((g.camera().x, g.camera().y), (star[0], star[1]));
-            assert!(g.camera().zoom >= 1.8);
+            assert!(g.camera().zoom >= SELECT_ZOOM);
         });
         assert_eq!(*seen.borrow(), vec![Some(target)]);
     }

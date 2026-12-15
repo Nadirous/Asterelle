@@ -1,6 +1,7 @@
 //! Atlas des notes. Au Lot 1 : projection Galaxie, 10 000 étoiles et plus, rendu GPU
-//! instancié (quads GPUI), sélection et caméra.
+//! instancié (sprites GPUI sur textures cuites), sélection et caméra.
 
+pub mod bake;
 pub mod model;
 pub mod view;
 

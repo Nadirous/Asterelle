@@ -157,8 +157,10 @@ fn main() -> Result<()> {
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Notes, w, cx))?;
             h.shot(window, &out.join(format!("notes-{theme}-{tag}.jpg")))?;
 
-            h.with_shell(window, &shell, |s, w, cx| {
-                s.go(View::Atlas, w, cx);
+            // Vue d’ensemble, telle qu’à l’ouverture, puis une étoile choisie.
+            h.with_shell(window, &shell, |s, w, cx| s.go(View::Atlas, w, cx))?;
+            h.shot(window, &out.join(format!("atlas-{theme}-{tag}-ensemble.jpg")))?;
+            h.with_shell(window, &shell, |s, _, cx| {
                 let note = s.vault_note_titled("Optique");
                 s.galaxy().clone().update(cx, |g, cx| g.select_note(note, cx));
             })?;

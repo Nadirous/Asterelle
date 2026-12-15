@@ -162,7 +162,7 @@ impl Shell {
         let Options { vault, first_name, scene_cache, clock, reduced_motion } = options;
         let catalog = catalog(&vault);
         let galaxy = cx.new(|cx| {
-            let mut g = Galaxy::new(&vault, 900, cx);
+            let mut g = Galaxy::new(&vault, 60_000, cx);
             g.reduced_motion = reduced_motion;
             g
         });
@@ -264,7 +264,7 @@ impl Shell {
             let vault = asterelle_core::synthetic::vault(10_000, 7);
             let reduced = self.reduced_motion;
             self.galaxy_large = Some(cx.new(|cx| {
-                let mut g = Galaxy::new(&vault, 4_000, cx);
+                let mut g = Galaxy::new(&vault, 60_000, cx);
                 g.reduced_motion = reduced;
                 g
             }));

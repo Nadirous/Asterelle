@@ -15,7 +15,7 @@
 
 ```sh
 cd rust
-cargo test --workspace                                   # 36 tests
+cargo test --workspace                                   # 41 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
 cargo run --release -p asterelle-app                     # la démo
@@ -40,7 +40,8 @@ Toolchain épinglée : Rust 1.100.0 (`rust/rust-toolchain.toml`), GPUI 0.3.0. So
 |---|---|
 | Flou sous le dock et les feuilles | GPUI 0.3.0 n’a pas de flou d’arrière-plan : la scène est une image, on peint sa version floutée sous le verre (D-13). Captures `bureau-*`, `duo-*` |
 | Scène hors fil d’interface et en cache | `scene.rs` : calcul sur l’exécuteur de fond, cache dans `Asterelle/scene` ; 164–177 ms hors fil (BENCH) |
-| 10 000 étoiles fluides | Atlas 10 000 : 0,2 ms de loin, 2,9 ms de près par image (BENCH), captures `atlas-nuit-1920x1080-10000*` |
+| 10 000 étoiles fluides | Atlas 10 000 : 0,5 ms de loin, 1,5 ms de près par image (BENCH), captures `atlas-nuit-1920x1080-10000*` |
+| Galaxie fidèle à la 0.8.3 | voiles, poussière, croix de diffraction, orbite et repères (D-18) ; `bake::tests`, `orbit_surrounds_the_families_and_hubs_sit_on_it` ; captures `atlas-*-ensemble` |
 | Éditeur : accents, IME, sélection | `asterelle-ui` `editor::tests` (composition marquée puis validée, graphèmes décomposés, Maj+flèches, UTF-16, collage sur une ligne) |
 | Échelle Windows 100–200 % | captures `bureau-nuit-1440x900-125/150/200`, mises en page vérifiées |
 | Défaut 2, Bureau coupé | 6 mises en page sans défilement de 1024×700 à 1920×1080, et test `bureau_cards_shrink_but_stay_readable` |

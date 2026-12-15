@@ -92,3 +92,17 @@ La scène est demandée à chaque dessin, quelle que soit la vue, et calculée s
 ## D-17 — Mesures sans écran
 
 Les captures et les mesures de Linux passent par le moteur réel de GPUI (wgpu) avec Vulkan logiciel (lavapipe), sans fenêtre (`asterelle-captures`). Les temps mesurés sont ceux du fil d’interface : mise en page, peinture et préparation de la scène GPU. Le moteur sans écran de GPUI n’existe pas sous Windows. La CI Windows construit donc l’exécutable, le lance, et relève la mémoire au repos et la taille.
+
+## D-18 — Galaxie fidèle à la 0.8.3
+
+Nadir a trouvé la première galaxie Rust « vraiment moche » : un voile brun, des points isolés, des liens qui traversaient l’écran. Le rendu reprend maintenant `src/galaxy-layers.mjs` de la 0.8.3 :
+
+- Couleurs Spectrum de `atlas.mjs` (vert, bleu, violet, ambre, rose, ciel), plus deux teintes pour huit familles.
+- Voiles de nébuleuse au même bruit fractal que le shader, un voile violet d’ensemble puis un par constellation, additionnés en lumière linéaire puis convertis en sRGB, comme WebGL.
+- 60 000 grains de poussière et 1 140 étoiles lointaines, cuits sur l’exécuteur d’arrière-plan dans une texture qui déborde la galaxie (pas de bord visible de près).
+- Étoiles des notes en sprites : halo, noyau et croix de diffraction.
+- Orbite pointillée et repères de familles avec leur nombre de notes ; avec cinq familles, les angles de la 0.8.3, sinon chaque repère se place face à sa constellation.
+- Liens droits dans une constellation, en arc entre deux, d’autant plus discrets qu’ils sont longs.
+- Une grande famille s’ouvre en disque plutôt qu’en deux croissants.
+- La galaxie reste un ciel de nuit en thème papier, comme la scène du Bureau et comme la 0.8.3 ; seuls les panneaux suivent le thème.
+- Choisir une étoile approche la caméra (zoom 1,6) sans perdre les constellations voisines.
