@@ -1,0 +1,251 @@
+//! Service de coffre utilisé par l’application : ouverture au démarrage,
+//! surveillance des changements faits par d’autres logiciels, enregistrement
+//! avec contrôle de révision. Tout passe par l’exécuteur d’arrière-plan :
+//! l’interface ne lit jamais le disque elle-même.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use anyhow::Result;
+
+use crate::Vault;
+use crate::disk::{DiskVault, Saved, Snapshot, system_trash};
+use crate::profile::{self, RunMarker, Settings};
+
+/// Un état chargé du coffre : l’index et la révision de chaque note.
+pub struct Loaded {
+    pub vault: Vault,
+    /// Révision SHA-256 de chaque note, dans l’ordre de `vault.notes()`.
+    pub revs: Vec<String>,
+    pub warnings: Vec<String>,
+    pub name: String,
+    pub demo: bool,
+}
+
+impl Loaded {
+    fn from(snapshot: &Snapshot, demo: bool) -> Self {
+        Self {
+            vault: snapshot.vault(),
+            revs: snapshot.notes.iter().map(|n| n.rev.clone()).collect(),
+            warnings: snapshot.warnings.clone(),
+            name: snapshot.name.clone(),
+            demo,
+        }
+    }
+}
+
+pub struct Store {
+    disk: DiskVault,
+    known: Mutex<String>,
+    dirty: Arc<AtomicBool>,
+    _watcher: Option<notify::RecommendedWatcher>,
+}
+
+impl Store {
+    fn new(disk: DiskVault) -> Result<(Arc<Self>, Loaded)> {
+        let snapshot = disk.snapshot(None)?.expect("premier instantané");
+        let loaded = Loaded::from(&snapshot, disk.is_demo());
+        let dirty = Arc::new(AtomicBool::new(false));
+        let watcher = {
+            use notify::Watcher;
+            let flag = dirty.clone();
+            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+                if event.is_ok_and(|e| !e.kind.is_access()) {
+                    flag.store(true, Ordering::Relaxed);
+                }
+            })
+            .ok()
+            .and_then(|mut w| w.watch(disk.root(), notify::RecursiveMode::Recursive).ok().map(|_| w))
+        };
+        let store = Self { disk, known: Mutex::new(snapshot.revision), dirty, _watcher: watcher };
+        Ok((Arc::new(store), loaded))
+    }
+
+    pub fn open(root: &Path, recovery: &Path) -> Result<(Arc<Self>, Loaded)> {
+        Self::new(DiskVault::open(root, recovery)?)
+    }
+
+    pub fn open_demo(folder: &Path, recovery: &Path) -> Result<(Arc<Self>, Loaded)> {
+        Self::new(DiskVault::demo(folder, recovery)?)
+    }
+
+    pub fn root(&self) -> &Path {
+        self.disk.root()
+    }
+
+    pub fn is_demo(&self) -> bool {
+        self.disk.is_demo()
+    }
+
+    /// Le système a signalé un changement depuis le dernier passage.
+    pub fn take_dirty(&self) -> bool {
+        self.dirty.swap(false, Ordering::Relaxed)
+    }
+
+    /// Relit le coffre ; `None` si rien n’a changé.
+    pub fn refresh(&self) -> Result<Option<Loaded>> {
+        let mut known = self.known.lock().unwrap();
+        let Some(snapshot) = self.disk.snapshot(Some(&known))? else { return Ok(None) };
+        *known = snapshot.revision.clone();
+        Ok(Some(Loaded::from(&snapshot, self.disk.is_demo())))
+    }
+
+    pub fn save(&self, path: &str, text: &str, expected: Option<&str>) -> Result<Saved> {
+        self.disk.save(path, text, expected)
+    }
+
+    pub fn relocate(&self, path: &str, next: &str, expected: &str) -> Result<PathBuf> {
+        self.disk.relocate(path, next, expected)
+    }
+
+    pub fn trash(&self, path: &str, expected: &str) -> Result<PathBuf> {
+        self.disk.trash(path, expected, system_trash)
+    }
+
+    pub fn snapshot(&self) -> Result<Snapshot> {
+        Ok(self.disk.snapshot(None)?.expect("instantané complet"))
+    }
+}
+
+/// Chemin libre pour une nouvelle note : `Dossier/Titre.md`, puis `Titre 2.md`…
+pub fn free_path(vault: &Vault, folder: &str, title: &str) -> String {
+    let clean: String = title
+        .chars()
+        .map(|c| if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || c.is_control() { ' ' } else { c })
+        .collect();
+    let clean = clean.trim().trim_matches('.').trim();
+    let clean = if clean.is_empty() { "Sans titre" } else { clean };
+    let prefix = if folder.is_empty() { String::new() } else { format!("{folder}/") };
+    let taken = |p: &str| vault.notes().iter().any(|n| n.path.to_lowercase() == p.to_lowercase());
+    let mut n = 1;
+    loop {
+        let name = if n == 1 { format!("{prefix}{clean}.md") } else { format!("{prefix}{clean} {n}.md") };
+        if !taken(&name) && crate::disk::validate_path(&name, true).is_ok() {
+            return name;
+        }
+        n += 1;
+        if n > 999 {
+            return format!("{prefix}Note {}.md", uuid::Uuid::new_v4());
+        }
+    }
+}
+
+/// Ce que l’application ouvre au démarrage.
+pub struct Startup {
+    pub profile: PathBuf,
+    pub settings: Settings,
+    pub store: Arc<Store>,
+    pub loaded: Loaded,
+    /// Coffre enregistré mais introuvable (disque débranché…) : la démo est ouverte.
+    pub unavailable: Option<PathBuf>,
+    /// Réglages repris de la 0.8.3 au premier lancement.
+    pub imported: Vec<&'static str>,
+    pub crashed: bool,
+    pub marker: RunMarker,
+}
+
+/// Prépare le profil de l’aperçu, reprend celui de la 0.8.3 au premier
+/// lancement, puis ouvre le dernier coffre ou la démonstration.
+pub fn startup(base: &Path) -> Result<Startup> {
+    let profile = base.join(profile::PREVIEW);
+    std::fs::create_dir_all(&profile)?;
+    let marker = RunMarker::start(&profile)?;
+    let mut settings = Settings::load(&profile);
+    let stable_dir = base.join(profile::STABLE);
+    let mut imported = Vec::new();
+    if !settings.values.contains_key("imported") && stable_dir.join("settings.json").exists() {
+        let stable = Settings::load(&stable_dir);
+        let chromium = profile::secret::chromium_key(&stable_dir).ok();
+        imported = profile::import_stable(&stable, &mut settings, |v| {
+            chromium.as_deref().and_then(|k| profile::secret::reprotect_from_stable(k, v))
+        });
+        settings.values.insert("imported".into(), serde_json::Value::Bool(true));
+        let _ = settings.persist();
+    }
+    let recovery = profile.join("Recupérations");
+    let mut unavailable = None;
+    let opened = match settings.root() {
+        Some(root) => match Store::open(&root, &recovery) {
+            Ok(v) => Some(v),
+            Err(_) => {
+                unavailable = Some(root);
+                None
+            }
+        },
+        None => None,
+    };
+    let (store, loaded) = match opened {
+        Some(v) => v,
+        None => Store::open_demo(&profile.join("Démonstration"), &recovery)?,
+    };
+    Ok(Startup { profile, settings, store, loaded, unavailable, imported, crashed: marker.prior, marker })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn startup_imports_the_stable_root_once_and_falls_back_to_the_demo() {
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("Mes notes");
+        fs::create_dir_all(&coffre).unwrap();
+        fs::write(coffre.join("Été.md"), "\u{feff}# Été\r\n[[Hiver]]\r\n").unwrap();
+        fs::write(coffre.join("Hiver.md"), "# Hiver").unwrap();
+        fs::create_dir_all(dir.path().join("Asterelle")).unwrap();
+        let stable = serde_json::json!({ "root": coffre }).to_string();
+        fs::write(dir.path().join("Asterelle").join("settings.json"), &stable).unwrap();
+
+        let first = startup(dir.path()).unwrap();
+        assert_eq!(first.imported, ["coffre"]);
+        assert!(!first.loaded.demo);
+        assert_eq!(first.loaded.vault.len(), 2);
+        assert_eq!(first.loaded.vault.notes()[0].text, "# Été\n[[Hiver]]\n");
+        assert_eq!(first.loaded.vault.links(crate::NoteId(0)).len(), 1);
+        assert!(!first.crashed);
+        assert_eq!(fs::read_to_string(dir.path().join("Asterelle").join("settings.json")).unwrap(), stable, "profil stable intact");
+        first.marker.done();
+
+        fs::rename(&coffre, dir.path().join("ailleurs")).unwrap();
+        let second = startup(dir.path()).unwrap();
+        assert!(second.imported.is_empty());
+        assert!(second.loaded.demo, "coffre introuvable : démonstration");
+        assert!(second.unavailable.is_some());
+        assert!(second.loaded.vault.len() >= 40);
+        drop(second.marker);
+        assert!(startup(dir.path()).unwrap().crashed, "la session précédente ne s’est pas fermée");
+    }
+
+    #[test]
+    fn refresh_sees_external_edits_and_saves_keep_revisions() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a.md"), "un").unwrap();
+        let (store, loaded) = Store::open(dir.path(), &dir.path().join("..").join("recup-store")).unwrap();
+        assert!(store.refresh().unwrap().is_none());
+        let Saved::Written { rev } = store.save("a.md", "deux", Some(&loaded.revs[0])).unwrap() else { panic!() };
+        let after = store.refresh().unwrap().expect("l’enregistrement change le coffre");
+        assert_eq!(after.revs[0], rev);
+        fs::write(dir.path().join("b.md"), "ailleurs").unwrap();
+        let mut seen = false;
+        for _ in 0..40 {
+            if store.take_dirty() {
+                seen = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert!(seen, "la surveillance signale le changement");
+        assert_eq!(store.refresh().unwrap().unwrap().vault.len(), 2);
+    }
+
+    #[test]
+    fn free_paths_avoid_existing_notes_and_forbidden_characters() {
+        let vault = Vault::new(vec![crate::Note::new("Idées/Plan.md", "", 0)]);
+        assert_eq!(free_path(&vault, "Idées", "Plan"), "Idées/Plan 2.md");
+        assert_eq!(free_path(&vault, "", "a/b: c?"), "a b  c.md");
+        assert_eq!(free_path(&vault, "", "  "), "Sans titre.md");
+        assert_eq!(free_path(&vault, "", "CON"), "CON 2.md");
+    }
+}

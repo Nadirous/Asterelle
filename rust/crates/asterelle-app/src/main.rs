@@ -1,6 +1,17 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use asterelle_app::{Options, Shell, init};
+
+/// Prénom affiché dans le salut : celui du compte du système, sans nom de famille.
+fn whoami_first_name() -> String {
+    let user = std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default();
+    let first = user.split(['.', ' ', '_', '-']).next().unwrap_or("");
+    let mut chars = first.chars();
+    match chars.next() {
+        Some(c) => c.to_uppercase().chain(chars.flat_map(char::to_lowercase)).collect(),
+        None => String::new(),
+    }
+}
 use asterelle_ui::{Assets, Theme, load_fonts};
 use gpui::{AppContext, Bounds, Focusable, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 
@@ -24,12 +35,36 @@ fn main() {
             app_id: Some("asterelle".into()),
             ..Default::default()
         };
+        let opened = asterelle_core::profile::base_dir()
+            .ok_or_else(|| anyhow::anyhow!("dossier de profil introuvable"))
+            .and_then(|base| asterelle_core::store::startup(&base));
+        let (vault, store, notice) = match opened {
+            Ok(start) => {
+                let notice = asterelle_app::startup_notice(&start);
+                // La marque de session est retirée à la fermeture normale.
+                let marker = start.marker;
+                cx.on_app_quit(move |_| {
+                    marker.done();
+                    async {}
+                })
+                .detach();
+                (start.loaded.vault, Some((start.store, start.loaded.revs)), notice)
+            }
+            Err(e) => (
+                asterelle_core::demo::vault(),
+                None,
+                Some(asterelle_app::Notice { text: format!("Coffre non ouvert : {e}. Démonstration en mémoire.").into(), problem: true }),
+            ),
+        };
+        let first_name = std::env::var("ASTERELLE_PRENOM").unwrap_or_else(|_| whoami_first_name());
         cx.open_window(options, |window, cx| {
             let shell = cx.new(|cx| {
                 Shell::new(
                     Options {
-                        vault: asterelle_core::demo::vault(),
-                        first_name: "Nadir".into(),
+                        vault,
+                        store,
+                        notice,
+                        first_name,
                         scene_cache: cache,
                         clock: None,
                         reduced_motion: std::env::var("ASTERELLE_MOUVEMENT_REDUIT").is_ok(),

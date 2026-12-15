@@ -1,7 +1,7 @@
 //! Barre du haut, dock et lien d’évitement : les mêmes dans toutes les vues.
 
 use asterelle_ui::assets::Icon;
-use asterelle_ui::components::{icon, keycap};
+use asterelle_ui::components::{icon, icon_button, keycap};
 use asterelle_ui::scene;
 use asterelle_ui::star::star;
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -52,6 +52,35 @@ impl Shell {
             .child("Aller au contenu")
     }
 
+    /// Message sous la barre du haut. Un problème reste jusqu’à ce qu’on le ferme.
+    pub(crate) fn notice_pill(&self, notice: crate::Notice, over_scene: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme().clone();
+        let ink = if over_scene { asterelle_ui::Theme::nuit() } else { t.clone() };
+        div()
+            .absolute()
+            .top(px(TOP_BAR + 8.))
+            .right(space::S6)
+            .max_w(px(560.))
+            .flex()
+            .items_center()
+            .gap(space::S2)
+            .px(space::S3)
+            .py(space::S2)
+            .rounded(radius::CONTROL)
+            .border_1()
+            .border_color(ink.hairline_strong)
+            .bg(if over_scene { ink.deep.opacity(0.86) } else { t.card })
+            .text_size(px(13.))
+            .text_color(if notice.problem { ink.negative } else { ink.text_secondary })
+            .child(div().flex_1().child(notice.text.clone()))
+            .child(
+                icon_button("fermer-message", Icon::X, "Fermer le message", cx).on_click(cx.listener(|this, _, _, cx| {
+                    this.notice = None;
+                    cx.notify();
+                })),
+            )
+    }
+
     pub(crate) fn top_bar(&self, over_scene: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let paper = t.matter == Matter::Papier;
@@ -85,7 +114,7 @@ impl Shell {
                     .flex()
                     .items_baseline()
                     .gap(space::S2)
-                    .child(div().text_size(px(14.)).text_color(ink.text_secondary).child("Démonstration"))
+                    .child(div().text_size(px(14.)).text_color(ink.text_secondary).child(self.vault_name.clone()))
                     .child(div().font_family(font::MONO).text_size(px(12.)).text_color(ink.text_muted).child(format!("{count} notes"))),
             )
             .child(div().flex_1())

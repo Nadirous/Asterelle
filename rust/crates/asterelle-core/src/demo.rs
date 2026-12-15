@@ -54,6 +54,23 @@ pub fn notes() -> Vec<Note> {
     notes
 }
 
+/// Fichiers du coffre de démonstration sur disque : chemin, texte, création et
+/// modification en millisecondes, comme `Date.UTC` dans `demo.mjs`.
+pub fn files() -> Vec<(String, String, f64, f64)> {
+    notes()
+        .into_iter()
+        .map(|n| {
+            let ms = n.modified as f64 * 86_400_000.0;
+            (n.path, n.text, ms, ms)
+        })
+        .collect()
+}
+
+/// Dates de création d’origine des notes de démonstration.
+pub fn created() -> std::collections::HashMap<String, f64> {
+    files().into_iter().map(|(p, _, c, _)| (p, c)).collect()
+}
+
 pub fn vault() -> Vault {
     Vault::new(notes())
 }

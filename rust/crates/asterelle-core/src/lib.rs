@@ -1,11 +1,13 @@
 //! Cœur d’Asterelle : coffre, index des liens, tâches.
 //!
 //! L’interface ne lit ni n’écrit jamais le disque : elle passe par ce crate.
-//! Au Lot 1, seul le coffre de démonstration (en mémoire) et un coffre généré
-//! pour les mesures sont disponibles. Le coffre sur disque arrive au Lot 2.
 
+pub mod backup;
 pub mod date;
+pub mod disk;
 pub mod demo;
+pub mod profile;
+pub mod store;
 pub mod synthetic;
 mod vault;
 

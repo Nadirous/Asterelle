@@ -1,7 +1,7 @@
 //! Application Asterelle : un seul shell (barre du haut, dock, feuilles) pour toutes les vues.
 //!
-//! L’interface ne touche jamais au disque : le coffre lui est donné en mémoire, et le seul
-//! fichier écrit (le cache d’image de la scène) l’est par l’exécuteur d’arrière-plan.
+//! L’interface ne touche jamais au disque : lectures et écritures du coffre passent par
+//! `asterelle_core::store`, sur l’exécuteur d’arrière-plan.
 
 mod bureau;
 mod chrome;
@@ -31,7 +31,14 @@ use gpui::{
 use duo::{Duo, DuoEvent, Subject};
 use palette::{Catalog, Command, Palette, PaletteEvent};
 
-actions!(asterelle, [OuvrirPalette, VueBureau, VueNotes, VueAtlas, ModeDuo, BasculerTheme, Suivant, Precedent]);
+actions!(asterelle, [OuvrirPalette, VueBureau, VueNotes, VueAtlas, ModeDuo, BasculerTheme, Suivant, Precedent, Enregistrer]);
+
+/// Message affiché sous la barre du haut (enregistrement, conflit, coffre introuvable).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Notice {
+    pub text: SharedString,
+    pub problem: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
@@ -89,10 +96,44 @@ impl Clock {
 
 pub struct Options {
     pub vault: Vault,
+    /// Coffre sur disque et révision de chaque note ; `None` pour un coffre en mémoire.
+    pub store: Option<(Arc<asterelle_core::store::Store>, Vec<String>)>,
+    pub notice: Option<Notice>,
     pub first_name: String,
     pub scene_cache: Option<PathBuf>,
     pub clock: Option<Clock>,
     pub reduced_motion: bool,
+}
+
+/// Message de démarrage : coffre introuvable, arrêt brutal, réglages repris de la 0.8.3.
+pub fn startup_notice(start: &asterelle_core::store::Startup) -> Option<Notice> {
+    if let Some(root) = &start.unavailable {
+        return Some(Notice {
+            text: format!("Ton coffre {} est introuvable (disque débranché ou dossier déplacé). La démonstration est ouverte.", root.display()).into(),
+            problem: true,
+        });
+    }
+    if let Some(problem) = &start.settings.problem {
+        let text = if problem.locked {
+            "Les réglages sont illisibles et n’ont pas pu être copiés : ils ne seront pas modifiés.".to_owned()
+        } else {
+            format!("Les réglages étaient illisibles. Copie gardée : {}", problem.copy.display())
+        };
+        return Some(Notice { text: text.into(), problem: true });
+    }
+    if start.crashed {
+        return Some(Notice {
+            text: "Asterelle ne s’est pas fermée correctement. Les notes non enregistrées sont dans le dossier Recupérations du profil.".into(),
+            problem: true,
+        });
+    }
+    if !start.imported.is_empty() {
+        return Some(Notice { text: format!("Repris de la 0.8.3 : {}", start.imported.join(", ")).into(), problem: false });
+    }
+    if start.loaded.demo {
+        return Some(Notice { text: "Coffre de démonstration : tes modifications sont gardées sur ce PC".into(), problem: false });
+    }
+    None
 }
 
 pub fn catalog(vault: &Vault) -> Catalog {
@@ -119,6 +160,7 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-2", VueNotes, None),
         KeyBinding::new("ctrl-3", VueAtlas, None),
         KeyBinding::new("ctrl-shift-d", ModeDuo, None),
+        KeyBinding::new("ctrl-s", Enregistrer, None),
         KeyBinding::new("escape", palette::Fermer, Some("Palette")),
         KeyBinding::new("escape", palette::Fermer, Some("Feuille")),
     ]);
@@ -126,6 +168,12 @@ pub fn init(cx: &mut App) {
 
 pub struct Shell {
     pub(crate) vault: Arc<Vault>,
+    pub(crate) store: Option<Arc<asterelle_core::store::Store>>,
+    /// Révision sur disque de chaque note (vide pour un coffre en mémoire).
+    pub(crate) revs: Vec<String>,
+    pub notice: Option<Notice>,
+    pub(crate) vault_name: SharedString,
+    galaxy_subscription: Subscription,
     pub(crate) first_name: String,
     catalog: Catalog,
     pub view: View,
@@ -159,7 +207,13 @@ impl Focusable for Shell {
 
 impl Shell {
     pub fn new(options: Options, cx: &mut Context<Self>) -> Self {
-        let Options { vault, first_name, scene_cache, clock, reduced_motion } = options;
+        let Options { vault, store, notice, first_name, scene_cache, clock, reduced_motion } = options;
+        let (store, revs) = store.map_or((None, Vec::new()), |(s, r)| (Some(s), r));
+        let vault_name = store
+            .as_ref()
+            .filter(|s| !s.is_demo())
+            .and_then(|s| s.root().file_name().map(|n| SharedString::from(n.to_string_lossy().into_owned())))
+            .unwrap_or_else(|| "Démonstration".into());
         let catalog = catalog(&vault);
         let galaxy = cx.new(|cx| {
             let mut g = Galaxy::new(&vault, 60_000, cx);
@@ -167,10 +221,11 @@ impl Shell {
             g
         });
         let duo = cx.new(|_| Duo::new());
-        let subscriptions = vec![
-            cx.subscribe(&galaxy, Self::on_galaxy),
-            cx.subscribe(&duo, Self::on_duo),
-        ];
+        let galaxy_subscription = cx.subscribe(&galaxy, Self::on_galaxy);
+        let subscriptions = vec![cx.subscribe(&duo, Self::on_duo)];
+        if let Some(store) = store.clone() {
+            Self::watch(store, cx);
+        }
         let note = vault.notes().iter().position(|n| n.title == "Optique").map_or(NoteId(0), NoteId);
         let fixed_clock = clock.is_some();
         if !fixed_clock {
@@ -193,6 +248,11 @@ impl Shell {
         }
         Self {
             vault: Arc::new(vault),
+            store,
+            revs,
+            vault_name,
+            notice,
+            galaxy_subscription,
             first_name,
             catalog,
             view: View::Bureau,
@@ -357,7 +417,7 @@ impl Shell {
         cx.notify();
     }
 
-    /// Remplace le texte d’une note en mémoire (la démo n’écrit jamais sur le disque).
+    /// Remplace le texte d’une note dans l’index en mémoire.
     pub(crate) fn replace_note_text(&mut self, id: NoteId, text: String) {
         let notes: Vec<Note> = self
             .vault
@@ -368,6 +428,119 @@ impl Shell {
             .collect();
         self.vault = Arc::new(Vault::new(notes));
         self.catalog = catalog(&self.vault);
+    }
+
+    /// Enregistre une note : index mis à jour tout de suite, écriture sur disque
+    /// en arrière-plan avec contrôle de révision. Un conflit n’écrase jamais le
+    /// fichier : ta version est gardée en copie de récupération.
+    pub(crate) fn persist(&mut self, id: NoteId, text: String, cx: &mut Context<Self>) {
+        let path = self.vault.note(id).path.clone();
+        self.replace_note_text(id, text.clone());
+        let Some(store) = self.store.clone() else { return };
+        let expected = self.revs.get(id.0).cloned();
+        self.notice = Some(Notice { text: "Enregistrement…".into(), problem: false });
+        cx.notify();
+        let task = cx.background_spawn(async move { store.save(&path, &text, expected.as_deref()).map(|s| (path, s)) });
+        cx.spawn(async move |this, cx| {
+            let outcome = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.notice = Some(match outcome {
+                    Ok((path, asterelle_core::disk::Saved::Written { rev })) => {
+                        if let Some(i) = this.vault.notes().iter().position(|n| n.path == path)
+                            && let Some(slot) = this.revs.get_mut(i)
+                        {
+                            *slot = rev;
+                        }
+                        let shown = this.notice.clone();
+                        cx.spawn(async move |this, cx| {
+                            cx.background_executor().timer(std::time::Duration::from_secs(3)).await;
+                            let _ = this.update(cx, |this, cx| {
+                                if this.notice.as_ref().is_some_and(|n| n.text == "Enregistré") && shown.is_some() {
+                                    this.notice = None;
+                                    cx.notify();
+                                }
+                            });
+                        })
+                        .detach();
+                        Notice { text: "Enregistré".into(), problem: false }
+                    }
+                    Ok((_, asterelle_core::disk::Saved::Conflict { backup })) => {
+                        this.reload(cx);
+                        Notice {
+                            text: format!("La note a changé dans un autre logiciel. Ta version est gardée : {}", backup.display()).into(),
+                            problem: true,
+                        }
+                    }
+                    Err(e) => Notice { text: format!("Note non enregistrée : {e}").into(), problem: true },
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Relit le coffre quand le système signale un changement, au plus deux fois par seconde.
+    fn watch(store: Arc<asterelle_core::store::Store>, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_millis(500)).await;
+                if !store.take_dirty() {
+                    if this.upgrade().is_none() {
+                        break;
+                    }
+                    continue;
+                }
+                let s = store.clone();
+                let loaded = cx.background_spawn(async move { s.refresh() }).await;
+                let alive = this.update(cx, |this, cx| {
+                    if let Ok(Some(loaded)) = loaded {
+                        this.apply(loaded, cx);
+                    }
+                });
+                if alive.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Recharge le coffre tout de suite (après un conflit).
+    fn reload(&mut self, cx: &mut Context<Self>) {
+        let Some(store) = self.store.clone() else { return };
+        cx.spawn(async move |this, cx| {
+            let loaded = cx.background_spawn(async move { store.refresh() }).await;
+            let _ = this.update(cx, |this, cx| {
+                if let Ok(Some(loaded)) = loaded {
+                    this.apply(loaded, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Remplace l’index par un nouvel état du coffre en gardant la note ouverte.
+    pub(crate) fn apply(&mut self, loaded: asterelle_core::store::Loaded, cx: &mut Context<Self>) {
+        let current = self.vault.notes().get(self.note.0).map(|n| n.path.clone());
+        self.vault = Arc::new(loaded.vault);
+        self.revs = loaded.revs;
+        self.catalog = catalog(&self.vault);
+        self.note = current
+            .and_then(|p| self.vault.notes().iter().position(|n| n.path == p))
+            .map_or(NoteId(0), NoteId);
+        if self.vault.is_empty() {
+            self.editor = None;
+        }
+        let reduced = self.reduced_motion;
+        let vault = self.vault.clone();
+        let galaxy = cx.new(|cx| {
+            let mut g = Galaxy::new(&vault, 60_000, cx);
+            g.reduced_motion = reduced;
+            g
+        });
+        self.galaxy_subscription = cx.subscribe(&galaxy, Self::on_galaxy);
+        self.galaxy = galaxy;
+        cx.notify();
     }
 
     fn on_open_palette(&mut self, _: &OuvrirPalette, window: &mut Window, cx: &mut Context<Self>) {
@@ -418,6 +591,7 @@ impl Render for Shell {
             .on_action(cx.listener(Self::on_close_sheet))
             .on_action(cx.listener(|_, _: &Suivant, w, cx| w.focus_next(cx)))
             .on_action(cx.listener(|_, _: &Precedent, w, cx| w.focus_prev(cx)))
+            .on_action(cx.listener(|this, _: &Enregistrer, _, cx| this.save_editing(cx)))
             .relative()
             .size_full()
             .overflow_hidden()
@@ -430,6 +604,9 @@ impl Render for Shell {
         }
         root = root.child(div().absolute().inset_0().child(content));
         root = root.child(self.top_bar(over_scene, cx));
+        if let Some(notice) = self.notice.clone() {
+            root = root.child(self.notice_pill(notice, over_scene, cx));
+        }
         root = root.child(self.dock(over_scene, cx));
 
         if !self.duo_open && self.sheet_focus.contains_focused(window, cx) {
@@ -550,6 +727,8 @@ mod tests {
             Shell::new(
                 Options {
                     vault: asterelle_core::demo::vault(),
+                    store: None,
+                    notice: None,
                     first_name: "Nadir".into(),
                     scene_cache: None,
                     clock: Some(Clock::fixed(2026, 12, 15, 21, 4)),
@@ -603,6 +782,59 @@ mod tests {
             assert!(!s.duo_open);
             s.open_duo(None, cx);
             assert!(matches!(s.duo.read(cx).stage, duo::Stage::Results(_)), "les réponses attendent Garder ou Effacer");
+        });
+    }
+
+    #[gpui::test]
+    fn ctrl_s_writes_the_note_to_disk_and_external_edits_reload(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Optique.md"), "\u{feff}# Optique\r\nAvant\r\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-app")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(
+                Options {
+                    vault: loaded.vault,
+                    store: Some((store, loaded.revs)),
+                    notice: None,
+                    first_name: "Nadir".into(),
+                    scene_cache: None,
+                    clock: Some(Clock::fixed(2026, 12, 15, 21, 4)),
+                    reduced_motion: true,
+                },
+                cx,
+            )
+        });
+        shell.update_in(cx, |s, w, cx| {
+            s.open_note(NoteId(0), w, cx);
+            s.start_editing(w, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("end");
+        cx.simulate_input(" et après");
+        cx.simulate_keystrokes("ctrl-s");
+        cx.run_until_parked();
+        let written = std::fs::read_to_string(dir.path().join("Optique.md")).unwrap();
+        assert!(written.starts_with('\u{feff}') && written.contains("\r\n"), "BOM et CRLF gardés : {written:?}");
+        assert!(written.contains(" et après"), "{written:?}");
+        assert!(shell.read_with(cx, |s, _| s.editor.is_some()), "Ctrl+S ne quitte pas l’édition");
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.clone().unwrap().text), "Enregistré");
+
+        std::fs::write(dir.path().join("Lumière.md"), "[[Optique]]").unwrap();
+        for _ in 0..40 {
+            cx.executor().advance_clock(std::time::Duration::from_millis(500));
+            cx.run_until_parked();
+            if shell.read_with(cx, |s, _| s.vault.len()) == 2 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        shell.read_with(cx, |s, _| {
+            assert_eq!(s.vault.len(), 2, "la note créée ailleurs apparaît");
+            assert_eq!(s.vault.note(s.note).title, "Optique", "la note ouverte reste ouverte");
         });
     }
 

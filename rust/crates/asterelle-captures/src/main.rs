@@ -25,7 +25,7 @@ struct Harness {
 }
 
 fn options(vault: Vault) -> Options {
-    Options { vault, first_name: "Nadir".into(), scene_cache: None, clock: Some(Clock::fixed(2026, 12, 15, 21, 4)), reduced_motion: true }
+    Options { vault, store: None, notice: None, first_name: "Nadir".into(), scene_cache: None, clock: Some(Clock::fixed(2026, 12, 15, 21, 4)), reduced_motion: true }
 }
 
 impl Harness {

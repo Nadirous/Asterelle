@@ -21,7 +21,7 @@ use gpui::{
 use crate::{DOCK_ZONE, Shell, TOP_BAR, View, probe, section_label};
 
 impl Shell {
-    fn start_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn start_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.vault.note(self.note).text.clone();
         let editor = cx.new(|cx| TextEditor::new(text, cx));
         window.focus(&editor.focus_handle(cx), cx);
@@ -31,13 +31,19 @@ impl Shell {
     }
 
     fn finish_editing(&mut self, cx: &mut Context<Self>) {
-        if let Some(editor) = self.editor.take() {
+        self.save_editing(cx);
+        self.editor = None;
+        cx.notify();
+    }
+
+    /// Ctrl+S : enregistre le texte en cours sans quitter l’édition.
+    pub(crate) fn save_editing(&mut self, cx: &mut Context<Self>) {
+        if let Some(editor) = self.editor.clone() {
             let text = editor.read(cx).text().to_owned();
-            if text != self.vault.note(self.note).text {
-                self.replace_note_text(self.note, text);
+            if self.vault.notes().get(self.note.0).is_some_and(|n| n.text != text) {
+                self.persist(self.note, text, cx);
             }
         }
-        cx.notify();
     }
 
     pub(crate) fn render_notes(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
