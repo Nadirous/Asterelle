@@ -21,8 +21,8 @@ Chaque lot ajoute ses mesures ici. Une valeur sans méthode ne compte pas.
 | Atlas 10 000 étoiles, de près | ≥ 120 i/s (8,3 ms) | image entière 2,9 ms, peinture 2,3 ms | tenu (CPU) ; i/s réels à mesurer sur GPU dédié et intégré |
 | Scène planète 1800×1125 | hors fil d’interface | 164 ms en tâche de fond, puis cache disque | tenu |
 | Scène planète 1944×1215 | hors fil d’interface | 177 ms en tâche de fond | tenu |
-| Mémoire au repos | < 250 MB | 204 MB (Linux, Vulkan logiciel) | tenu ; Windows en CI |
-| Taille | installateur < 40 Mo | binaire Linux 43 Mo, 34 Mo sans symboles, 13,4 Mo compressé (gzip -9) | à mesurer sur l’installateur Windows (Lot 6) |
+| Mémoire au repos | < 250 MB | Windows : 62,5 Mo (`WorkingSet64` après 8 s, runner windows-2025 sans GPU). Linux : 204 Mo (Vulkan logiciel lavapipe) | tenu |
+| Taille | installateur < 40 Mo | `asterelle.exe` 16,1 Mo (polices et icônes comprises). Linux : 43 Mo, 34 Mo sans symboles | tenu pour l’exécutable ; installateur au Lot 6 |
 
 ### Mises en page
 

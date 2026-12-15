@@ -57,7 +57,7 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 - Aucune écriture disque : la démo modifie les notes en mémoire seulement.
 - Les réponses du Mode Duo sont des exemples marqués « Exemple » ; aucun appel réel.
 - Ouverture d’une note de 4 Mo : 54,8 ms pour un budget de 50 ms. Virtualisation au Lot 2.
-- Les i/s de l’Atlas sur vrai GPU, la mémoire et le démarrage sous Windows viennent de la CI ou d’une machine réelle ; le conteneur n’a pas de GPU.
+- Les i/s de l’Atlas sur vrai GPU restent à mesurer sur une machine réelle : ni le conteneur ni les runners CI n’ont de GPU. Sous Windows, la CI prouve que l’exécutable démarre et tient 8 s (62,5 Mo, 16,1 Mo sur disque).
 - Le moteur headless de GPUI ne tourne pas sous Windows : les captures sont faites sous Linux.
 
 ## Questions pour Nadir
