@@ -1,0 +1,13 @@
+[package]
+name = "asterelle-search"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Recherche plein texte et graphe des liens (repris de native/search)"
+
+[dependencies]
+serde.workspace = true
+unicode-normalization.workspace = true
+
+[lints]
+workspace = true

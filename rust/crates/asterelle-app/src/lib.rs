@@ -1,0 +1,615 @@
+//! Application Asterelle : un seul shell (barre du haut, dock, feuilles) pour toutes les vues.
+//!
+//! L’interface ne touche jamais au disque : le coffre lui est donné en mémoire, et le seul
+//! fichier écrit (le cache d’image de la scène) l’est par l’exécuteur d’arrière-plan.
+
+mod bureau;
+mod chrome;
+pub mod duo;
+mod notes;
+pub mod palette;
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use asterelle_atlas::{Galaxy, GalaxyEvent};
+use asterelle_core::{Note, NoteId, Vault};
+use asterelle_search::Entry;
+use asterelle_ui::editor::TextEditor;
+use asterelle_ui::scene::{self, Scene};
+use asterelle_ui::theme::{ActiveTheme, font, radius};
+use asterelle_ui::{Matter, Theme};
+use gpui::prelude::FluentBuilder;
+use gpui::{
+    App, AppContext, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement, IntoElement, KeyBinding,
+    StatefulInteractiveElement,
+    ParentElement, Pixels, Render, SharedString, Styled, Subscription, Window, actions, canvas, div, px,
+};
+
+use duo::{Duo, DuoEvent, Subject};
+use palette::{Catalog, Command, Palette, PaletteEvent};
+
+actions!(asterelle, [OuvrirPalette, VueBureau, VueNotes, VueAtlas, ModeDuo, BasculerTheme, Suivant, Precedent]);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    Bureau,
+    Notes,
+    Atlas,
+}
+
+/// Rectangles mesurés au dernier dessin, pour vérifier la mise en page sans regarder.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Probe {
+    pub viewport: gpui::Size<Pixels>,
+    pub hero: Bounds<Pixels>,
+    pub hero_content: Bounds<Pixels>,
+    pub cards: Bounds<Pixels>,
+    pub dock: Bounds<Pixels>,
+    pub sheet: Bounds<Pixels>,
+    pub sheet_footer: Bounds<Pixels>,
+    pub note_body: Bounds<Pixels>,
+}
+
+pub type ProbeCell = Rc<RefCell<Probe>>;
+
+/// Enfant invisible qui relève les bornes de son parent (à placer dans un parent `relative`).
+pub(crate) fn probe(cell: &ProbeCell, set: fn(&mut Probe, Bounds<Pixels>)) -> impl IntoElement {
+    let cell = cell.clone();
+    canvas(move |b, _, _| set(&mut cell.borrow_mut(), b), |_, _, _, _| {}).absolute().inset_0()
+}
+
+/// Heure affichée : celle du système, ou une heure fixe pour les captures.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Clock {
+    pub day: String,
+    pub time: String,
+    pub hour: u32,
+}
+
+impl Clock {
+    pub fn now() -> Self {
+        use chrono::{Datelike, Local, Timelike};
+        let now = Local::now();
+        let days = asterelle_core::date::days_from_civil(now.year() as i64, now.month(), now.day() as i64);
+        Self { day: asterelle_core::date::day_label_fr(days), time: format!("{:02}:{:02}", now.hour(), now.minute()), hour: now.hour() }
+    }
+
+    pub fn fixed(year: i64, month: u32, day: i64, hour: u32, minute: u32) -> Self {
+        let days = asterelle_core::date::days_from_civil(year, month, day);
+        Self { day: asterelle_core::date::day_label_fr(days), time: format!("{hour:02}:{minute:02}"), hour }
+    }
+
+    pub fn greeting(&self) -> &'static str {
+        if (5..18).contains(&self.hour) { "Bonjour" } else { "Bonsoir" }
+    }
+}
+
+pub struct Options {
+    pub vault: Vault,
+    pub first_name: String,
+    pub scene_cache: Option<PathBuf>,
+    pub clock: Option<Clock>,
+    pub reduced_motion: bool,
+}
+
+pub fn catalog(vault: &Vault) -> Catalog {
+    let notes = vault.notes();
+    Catalog {
+        entries: Arc::new(notes.iter().map(|n| Entry::new(&n.path, &n.text)).collect()),
+        titles: Arc::new(notes.iter().map(|n| SharedString::from(n.title.clone())).collect()),
+        folders: Arc::new(notes.iter().map(|n| SharedString::from(n.folder.clone())).collect()),
+        recent: Arc::new(vault.recent()),
+    }
+}
+
+/// Raccourcis globaux. Échap ne ferme que dans une palette ou une feuille.
+pub fn init(cx: &mut App) {
+    asterelle_ui::editor::bind_keys(cx);
+    cx.bind_keys([
+        // GPUI ne lie pas Tab : sans ces deux lignes, rien ne se parcourt au clavier.
+        KeyBinding::new("tab", Suivant, None),
+        KeyBinding::new("shift-tab", Precedent, None),
+        KeyBinding::new("ctrl-k", OuvrirPalette, None),
+        // L’ancien Ctrl+J (assistant) ouvre la même palette.
+        KeyBinding::new("ctrl-j", OuvrirPalette, None),
+        KeyBinding::new("ctrl-1", VueBureau, None),
+        KeyBinding::new("ctrl-2", VueNotes, None),
+        KeyBinding::new("ctrl-3", VueAtlas, None),
+        KeyBinding::new("ctrl-shift-d", ModeDuo, None),
+        KeyBinding::new("escape", palette::Fermer, Some("Palette")),
+        KeyBinding::new("escape", palette::Fermer, Some("Feuille")),
+    ]);
+}
+
+pub struct Shell {
+    pub(crate) vault: Arc<Vault>,
+    pub(crate) first_name: String,
+    catalog: Catalog,
+    pub view: View,
+    pub(crate) scene: Entity<Scene>,
+    pub(crate) galaxy: Entity<Galaxy>,
+    pub(crate) galaxy_large: Option<Entity<Galaxy>>,
+    pub large_atlas: bool,
+    pub(crate) note: NoteId,
+    pub(crate) editor: Option<Entity<TextEditor>>,
+    pub(crate) more_open: bool,
+    pub palette: Option<Entity<Palette>>,
+    pub duo: Entity<Duo>,
+    pub duo_open: bool,
+    /// Focus de la feuille : posé au prochain dessin, rendu au Shell à la fermeture.
+    sheet_focus: FocusHandle,
+    focus_sheet: bool,
+    pub(crate) reduced_motion: bool,
+    pub(crate) clock: Clock,
+    fixed_clock: bool,
+    pub probe: ProbeCell,
+    pub(crate) focus_handle: FocusHandle,
+    pub(crate) content_focus: FocusHandle,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl Focusable for Shell {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+impl Shell {
+    pub fn new(options: Options, cx: &mut Context<Self>) -> Self {
+        let Options { vault, first_name, scene_cache, clock, reduced_motion } = options;
+        let catalog = catalog(&vault);
+        let galaxy = cx.new(|cx| {
+            let mut g = Galaxy::new(&vault, 900, cx);
+            g.reduced_motion = reduced_motion;
+            g
+        });
+        let duo = cx.new(|_| Duo::new());
+        let subscriptions = vec![
+            cx.subscribe(&galaxy, Self::on_galaxy),
+            cx.subscribe(&duo, Self::on_duo),
+        ];
+        let note = vault.notes().iter().position(|n| n.title == "Optique").map_or(NoteId(0), NoteId);
+        let fixed_clock = clock.is_some();
+        if !fixed_clock {
+            cx.spawn(async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(std::time::Duration::from_secs(20)).await;
+                    let updated = this.update(cx, |this, cx| {
+                        let now = Clock::now();
+                        if now != this.clock {
+                            this.clock = now;
+                            cx.notify();
+                        }
+                    });
+                    if updated.is_err() {
+                        break;
+                    }
+                }
+            })
+            .detach();
+        }
+        Self {
+            vault: Arc::new(vault),
+            first_name,
+            catalog,
+            view: View::Bureau,
+            scene: cx.new(|_| Scene::new(scene_cache)),
+            galaxy,
+            galaxy_large: None,
+            large_atlas: false,
+            note,
+            editor: None,
+            more_open: false,
+            palette: None,
+            duo,
+            duo_open: false,
+            sheet_focus: cx.focus_handle(),
+            focus_sheet: false,
+            reduced_motion,
+            clock: clock.unwrap_or_else(Clock::now),
+            fixed_clock,
+            probe: ProbeCell::default(),
+            focus_handle: cx.focus_handle(),
+            content_focus: cx.focus_handle().tab_stop(false),
+            _subscriptions: subscriptions,
+        }
+    }
+
+    pub fn scene(&self) -> &Entity<Scene> {
+        &self.scene
+    }
+
+    pub fn galaxy(&self) -> &Entity<Galaxy> {
+        if self.large_atlas { self.galaxy_large.as_ref().unwrap_or(&self.galaxy) } else { &self.galaxy }
+    }
+
+    pub fn has_fixed_clock(&self) -> bool {
+        self.fixed_clock
+    }
+
+    pub fn go(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        self.view = view;
+        self.more_open = false;
+        if view == View::Atlas {
+            let galaxy = self.galaxy().clone();
+            window.focus(&galaxy.focus_handle(cx), cx);
+        }
+        cx.notify();
+    }
+
+    pub fn open_note(&mut self, id: NoteId, window: &mut Window, cx: &mut Context<Self>) {
+        self.note = id;
+        self.editor = None;
+        self.go(View::Notes, window, cx);
+    }
+
+    pub fn vault_note_titled(&self, title: &str) -> Option<NoteId> {
+        let key = asterelle_search::fold(title);
+        self.vault.notes().iter().position(|n| asterelle_search::fold(&n.title) == key).map(NoteId)
+    }
+
+    pub fn open_note_titled(&mut self, title: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let key = asterelle_search::fold(title);
+        if let Some(i) = self.vault.notes().iter().position(|n| asterelle_search::fold(&n.title) == key) {
+            self.open_note(NoteId(i), window, cx);
+        }
+    }
+
+    /// Bascule l’Atlas entre le coffre de démonstration et 10 000 notes synthétiques.
+    pub fn set_large_atlas(&mut self, large: bool, cx: &mut Context<Self>) {
+        if large && self.galaxy_large.is_none() {
+            let vault = asterelle_core::synthetic::vault(10_000, 7);
+            let reduced = self.reduced_motion;
+            self.galaxy_large = Some(cx.new(|cx| {
+                let mut g = Galaxy::new(&vault, 4_000, cx);
+                g.reduced_motion = reduced;
+                g
+            }));
+        }
+        self.large_atlas = large;
+        cx.notify();
+    }
+
+    pub fn open_palette(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let paper = cx.theme().matter == Matter::Papier;
+        let catalog = self.catalog.clone();
+        let palette = cx.new(|cx| Palette::new(catalog, query, paper, cx));
+        cx.subscribe_in(&palette, window, Self::on_palette).detach();
+        window.focus(&palette.focus_handle(cx), cx);
+        self.palette = Some(palette);
+        cx.notify();
+    }
+
+    pub fn close_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.palette = None;
+        window.focus(&self.focus_handle, cx);
+        cx.notify();
+    }
+
+    pub fn open_duo(&mut self, subject: Option<Subject>, cx: &mut Context<Self>) {
+        let subject = subject.unwrap_or_else(|| {
+            let n = self.vault.note(self.note);
+            Subject::Note { id: self.note, title: n.title.clone(), text: n.text.clone() }
+        });
+        self.duo.update(cx, |d, cx| d.set_subject(subject, cx));
+        self.duo_open = true;
+        self.focus_sheet = true;
+        cx.notify();
+    }
+
+    pub fn toggle_theme(&mut self, cx: &mut Context<Self>) {
+        let next = if cx.theme().matter == Matter::Nuit { Matter::Papier } else { Matter::Nuit };
+        cx.set_global(Theme::for_matter(next));
+        cx.refresh_windows();
+    }
+
+    fn run(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_palette(window, cx);
+        match command {
+            Command::Go(view) => self.go(view, window, cx),
+            Command::Duo => self.open_duo(None, cx),
+            Command::ToggleTheme => self.toggle_theme(cx),
+            Command::Note(id) => self.open_note(id, window, cx),
+            Command::Ask(q) => self.open_duo(Some(Subject::Question(q)), cx),
+        }
+    }
+
+    fn on_palette(&mut self, _: &Entity<Palette>, event: &PaletteEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match event {
+            PaletteEvent::Run(command) => self.run(command.clone(), window, cx),
+            PaletteEvent::Dismiss => self.close_palette(window, cx),
+        }
+    }
+
+    fn on_galaxy(&mut self, _: Entity<Galaxy>, event: &GalaxyEvent, cx: &mut Context<Self>) {
+        if let GalaxyEvent::Open(id) = event
+            && !self.large_atlas
+        {
+            self.note = *id;
+            self.editor = None;
+            self.view = View::Notes;
+            cx.notify();
+        } else {
+            cx.notify();
+        }
+    }
+
+    fn on_duo(&mut self, _: Entity<Duo>, event: &DuoEvent, cx: &mut Context<Self>) {
+        match event {
+            DuoEvent::Close => self.duo_open = false,
+            DuoEvent::OpenNote(title) => {
+                let key = asterelle_search::fold(title);
+                if let Some(i) = self.vault.notes().iter().position(|n| asterelle_search::fold(&n.title) == key) {
+                    self.note = NoteId(i);
+                    self.view = View::Notes;
+                    self.duo_open = false;
+                }
+            }
+            DuoEvent::Keep { note, markdown } => {
+                let mut text = self.vault.note(*note).text.clone();
+                text.push_str(markdown);
+                self.replace_note_text(*note, text);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Remplace le texte d’une note en mémoire (la démo n’écrit jamais sur le disque).
+    pub(crate) fn replace_note_text(&mut self, id: NoteId, text: String) {
+        let notes: Vec<Note> = self
+            .vault
+            .notes()
+            .iter()
+            .enumerate()
+            .map(|(i, n)| if i == id.0 { Note::new(n.path.clone(), text.clone(), n.modified) } else { n.clone() })
+            .collect();
+        self.vault = Arc::new(Vault::new(notes));
+        self.catalog = catalog(&self.vault);
+    }
+
+    fn on_open_palette(&mut self, _: &OuvrirPalette, window: &mut Window, cx: &mut Context<Self>) {
+        if self.palette.is_some() {
+            self.close_palette(window, cx);
+        } else {
+            self.open_palette("", window, cx);
+        }
+    }
+
+    fn on_close_sheet(&mut self, _: &palette::Fermer, window: &mut Window, cx: &mut Context<Self>) {
+        if self.duo_open {
+            self.duo_open = false;
+            window.focus(&self.focus_handle, cx);
+            cx.notify();
+        } else {
+            cx.propagate();
+        }
+    }
+}
+
+impl Render for Shell {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme().clone();
+        let viewport = window.viewport_size();
+        self.probe.borrow_mut().viewport = viewport;
+        // La scène est demandée pour toutes les vues : revenir au Bureau ne la recalcule pas.
+        let scale = window.scale_factor();
+        self.scene.update(cx, |s, cx| s.request((f32::from(viewport.width), f32::from(viewport.height)), scale, cx));
+
+        let over_scene = self.view == View::Bureau;
+        let content = match self.view {
+            View::Bureau => self.render_bureau(window, cx).into_any_element(),
+            View::Notes => self.render_notes(window, cx).into_any_element(),
+            View::Atlas => self.render_atlas(window, cx).into_any_element(),
+        };
+
+        let mut root = div()
+            .id("asterelle")
+            .key_context("Asterelle")
+            .track_focus(&self.focus_handle)
+            .on_action(cx.listener(Self::on_open_palette))
+            .on_action(cx.listener(|this, _: &VueBureau, w, cx| this.go(View::Bureau, w, cx)))
+            .on_action(cx.listener(|this, _: &VueNotes, w, cx| this.go(View::Notes, w, cx)))
+            .on_action(cx.listener(|this, _: &VueAtlas, w, cx| this.go(View::Atlas, w, cx)))
+            .on_action(cx.listener(|this, _: &ModeDuo, _, cx| this.open_duo(None, cx)))
+            .on_action(cx.listener(|this, _: &BasculerTheme, _, cx| this.toggle_theme(cx)))
+            .on_action(cx.listener(Self::on_close_sheet))
+            .on_action(cx.listener(|_, _: &Suivant, w, cx| w.focus_next(cx)))
+            .on_action(cx.listener(|_, _: &Precedent, w, cx| w.focus_prev(cx)))
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .bg(if over_scene { t.deep } else { t.page })
+            .font_family(font::UI)
+            .text_color(t.text);
+        root = root.child(self.skip_link(cx));
+        if over_scene {
+            root = root.child(scene::backdrop(&self.scene, cx));
+        }
+        root = root.child(div().absolute().inset_0().child(content));
+        root = root.child(self.top_bar(over_scene, cx));
+        root = root.child(self.dock(over_scene, cx));
+
+        if !self.duo_open && self.sheet_focus.contains_focused(window, cx) {
+            // Feuille fermée par un bouton ou le voile : le clavier revient au Shell.
+            window.focus(&self.focus_handle, cx);
+        }
+        if self.duo_open {
+            if std::mem::take(&mut self.focus_sheet) {
+                window.focus(&self.sheet_focus, cx);
+            }
+            root = root.child(self.sheet(over_scene, cx));
+        }
+        if let Some(palette) = self.palette.clone() {
+            let scrim = t.scrim;
+            root = root.child(
+                div()
+                    .id("palette-voile")
+                    .absolute()
+                    .inset_0()
+                    .bg(scrim)
+                    .flex()
+                    .justify_center()
+                    .pt(px((f32::from(viewport.height) * 0.14).max(56.)))
+                    .on_click(cx.listener(|this, _, w, cx| this.close_palette(w, cx)))
+                    .child(
+                        div()
+                            .id("palette")
+                            .relative()
+                            .w(px(640.).min(viewport.width - px(32.)))
+                            .h_auto()
+                            .max_h(viewport.height - px(96.))
+                            .rounded(radius::PANEL)
+                            .border_1()
+                            .border_color(t.hairline_strong)
+                            .overflow_hidden()
+                            .when(over_scene, |d| d.child(scene::frost_layer(&self.scene, radius::PANEL, t.glass_tint, cx)))
+                            .when(!over_scene, |d| d.bg(t.card))
+                            .shadow_lg()
+                            .on_click(|_, _, cx| cx.stop_propagation())
+                            .child(palette),
+                    ),
+            );
+        }
+        root.when(self.reduced_motion, |r| r)
+    }
+}
+
+impl Shell {
+    /// Feuille Mode Duo : verre sur la scène, surface pleine ailleurs. Pied toujours visible.
+    fn sheet(&self, over_scene: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme().clone();
+        let viewport = self.probe.borrow().viewport;
+        let width = px(960.).min(viewport.width - px(48.));
+        let height = px(680.).min(viewport.height - px(56. + 24.));
+        div()
+            .id("feuille-voile")
+            .absolute()
+            .inset_0()
+            .bg(t.scrim)
+            .flex()
+            .justify_center()
+            .items_end()
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.duo_open = false;
+                cx.notify();
+            }))
+            .child(
+                div()
+                    .id("feuille")
+                    .key_context("Feuille")
+                    .track_focus(&self.sheet_focus)
+                    .relative()
+                    .w(width)
+                    .h(height)
+                    .mb(px(12.))
+                    .rounded(radius::PANEL)
+                    .border_1()
+                    .border_color(t.hairline_strong)
+                    .overflow_hidden()
+                    .when(over_scene, |d| d.child(scene::frost_layer(&self.scene, radius::PANEL, t.glass_tint, cx)))
+                    .when(!over_scene, |d| d.bg(t.page))
+                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .child(probe(&self.probe, |p, b| p.sheet = b))
+                    .child(div().absolute().inset_0().child(self.duo.clone()))
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .right_0()
+                            .bottom_0()
+                            .h(px(72.))
+                            .child(probe(&self.probe, |p, b| p.sheet_footer = b)),
+                    ),
+            )
+    }
+}
+
+pub(crate) fn section_label(text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
+    let t = cx.theme();
+    div().text_size(px(13.)).text_color(t.text_secondary).child(text.into())
+}
+
+pub(crate) const TOP_BAR: f32 = 56.;
+/// Hauteur réservée au dock, marge comprise.
+pub(crate) const DOCK_ZONE: f32 = 64. + 12. * 2.;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::TestAppContext;
+
+    fn shell(cx: &mut TestAppContext) -> (Entity<Shell>, &mut gpui::VisualTestContext) {
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(
+                Options {
+                    vault: asterelle_core::demo::vault(),
+                    first_name: "Nadir".into(),
+                    scene_cache: None,
+                    clock: Some(Clock::fixed(2026, 12, 15, 21, 4)),
+                    reduced_motion: true,
+                },
+                cx,
+            )
+        });
+        shell.update_in(cx, |s, w, cx| w.focus(&s.focus_handle, cx));
+        (shell, cx)
+    }
+
+    #[gpui::test]
+    fn skip_link_is_the_first_tab_stop_and_reaches_the_note(cx: &mut TestAppContext) {
+        let (shell, cx) = shell(cx);
+        shell.update_in(cx, |s, w, cx| s.go(View::Notes, w, cx));
+        cx.run_until_parked();
+        cx.simulate_keystrokes("tab");
+        // Le lien d’évitement, maintenant ciblé, écoute Entrée au prochain dessin.
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        let reached = shell.update_in(cx, |s, w, _| s.content_focus.is_focused(w));
+        assert!(reached, "Tab puis Entrée doit mener au texte de la note");
+    }
+
+    #[gpui::test]
+    fn ctrl_j_opens_the_same_palette_as_ctrl_k(cx: &mut TestAppContext) {
+        let (shell, cx) = shell(cx);
+        cx.run_until_parked();
+        cx.simulate_keystrokes("ctrl-j");
+        assert!(shell.read_with(cx, |s, _| s.palette.is_some()));
+        cx.simulate_keystrokes("escape");
+        assert!(shell.read_with(cx, |s, _| s.palette.is_none()));
+        cx.simulate_keystrokes("ctrl-k");
+        assert!(shell.read_with(cx, |s, _| s.palette.is_some()));
+    }
+
+    #[gpui::test]
+    fn duo_results_survive_closing_the_sheet(cx: &mut TestAppContext) {
+        let (shell, cx) = shell(cx);
+        shell.update(cx, |s, cx| {
+            s.open_duo(None, cx);
+            s.duo.update(cx, |d, cx| d.confirm(cx));
+        });
+        cx.executor().advance_clock(std::time::Duration::from_secs(2));
+        cx.run_until_parked();
+        cx.simulate_keystrokes("escape");
+        shell.update(cx, |s, cx| {
+            assert!(!s.duo_open);
+            s.open_duo(None, cx);
+            assert!(matches!(s.duo.read(cx).stage, duo::Stage::Results(_)), "les réponses attendent Garder ou Effacer");
+        });
+    }
+
+    #[test]
+    fn bureau_cards_shrink_but_stay_readable() {
+        assert!((176.0..=248.0).contains(&bureau::card_height(700.)));
+        assert_eq!(bureau::card_height(600.), 176.);
+        assert!(bureau::card_height(1440.) <= 248.);
+    }
+}

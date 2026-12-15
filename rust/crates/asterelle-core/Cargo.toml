@@ -1,0 +1,12 @@
+[package]
+name = "asterelle-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Coffre, index, liens, tâches et agenda d’Asterelle"
+
+[dependencies]
+unicode-normalization.workspace = true
+
+[lints]
+workspace = true

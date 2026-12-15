@@ -1,0 +1,152 @@
+//! Icônes (Lucide, trait 1,5) et polices embarquées dans le binaire.
+
+use std::borrow::Cow;
+
+use anyhow::Result;
+use gpui::{App, AssetSource, SharedString};
+
+macro_rules! embed {
+    ($($name:literal),* $(,)?) => {
+        &[$(($name, include_bytes!(concat!("../assets/", $name)) as &[u8])),*]
+    };
+}
+
+const FILES: &[(&str, &[u8])] = embed![
+    "icons/arrow-up-right.svg", "icons/book-open.svg", "icons/calendar-days.svg", "icons/check.svg",
+    "icons/chevron-left.svg", "icons/chevron-right.svg", "icons/circle-check.svg", "icons/clock.svg",
+    "icons/command.svg", "icons/copy.svg", "icons/corner-down-left.svg", "icons/ellipsis.svg",
+    "icons/eye.svg", "icons/file-text.svg", "icons/folder.svg", "icons/git-compare-arrows.svg",
+    "icons/house.svg", "icons/link-2.svg", "icons/list-checks.svg", "icons/messages-square.svg",
+    "icons/moon.svg", "icons/network.svg", "icons/notebook-pen.svg", "icons/orbit.svg",
+    "icons/panels-top-left.svg", "icons/pause.svg", "icons/pencil.svg", "icons/play.svg",
+    "icons/plus.svg", "icons/search.svg", "icons/settings-2.svg", "icons/sun.svg",
+    "icons/trash-2.svg", "icons/users-round.svg", "icons/x.svg",
+];
+
+const FONTS: &[&[u8]] = &[
+    include_bytes!("../assets/fonts/Manrope-Regular.ttf"),
+    include_bytes!("../assets/fonts/Manrope-Medium.ttf"),
+    include_bytes!("../assets/fonts/Manrope-SemiBold.ttf"),
+    include_bytes!("../assets/fonts/Fraunces-Regular.ttf"),
+    include_bytes!("../assets/fonts/Fraunces-Italic.ttf"),
+    include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
+    include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf"),
+];
+
+/// Source d’assets embarquée : aucune lecture disque pour l’interface.
+pub struct Assets;
+
+impl AssetSource for Assets {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        Ok(FILES.iter().find(|(p, _)| *p == path).map(|(_, b)| Cow::Borrowed(*b)))
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        Ok(FILES
+            .iter()
+            .filter(|(p, _)| p.starts_with(path))
+            .map(|(p, _)| SharedString::from(*p))
+            .collect())
+    }
+}
+
+/// Charge les trois familles dans le système de texte.
+pub fn load_fonts(cx: &App) -> Result<()> {
+    cx.text_system().add_fonts(FONTS.iter().map(|f| Cow::Borrowed(*f)).collect())
+}
+
+/// Les icônes disponibles, nommées comme les fichiers Lucide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Icon {
+    ArrowUpRight,
+    BookOpen,
+    Calendar,
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    CircleCheck,
+    Clock,
+    Command,
+    Copy,
+    Enter,
+    Ellipsis,
+    Eye,
+    File,
+    Folder,
+    Compare,
+    House,
+    Link,
+    ListChecks,
+    Messages,
+    Moon,
+    Network,
+    NotebookPen,
+    Orbit,
+    Panels,
+    Pause,
+    Pencil,
+    Play,
+    Plus,
+    Search,
+    Settings,
+    Sun,
+    Trash,
+    Users,
+    X,
+}
+
+impl Icon {
+    pub fn path(self) -> &'static str {
+        match self {
+            Icon::ArrowUpRight => "icons/arrow-up-right.svg",
+            Icon::BookOpen => "icons/book-open.svg",
+            Icon::Calendar => "icons/calendar-days.svg",
+            Icon::Check => "icons/check.svg",
+            Icon::ChevronLeft => "icons/chevron-left.svg",
+            Icon::ChevronRight => "icons/chevron-right.svg",
+            Icon::CircleCheck => "icons/circle-check.svg",
+            Icon::Clock => "icons/clock.svg",
+            Icon::Command => "icons/command.svg",
+            Icon::Copy => "icons/copy.svg",
+            Icon::Enter => "icons/corner-down-left.svg",
+            Icon::Ellipsis => "icons/ellipsis.svg",
+            Icon::Eye => "icons/eye.svg",
+            Icon::File => "icons/file-text.svg",
+            Icon::Folder => "icons/folder.svg",
+            Icon::Compare => "icons/git-compare-arrows.svg",
+            Icon::House => "icons/house.svg",
+            Icon::Link => "icons/link-2.svg",
+            Icon::ListChecks => "icons/list-checks.svg",
+            Icon::Messages => "icons/messages-square.svg",
+            Icon::Moon => "icons/moon.svg",
+            Icon::Network => "icons/network.svg",
+            Icon::NotebookPen => "icons/notebook-pen.svg",
+            Icon::Orbit => "icons/orbit.svg",
+            Icon::Panels => "icons/panels-top-left.svg",
+            Icon::Pause => "icons/pause.svg",
+            Icon::Pencil => "icons/pencil.svg",
+            Icon::Play => "icons/play.svg",
+            Icon::Plus => "icons/plus.svg",
+            Icon::Search => "icons/search.svg",
+            Icon::Settings => "icons/settings-2.svg",
+            Icon::Sun => "icons/sun.svg",
+            Icon::Trash => "icons/trash-2.svg",
+            Icon::Users => "icons/users-round.svg",
+            Icon::X => "icons/x.svg",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_icon_is_embedded_with_a_thin_stroke() {
+        for (path, bytes) in FILES {
+            let svg = std::str::from_utf8(bytes).expect("svg utf-8");
+            assert!(svg.contains("stroke-width=\"1.5\""), "{path}");
+        }
+        assert!(Assets.load(Icon::Search.path()).unwrap().is_some());
+    }
+}

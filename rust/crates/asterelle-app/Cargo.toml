@@ -1,0 +1,28 @@
+[package]
+name = "asterelle-app"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "asterelle"
+path = "src/main.rs"
+
+[dependencies]
+gpui.workspace = true
+gpui_platform.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+asterelle-core.workspace = true
+asterelle-search.workspace = true
+asterelle-ui.workspace = true
+asterelle-atlas.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

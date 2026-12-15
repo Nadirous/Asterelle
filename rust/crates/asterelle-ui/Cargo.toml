@@ -1,0 +1,21 @@
+[package]
+name = "asterelle-ui"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Système de design d’Asterelle : jetons, composants, scène, éditeur"
+
+[dependencies]
+gpui.workspace = true
+anyhow.workspace = true
+tiny-skia.workspace = true
+image.workspace = true
+smallvec.workspace = true
+pulldown-cmark = { version = "0.13", default-features = false }
+unicode-segmentation = "1"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

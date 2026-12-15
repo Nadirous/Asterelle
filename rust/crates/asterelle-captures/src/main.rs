@@ -1,0 +1,307 @@
+//! Captures sans écran et mesures du Lot 1.
+//!
+//! `cargo run --release -p asterelle-captures -- <dossier>` écrit :
+//! - les captures JPEG de chaque vue, en nuit et en papier, en 1440×900, 1920×1080 et 1024×700 ;
+//! - le Bureau aux échelles 125 %, 150 % et 200 % ;
+//! - `mesures.json` : temps de dessin, recherche, Atlas, scène, et vérifications de mise en page.
+//!
+//! Le rendu passe par le moteur réel de GPUI (wgpu, ici Vulkan logiciel sur Linux), sans fenêtre.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context as _, Result, bail};
+use asterelle_app::duo::Stage;
+use asterelle_app::palette::{Catalog, Palette};
+use asterelle_app::{Clock, Options, Probe, Shell, View, catalog, init};
+use asterelle_core::{Note, Vault, demo, synthetic};
+use asterelle_ui::{Assets, Matter, Theme, load_fonts};
+use gpui::{AnyWindowHandle, AppContext as _, Entity, HeadlessAppContext, WindowHandle, px, size};
+use serde_json::{Value, json};
+
+struct Harness {
+    cx: HeadlessAppContext,
+}
+
+fn options(vault: Vault) -> Options {
+    Options { vault, first_name: "Nadir".into(), scene_cache: None, clock: Some(Clock::fixed(2026, 12, 15, 21, 4)), reduced_motion: true }
+}
+
+impl Harness {
+    fn new() -> Result<Self> {
+        gpui_platform::current_headless_renderer()?.context("pas de moteur de rendu sans écran sur cette plateforme")?;
+        let mut cx = HeadlessAppContext::with_platform(
+            gpui_platform::bench_text_system(),
+            Arc::new(Assets),
+            gpui_platform::current_headless_renderer,
+        );
+        cx.update(|cx| -> Result<()> {
+            load_fonts(cx)?;
+            init(cx);
+            cx.set_global(Theme::nuit());
+            Ok(())
+        })?;
+        Ok(Self { cx })
+    }
+
+    fn open(&mut self, w: f32, h: f32, vault: Vault) -> Result<(WindowHandle<Shell>, Entity<Shell>)> {
+        let handle = self.cx.open_window(size(px(w), px(h)), |_, cx| cx.new(|cx| Shell::new(options(vault), cx)))?;
+        let shell = handle.entity(&self.cx).context("fenêtre sans vue")?;
+        Ok((handle, shell))
+    }
+
+    /// Dessine la fenêtre entière ; renvoie la durée du dessin (mise en page, peinture, envoi GPU).
+    fn draw(&mut self, window: AnyWindowHandle) -> Result<f32> {
+        let start = Instant::now();
+        self.cx.update_window(window, |_, window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        })?;
+        let ms = start.elapsed().as_secs_f32() * 1000.0;
+        self.cx.run_until_parked();
+        Ok(ms)
+    }
+
+    /// Dessine jusqu’à ce que les tâches lancées (scène, images) soient terminées.
+    fn settle(&mut self, window: AnyWindowHandle) -> Result<()> {
+        for _ in 0..3 {
+            self.draw(window)?;
+        }
+        Ok(())
+    }
+
+    fn shot(&mut self, window: AnyWindowHandle, path: &Path) -> Result<()> {
+        self.settle(window)?;
+        let image = self.cx.capture_screenshot(window)?;
+        let rgb = image::DynamicImage::ImageRgba8(image).into_rgb8();
+        let file = std::fs::File::create(path).with_context(|| path.display().to_string())?;
+        let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(std::io::BufWriter::new(file), 86);
+        enc.encode_image(&rgb)?;
+        println!("  {}", path.display());
+        Ok(())
+    }
+
+    fn with_shell<R>(&mut self, window: AnyWindowHandle, shell: &Entity<Shell>, f: impl FnOnce(&mut Shell, &mut gpui::Window, &mut gpui::Context<Shell>) -> R) -> Result<R> {
+        self.cx.update_window(window, |_, window, cx| shell.update(cx, |s, cx| f(s, window, cx)))
+    }
+
+    fn probe(&mut self, shell: &Entity<Shell>) -> Probe {
+        self.cx.update(|cx| *shell.read(cx).probe.borrow())
+    }
+
+    fn set_theme(&mut self, matter: Matter) {
+        self.cx.update(|cx| {
+            cx.set_global(Theme::for_matter(matter));
+            cx.refresh_windows();
+        });
+    }
+
+    fn close(&mut self, window: AnyWindowHandle) -> Result<()> {
+        self.cx.update_window(window, |_, window, _| window.remove_window())?;
+        self.cx.run_until_parked();
+        Ok(())
+    }
+}
+
+fn b(bounds: gpui::Bounds<gpui::Pixels>) -> Value {
+    json!([f32::from(bounds.origin.x), f32::from(bounds.origin.y), f32::from(bounds.size.width), f32::from(bounds.size.height)])
+}
+
+fn median(mut v: Vec<f32>) -> f32 {
+    v.sort_by(f32::total_cmp);
+    v[v.len() / 2]
+}
+
+/// Vérifie qu’aucun élément du Bureau n’est coupé ni ne passe sous le dock.
+fn bureau_fits(p: &Probe) -> (bool, Value) {
+    let vh = f32::from(p.viewport.height);
+    let hero_bottom = f32::from(p.hero.bottom());
+    let content_bottom = f32::from(p.hero_content.bottom());
+    let content_top = f32::from(p.hero_content.top());
+    let cards_bottom = f32::from(p.cards.bottom());
+    let dock_top = f32::from(p.dock.top());
+    let ok = content_top >= 56.0 && content_bottom <= hero_bottom + 0.5 && cards_bottom <= dock_top - 4.0 && f32::from(p.dock.bottom()) <= vh;
+    (ok, json!({ "hero": b(p.hero), "contenu": b(p.hero_content), "cartes": b(p.cards), "dock": b(p.dock), "ok": ok }))
+}
+
+fn main() -> Result<()> {
+    let out = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| "captures/apres".into()));
+    std::fs::create_dir_all(&out)?;
+    let mut h = Harness::new()?;
+    let mut report = serde_json::Map::new();
+    let mut layout = Vec::new();
+    let mut failures = Vec::new();
+
+    // 1. Premier dessin, changement de vue, captures par thème et par taille.
+    let mut first_frames = Vec::new();
+    let mut switches = Vec::new();
+    for (w, hgt) in [(1440., 900.), (1920., 1080.), (1024., 700.)] {
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let start = Instant::now();
+            let (handle, shell) = h.open(w, hgt, demo::vault())?;
+            let window: AnyWindowHandle = handle.into();
+            h.draw(window)?;
+            first_frames.push(start.elapsed().as_secs_f32() * 1000.0);
+            let tag = format!("{}x{}", w as u32, hgt as u32);
+
+            h.shot(window, &out.join(format!("bureau-{theme}-{tag}.jpg")))?;
+            let (ok, detail) = bureau_fits(&h.probe(&shell));
+            layout.push(json!({ "vue": "bureau", "theme": theme, "taille": tag, "mesure": detail }));
+            if !ok {
+                failures.push(format!("Bureau coupé en {tag} ({theme})"));
+            }
+
+            h.with_shell(window, &shell, |s, w, cx| s.go(View::Notes, w, cx))?;
+            h.shot(window, &out.join(format!("notes-{theme}-{tag}.jpg")))?;
+
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.go(View::Atlas, w, cx);
+                let note = s.vault_note_titled("Optique");
+                s.galaxy().clone().update(cx, |g, cx| g.select_note(note, cx));
+            })?;
+            h.shot(window, &out.join(format!("atlas-{theme}-{tag}.jpg")))?;
+
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.go(View::Bureau, w, cx);
+                s.open_palette("lumi", w, cx);
+            })?;
+            h.shot(window, &out.join(format!("palette-{theme}-{tag}.jpg")))?;
+
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.close_palette(w, cx);
+                s.open_duo(None, cx);
+                s.duo.update(cx, |d, cx| d.confirm(cx));
+            })?;
+            h.cx.advance_clock(Duration::from_secs(2));
+            h.cx.run_until_parked();
+            h.shot(window, &out.join(format!("duo-{theme}-{tag}.jpg")))?;
+            let p = h.probe(&shell);
+            let footer_ok = f32::from(p.sheet_footer.bottom()) <= f32::from(p.viewport.height) && f32::from(p.sheet_footer.top()) > f32::from(p.sheet.top());
+            let results = h.cx.update(|cx| matches!(shell.read(cx).duo.read(cx).stage, Stage::Results(_)));
+            layout.push(json!({ "vue": "duo", "theme": theme, "taille": tag, "feuille": b(p.sheet), "pied": b(p.sheet_footer), "ok": footer_ok && results }));
+            if !(footer_ok && results) {
+                failures.push(format!("Pied de la feuille Duo invisible en {tag} ({theme})"));
+            }
+
+            // Changement de vue : médiane de 12 allers-retours Bureau → Notes → Atlas.
+            if matter == Matter::Nuit {
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.duo_open = false;
+                    cx.notify();
+                })?;
+                for i in 0..12 {
+                    let view = [View::Notes, View::Atlas, View::Bureau][i % 3];
+                    h.with_shell(window, &shell, |s, w, cx| s.go(view, w, cx))?;
+                    switches.push(h.draw(window)?);
+                }
+            }
+            h.close(window)?;
+        }
+    }
+    report.insert("premier_dessin_ms".into(), json!({ "mediane": median(first_frames.clone()), "valeurs": first_frames }));
+    report.insert("changement_de_vue_ms".into(), json!({ "mediane": median(switches.clone()), "max": switches.iter().cloned().fold(0., f32::max) }));
+
+    // 2. Échelles Windows 125 à 200 % : le Bureau tient toujours.
+    h.set_theme(Matter::Nuit);
+    let mut scales = Vec::new();
+    for scale in [1.25f32, 1.5, 2.0] {
+        let (handle, shell) = h.open(1440., 900., demo::vault())?;
+        let window: AnyWindowHandle = handle.into();
+        h.cx.simulate_window_scale_factor_change(window, scale);
+        h.shot(window, &out.join(format!("bureau-nuit-1440x900-{}.jpg", (scale * 100.) as u32)))?;
+        let (ok, detail) = bureau_fits(&h.probe(&shell));
+        scales.push(json!({ "echelle": scale, "mesure": detail }));
+        if !ok {
+            failures.push(format!("Bureau coupé à {} %", scale * 100.));
+        }
+        let millis = h.cx.update(|cx| shell.read(cx).scene().read(cx).current.as_ref().map(|s| (s.millis, s.size)));
+        if let Some((ms, size)) = millis {
+            report.insert(format!("scene_{}x{}_ms", size.0, size.1), json!(ms));
+        }
+        h.close(window)?;
+    }
+    report.insert("echelles".into(), json!(scales));
+
+    // 3. Atlas à 10 000 notes (et 4 000 grains de poussière).
+    let (handle, shell) = h.open(1920., 1080., demo::vault())?;
+    let window: AnyWindowHandle = handle.into();
+    h.with_shell(window, &shell, |s, w, cx| {
+        s.set_large_atlas(true, cx);
+        s.go(View::Atlas, w, cx);
+    })?;
+    h.settle(window)?;
+    let mut frame = Vec::new();
+    let mut paint = Vec::new();
+    for _ in 0..30 {
+        frame.push(h.draw(window)?);
+        paint.push(h.cx.update(|cx| shell.read(cx).galaxy().read(cx).last_paint_ms));
+    }
+    h.shot(window, &out.join("atlas-nuit-1920x1080-10000.jpg"))?;
+    // De près : les étoiles visibles redeviennent des quads.
+    h.with_shell(window, &shell, |s, _, cx| {
+        s.galaxy().clone().update(cx, |g, cx| {
+            g.select_note(Some(asterelle_core::NoteId(0)), cx);
+            g.zoom_by(4.0, cx);
+        })
+    })?;
+    h.settle(window)?;
+    let mut near_frame = Vec::new();
+    let mut near_paint = Vec::new();
+    for _ in 0..30 {
+        near_frame.push(h.draw(window)?);
+        near_paint.push(h.cx.update(|cx| shell.read(cx).galaxy().read(cx).last_paint_ms));
+    }
+    h.shot(window, &out.join("atlas-nuit-1920x1080-10000-proche.jpg"))?;
+    report.insert(
+        "atlas_10000".into(),
+        json!({
+            "vue_d_ensemble": { "image_entiere_ms": median(frame.clone()), "peinture_galaxie_ms": median(paint) },
+            "de_pres": { "image_entiere_ms": median(near_frame.clone()), "peinture_galaxie_ms": median(near_paint) },
+        }),
+    );
+    h.close(window)?;
+
+    // 4. Ctrl+K à 10 000 notes.
+    let big = synthetic::vault(10_000, 7);
+    let big_catalog: Catalog = catalog(&big);
+    let mut query_ms = Vec::new();
+    let handle = h.cx.open_window(size(px(800.), px(600.)), |_, cx| cx.new(|cx| Palette::new(big_catalog.clone(), "", false, cx)))?;
+    let palette = handle.entity(&h.cx)?;
+    for q in ["l", "li", "lie", "lien", "liens", "lumière", "ciel nuit", "zz"] {
+        h.cx.update(|cx| palette.update(cx, |p, cx| p.set_query(q, cx)));
+        query_ms.push(h.cx.update(|cx| palette.read(cx).last_query_ms));
+    }
+    report.insert("palette_10000_ms".into(), json!({ "mediane": median(query_ms.clone()), "max": query_ms.iter().cloned().fold(0., f32::max) }));
+    h.close(handle.into())?;
+
+    // 5. Ouverture d’une note de 4 Mo.
+    let mut notes = demo::notes();
+    let paragraph = "La lumière traverse le prisme et se sépare en couleurs ; on note chaque angle avec soin. ";
+    let mut huge = String::from("# Très longue note\n\n");
+    while huge.len() < 4 * 1024 * 1024 {
+        huge.push_str(&paragraph.repeat(6));
+        huge.push_str("\n\n");
+    }
+    notes.push(Note::new("Études/Très longue note.md", huge, 20_000));
+    let (handle, shell) = h.open(1440., 900., Vault::new(notes))?;
+    let window: AnyWindowHandle = handle.into();
+    h.settle(window)?;
+    let id = h.cx.update(|cx| shell.read(cx).vault_note_titled("Très longue note")).context("note longue")?;
+    h.with_shell(window, &shell, |s, w, cx| s.open_note(id, w, cx))?;
+    let open_ms = h.draw(window)?;
+    report.insert("note_4mo_ms".into(), json!(open_ms));
+    h.close(window)?;
+
+    report.insert("mise_en_page".into(), json!(layout));
+    report.insert("echecs".into(), json!(failures));
+    let text = serde_json::to_string_pretty(&Value::Object(report))?;
+    std::fs::write(out.join("mesures.json"), &text)?;
+    println!("{text}");
+    if !failures.is_empty() {
+        bail!("{} vérification(s) de mise en page en échec", failures.len());
+    }
+    Ok(())
+}

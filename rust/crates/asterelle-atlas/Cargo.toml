@@ -1,0 +1,18 @@
+[package]
+name = "asterelle-atlas"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Atlas des notes : projections et rendu GPU instancié"
+
+[dependencies]
+asterelle-core.workspace = true
+asterelle-ui.workspace = true
+gpui.workspace = true
+tiny-skia.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true
