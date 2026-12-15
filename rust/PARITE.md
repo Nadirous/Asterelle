@@ -29,7 +29,7 @@ Un seul shell : barre supérieure, dock, feuilles modales. Chaque vue ci-dessous
 | Capture rapide (Ctrl+Alt+N) | `src/main.mjs` `capture`, `desktop/main.mjs` `capture:open` | core, ui | 3 | P1 | raccourci global Windows + écriture atomique | à faire |
 | Réglages et thèmes | `preferences.mjs`, `preferences.css` | ui, core | 3 | P1 | lecture du profil Electron existant, capture par thème | à faire |
 | Musique | `music-dock.mjs`, `music-links.mjs` | app | 3 | P2 | test des liens (`test/music-links.test.mjs`) | fait : validation des liens traduite, favoris repris de la 0.8.3, ouverture chez le service (D-19) ; `music::tests`, `music_favorites_follow_the_0_8_3_rules_and_storage` |
-| Guide de premier démarrage | `update-guide.mjs`, action `getting-started` | ui | 3 | P1 | parcours clavier complet | à faire |
+| Guide de premier démarrage | `update-guide.mjs`, action `getting-started` | app | 3 | P1 | parcours clavier complet | fait : cinq étapes, Précédent, Suivant, Passer, bouton d’étape, une fois par édition (`rust:guide`), « Premiers pas » dans la palette, Tab gardé dans le guide ; `first_launch_guide_opens_once_and_works_with_the_keyboard` |
 | Assistant | `assistant.mjs`, `assistant-checks.mjs`, `desktop/providers.mjs` | agents | 4 | P1 | serveur SSE simulé | à faire |
 | Coworking et missions | `coworking*.mjs`, `cowork-*.mjs`, `natif/os/renderer/missions.mjs` | agents, ui | 4 | P1 | client Claude Code simulé | à faire |
 | Mémoire | `natif/os/renderer/memory.mjs` | core, agents | 4 | P1 | `natif/os/test/memory.test.mjs` traduit | à faire |

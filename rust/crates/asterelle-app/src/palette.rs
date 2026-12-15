@@ -29,6 +29,7 @@ pub enum Command {
     NewNote,
     Capture,
     Music,
+    Guide,
     Note(NoteId),
     Ask(String),
 }
@@ -88,6 +89,7 @@ fn commands(paper: bool) -> Vec<Item> {
         item(Icon::Settings, "Ouvrir les réglages", Command::Go(View::Reglages)),
         item(Icon::Compare, "Mode Duo", Command::Duo),
         item(Icon::Music, "Musique", Command::Music),
+        item(Icon::BookOpen, "Premiers pas", Command::Guide),
         if paper {
             item(Icon::Moon, "Passer au thème nuit", Command::ToggleTheme)
         } else {

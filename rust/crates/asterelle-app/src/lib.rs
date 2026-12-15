@@ -11,6 +11,7 @@ mod chrome;
 pub mod duo;
 mod espaces;
 pub mod forms;
+mod guide;
 mod journal;
 mod music;
 mod notes;
@@ -125,6 +126,8 @@ pub struct Options {
     pub reduced_motion: bool,
     /// Protection des secrets (sauvegardes) ; le système par défaut.
     pub secrets: reglages::Secrets,
+    /// Ouvre le guide de premier démarrage s’il n’a pas été vu (lancement normal seulement).
+    pub first_launch_guide: bool,
 }
 
 /// Message de démarrage : coffre introuvable, arrêt brutal, réglages repris de la 0.8.3.
@@ -172,6 +175,7 @@ impl Options {
             clock: None,
             reduced_motion: false,
             secrets: reglages::Secrets::system(),
+            first_launch_guide: false,
         }
     }
 }
@@ -232,6 +236,7 @@ pub struct Shell {
     pub(crate) journal: journal::JournalState,
     pub(crate) atlas: atlas::AtlasState,
     pub(crate) music: music::MusicState,
+    pub(crate) guide: guide::GuideState,
     galaxy_subscription: Subscription,
     pub(crate) first_name: String,
     catalog: Catalog,
@@ -266,7 +271,7 @@ impl Focusable for Shell {
 
 impl Shell {
     pub fn new(options: Options, cx: &mut Context<Self>) -> Self {
-        let Options { vault, kv, profile, store, notice, first_name, scene_cache, clock, reduced_motion, secrets } = options;
+        let Options { vault, kv, profile, store, notice, first_name, scene_cache, clock, reduced_motion, secrets, first_launch_guide } = options;
         let (store, revs) = store.map_or((None, Vec::new()), |(s, r)| (Some(s), r));
         // Apparence choisie dans l’aperçu (nuit par défaut).
         if kv.read::<String>(reglages::MATTER_KEY).as_deref() == Some("papier") {
@@ -332,6 +337,7 @@ impl Shell {
             journal: journal::JournalState::today(),
             atlas: atlas::AtlasState::new(cx),
             music: music::MusicState::new(favorites, cx),
+            guide: guide::GuideState::new(cx),
             notice,
             galaxy_subscription,
             first_name,
@@ -361,6 +367,9 @@ impl Shell {
         if let Some(projection) = atlas_mode {
             shell.atlas.projection = projection;
             shell.galaxy.update(cx, |g, cx| g.set_projection(projection, cx));
+        }
+        if first_launch_guide {
+            shell.guide_first_launch(cx);
         }
         shell
     }
@@ -470,6 +479,7 @@ impl Shell {
             Command::ToggleTheme => self.toggle_theme(cx),
             Command::NewNote => self.open_form(forms::Kind::NewNote, window, cx),
             Command::Capture => self.open_form(forms::Kind::Capture, window, cx),
+            Command::Guide => self.open_guide(cx),
             Command::Music => {
                 if !self.music.open {
                     self.toggle_music(window, cx)
@@ -667,7 +677,9 @@ impl Shell {
     }
 
     fn on_close_sheet(&mut self, _: &palette::Fermer, window: &mut Window, cx: &mut Context<Self>) {
-        if self.form.is_some() {
+        if self.guide.page.is_some() {
+            self.close_guide(window, cx);
+        } else if self.form.is_some() {
             self.close_form(window, cx);
         } else if self.duo_open {
             self.duo_open = false;
@@ -716,8 +728,8 @@ impl Render for Shell {
             .on_action(cx.listener(|this, _: &ModeDuo, _, cx| this.open_duo(None, cx)))
             .on_action(cx.listener(|this, _: &BasculerTheme, _, cx| this.toggle_theme(cx)))
             .on_action(cx.listener(Self::on_close_sheet))
-            .on_action(cx.listener(|_, _: &Suivant, w, cx| w.focus_next(cx)))
-            .on_action(cx.listener(|_, _: &Precedent, w, cx| w.focus_prev(cx)))
+            .on_action(cx.listener(|this, _: &Suivant, w, cx| this.tab_within_guide(true, w, cx)))
+            .on_action(cx.listener(|this, _: &Precedent, w, cx| this.tab_within_guide(false, w, cx)))
             .on_action(cx.listener(|this, _: &Enregistrer, _, cx| this.save_editing(cx)))
             .relative()
             .size_full()
@@ -751,6 +763,9 @@ impl Render for Shell {
                 window.focus(&self.sheet_focus, cx);
             }
             root = root.child(self.sheet(over_scene, cx));
+        }
+        if let Some(page) = self.guide.page {
+            root = root.child(self.render_guide(page, over_scene, window, cx));
         }
         if let Some(palette) = self.palette.clone() {
             let scrim = t.scrim;
@@ -1098,6 +1113,87 @@ mod tests {
         // Échap ferme le panneau et rend la main au shell.
         cx.simulate_keystrokes("escape");
         assert!(!shell.read_with(cx, |s, _| s.music_open()));
+    }
+
+    #[gpui::test]
+    fn first_launch_guide_opens_once_and_works_with_the_keyboard(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(
+                Options {
+                    first_launch_guide: true,
+                    clock: Some(Clock::fixed(2026, 12, 15, 21, 4)),
+                    reduced_motion: true,
+                    ..Options::memory(asterelle_core::demo::vault())
+                },
+                cx,
+            )
+        });
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        assert_eq!(shell.read_with(cx, |s, _| s.guide_page()), Some(0));
+        assert_eq!(shell.read_with(cx, |s, _| s.kv.lock().unwrap().read::<String>(guide::SEEN_KEY)), Some(guide::EDITION.into()));
+
+        // Flèches : suivant et précédent, sans sortir des bornes.
+        cx.simulate_keystrokes("left");
+        assert_eq!(shell.read_with(cx, |s, _| s.guide_page()), Some(0));
+        cx.simulate_keystrokes("right right");
+        assert_eq!(shell.read_with(cx, |s, _| s.guide_page()), Some(2));
+        cx.simulate_keystrokes("left");
+        assert_eq!(shell.read_with(cx, |s, _| s.guide_page()), Some(1));
+
+        // Tab mène au bouton de l’étape, Entrée l’active : « Choisir mon dossier » ouvre Réglages.
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        // Maj+Tab depuis le guide ne sort pas vers la barre du haut, Tab non plus après le dernier bouton.
+        for keys in ["shift-tab", "tab tab tab tab tab", "shift-tab shift-tab"] {
+            cx.simulate_keystrokes(keys);
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+            assert!(shell.update_in(cx, |s, w, cx| s.guide.focus.contains_focused(w, cx) && !s.guide.focus.is_focused(w)), "{keys} reste dans le guide");
+        }
+        shell.update(cx, |s, cx| {
+            s.guide.focus_next = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("tab");
+        assert!(shell.update_in(cx, |s, w, cx| s.guide.focus.contains_focused(w, cx)), "Tab reste dans le guide");
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        // Entrée enfoncée puis relâchée : c’est le relâchement qui active le bouton.
+        cx.simulate_keystrokes("enter");
+        cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse("enter").unwrap() });
+        cx.run_until_parked();
+        shell.read_with(cx, |s, _| {
+            assert_eq!(s.guide_page(), None);
+            assert_eq!(s.view, View::Reglages);
+        });
+
+        // La palette rouvre le guide ; Terminer à la dernière étape le ferme, Échap aussi.
+        shell.update_in(cx, |s, w, cx| s.run(palette::Command::Guide, w, cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.guide_page()), Some(0));
+        for _ in 0..guide::STEPS.len() {
+            shell.update_in(cx, |s, w, cx| s.guide_next(w, cx));
+        }
+        assert_eq!(shell.read_with(cx, |s, _| s.guide_page()), None);
+        shell.update(cx, |s, cx| s.open_guide(cx));
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        cx.simulate_keystrokes("escape");
+        assert_eq!(shell.read_with(cx, |s, _| s.guide_page()), None);
+        assert!(shell.update_in(cx, |s, w, _| s.focus_handle.is_focused(w)), "le clavier revient au shell");
+
+        // Déjà vu : un nouveau lancement ne l’ouvre plus.
+        let mut kv = asterelle_core::kv::Kv::memory();
+        kv.write(guide::SEEN_KEY, guide::EDITION).unwrap();
+        let (again, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { kv, first_launch_guide: true, reduced_motion: true, ..Options::memory(asterelle_core::demo::vault()) }, cx)
+        });
+        assert_eq!(again.read_with(cx, |s, _| s.guide_page()), None);
     }
 
     #[gpui::test]

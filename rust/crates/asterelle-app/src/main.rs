@@ -73,6 +73,7 @@ fn main() {
                         clock: None,
                         reduced_motion: std::env::var("ASTERELLE_MOUVEMENT_REDUIT").is_ok(),
                         secrets: asterelle_app::Secrets::system(),
+                        first_launch_guide: true,
                     },
                     cx,
                 )

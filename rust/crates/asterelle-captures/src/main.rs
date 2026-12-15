@@ -254,6 +254,18 @@ fn main() -> Result<()> {
             })?;
             h.shot(window, &out.join(format!("musique-{theme}-{tag}.jpg")))?;
             h.with_shell(window, &shell, |s, w, cx| s.toggle_music(w, cx))?;
+            // Guide de premier démarrage : première étape sur le Bureau, troisième sur une vue pleine.
+            h.with_shell(window, &shell, |s, _, cx| s.open_guide(cx))?;
+            h.shot(window, &out.join(format!("guide-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.close_guide(w, cx);
+                s.go(View::Notes, w, cx);
+                s.open_guide(cx);
+                s.guide_next(w, cx);
+                s.guide_next(w, cx);
+            })?;
+            h.shot(window, &out.join(format!("guide-atlas-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| s.close_guide(w, cx))?;
             h.with_shell(window, &shell, |s, w, cx| {
                 s.go(View::Notes, w, cx);
                 s.open_form(asterelle_app::forms::Kind::NewNote, w, cx);
