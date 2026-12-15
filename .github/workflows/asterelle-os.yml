@@ -25,6 +25,8 @@ jobs:
           npm ci
           npm i --no-save electron@45.7.0 playwright@1.63.0
           npm run os:prepare
+      - name: Tests de la mémoire et des outils du bureau
+        run: node --test natif/os/test/*.test.mjs
       - name: Essai visuel du rendu avec le coffre de démonstration
         run: node natif/scripts/os-preview.mjs
       - name: Captures

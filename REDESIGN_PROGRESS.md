@@ -15,3 +15,6 @@ Navigation et historique, recherche, capture, réglages et thèmes, notes et jou
 
 - [Exécution 49434001549](https://github.com/Nadirous/Asterelle/actions/runs/49434001549) réussie. Quatorze captures avant modification sur la chaîne préparée par Claude. Deux formats, 1440 × 900 et 1024 × 700, sept vues. La projection Réseau est présente, le numéro du rendu avant empaquetage reste 0.8.2.
 - Décision pour le bureau : partir directement du ZIP portable 0.8.3 contrôlé par son empreinte publiée. Le raccourci `npm run os:prepare` reste distinct de la publication réelle pour éviter d'expédier la préversion par erreur.
+
+- [Exécution 49435835277](https://github.com/Nadirous/Asterelle/actions/runs/49435835277) réussie sur la version **0.8.3** extraite directement. SHA-256 du ZIP `f47feec252a9bc137078307b8fa2f5d5b4fa3a39480a081b112b23926bffd943`. Quatre projections et 14 captures du vrai rendu, compte de démonstration, Chromium sous Linux.
+- Première brique du bureau : requêtes françaises, chemin le plus court entre notes, sélection explicite d’extraits et contrôle des révisions. Aucune sauvegarde de consigne, de réponse ou de texte de note dans les préférences.
