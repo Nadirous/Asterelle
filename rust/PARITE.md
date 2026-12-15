@@ -116,7 +116,7 @@ Les 102 canaux de `desktop/bridge-contract.json` (0.8.2) deviennent des appels d
 | Dock en verre | `desktop.css` | ui | 1 | flou pré-calculé de la scène, capture | démo |
 | Widgets du bureau | `home.mjs`, `pieces.mjs` | ui | 1, 3 | capture sans défilement de 1024×700 à 2560×1440 | démo |
 | Mémoire, Correspondances, Relier deux idées | `memory.mjs`, `matches.mjs`, `relations.mjs` | search, agents | 4 | tests `natif/os/test/*` traduits | à faire |
-| Missions et Duo | `missions.mjs`, `panels.mjs`, `native/runners.mjs`, `native/jobs.mjs` | agents | 4 | délai 3 min, arrêt, budget Éco 0,25 USD affiché comme estimation | à faire |
+| Missions et Duo | `missions.mjs`, `panels.mjs`, `native/runners.mjs`, `native/jobs.mjs` | agents | 4 | délai 3 min, arrêt, budget Éco 0,25 USD affiché comme estimation | démo (confirmation, arrêt, estimation Éco et réponses gardées testés ; aucun envoi réel) |
 
 ## 7. Ateliers
 

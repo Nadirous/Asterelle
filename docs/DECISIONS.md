@@ -58,3 +58,37 @@ Le binaire public contient des notes de cours personnelles et des liens Notion s
 ## D-11 — Électron Linux pour les tests
 
 Electron 45.7.0 Linux sert à exécuter l’app (45.6.1 Windows dans la livraison). Différences connues non couvertes : DPAPI (`safeStorage`), corbeille Windows, notifications, chemins `%APPDATA%`. Elles restent à valider sous Windows avant publication.
+
+## D-12 — Version Rust : GPUI 0.3.0 et chaîne épinglée
+
+- Interface en GPUI 0.3.0 (crates.io), qui exige Rust 1.100.0 : `rust/rust-toolchain.toml` l’épingle. Iced reste la solution de repli, à n’utiliser qu’avec l’accord de Nadir.
+- Les dépendances `test-support` de GPUI ne vont que dans les `dev-dependencies` et dans l’outil `asterelle-captures`, qui n’est jamais livré. L’exécutable se construit avec `-p asterelle-app` seul.
+
+## D-13 — Verre dépoli sans flou d’arrière-plan
+
+GPUI 0.3.0 n’a ni flou d’arrière-plan ni shader personnalisé. La scène du Bureau est une image calculée d’avance. Une copie floutée est calculée en même temps, hors du fil d’interface, et peinte exactement sous le dock, les cartes, le champ de demande et les feuilles. Le résultat est un vrai verre sur la scène, pour le coût d’une image. Ailleurs (Notes, Atlas), rien n’est derrière : ces surfaces sont pleines.
+
+## D-14 — Scène et cache
+
+La scène est demandée à chaque dessin, quelle que soit la vue, et calculée sur l’exécuteur d’arrière-plan. Un dégradé de la même famille la remplace pendant le calcul. Le cache est un fichier PNG par taille, écrit de façon atomique (fichier temporaire puis renommage) dans le dossier de cache de l’utilisateur. C’est le seul fichier que touche la couche d’interface, et jamais depuis le fil d’interface.
+
+## D-15 — Atlas : texture et quads
+
+- Projection plane, sans rotation automatique.
+- La nébuleuse et la poussière d’étoiles sont toujours cuites dans une texture, calculée hors fil et étirée par le GPU selon la caméra.
+- Jusqu’à 600 notes, chaque étoile de note est un quad GPUI (halo et cœur). Au-delà, toutes les étoiles sont aussi dans la texture, et redeviennent des quads quand au plus 2 000 sont visibles (zoom).
+- Les liens ne sont tous tracés que sous 4 000 liens ; au-delà, seuls ceux de l’étoile choisie le sont.
+- Le dock reste plein au-dessus de l’Atlas.
+
+## D-16 — Démo du Lot 1
+
+- Prénom affiché : « Nadir », profil de démonstration.
+- Le dock montre les vues de la démo (Bureau, Notes, Atlas), Duo et Chercher. Agenda, Journal, Coworking, Assistant et Espaces arrivent au Lot 3, pour ne pas montrer de vues vides.
+- Les réponses du Mode Duo sont des exemples écrits d’avance, marqués « Exemple ». Rien n’est envoyé à un service.
+- La démo n’écrit jamais dans un coffre : « Modifier » et « Garder » changent la note en mémoire seulement.
+- Mouvement réduit : variable `ASTERELLE_MOUVEMENT_REDUIT`, en attendant la lecture du réglage système au Lot 3.
+- Échap ne ferme qu’une palette ou une feuille (contextes clavier « Palette » et « Feuille »). Dans l’Atlas, Échap désélectionne.
+
+## D-17 — Mesures sans écran
+
+Les captures et les mesures de Linux passent par le moteur réel de GPUI (wgpu) avec Vulkan logiciel (lavapipe), sans fenêtre (`asterelle-captures`). Les temps mesurés sont ceux du fil d’interface : mise en page, peinture et préparation de la scène GPU. Le moteur sans écran de GPUI n’existe pas sous Windows. La CI Windows construit donc l’exécutable, le lance, et relève la mémoire au repos et la taille.

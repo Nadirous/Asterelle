@@ -1,0 +1,35 @@
+# Mesures Asterelle Rust
+
+Chaque lot ajoute ses mesures ici. Une valeur sans méthode ne compte pas.
+
+## Méthode
+
+- **Headless** : `cargo run --release -p asterelle-captures -- rust/captures/apres` (Linux). L’outil ouvre le vrai `Shell` dans le moteur de rendu headless de GPUI 0.3.0 (rendu GPU logiciel, échelle 2), sur le coffre de démonstration avec une horloge fixe, puis écrit `mesures.json`. Il s’arrête en échec si une mise en page dépasse la fenêtre ou si le pied de la feuille sort de l’écran.
+- **Application réelle** : binaire release lancé sous `xvfb-run` (Vulkan logiciel lavapipe, 1440×900), mémoire résidente lue dans `/proc/<pid>/status` après 8 s.
+- **Windows** : le job `windows-2025` de `.github/workflows/asterelle-rust.yml` compile l’exécutable, le lance 8 s et écrit `WorkingSet64` et la taille dans `mesures-windows.txt` (artefact `Asterelle-rust-demo-windows`).
+- Machine de mesure : conteneur cloud sans GPU. Les temps de rendu GPU réels seront plus courts ; les temps CPU (scène, recherche, mise en page) sont représentatifs.
+
+## Lot 1 — démo GPUI (15 décembre 2026)
+
+| Mesure | Budget | Résultat | État |
+|---|---|---|---|
+| Premier dessin (création de la fenêtre comprise) | < 300 ms à chaud | médiane 284 ms sur 6 ouvertures (172–330 ms) | tenu, à reprendre sur Windows |
+| Changement de vue | ≤ 8 ms | médiane 0,89 ms, max 1,51 ms (12 changements) | tenu |
+| Ctrl+K à 10 000 notes | < 16 ms | médiane 1,27 ms, max 1,45 ms (requête « liens ») | tenu |
+| Ouverture d’une note de 4 Mo | < 50 ms | 54,8 ms | **dépassé** : la page de note met en forme tout le texte. Virtualisation des blocs au Lot 2 |
+| Atlas 10 000 étoiles, vue d’ensemble | ≥ 120 i/s (8,3 ms) | image entière 0,20 ms, peinture de la galaxie 0,07 ms | tenu (CPU) |
+| Atlas 10 000 étoiles, de près | ≥ 120 i/s (8,3 ms) | image entière 2,9 ms, peinture 2,3 ms | tenu (CPU) ; i/s réels à mesurer sur GPU dédié et intégré |
+| Scène planète 1800×1125 | hors fil d’interface | 164 ms en tâche de fond, puis cache disque | tenu |
+| Scène planète 1944×1215 | hors fil d’interface | 177 ms en tâche de fond | tenu |
+| Mémoire au repos | < 250 MB | 204 MB (Linux, Vulkan logiciel) | tenu ; Windows en CI |
+| Taille | installateur < 40 Mo | binaire Linux 43 Mo, 34 Mo sans symboles, 13,4 Mo compressé (gzip -9) | à mesurer sur l’installateur Windows (Lot 6) |
+
+### Mises en page
+
+- Bureau sans défilement à 1024×700, 1440×900 et 1920×1080, en thème nuit et papier : 6 sur 6.
+- Bureau à 1440×900 aux échelles 1,25, 1,5 et 2 : 3 sur 3.
+- Feuille Mode Duo : pied entièrement visible aux 3 tailles et dans les 2 thèmes : 6 sur 6.
+
+### Niveaux de détail de l’Atlas
+
+Nébuleuse et poussière sont cuites dans une texture. Au-delà de 600 notes, les étoiles des notes sont cuites dans une seconde texture. Quand 2 000 étoiles ou moins sont visibles, elles sont peintes en quads nets. Les liens sont tous tracés jusqu’à 4 000 ; au-delà, seuls ceux de l’étoile choisie. Avant ce découpage, la peinture de 10 000 étoiles prenait 41 ms.
