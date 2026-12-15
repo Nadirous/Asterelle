@@ -29,6 +29,8 @@ jobs:
         run: npm run os:test
       - name: Essai visuel du rendu avec le coffre de démonstration
         run: node natif/scripts/os-preview.mjs
+      - name: Vérifier les vues intégrées à Electron
+        run: xvfb-run -a npm run natif:smoke
       - name: Captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

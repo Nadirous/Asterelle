@@ -1,0 +1,4 @@
+/* Surfaces de travail hors bureau */
+#app.os-shell:not([data-bureau=on]) .os-open{color:var(--accent);border:1px solid var(--surface-edge);background:var(--material-soft)}
+#app.os-shell:not([data-bureau=on]) .os-pin{color:var(--accent)}
+@media (max-width:900px){#app.os-shell:not([data-bureau=on]) .os-activity{font-size:11px}}

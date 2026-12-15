@@ -40,7 +40,7 @@ try {
     for(const view of ['home','notes','agenda','journal','assistant','coworking','atlas']) {
       await page.locator('.station-rail [data-view="'+view+'"]').first().evaluate(button=>button.click())
       await page.waitForTimeout(view==='atlas'?3000:600)
-      await preview(view+'-'+width, width===1440 && ['home','atlas'].includes(view))
+      await preview(view+'-'+width, view==='home')
     }
   }
   if(errors.length) throw Error(errors.slice(0,4).join('\n'))
