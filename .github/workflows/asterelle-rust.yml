@@ -1,0 +1,91 @@
+name: Asterelle en Rust · démo du Lot 1
+on:
+  push:
+    branches: ['claude/asterelle-rust']
+    paths: ['rust/**', '.github/workflows/asterelle-rust.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: asterelle-rust-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Bibliothèques système (fenêtres, Vulkan logiciel)
+        working-directory: .
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev \
+            libxcb-randr0-dev libxcb-xfixes0-dev libvulkan-dev mesa-vulkan-drivers
+      - name: Chaîne Rust épinglée
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Tests
+        run: cargo test --workspace
+      - name: Clippy sans avertissement
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Captures et mesures sans écran
+        run: cargo run --release -p asterelle-captures -- ../tests/.artefacts/rust
+      - name: Taille du binaire Linux
+        run: |
+          cargo build --release -p asterelle-app
+          ls -l target/release/asterelle | tee ../tests/.artefacts/rust/taille-linux.txt
+      - name: Captures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Asterelle-rust-captures
+          path: tests/.artefacts/rust/
+          retention-days: 14
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Chaîne Rust épinglée
+        run: rustup show active-toolchain; if ($LASTEXITCODE -ne 0) { rustup toolchain install }
+      - name: Tests
+        run: cargo test --workspace --exclude asterelle-captures
+      - name: Exécutable de démonstration
+        run: cargo build --release -p asterelle-app
+      - name: Démarrage, mémoire au repos et taille
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path target/release/asterelle.exe
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 8
+          $p.Refresh()
+          if ($p.HasExited) { throw "L’application s’est arrêtée au démarrage (code $($p.ExitCode))" }
+          $mo = [math]::Round($p.WorkingSet64 / 1MB, 1)
+          $taille = [math]::Round((Get-Item $exe).Length / 1MB, 1)
+          "Mémoire au repos : $mo Mo" | Tee-Object -FilePath mesures-windows.txt
+          "Taille de asterelle.exe : $taille Mo" | Tee-Object -FilePath mesures-windows.txt -Append
+          Stop-Process -Id $p.Id
+          New-Item -ItemType Directory -Force livraison | Out-Null
+          Copy-Item $exe livraison/
+          Copy-Item mesures-windows.txt livraison/
+      - name: Exécutable Windows
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Asterelle-rust-demo-windows
+          path: rust/livraison/
+          if-no-files-found: error
+          retention-days: 30
