@@ -1,0 +1,36 @@
+name: Asterelle OS · aperçu isolé
+on:
+  push:
+    branches: ['codex/asterelle-os']
+    paths: ['natif/**','apercu/os/**','tests/**','package.json','.github/workflows/asterelle-os.yml']
+permissions:
+  contents: read
+concurrency:
+  group: asterelle-os-qa
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    if: github.repository == 'Nadirous/Asterelle'
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Dépendances et reconstitution de la version de Claude
+        run: |
+          npm ci
+          npm i --no-save electron@45.7.0 playwright@1.63.0
+          npm run natif:prepare
+      - name: Essai visuel du rendu avec le coffre de démonstration
+        run: node natif/scripts/os-preview.mjs
+      - name: Captures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Asterelle-apercu
+          path: tests/.artefacts/os/
+          retention-days: 10

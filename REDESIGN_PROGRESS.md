@@ -1,0 +1,12 @@
+# Asterelle OS · journal de réalisation
+
+## Point de départ
+
+- Base Git `6ca9c19049fefe5b205609e0a60b8988a31f2c41`, commune à `main` et à la branche de Claude au début du travail. La release 0.8.3 conserve la chaîne de correctifs de Claude sur l'archive vérifiée 0.8.2, dont la projection Réseau et les protections du coffre. La démo publique 0.8.2 est distincte.
+- Travail isolé dans `codex/asterelle-os`. Aucun changement du canal de mise à jour, des liens du launcher ou des données des utilisateurs.
+- Référence de Melvyn (@melvynx.dev, vidéo 7719113065647688982). La description accessible présente une mémoire texte partagée par Claude Code et Codex et une carte personnalisable. Lecture des images indisponible.
+- Environnement de développement indisponible au démarrage (HTTP 429). Vérifications prévues sur un profil jetable du dépôt. Les captures n'utilisent que les exemples fournis par l'application.
+
+## Parcours à conserver
+
+Navigation et historique, recherche, capture, réglages et thèmes, notes et journal, projets et éditeurs, agenda, liens et quatre projections de l’Atlas, coworking, missions, permissions et plafonds, musique, sauvegarde et corbeille. Les intégrations externes doivent rester volontaires. Les contenus du coffre restent locaux par défaut.
