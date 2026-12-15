@@ -5,7 +5,7 @@ const presets=[['memory','Ma mémoire','graph'],['create','Noter une idée','edi
   ['route','Relier deux idées','route'],['capture','Capture rapide','bolt'],['fresh','Créer un projet','plus'],['roblox','Créer sur Roblox','play'],
   ['courses','Réviser mes cours','book'],['timer','Me concentrer','clock'],['music','Musique','music'],['sources','Choisir mes sources','paperclip'],
   ['connect','Mission Claude Code','sparkles'],['accounts','Connecter mes IA','agents'],['share','Dossier partagé','folder'],
-  ['personalize','Personnaliser le bureau','sliders'],['settings','Réglages','settings'],['spaces','Tous les espaces','apps'],['help','Premiers pas','help']]
+  ['personalize','Personnaliser le bureau','sliders'],['settings','Réglages','settings'],['export','Exporter','download'],['vault','Choisir mon coffre','box'],['bureau','Bureau','screen'],['atelier','Mon atelier','apps'],['spaces','Tous les espaces','apps'],['help','Premiers pas','help']]
 export function mountPanels(os){
   const {api,sheet,app,actions:a,button:b,tool,icon,show,announce,leave}=os
   const get=id=>sheet.querySelector(id)

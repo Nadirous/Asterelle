@@ -18,3 +18,9 @@ Navigation et historique, recherche, capture, réglages et thèmes, notes et jou
 
 - [Exécution 49435835277](https://github.com/Nadirous/Asterelle/actions/runs/49435835277) réussie sur la version **0.8.3** extraite directement. SHA-256 du ZIP `f47feec252a9bc137078307b8fa2f5d5b4fa3a39480a081b112b23926bffd943`. Quatre projections et 14 captures du vrai rendu, compte de démonstration, Chromium sous Linux.
 - Première brique du bureau : requêtes françaises, chemin le plus court entre notes, sélection explicite d’extraits et contrôle des révisions. Aucune sauvegarde de consigne, de réponse ou de texte de note dans les préférences.
+
+## Bureau et consultations
+
+- [Exécution 49436840906](https://github.com/Nadirous/Asterelle/actions/runs/49436840906) · 16 tests, dont agents simulés, contrôles du dossier et graphe à 10 000 notes. Aucune requête envoyée à un service payant.
+- [Exécution 49438765934](https://github.com/Nadirous/Asterelle/actions/runs/49438765934) · nouveau bureau sur l’application 0.8.3, 18/18 contrôles de lancement et 14 captures. Détection visuelle de libellés de dock trop proches et de tâches homonymes dans le coffre de démonstration. Ajustement des règles du dock et regroupement des tâches, sans réduire la liste du jour.
+- Le décor en cours de test est dessiné dans Canvas en local, sans transfert d’un fichier d’image. L’illustration générée séparément n’est pas intégrée. Les agents lancés par le bureau ont un dossier temporaire, une confirmation explicite, un arrêt et un délai de trois minutes. Contrôles de compte à vérifier sur un poste équipé.

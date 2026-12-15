@@ -1,5 +1,6 @@
 // Vérification visuelle de l'app préparée par natif:prepare sur un profil éphémère.
 // Aucun accès réseau, compte, chemin ou coffre personnel dans le navigateur.
+import { journey } from './os-journey.mjs'
 import { chromium } from 'playwright'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
@@ -40,9 +41,10 @@ try {
     for(const view of ['home','notes','agenda','journal','assistant','coworking','atlas']) {
       await page.locator('.station-rail [data-view="'+view+'"]').first().evaluate(button=>button.click())
       await page.waitForTimeout(view==='atlas'?3000:600)
-      await preview(view+'-'+width, view==='home')
+      await preview(view+'-'+width, view==='home'&&width===1024)
     }
   }
+  await journey(page,preview)
   if(errors.length) throw Error(errors.slice(0,4).join('\n'))
 } finally {
   await writeFile(out+'/erreurs.json', JSON.stringify(errors,null,2))

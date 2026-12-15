@@ -75,7 +75,7 @@
 #app.os-shell[data-bureau=on] .toolbar-vault:before{content:'';height:19px;border-left:1px solid var(--os-edge);margin-right:11px}
 #app.os-shell[data-bureau=on] .toolbar-vault:after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);margin:0 3px 4px 2px}
 #app.os-shell[data-bureau=on] .top-actions .toolbar-search span,#app.os-shell[data-bureau=on] .toolbar-search kbd{display:none}
-#app.os-shell[data-bureau=on] .top-actions .toolbar-search{width:36px;padding:0}
+#app.os-shell[data-bureau=on] .top-actions .toolbar-search{min-width:36px;width:36px;padding:0}
 #app.os-shell[data-bureau=on] .top-actions>button:hover{background-color:#ffefe519!important;border-color:var(--os-line)!important}
 #app.os-shell[data-bureau=on] .os-watch{display:block;font:550 14px/1 var(--ui);font-variant-numeric:tabular-nums;padding-left:9px}
 #app.os-shell[data-bureau=on] .os-switch{
@@ -180,6 +180,7 @@
   border:none;gap:3px;box-shadow:none;padding:0;margin:0;overflow:visible
 }
 #app.os-shell[data-bureau=on] .station-rail .tabs{order:-2}
+#app.os-shell[data-bureau=on] .station-rail button.rail-create:after{display:none}
 #app.os-shell[data-bureau=on] .station-rail .rail-footer{order:-1;border-left:1px solid var(--os-line);padding-left:6px}
 #app.os-shell[data-bureau=on] .station-rail :is(.tabs button,.rail-capture,.rail-create):not([hidden]){
   display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;flex-shrink:0;
@@ -190,9 +191,9 @@
 #app.os-shell[data-bureau=on] .station-rail .tabs button[aria-current=page]{color:#fff3e7;background:linear-gradient(155deg,#ffdfb93b,#ffc9cb1c);border-color:#ffdcc737;box-shadow:inset 0 1px 0 #fff2}
 #app.os-shell[data-bureau=on] .station-rail :is(.tabs button,.rail-capture,.rail-create) .icon{width:21px;height:21px;display:block;flex-shrink:0;margin:0}
 #app.os-shell[data-bureau=on] .station-rail :is(.tabs button,.rail-capture,.rail-create) span:not(.nav-more-label){font:520 11px/1.1 var(--ui);display:block;text-overflow:clip;white-space:nowrap;letter-spacing:-.01em;max-width:none;padding:0}
-#app.os-shell[data-bureau=on] .station-rail :is(.rail-create,.rail-capture):not([hidden]) span{display:none}
-#app.os-shell[data-bureau=on] .station-rail :is(.rail-create,.rail-capture):not([hidden]){width:45px}
-#app.os-shell[data-bureau=on] .station-rail .rail-create:not([hidden]){background:linear-gradient(145deg,#ffe8ce,#f3ae98);width:43px;height:43px;border-radius:15px;color:#3b1a29;margin:0 5px 0 0;box-shadow:inset 0 1px 1px #fffb,0 4px 16px #fc926923}
+#app.os-shell[data-bureau=on] .station-rail button:is(.rail-create,.rail-capture)[data-action]:not([hidden]) span{display:none!important}
+#app.os-shell[data-bureau=on] .station-rail button:is(.rail-create,.rail-capture)[data-action]:not([hidden]){width:45px}
+#app.os-shell[data-bureau=on] .station-rail button.rail-create[data-action]:not([hidden]):not(:disabled){background:linear-gradient(145deg,#ffe8ce,#f3ae98);width:43px;height:43px;border-radius:15px;color:#3b1a29;margin:0 5px 0 0;box-shadow:inset 0 1px 1px #fffb,0 4px 16px #fc926923}
 #app.os-shell[data-bureau=on] .station-rail :is(.tabs button,.rail-capture,.rail-create):hover:not([hidden]){transform:translateY(-3px);background-color:#fff1df1a}
 #app.os-shell[data-bureau=on] .station-rail .tabs button:hover:not([hidden]){color:white}
 #app.os-shell[data-bureau=on] .statusbar{
@@ -226,8 +227,8 @@
   #os-bureau .os-entry{padding:5px}
 }
 @media(max-width:1130px){
-  .os-scene{width:92%}.os-hero{width:54%}
-  #app.os-shell[data-bureau=on] .top-actions .toolbar-vault{left:172px;max-width:17vw}
+  .os-scene{width:92%}.os-hero{width:51%}
+  #app.os-shell[data-bureau=on] .top-actions .toolbar-vault{left:171px;max-width:22vw}
   #app.os-shell[data-bureau=on] .os-watch,#app.os-shell[data-bureau=on] .statusbar .local-status{display:none}
   #app.os-shell[data-bureau=on] .topbar{padding:0 18px}
   #app.os-shell[data-bureau=on] .top-actions{gap:4px}
@@ -295,3 +296,18 @@
 }
 :root[data-contrast=true]{--os-pane:#25121f;--os-blur:none;--os-edge:#f3dcc3}
 :root[data-contrast=true] #os-bureau .os-console{background:#261823}
+
+#os-bureau .os-group-count{font:500 11px var(--mono);letter-spacing:-.03em;color:var(--os-peach);flex:none}
+#os-bureau .os-task-group{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:6px;align-items:center;width:100%;margin-top:5px;text-align:left;background:none;border:0;padding:4px 0;color:var(--os-cream)}
+#os-bureau .os-task-group>span:nth-child(2){min-width:0}
+#os-bureau .os-task-group strong{font:520 14px/1.2 var(--ui)}
+#os-bureau .os-task-group small{display:block;color:#ecd1cd;font:420 12px/1.5 var(--ui);margin-top:4px}
+#os-bureau .os-task-group .icon{color:var(--os-peach)}
+#os-bureau .os-day .os-day-summary{border-top:1px solid var(--os-line);margin-top:auto;display:flex;align-items:center;gap:12px;padding:12px 0 2px;color:var(--os-soft);font:500 12px/1.3 var(--ui)}
+#os-bureau .os-day-summary progress{appearance:none;min-width:0;flex:1;background:none;border:none;height:5px}
+#os-bureau progress::-webkit-progress-bar{background:#ffdfcb26;border-radius:20px}
+#os-bureau progress::-webkit-progress-value{background:linear-gradient(90deg,#ffb49f,#ffdaa8);border-radius:20px}
+#os-bureau .os-entries:has(.os-task-group){grid-auto-rows:auto;padding:0 6px}
+#os-bureau h1:has(em):not(.os-long-name){font-size:clamp(48px,min(5.72vw,9vh),98px)}
+#app.os-shell[data-bureau=on] .top-actions .os-activity{border-color:var(--os-edge)!important;background:#321623c9!important}
+#app.os-shell[data-bureau=on] #os-bureau .os-intents .os-btn{background-color:#331626b0}

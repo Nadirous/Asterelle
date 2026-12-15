@@ -2,3 +2,9 @@
 #app.os-shell:not([data-bureau=on]) .os-open{color:var(--accent);border:1px solid var(--surface-edge);background:var(--material-soft)}
 #app.os-shell:not([data-bureau=on]) .os-pin{color:var(--accent)}
 @media (max-width:900px){#app.os-shell:not([data-bureau=on]) .os-activity{font-size:11px}}
+
+#app.os-shell[data-bureau=atelier] .os-switch{display:flex;gap:4px;align-items:center}
+#app.os-shell[data-bureau=atelier] .os-switch [data-os=atelier]{display:none}
+#app.os-shell[data-bureau=atelier] .os-switch [data-os=bureau]{color:var(--accent);border:1px solid var(--surface-edge);background:var(--material-soft);box-shadow:var(--surface-lift)}
+#app.os-shell[data-bureau=atelier] .top-context{display:none}
+@media(max-width:900px){#app.os-shell[data-bureau=atelier] .os-switch [data-os=bureau]{padding:6px 9px}}

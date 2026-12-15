@@ -12,7 +12,16 @@ export function desktopBody(os) {
   const {api,memory:m,button,tool,icon,prefs,day}=os
   const {tasks,events}=dayItems(day)
   const open=(action,label)=>tool(action,label,'upRight')
-  const rows=[...new Set([...api.recent(),...m.recent.map(r=>r.path)])].map(path=>m.byPath.get(path)).filter(Boolean).slice(0,3)
+  const history=api.recent().map(p=>m.byPath.get(p)).filter(Boolean)
+  const rows=history.slice(0,3), groups=new Set(rows.map(r=>r.group))
+  // Garder les ouvertures réelles. En complément, proposer un exemple par dossier.
+  for(const list of [m.recent.filter(r=>!groups.has(r.group)),m.recent]){
+    for(const row of list){
+      if(rows.length>=3)break
+      if(rows.includes(row)||(groups.has(row.group)&&groups.size<m.groups.size))continue
+      rows.push(row);groups.add(row.group)
+    }
+  }
   const now=new Date(), hour=now.getHours()
   const welcome=hour>=18||hour<5?'Bonsoir':'Bonjour'
   const firstName=String(prefs.name||'').trim().slice(0,32)
@@ -22,6 +31,11 @@ export function desktopBody(os) {
     const index=day.tasks.indexOf(t)
     items.push(`<div class="os-entry"><button type="button" class="os-check" data-os="check" data-arg="${index}" aria-label="Terminer la tâche ${esc(t.label)}" title="Marquer comme terminée"></button><button type="button" data-os="note" data-arg="${esc(t.note.path)}" title="${esc(t.label)}"><strong>${esc(t.label)}</strong></button>${t.due?'<time class="'+(t.due<day.today?'os-late':'')+'">'+esc(t.due===day.today?'Ce jour':t.due.slice(8)+'/'+t.due.slice(5,7))+'</time>':''}</div>`)
   }
+  const repeated=!events.length&&tasks.length>1&&tasks.every(t=>t.label===tasks[0].label&&!t.due)
+  if(repeated)items.splice(0,items.length,`<button type="button" class="os-task-group" data-os="day">
+    ${icon('layers')}<span><strong>${esc(tasks[0].label)}</strong><small>${count(tasks.length,'tâche')} dans ${count(new Set(tasks.map(t=>t.note.path)).size,'note')}</small></span>${icon('chevronRight')}</button>`)
+  const done=day.tasks.length-tasks.length
+  const completion=repeated?`<div class="os-day-summary"><progress max="${day.tasks.length}" value="${done}" aria-label="Progression des tâches"></progress>${done} / ${day.tasks.length} terminées</div>`:''
   const sources=count(os.selection.size,'source')
   const dayTitle=events.length||tasks.some(t=>t.due&&t.due<=day.today)?'Aujourd’hui':'À faire'
   const widgets={
@@ -29,7 +43,7 @@ export function desktopBody(os) {
         <header>${icon('clock')}<h2>À reprendre</h2>${open('recent','Toutes les notes')}</header>
         <div class="os-entries">${rows.map((r,i)=>{
           const project=api.project(r.path)
-          const art=(m.hubs.findIndex(g=>g.name===r.group)+i)%5
+          const art=m.hubs.findIndex(g=>g.name===r.group)%5
           return `<button type="button" data-os="${project?'project':'note'}" data-arg="${esc(r.path)}" class="os-entry" title="${esc(r.path)}">
             <span class="os-file os-file-${art}">${icon(project?'folder':'file')}</span>
             <strong>${esc(project?.title||r.title)}</strong><small>${esc(r.group==='Sans dossier'?stamp(r.note.modified):r.group)}</small>
@@ -38,7 +52,7 @@ export function desktopBody(os) {
       </article>`,
     day:`<article class="os-widget os-glass os-day" data-os-widget="day">
         <header>${icon('calendar')}<h2>${dayTitle}</h2>${tool('plan','Ajouter un rendez-vous','plus')}${open('day','Voir ma journée')}</header>
-        <div class="os-entries">${items.join('')||`<div class="os-welcome"><p>Ta journée est libre.</p>${button('capture','Noter une idée','edit')}</div>`}</div>
+        <div class="os-entries">${items.join('')||`<div class="os-welcome"><p>Ta journée est libre.</p>${button('capture','Noter une idée','edit')}</div>`}</div>${completion}
       </article>`,
     graph:`<article class="os-widget os-glass os-links" data-os-widget="graph">
         <header>${icon('graph')}<h2>Ma mémoire</h2>${open('memory','Explorer la mémoire')}</header>
