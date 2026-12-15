@@ -491,10 +491,10 @@ impl Shell {
                     continue;
                 }
                 let s = store.clone();
-                let loaded = cx.background_spawn(async move { s.refresh() }).await;
+                let loaded = cx.background_spawn(async move { s.refresh().map(|l| l.map(|l| (catalog(&l.vault), l))) }).await;
                 let alive = this.update(cx, |this, cx| {
-                    if let Ok(Some(loaded)) = loaded {
-                        this.apply(loaded, cx);
+                    if let Ok(Some((catalog, loaded))) = loaded {
+                        this.apply(loaded, catalog, cx);
                     }
                 });
                 if alive.is_err() {
@@ -509,10 +509,10 @@ impl Shell {
     fn reload(&mut self, cx: &mut Context<Self>) {
         let Some(store) = self.store.clone() else { return };
         cx.spawn(async move |this, cx| {
-            let loaded = cx.background_spawn(async move { store.refresh() }).await;
+            let loaded = cx.background_spawn(async move { store.refresh().map(|l| l.map(|l| (catalog(&l.vault), l))) }).await;
             let _ = this.update(cx, |this, cx| {
-                if let Ok(Some(loaded)) = loaded {
-                    this.apply(loaded, cx);
+                if let Ok(Some((catalog, loaded))) = loaded {
+                    this.apply(loaded, catalog, cx);
                 }
             });
         })
@@ -520,11 +520,12 @@ impl Shell {
     }
 
     /// Remplace l’index par un nouvel état du coffre en gardant la note ouverte.
-    pub(crate) fn apply(&mut self, loaded: asterelle_core::store::Loaded, cx: &mut Context<Self>) {
+    /// L’index de recherche est construit en arrière-plan avant d’arriver ici.
+    pub(crate) fn apply(&mut self, loaded: asterelle_core::store::Loaded, catalog: Catalog, cx: &mut Context<Self>) {
         let current = self.vault.notes().get(self.note.0).map(|n| n.path.clone());
         self.vault = Arc::new(loaded.vault);
         self.revs = loaded.revs;
-        self.catalog = catalog(&self.vault);
+        self.catalog = catalog;
         self.note = current
             .and_then(|p| self.vault.notes().iter().position(|n| n.path == p))
             .map_or(NoteId(0), NoteId);

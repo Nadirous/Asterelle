@@ -20,6 +20,10 @@ getrandom = "0.3"
 base64 = "0.22"
 chrono.workspace = true
 tempfile = "3"
+rusty-leveldb = "3"
+dunce = "1"
+chrono-tz = "0.10"
+iana-time-zone = "0.1"
 notify = { version = "8", default-features = false, features = ["macos_fsevent"] }
 
 

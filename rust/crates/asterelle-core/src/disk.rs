@@ -242,7 +242,7 @@ pub struct DiskVault {
 
 impl DiskVault {
     pub fn open(folder: &Path, recovery: &Path) -> Result<Self> {
-        let root = fs::canonicalize(folder).context("Choisis un dossier qui contient tes fichiers Markdown.")?;
+        let root = dunce::canonicalize(folder).context("Choisis un dossier qui contient tes fichiers Markdown.")?;
         if !fs::symlink_metadata(&root)?.is_dir() {
             bail!("Choisis un dossier qui contient tes fichiers Markdown.");
         }
@@ -262,7 +262,7 @@ impl DiskVault {
     pub fn secure_path(&self, relative: &str, create: bool, markdown: bool) -> Result<PathBuf> {
         let parts: Vec<&str> = validate_path(relative, markdown)?.split('/').collect();
         let base = fs::symlink_metadata(&self.root)?;
-        if !base.is_dir() || base.file_type().is_symlink() || fs::canonicalize(&self.root)? != self.root {
+        if !base.is_dir() || base.file_type().is_symlink() || dunce::canonicalize(&self.root)? != self.root {
             bail!("Le dossier du coffre a changé.");
         }
         let mut current = self.root.clone();
@@ -274,7 +274,7 @@ impl DiskVault {
                     if meta.file_type().is_symlink() || (if last { !meta.is_file() } else { !meta.is_dir() }) {
                         bail!("Type de fichier ou lien symbolique refusé.");
                     }
-                    let real = fs::canonicalize(&current)?;
+                    let real = dunce::canonicalize(&current)?;
                     let inside = real.strip_prefix(&self.root).is_ok_and(|r| !r.components().any(|c| c == Component::ParentDir));
                     if !inside {
                         bail!("Chemin hors du coffre.");

@@ -143,6 +143,8 @@ pub struct Startup {
     pub imported: Vec<&'static str>,
     pub crashed: bool,
     pub marker: RunMarker,
+    /// Agenda, brouillons, préférences : mêmes clés que le `localStorage` de la 0.8.3.
+    pub kv: crate::kv::Kv,
 }
 
 /// Prépare le profil de l’aperçu, reprend celui de la 0.8.3 au premier
@@ -154,12 +156,20 @@ pub fn startup(base: &Path) -> Result<Startup> {
     let mut settings = Settings::load(&profile);
     let stable_dir = base.join(profile::STABLE);
     let mut imported = Vec::new();
+    let mut kv = crate::kv::Kv::open(&profile);
+    if !settings.values.contains_key("imported")
+        && stable_dir.join("Local Storage").join("leveldb").is_dir()
+        && let Ok(values) = crate::kv::read_local_storage(&stable_dir.join("Local Storage").join("leveldb"))
+        && kv.import(&values).unwrap_or(0) > 0
+    {
+        imported.push("agenda et préférences");
+    }
     if !settings.values.contains_key("imported") && stable_dir.join("settings.json").exists() {
         let stable = Settings::load(&stable_dir);
         let chromium = profile::secret::chromium_key(&stable_dir).ok();
-        imported = profile::import_stable(&stable, &mut settings, |v| {
+        imported.extend(profile::import_stable(&stable, &mut settings, |v| {
             chromium.as_deref().and_then(|k| profile::secret::reprotect_from_stable(k, v))
-        });
+        }));
         settings.values.insert("imported".into(), serde_json::Value::Bool(true));
         let _ = settings.persist();
     }
@@ -179,7 +189,11 @@ pub fn startup(base: &Path) -> Result<Startup> {
         Some(v) => v,
         None => Store::open_demo(&profile.join("Démonstration"), &recovery)?,
     };
-    Ok(Startup { profile, settings, store, loaded, unavailable, imported, crashed: marker.prior, marker })
+    if !settings.values.contains_key("imported") {
+        settings.values.insert("imported".into(), serde_json::Value::Bool(true));
+        let _ = settings.persist();
+    }
+    Ok(Startup { profile, settings, store, loaded, unavailable, imported, crashed: marker.prior, marker, kv })
 }
 
 #[cfg(test)]
@@ -197,9 +211,16 @@ mod tests {
         fs::create_dir_all(dir.path().join("Asterelle")).unwrap();
         let stable = serde_json::json!({ "root": coffre }).to_string();
         fs::write(dir.path().join("Asterelle").join("settings.json"), &stable).unwrap();
+        let leveldb = dir.path().join("Asterelle").join("Local Storage").join("leveldb");
+        fs::create_dir_all(&leveldb).unwrap();
+        for f in fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/localstorage-electron")).unwrap() {
+            let f = f.unwrap();
+            fs::copy(f.path(), leveldb.join(f.file_name())).unwrap();
+        }
 
         let first = startup(dir.path()).unwrap();
-        assert_eq!(first.imported, ["coffre"]);
+        assert_eq!(first.imported, ["agenda et préférences", "coffre"]);
+        assert_eq!(first.kv.read::<String>("theme").as_deref(), Some("Aurora"));
         assert!(!first.loaded.demo);
         assert_eq!(first.loaded.vault.len(), 2);
         assert_eq!(first.loaded.vault.notes()[0].text, "# Été\n[[Hiver]]\n");
