@@ -7,6 +7,8 @@ description = "Mémoire locale, correspondances et agents simulés d’Asterelle
 
 [dependencies]
 regex = "1"
+serde_json.workspace = true
+tempfile = "3"
 unicode-normalization.workspace = true
 
 [lints]
