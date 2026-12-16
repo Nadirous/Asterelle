@@ -101,6 +101,14 @@ impl Store {
         self.disk.save(path, text, expected)
     }
 
+    /// Relit une note sur le disque et vérifie qu’elle a toujours la révision attendue.
+    pub fn checked(&self, path: &str, rev: &str) -> Result<()> {
+        let file = self.disk.secure_path(path, false, true)?;
+        let raw = fs::read(&file)?;
+        anyhow::ensure!(raw.len() <= crate::disk::MAX_NOTE && crate::disk::revision(&raw) == rev, "Révision différente");
+        Ok(())
+    }
+
     pub fn relocate(&self, path: &str, next: &str, expected: &str) -> Result<PathBuf> {
         self.disk.relocate(path, next, expected)
     }
@@ -283,6 +291,22 @@ mod tests {
         }
         assert!(seen, "la surveillance signale le changement");
         assert_eq!(store.refresh().unwrap().unwrap().vault.len(), 2);
+    }
+
+    #[test]
+    fn checked_rereads_the_file_and_refuses_another_revision_or_a_path_outside() {
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        fs::create_dir_all(&coffre).unwrap();
+        fs::write(coffre.join("a.md"), "un").unwrap();
+        fs::write(dir.path().join("dehors.md"), "secret").unwrap();
+        let (store, loaded) = Store::open(&coffre, &dir.path().join("recup")).unwrap();
+        assert!(store.checked("a.md", &loaded.revs[0]).is_ok());
+        fs::write(coffre.join("a.md"), "deux").unwrap();
+        assert!(store.checked("a.md", &loaded.revs[0]).is_err(), "modifié sur le disque");
+        let outside = crate::disk::revision(b"secret");
+        assert!(store.checked("../dehors.md", &outside).is_err());
+        assert!(store.checked("absent.md", &outside).is_err());
     }
 
     #[test]

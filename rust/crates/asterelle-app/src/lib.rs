@@ -5,6 +5,7 @@
 
 mod actions;
 mod agenda;
+pub mod agents;
 mod atlas;
 mod bureau;
 mod chrome;
@@ -14,6 +15,7 @@ pub mod forms;
 mod guide;
 pub mod hotkey;
 mod journal;
+pub mod memoire;
 mod music;
 mod notes;
 pub mod palette;
@@ -40,6 +42,7 @@ use gpui::{
 };
 
 use duo::{Duo, DuoEvent, Subject};
+use memoire::{Memoire, MemoireEvent};
 use palette::{Catalog, Command, Palette, PaletteEvent};
 
 actions!(
@@ -129,6 +132,8 @@ pub struct Options {
     pub secrets: reglages::Secrets,
     /// Ouvre le guide de premier démarrage s’il n’a pas été vu (lancement normal seulement).
     pub first_launch_guide: bool,
+    /// Clients des consultations : installés, ou simulés (tests, captures).
+    pub clients: agents::Clients,
 }
 
 /// Message de démarrage : coffre introuvable, arrêt brutal, réglages repris de la 0.8.3.
@@ -177,6 +182,7 @@ impl Options {
             reduced_motion: false,
             secrets: reglages::Secrets::system(),
             first_launch_guide: false,
+            clients: agents::Clients::Simulated,
         }
     }
 }
@@ -252,6 +258,10 @@ pub struct Shell {
     pub palette: Option<Entity<Palette>>,
     pub duo: Entity<Duo>,
     pub duo_open: bool,
+    pub memoire: Option<Entity<Memoire>>,
+    /// Écriture demandée par une feuille, faite au prochain dessin (il faut la fenêtre).
+    pub(crate) pending_op: Option<(actions::Op, Option<String>, &'static str)>,
+    pub(crate) agents: agents::AgentsState,
     /// Focus de la feuille : posé au prochain dessin, rendu au Shell à la fermeture.
     sheet_focus: FocusHandle,
     focus_sheet: bool,
@@ -272,7 +282,8 @@ impl Focusable for Shell {
 
 impl Shell {
     pub fn new(options: Options, cx: &mut Context<Self>) -> Self {
-        let Options { vault, kv, profile, store, notice, first_name, scene_cache, clock, reduced_motion, secrets, first_launch_guide } = options;
+        let Options { vault, kv, profile, store, notice, first_name, scene_cache, clock, reduced_motion, secrets, first_launch_guide, clients } = options;
+        let vault = Arc::new(vault);
         let (store, revs) = store.map_or((None, Vec::new()), |(s, r)| (Some(s), r));
         // Apparence choisie dans l’aperçu (nuit par défaut).
         if kv.read::<String>(reglages::MATTER_KEY).as_deref() == Some("papier") {
@@ -289,7 +300,14 @@ impl Shell {
             g.reduced_motion = reduced_motion;
             g
         });
-        let duo = cx.new(|_| Duo::new());
+        let vault_key = store.as_ref().map(|s| s.root().to_string_lossy().into_owned()).unwrap_or_else(|| "demo".into());
+        let (mut agents, phases) = agents::AgentsState::with_events(vault.clone(), revs.clone(), store.clone(), vault_key.clone(), clients);
+        let memory = agents.memory();
+        let desk = agents.desk.clone();
+        let simulated = clients == agents::Clients::Simulated;
+        let key = vault_key.clone();
+        let duo = cx.new(move |_| Duo::new(desk, memory, key, simulated));
+        Self::forward_phases(phases, duo.clone(), cx);
         let galaxy_subscription = cx.subscribe(&galaxy, Self::on_galaxy);
         let subscriptions = vec![cx.subscribe(&duo, Self::on_duo)];
         if let Some(store) = store.clone() {
@@ -318,12 +336,11 @@ impl Shell {
             })
             .detach();
         }
-        let vault_key = store.as_ref().map(|s| s.root().to_string_lossy().into_owned()).unwrap_or_else(|| "demo".into());
         let daily = store.as_ref().and_then(|s| s.snapshot().ok()).and_then(|s| s.daily);
         let favorites = kv.read::<Vec<serde_json::Value>>(music::FAVORITES_KEY);
         let atlas_mode = kv.read::<String>(atlas::MODE_KEY).and_then(|m| atlas::projection_from_key(&m));
         let mut shell = Self {
-            vault: Arc::new(vault),
+            vault,
             daily,
             secrets,
             store,
@@ -354,6 +371,9 @@ impl Shell {
             palette: None,
             duo,
             duo_open: false,
+            memoire: None,
+            pending_op: None,
+            agents,
             sheet_focus: cx.focus_handle(),
             focus_sheet: false,
             reduced_motion,
@@ -458,13 +478,76 @@ impl Shell {
             }
             None => {
                 let n = self.vault.note(self.note);
-                Subject::Note { id: self.note, title: n.title.clone(), text: n.text.clone() }
+                Subject::note(self.note, &n.path, &n.title)
             }
         };
-        self.duo.update(cx, |d, cx| d.set_subject(subject, cx));
+        let memory = self.agents.memory();
+        let key = self.agents.key();
+        self.duo.update(cx, |d, cx| d.set_subject(subject, memory, key, cx));
+        self.memoire = None;
         self.duo_open = true;
         self.focus_sheet = true;
         cx.notify();
+    }
+
+    /// Feuille « Ma mémoire », ouverte sur la note affichée.
+    pub fn open_memoire(&mut self, tab: memoire::Tab, cx: &mut Context<Self>) {
+        let memory = self.agents.memory();
+        let selected = self.vault.notes().get(self.note.0).map(|n| n.path.clone());
+        let entity = cx.new(|cx| {
+            let mut m = Memoire::new(memory, selected, cx);
+            m.set_tab(tab, cx);
+            m
+        });
+        self._subscriptions.push(cx.subscribe(&entity, Self::on_memoire));
+        self.memoire = Some(entity);
+        self.duo_open = false;
+        self.focus_sheet = true;
+        cx.notify();
+    }
+
+    fn on_memoire(&mut self, _: Entity<Memoire>, event: &MemoireEvent, cx: &mut Context<Self>) {
+        match event.clone() {
+            MemoireEvent::Close => self.memoire = None,
+            MemoireEvent::OpenNote(path) => {
+                if let Some(i) = self.vault.notes().iter().position(|n| n.path == path) {
+                    self.note = NoteId(i);
+                    self.editor = None;
+                    self.view = View::Notes;
+                    self.memoire = None;
+                }
+            }
+            MemoireEvent::AskDuo { paths, goal } => self.open_duo(Some(Subject::sources(paths, goal)), cx),
+            MemoireEvent::Bridge { title, text } => {
+                self.memoire = None;
+                let path = asterelle_core::store::free_path(&self.vault, "Mémoire/Passerelles", &title);
+                self.pending_op = Some((actions::Op::Write { path: path.clone(), text: format!("# {title}\n\n{text}"), expected: None }, Some(path), "Note-pont créée"));
+            }
+        }
+        cx.notify();
+    }
+
+    /// Transmet au Duo les phases envoyées par le bureau des consultations.
+    fn forward_phases(mut phases: futures::channel::mpsc::UnboundedReceiver<asterelle_agents::jobs::Event>, duo: Entity<Duo>, cx: &mut Context<Self>) {
+        use futures::StreamExt;
+        let duo = duo.downgrade();
+        cx.spawn(async move |_, cx| {
+            while let Some(event) = phases.next().await {
+                if duo.update(cx, |d, cx| d.on_event(&event, cx)).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Le coffre a changé : le bureau et la mémoire voient le nouvel état.
+    pub(crate) fn sync_agents(&mut self, cx: &mut Context<Self>) {
+        self.agents.sync(self.vault.clone(), self.revs.clone(), self.store.clone(), &self.vault_key);
+        if let Some(m) = self.memoire.clone() {
+            let memory = self.agents.memory();
+            m.update(cx, |m, cx| m.set_memory(memory, cx));
+        }
     }
 
     pub fn toggle_theme(&mut self, cx: &mut Context<Self>) {
@@ -477,6 +560,7 @@ impl Shell {
         match command {
             Command::Go(view) => self.go(view, window, cx),
             Command::Duo => self.open_duo(None, cx),
+            Command::Memoire(tab) => self.open_memoire(tab, cx),
             Command::ToggleTheme => self.toggle_theme(cx),
             Command::NewNote => self.open_form(forms::Kind::NewNote, window, cx),
             Command::Capture => self.open_form(forms::Kind::Capture, window, cx),
@@ -487,7 +571,7 @@ impl Shell {
                 }
             }
             Command::Note(id) => self.open_note(id, window, cx),
-            Command::Ask(q) => self.open_duo(Some(Subject::Question(q)), cx),
+            Command::Ask(q) => self.open_duo(Some(Subject::question(&q)), cx),
         }
     }
 
@@ -527,10 +611,15 @@ impl Shell {
                     self.duo_open = false;
                 }
             }
-            DuoEvent::Keep { note, markdown } => {
-                let mut text = self.vault.note(*note).text.clone();
-                text.push_str(markdown);
-                self.replace_note_text(*note, text);
+            DuoEvent::Keep { note: Some(note), markdown, .. } => {
+                let n = self.vault.note(*note);
+                let text = format!("{}{markdown}", n.text);
+                let expected = self.store.is_some().then(|| self.revs.get(note.0).cloned().unwrap_or_default());
+                self.pending_op = Some((actions::Op::Write { path: n.path.clone(), text, expected }, None, "Relecture ajoutée à la note"));
+            }
+            DuoEvent::Keep { note: None, markdown, title } => {
+                let path = asterelle_core::store::free_path(&self.vault, "Mémoire/Réponses", title);
+                self.pending_op = Some((actions::Op::Write { path: path.clone(), text: markdown.clone(), expected: None }, Some(path), "Réponses gardées dans tes notes"));
             }
         }
         cx.notify();
@@ -547,6 +636,8 @@ impl Shell {
             .collect();
         self.vault = Arc::new(Vault::new(notes));
         self.catalog = catalog(&self.vault);
+        let (vault, revs, store) = (self.vault.clone(), self.revs.clone(), self.store.clone());
+        self.agents.sync(vault, revs, store, &self.vault_key);
     }
 
     /// Enregistre une note : index mis à jour tout de suite, écriture sur disque
@@ -569,6 +660,7 @@ impl Shell {
                             && let Some(slot) = this.revs.get_mut(i)
                         {
                             *slot = rev;
+                            this.sync_agents(cx);
                         }
                         let shown = this.notice.clone();
                         cx.spawn(async move |this, cx| {
@@ -666,6 +758,7 @@ impl Shell {
         self.galaxy_subscription = cx.subscribe(&galaxy, Self::on_galaxy);
         self.galaxy = galaxy;
         self.restore_atlas(cx);
+        self.sync_agents(cx);
         cx.notify();
     }
 
@@ -682,8 +775,9 @@ impl Shell {
             self.close_guide(window, cx);
         } else if self.form.is_some() {
             self.close_form(window, cx);
-        } else if self.duo_open {
+        } else if self.duo_open || self.memoire.is_some() {
             self.duo_open = false;
+            self.memoire = None;
             window.focus(&self.focus_handle, cx);
             cx.notify();
         } else {
@@ -701,6 +795,9 @@ impl Render for Shell {
         let scale = window.scale_factor();
         self.scene.update(cx, |s, cx| s.request((f32::from(viewport.width), f32::from(viewport.height)), scale, cx));
 
+        if let Some((op, open, done)) = self.pending_op.take() {
+            self.apply_op(op, open, done, window, cx);
+        }
         let over_scene = self.view == View::Bureau;
         let content = match self.view {
             View::Bureau => self.render_bureau(window, cx).into_any_element(),
@@ -755,11 +852,12 @@ impl Render for Shell {
         if let Some(form) = self.form.clone() {
             root = root.child(self.form_sheet(form, over_scene, cx));
         }
-        if !self.duo_open && self.sheet_focus.contains_focused(window, cx) {
+        let sheet_open = self.duo_open || self.memoire.is_some();
+        if !sheet_open && self.sheet_focus.contains_focused(window, cx) {
             // Feuille fermée par un bouton ou le voile : le clavier revient au Shell.
             window.focus(&self.focus_handle, cx);
         }
-        if self.duo_open {
+        if sheet_open {
             if std::mem::take(&mut self.focus_sheet) {
                 window.focus(&self.sheet_focus, cx);
             }
@@ -804,7 +902,7 @@ impl Render for Shell {
 }
 
 impl Shell {
-    /// Feuille Mode Duo : verre sur la scène, surface pleine ailleurs. Pied toujours visible.
+    /// Feuille Mode Duo ou Mémoire : verre sur la scène, surface pleine ailleurs. Pied toujours visible.
     fn sheet(&self, over_scene: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let viewport = self.probe.borrow().viewport;
@@ -820,6 +918,7 @@ impl Shell {
             .items_end()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.duo_open = false;
+                this.memoire = None;
                 cx.notify();
             }))
             .child(
@@ -839,7 +938,10 @@ impl Shell {
                     .when(!over_scene, |d| d.bg(t.page))
                     .on_click(|_, _, cx| cx.stop_propagation())
                     .child(probe(&self.probe, |p, b| p.sheet = b))
-                    .child(div().absolute().inset_0().child(self.duo.clone()))
+                    .child(div().absolute().inset_0().child(match &self.memoire {
+                        Some(m) => m.clone().into_any_element(),
+                        None => self.duo.clone().into_any_element(),
+                    }))
                     .child(
                         div()
                             .absolute()
@@ -916,13 +1018,68 @@ mod tests {
             s.open_duo(None, cx);
             s.duo.update(cx, |d, cx| d.confirm(cx));
         });
-        cx.executor().advance_clock(std::time::Duration::from_secs(2));
         cx.run_until_parked();
         cx.simulate_keystrokes("escape");
         shell.update(cx, |s, cx| {
             assert!(!s.duo_open);
             s.open_duo(None, cx);
-            assert!(matches!(s.duo.read(cx).stage, duo::Stage::Results(_)), "les réponses attendent Garder ou Effacer");
+            assert!(matches!(s.duo.read(cx).stage, duo::Stage::Jobs(_)), "les réponses attendent Garder ou Effacer");
+        });
+    }
+
+    /// Duo et Mémoire sur un vrai dossier : relecture gardée dans la note, note-pont créée,
+    /// source modifiée hors d’Asterelle refusée avant tout envoi.
+    #[gpui::test]
+    fn duo_and_memory_write_through_the_vault_and_refuse_a_changed_source(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Optique.md"), "# Optique\n\nLa lentille convergente forme une image\n").unwrap();
+        std::fs::write(dir.path().join("Télescope.md"), "# Télescope\n\nUne lentille convergente et un miroir\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-duo")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        shell.update(cx, |s, cx| {
+            s.note = NoteId(s.vault.notes().iter().position(|n| n.path == "Optique.md").unwrap());
+            s.open_duo(None, cx);
+            s.duo.update(cx, |d, cx| d.confirm(cx));
+        });
+        cx.run_until_parked();
+        shell.update(cx, |s, cx| s.duo.update(cx, |d, cx| d.keep(cx)));
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        let text = std::fs::read_to_string(dir.path().join("Optique.md")).unwrap();
+        assert!(text.starts_with("# Optique") && text.contains("## Relecture Duo") && text.contains("### Claude Code"), "{text}");
+
+        shell.update(cx, |s, cx| s.open_memoire(memoire::Tab::Correspondances, cx));
+        cx.run_until_parked();
+        shell.update(cx, |s, cx| {
+            let m = s.memoire.clone().expect("feuille Mémoire");
+            m.update(cx, |m, cx| {
+                assert_eq!(m.hits.as_ref().and_then(|h| h.first()).map(|h| h.path.as_str()), Some("Télescope.md"));
+                m.bridge_from_match(cx);
+            });
+        });
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        let bridge = std::fs::read_to_string(dir.path().join("Mémoire").join("Passerelles").join("Optique et Télescope.md")).unwrap();
+        assert!(bridge.contains("- [[Optique]]") && bridge.contains("- [[Télescope]]"));
+
+        // Une source modifiée sur le disque après la vérification ne part pas.
+        shell.update(cx, |s, cx| {
+            s.note = NoteId(s.vault.notes().iter().position(|n| n.path == "Télescope.md").unwrap());
+            s.open_duo(None, cx);
+            s.duo.update(cx, |d, cx| d.ask(cx));
+        });
+        std::fs::write(dir.path().join("Télescope.md"), "# Télescope\n\nModifié ailleurs\n").unwrap();
+        shell.update(cx, |s, cx| s.duo.update(cx, |d, cx| d.confirm(cx)));
+        cx.run_until_parked();
+        shell.update(cx, |s, cx| {
+            let jobs = s.duo.read(cx).jobs.clone();
+            assert!(jobs.iter().all(|j| j.error.as_deref().is_some_and(|e| e.contains("disque"))), "{jobs:?}");
         });
     }
 

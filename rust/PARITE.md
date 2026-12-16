@@ -32,10 +32,10 @@ Un seul shell : barre supérieure, dock, feuilles modales. Chaque vue ci-dessous
 | Guide de premier démarrage | `update-guide.mjs`, action `getting-started` | app | 3 | P1 | parcours clavier complet | fait : cinq étapes, Précédent, Suivant, Passer, bouton d’étape, une fois par édition (`rust:guide`), « Premiers pas » dans la palette, Tab gardé dans le guide ; `first_launch_guide_opens_once_and_works_with_the_keyboard` |
 | Assistant | `assistant.mjs`, `assistant-checks.mjs`, `desktop/providers.mjs` | agents | 4 | P1 | serveur SSE simulé | à faire |
 | Coworking et missions | `coworking*.mjs`, `cowork-*.mjs`, `natif/os/renderer/missions.mjs` | agents, ui | 4 | P1 | client Claude Code simulé | à faire |
-| Mémoire | `natif/os/renderer/memory.mjs` | core, agents | 4 | P1 | `natif/os/test/memory.test.mjs` traduit | à faire |
-| Correspondances | `natif/os/renderer/matches.mjs` | search | 4 | P1 | `natif/os/test/matches.test.mjs` traduit + défaut n° 4 | à faire |
-| Relier deux idées (chemin entre notes) | `natif/os/renderer/relations.mjs` | search, atlas | 4 | P1 | chemin le plus court testé sur graphe généré | à faire |
-| Mode Duo Claude Code + Codex | `natif/os/renderer/panels.mjs`, `natif/os/native/runners.mjs`, `jobs.mjs` | agents, ui | 1, 4 | P1 | `natif/os/test/agents.test.mjs` traduit + défaut n° 5 | démo (feuille) |
+| Mémoire | `natif/os/renderer/memory.mjs` | core, agents | 4 | P1 | `natif/os/test/memory.test.mjs` traduit | fait (7 tests traduits, feuille « Ma mémoire ») |
+| Correspondances | `natif/os/renderer/matches.mjs` | search | 4 | P1 | `natif/os/test/matches.test.mjs` traduit + défaut n° 4 | fait (4 tests traduits, onglet Correspondances) |
+| Relier deux idées (chemin entre notes) | `natif/os/renderer/relations.mjs` | search, atlas | 4 | P1 | chemin le plus court testé sur graphe généré | fait (10 000 notes enchaînées sans récursion, onglet Relier deux idées) |
+| Mode Duo Claude Code + Codex | `natif/os/renderer/panels.mjs`, `natif/os/native/runners.mjs`, `jobs.mjs` | agents, ui | 1, 4 | P1 | `natif/os/test/agents.test.mjs` traduit + défaut n° 5 | fait (bureau et lanceurs réels, clients simulés en test) |
 
 ## 2. Actions par vue
 
@@ -115,8 +115,8 @@ Les 102 canaux de `desktop/bridge-contract.json` (0.8.2) deviennent des appels d
 | Scène planète et horizon | `sky.mjs` (Canvas 2D) | ui | 1 | portée en Rust (tiny-skia), calculée en tâche de fond, mise en cache disque | démo |
 | Dock en verre | `desktop.css` | ui | 1 | flou pré-calculé de la scène, capture | démo |
 | Widgets du bureau | `home.mjs`, `pieces.mjs` | ui | 1, 3 | capture sans défilement de 1024×700 à 2560×1440 | démo |
-| Mémoire, Correspondances, Relier deux idées | `memory.mjs`, `matches.mjs`, `relations.mjs` | search, agents | 4 | tests `natif/os/test/*` traduits | à faire |
-| Missions et Duo | `missions.mjs`, `panels.mjs`, `native/runners.mjs`, `native/jobs.mjs` | agents | 4 | délai 3 min, arrêt, budget Éco 0,25 USD affiché comme estimation | démo (confirmation, arrêt, estimation Éco et réponses gardées testés ; aucun envoi réel) |
+| Mémoire, Correspondances, Relier deux idées | `memory.mjs`, `matches.mjs`, `relations.mjs` | search, agents | 4 | tests `natif/os/test/*` traduits | fait |
+| Missions et Duo | `missions.mjs`, `panels.mjs`, `native/runners.mjs`, `native/jobs.mjs` | agents | 4 | délai 3 min, arrêt, budget Éco 0,25 USD affiché comme estimation | Duo fait (texte exact confirmé, arrêt, délai, réponses gardées sur disque) ; missions Coworking à faire |
 
 ## 7. Ateliers
 

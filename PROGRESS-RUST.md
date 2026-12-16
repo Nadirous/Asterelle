@@ -10,7 +10,8 @@
 | 1 | Démo GPUI : Bureau, Notes, Atlas, Ctrl+K, feuille Mode Duo, thèmes nuit et papier | fait, validé par Nadir (« fini le dev ») |
 | 2 | Cœur : coffre sur disque, écriture atomique, conflits, révisions, surveillance, corbeille, sauvegardes chiffrées, profil, agenda, journal, données de la 0.8.3 | fait (`a99ad8b`, `c203014`) |
 | 3 | Shell : Agenda, Journal, Espaces, Réglages, formulaires (nouvelle note, renommer, corbeille, rendez-vous, capture rapide, sauvegardes), cases du Bureau | fait : vues, Atlas (4 projections, filtre, repères, voisinage, touches), musique, guide de premier démarrage, raccourci global Ctrl+Alt+N (prouvé sous X11, Windows en CI au Lot 7) |
-| 4–7 | Agents, ateliers, distribution, parité | à faire |
+| 4 | Mémoire, Relier deux idées, Correspondances, Mode Duo Claude Code + Codex | en cours : mémoire, correspondances, bureau des consultations et lanceurs portés avec leurs tests ; feuille « Ma mémoire » ; Duo branché sur le vrai bureau. Restent l’Assistant (fournisseurs) et le Coworking (missions avec outils) |
+| 5–7 | Ateliers, distribution, parité | à faire |
 
 Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aperçu dans le launcher, en préversion séparée qui laisse la 0.8.3 par défaut.
 
@@ -18,10 +19,12 @@ Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aper�
 
 ```sh
 cd rust
-cargo test --workspace                                   # 113 tests
+cargo test --workspace                                   # 141 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
 xvfb-run -a cargo run -p asterelle-app --example raccourci_x11   # raccourci global réel
+cargo run --release -p asterelle-app --example mesure_memoire     # mémoire sur 10 000 notes
+ASTERELLE_CLIENTS_SIMULES=1 cargo run --release -p asterelle-app  # Duo sans appel réel
 cargo run --release -p asterelle-app                     # la démo
 ASTERELLE_THEME=papier cargo run --release -p asterelle-app
 ASTERELLE_MOUVEMENT_REDUIT=1 cargo run --release -p asterelle-app
@@ -80,10 +83,21 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 | Guide de premier démarrage | cinq étapes sur le modèle de `update-guide.mjs`, ouvert une fois (`rust:guide`), rouvert par « Premiers pas », flèches, Tab gardé, Entrée active le bouton d’étape ; `first_launch_guide_opens_once_and_works_with_the_keyboard` ; captures `guide-*`, `guide-atlas-*` |
 | Musique | liens Spotify, Apple Music, Deezer validés comme `musicLink()` ; favoris `music-favorites` repris et écrits au même format ; doublons refusés ; ouverture chez le service (D-19) ; captures `musique-*` |
 
+## Ce que le Lot 4 prouve (en cours)
+
+| Exigence | Preuve |
+|---|---|
+| Mémoire et correspondances fidèles à `codex/asterelle-os` | `memory.test.mjs` et `matches.test.mjs` passent 11/11 sur la référence ; leurs traductions passent 11/11 (`asterelle-agents`) |
+| Consultations Claude Code et Codex sûres | `agents.test.mjs` traduit (`jobs::tests`, `runners::tests`) : enveloppe validée, sources relues sur disque (`Store::checked`), texte relu comparé à l’octet, délai de 3 min, arrêt, coffre changé = annulé, erreurs sans jeton. Faux exécutables : arguments, entrée standard, dossier vide effacé, processus coupé à l’arrêt |
+| Duo de bout en bout sur un vrai dossier | `duo_and_memory_write_through_the_vault_and_refuse_a_changed_source` : relecture gardée dans le fichier, note-pont écrite dans `Mémoire/Passerelles`, source modifiée hors d’Asterelle refusée avant envoi |
+| Rien ne part sans confirmation | `the_exact_text_is_shown_before_anything_is_sent_and_answers_stay` ; capture `duo-envoi-*` (texte exact, nombre d’extraits et de caractères) |
+| Ma mémoire, Relier deux idées, Correspondances | `memoire::tests` ; captures `memoire-*`, `memoire-relier-*`, `memoire-correspondances-*` |
+
 ## Limites connues
 
 - Hors Windows, le stockage de clés du système manque : les sauvegardes chiffrées s’activent seulement sous Windows (comme `safeStorage` dans la 0.8.3). La restauration marche partout.
-- Les réponses du Mode Duo sont des exemples marqués « Exemple » ; aucun appel réel.
+- Le Duo appelle Claude Code (profil Éco : Haiku, un tour, sans outils, budget 0,25 USD) et Codex installés par l’utilisateur. Aucun appel réel n’a été fait ici : les tests utilisent de faux exécutables et des clients simulés.
+- L’Assistant (fournisseurs et IA locale) et les missions Coworking avec outils ne sont pas encore portés.
 - Les i/s de l’Atlas sur vrai GPU restent à mesurer sur une machine réelle : ni le conteneur ni les runners CI n’ont de GPU. Sous Windows, la CI prouve que l’exécutable démarre et tient 8 s (62,5 Mo, 16,1 Mo sur disque).
 - Le moteur headless de GPUI ne tourne pas sous Windows : les captures sont faites sous Linux.
 

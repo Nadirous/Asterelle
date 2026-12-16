@@ -290,6 +290,14 @@ impl Memory {
         Self { rows, index, neighbors, recent, hubs, unique_links }
     }
 
+    /// Prépare le texte de recherche de chaque note (à lancer hors du fil d’affichage) :
+    /// la première recherche coûte alors autant que les suivantes.
+    pub fn warm(&self) {
+        for row in &self.rows {
+            row.body();
+        }
+    }
+
     pub fn get(&self, path: &str) -> Option<&Row> {
         self.index.get(path).map(|&i| &self.rows[i])
     }

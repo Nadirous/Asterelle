@@ -174,6 +174,8 @@ impl Shell {
         self.vault = Arc::new(Vault::new(notes));
         self.catalog = catalog(&self.vault);
         self.note = current.and_then(|p| find(self.vault.notes(), &p)).map_or(NoteId(0), NoteId);
+        let (vault, revs, store) = (self.vault.clone(), self.revs.clone(), self.store.clone());
+        self.agents.sync(vault, revs, store, &self.vault_key);
         Ok(())
     }
 

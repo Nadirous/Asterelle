@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
 use asterelle_app::duo::Stage;
+use asterelle_app::memoire::Tab;
 use asterelle_atlas::model::Projection;
 use asterelle_app::palette::{Catalog, Palette};
 use asterelle_app::{Clock, Options, Probe, Shell, View, catalog, init};
@@ -199,18 +200,52 @@ fn main() -> Result<()> {
             h.with_shell(window, &shell, |s, w, cx| {
                 s.close_palette(w, cx);
                 s.open_duo(None, cx);
-                s.duo.update(cx, |d, cx| d.confirm(cx));
+                s.duo.update(cx, |d, cx| d.ask(cx));
             })?;
-            h.cx.advance_clock(Duration::from_secs(2));
+            h.shot(window, &out.join(format!("duo-envoi-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, _, cx| s.duo.update(cx, |d, cx| d.confirm(cx)))?;
             h.cx.run_until_parked();
             h.shot(window, &out.join(format!("duo-{theme}-{tag}.jpg")))?;
             let p = h.probe(&shell);
             let footer_ok = f32::from(p.sheet_footer.bottom()) <= f32::from(p.viewport.height) && f32::from(p.sheet_footer.top()) > f32::from(p.sheet.top());
-            let results = h.cx.update(|cx| matches!(shell.read(cx).duo.read(cx).stage, Stage::Results(_)));
+            let results = h.cx.update(|cx| {
+                let d = shell.read(cx).duo.read(cx);
+                matches!(d.stage, Stage::Jobs(_)) && d.jobs.len() == 2 && d.jobs.iter().all(|j| j.text.is_some())
+            });
             layout.push(json!({ "vue": "duo", "theme": theme, "taille": tag, "feuille": b(p.sheet), "pied": b(p.sheet_footer), "ok": footer_ok && results }));
             if !(footer_ok && results) {
-                failures.push(format!("Pied de la feuille Duo invisible en {tag} ({theme})"));
+                failures.push(format!("Pied de la feuille Duo invisible ou réponses absentes en {tag} ({theme})"));
             }
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.duo.update(cx, |d, cx| d.clear(cx));
+                s.duo_open = false;
+            })?;
+
+            // Lot 4 : Ma mémoire, Relier deux idées, Correspondances.
+            for (tab, name) in [(Tab::Vue, "memoire"), (Tab::Relier, "memoire-relier"), (Tab::Correspondances, "memoire-correspondances")] {
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.open_memoire(tab, cx);
+                    if tab == Tab::Relier
+                        && let Some(m) = s.memoire.clone()
+                    {
+                        m.update(cx, |m, cx| {
+                            let far = m.memory().recent.iter().rev().map(|&i| m.memory().rows[i].path().to_owned()).find(|p| {
+                                m.a.as_deref().is_some_and(|a| m.memory().route(a, p).len() > 3)
+                            });
+                            m.b = far;
+                            cx.notify();
+                        });
+                    }
+                })?;
+                h.cx.run_until_parked();
+                h.shot(window, &out.join(format!("{name}-{theme}-{tag}.jpg")))?;
+                let p = h.probe(&shell);
+                let ok = f32::from(p.sheet_footer.bottom()) <= f32::from(p.viewport.height);
+                if !ok {
+                    failures.push(format!("Pied de la feuille {name} invisible en {tag} ({theme})"));
+                }
+            }
+            h.with_shell(window, &shell, |s, _, _| s.memoire = None)?;
 
             // Vues du lot 3 : agenda (trois rendez-vous), journal, espaces, réglages, formulaires.
             h.with_shell(window, &shell, |s, w, cx| {

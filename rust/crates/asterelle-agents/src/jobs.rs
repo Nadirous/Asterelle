@@ -74,11 +74,13 @@ pub struct Event {
 /// Le coffre ouvert tel que le bureau le voit. Deux ouvertures sont deux `Arc` distincts.
 pub struct OpenVault {
     pub root: String,
-    pub notes: Vec<Note>,
+    /// Dernier état connu d’une note (chemin, révision), comme `latestSnapshot`.
+    pub latest: Lookup,
     /// Relit le fichier sur le disque et vérifie sa révision.
     pub checked: Checker,
 }
 
+pub type Lookup = Box<dyn Fn(&str, &str) -> Option<Note> + Send + Sync>;
 pub type Checker = Box<dyn Fn(&str, &str) -> Result<(), String> + Send + Sync>;
 pub type Resolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 pub type Handler = Arc<dyn Fn(&RunRequest) -> Result<Answer, String> + Send + Sync>;
@@ -215,13 +217,13 @@ impl Desk {
         // Relire seulement les fichiers approuvés. Ne jamais supposer que la surveillance est à jour.
         let mut checked = Vec::new();
         for r in &data.refs {
-            let Some(note) = opened.notes.iter().find(|n| n.path == r.path && n.rev == r.rev) else {
+            let Some(note) = (opened.latest)(&r.path, &r.rev) else {
                 return Outcome::Error("Une source a changé. Vérifie de nouveau le dossier".into());
             };
             if (opened.checked)(&r.path, &r.rev).is_err() {
                 return Outcome::Error("Une source a changé sur le disque. Vérifie de nouveau le dossier".into());
             }
-            checked.push(note.clone());
+            checked.push(note);
         }
         let paths: Vec<String> = checked.iter().map(|n| n.path.clone()).collect();
         let memory = Memory::new(checked, &[]);
@@ -267,8 +269,12 @@ mod tests {
         Note { path: "Cours/Optique.md".into(), rev: "00abcd".into(), modified: 1, text: "Lentille".into() }
     }
 
+    fn latest() -> Lookup {
+        Box::new(|p, r| (p == note().path && r == note().rev).then(note))
+    }
+
     fn state() -> Arc<OpenVault> {
-        Arc::new(OpenVault { root: "un".into(), notes: vec![note()], checked: Box::new(|_, _| Ok(())) })
+        Arc::new(OpenVault { root: "un".into(), latest: latest(), checked: Box::new(|_, _| Ok(())) })
     }
 
     fn envelope(agent: &str) -> Envelope {
@@ -353,7 +359,7 @@ mod tests {
             change(&mut e);
             assert!(matches!(desk.consult(&e), Outcome::Error(_)));
         }
-        *vault.lock().unwrap() = Arc::new(OpenVault { root: "un".into(), notes: vec![note()], checked: Box::new(|_, _| Err("SECRET".into())) });
+        *vault.lock().unwrap() = Arc::new(OpenVault { root: "un".into(), latest: latest(), checked: Box::new(|_, _| Err("SECRET".into())) });
         let Outcome::Error(error) = desk.consult(&envelope("claude")) else { panic!("erreur attendue") };
         assert!(error.contains("disque") && !error.contains("SECRET"));
         assert!(!events.lock().unwrap().iter().any(|e| e.phase == "starting"));

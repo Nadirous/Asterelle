@@ -25,6 +25,7 @@ actions!(palette, [Fermer]);
 pub enum Command {
     Go(View),
     Duo,
+    Memoire(crate::memoire::Tab),
     ToggleTheme,
     NewNote,
     Capture,
@@ -88,6 +89,9 @@ fn commands(paper: bool) -> Vec<Item> {
         item(Icon::Inbox, "Capture rapide", Command::Capture),
         item(Icon::Settings, "Ouvrir les réglages", Command::Go(View::Reglages)),
         item(Icon::Compare, "Mode Duo", Command::Duo),
+        item(Icon::Brain, "Ma mémoire", Command::Memoire(crate::memoire::Tab::Vue)),
+        item(Icon::Link, "Relier deux idées", Command::Memoire(crate::memoire::Tab::Relier)),
+        item(Icon::Network, "Correspondances", Command::Memoire(crate::memoire::Tab::Correspondances)),
         item(Icon::Music, "Musique", Command::Music),
         item(Icon::BookOpen, "Premiers pas", Command::Guide),
         if paper {

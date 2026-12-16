@@ -76,6 +76,12 @@ fn main() {
                         reduced_motion: std::env::var("ASTERELLE_MOUVEMENT_REDUIT").is_ok(),
                         secrets: asterelle_app::Secrets::system(),
                         first_launch_guide: true,
+                        // Claude Code et Codex de l’utilisateur ; simulés sur demande (démonstrations).
+                        clients: if std::env::var("ASTERELLE_CLIENTS_SIMULES").is_ok() {
+                            asterelle_app::agents::Clients::Simulated
+                        } else {
+                            asterelle_app::agents::Clients::Installed
+                        },
                     },
                     cx,
                 )

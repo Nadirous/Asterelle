@@ -327,6 +327,7 @@ name = "asterelle-app"
 version = "0.9.0-rust.1"
 dependencies = [
  "anyhow",
+ "asterelle-agents",
  "asterelle-atlas",
  "asterelle-core",
  "asterelle-search",

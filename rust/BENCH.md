@@ -70,3 +70,18 @@ Voiles, 60 000 grains de poussière et ciel lointain sont cuits dans une texture
 
 Sous Windows, la même crate passe par `RegisterHotKey` ; ce chemin n’a pas pu tourner ici (pas de Windows dans ce conteneur) et sera vérifié par la CI Windows du Lot 7.
 
+
+## Mémoire sur 10 000 notes (Lot 4)
+
+`cargo run --release -p asterelle-app --example mesure_memoire` (coffre synthétique de 10 000 notes, 19 750 liens, conteneur Linux sans GPU) :
+
+| Mesure | Résultat |
+|---|---|
+| Construction de la mémoire (fil d’affichage, à l’ouverture de la feuille) | 36 ms |
+| Préparation du texte de recherche (fil séparé) | 64 ms |
+| Recherche « lumière » après préparation | 4,7 ms (3,8 ms ensuite) |
+| Recherche sans préparation (avant correctif) | 66–73 ms |
+| Chemin le plus court entre deux notes | 0,01 ms |
+| Correspondances d’une note (fil séparé, interruptible) | 298 ms |
+
+La recherche du choix de note tient sous 16 ms. La construction (36 ms) dépasse une image : elle passera en arrière-plan si elle gêne sur de vrais coffres.
