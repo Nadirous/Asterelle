@@ -31,7 +31,7 @@ Un seul shell : barre supérieure, dock, feuilles modales. Chaque vue ci-dessous
 | Musique | `music-dock.mjs`, `music-links.mjs` | app | 3 | P2 | test des liens (`test/music-links.test.mjs`) | fait : validation des liens traduite, favoris repris de la 0.8.3, ouverture chez le service (D-19) ; `music::tests`, `music_favorites_follow_the_0_8_3_rules_and_storage` |
 | Guide de premier démarrage | `update-guide.mjs`, action `getting-started` | app | 3 | P1 | parcours clavier complet | fait : cinq étapes, Précédent, Suivant, Passer, bouton d’étape, une fois par édition (`rust:guide`), « Premiers pas » dans la palette, Tab gardé dans le guide ; `first_launch_guide_opens_once_and_works_with_the_keyboard` |
 | Assistant | `assistant.mjs`, `assistant-checks.mjs`, `desktop/providers.mjs` | agents | 4 | P1 | serveur SSE simulé | fait : quatre fournisseurs au format de la 0.8.2, flux SSE et lignes Ollama, arrêt, comparaison, contexte choisi, origine, export, cas de vérification, clés protégées (`providers::tests`, `conversation::tests`, `assistant::tests`) ; projets, connecteurs Google/Notion et lecture à voix haute restent à faire |
-| Coworking et missions | `coworking*.mjs`, `cowork-*.mjs`, `natif/os/renderer/missions.mjs` | agents, ui | 4 | P1 | client Claude Code simulé | à faire |
+| Coworking et missions | `coworking*.mjs`, `cowork-*.mjs`, `natif/os/renderer/missions.mjs` | agents, ui | 4 | P1 | client Claude Code simulé | fait (missions, outils, connexion ; sous-dossiers de projet au lot 5) |
 | Mémoire | `natif/os/renderer/memory.mjs` | core, agents | 4 | P1 | `natif/os/test/memory.test.mjs` traduit | fait (7 tests traduits, feuille « Ma mémoire ») |
 | Correspondances | `natif/os/renderer/matches.mjs` | search | 4 | P1 | `natif/os/test/matches.test.mjs` traduit + défaut n° 4 | fait (4 tests traduits, onglet Correspondances) |
 | Relier deux idées (chemin entre notes) | `natif/os/renderer/relations.mjs` | search, atlas | 4 | P1 | chemin le plus court testé sur graphe généré | fait (10 000 notes enchaînées sans récursion, onglet Relier deux idées) |
@@ -102,7 +102,7 @@ Les 102 canaux de `desktop/bridge-contract.json` (0.8.2) deviennent des appels d
 | Partage d’équipe | `team-share:*` (5) | core | 3 | P2 | invitation relue, révocation |
 | Voix | `voice:transcribe` | agents | 4 | P3 | à décider (voir section 8) |
 | Assistant | `assistant:send`, `cancel`, `chunk`, `test` | agents | 4 | P1 | SSE simulé |
-| Claude Code | `claude:*` (19) | agents | 4 | P1 | CLI `claude` simulé, dossier temporaire vide, confirmation |
+| Claude Code | `claude:*` (19) | agents | 4 | P1 | CLI `claude` simulé, dossier temporaire vide, confirmation · fait sauf `claude:subfolders`/`claude:workspace` (lot 5) |
 | Agents | `agents:*` (6) | agents | 4 | P1 | état et arrêt testés |
 | Roblox Studio | `studio:*` (11) | studios | 5 | P2 | pont simulé, plugin Luau inchangé |
 | Sorties | `release:*` (5) | studios | 5 | P2 | Discord simulé |
@@ -116,7 +116,7 @@ Les 102 canaux de `desktop/bridge-contract.json` (0.8.2) deviennent des appels d
 | Dock en verre | `desktop.css` | ui | 1 | flou pré-calculé de la scène, capture | démo |
 | Widgets du bureau | `home.mjs`, `pieces.mjs` | ui | 1, 3 | capture sans défilement de 1024×700 à 2560×1440 | démo |
 | Mémoire, Correspondances, Relier deux idées | `memory.mjs`, `matches.mjs`, `relations.mjs` | search, agents | 4 | tests `natif/os/test/*` traduits | fait |
-| Missions et Duo | `missions.mjs`, `panels.mjs`, `native/runners.mjs`, `native/jobs.mjs` | agents | 4 | délai 3 min, arrêt, budget Éco 0,25 USD affiché comme estimation | Duo fait (texte exact confirmé, arrêt, délai, réponses gardées sur disque) ; missions Coworking à faire |
+| Missions et Duo | `missions.mjs`, `panels.mjs`, `native/runners.mjs`, `native/jobs.mjs` | agents | 4 | délai 3 min, arrêt, budget Éco 0,25 USD affiché comme estimation | Duo fait (texte exact confirmé, arrêt, délai, réponses gardées sur disque) ; missions Coworking faites (feuille, outils validés un par un, connexion officielle) |
 
 ## 7. Ateliers
 
@@ -304,16 +304,16 @@ Générée par `node rust/outils/parite-exigences.mjs` depuis `docs/MATRICE.md`.
 
 | ID | Exigence | État 0.8.3 | Crate cible | Lot | Priorité | Preuve prévue |
 |---|---|---|---|---|---|---|
-| A11.01 | Connexion officielle | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide |
-| A11.02 | Installation et détection | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide |
-| A11.03 | Préparation de mission | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide |
-| A11.04 | Processus et sessions | testé | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide |
-| A11.05 | Budget Éco | testé | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide |
-| A11.06 | Console et streaming | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide |
-| A11.07 | Validation des actions | testé | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide |
-| A11.08 | Diff et revue de code | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide |
-| A11.09 | Reprise de session | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide |
-| A11.10 | Rapport de mission | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide |
+| A11.01 | Connexion officielle | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide · fait : `claude auth login --claudeai`, lien `claude.ai/oauth/authorize` seul accepté, code collé vérifié, expiration 4 min, annulation · `status_validation_and_the_official_login_with_a_pasted_code`, `the_account_panel_follows_the_official_login_and_is_locked_during_a_mission` ; vrai CLI 2.1.351 lu sans appel payant (`real_claude_is_recognized_and_its_status_read`, ignoré par défaut) |
+| A11.02 | Installation et détection | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide · fait : `ASTERELLE_CLAUDE_BIN`, fichier choisi (`claudeExecutable`, vérifié par `--version`), puis dossiers habituels ; jamais un exécutable du coffre ; winget sous Windows (non exécuté ici) · `a_cancelled_or_unknown_client_and_a_file_inside_the_vault_are_refused` |
+| A11.03 | Préparation de mission | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide · partiel : dossier du coffre ou dossier choisi, mode Éco/Équilibré, budget, sous-agents gardés sous `claude-options`, demandes par agent (`claude-inbox`, 40 au plus, relire, retirer) · `a_mission_asks_before_each_tool_and_the_settings_lock_for_the_session`, `the_inbox_keeps_demands_per_agent_like_the_0_8_2` ; sous-dossiers d’un projet (`claude:subfolders`, `claude:workspace`) attendent les projets du lot 5 |
+| A11.04 | Processus et sessions | testé | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide · fait : arguments de `claude-desk.mjs`, `initialize`, session gardée d’un message à l’autre · `the_real_process_gets_the_arguments_initialize_and_answers_on_stdin` |
+| A11.05 | Budget Éco | testé | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide · fait : Éco · Haiku 0,25 USD par défaut, bornes 0,05–10, coût affiché comme estimation · `options_and_arguments_follow_claude_options_mjs` |
+| A11.06 | Console et streaming | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide · fait : texte en flux, lignes d’outils « Read · README.md », « Coût estimé de la session » au format `Intl` fr, états et erreurs de la 0.8.2 · `costs_read_like_intl_number_format_fr`, captures `coworking-*` |
+| A11.07 | Validation des actions | testé | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide · fait : chaque outil attend Refuser / Autoriser, 12 demandes au plus, interruption = refus · `interrupting_denies_pending_tools_and_closing_clears_everything` |
+| A11.08 | Diff et revue de code | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide · absent de la 0.8.2 (aucun écran de diff) : rien à porter, détails JSON de l’outil affichés avant accord |
+| A11.09 | Reprise de session | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide · comme la 0.8.2 : `--no-session-persistence`, la session vit tant que la feuille la garde ; « Fermer la session » repart de zéro |
+| A11.10 | Rapport de mission | à auditer | asterelle-agents | 4 | P1 | client Claude Code simulé : confirmation, délai, arrêt, dossier temporaire vide · la 0.8.2 garde la dernière réponse dans une note : porté (`Boîte de réception/Réponse Claude Code …`), sans le formulaire titre/destination |
 
 ### 12 · Agents et orchestration
 

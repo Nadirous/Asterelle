@@ -105,6 +105,16 @@ impl Settings {
         self.values.get("shortcut").and_then(Value::as_str).unwrap_or("CommandOrControl+Alt+N").to_owned()
     }
 
+    /// Installation de Claude Code choisie à la main (`claudeExecutable` de la 0.8.3).
+    pub fn claude_executable(&self) -> Option<PathBuf> {
+        self.values.get("claudeExecutable")?.as_str().filter(|s| !s.is_empty()).map(PathBuf::from)
+    }
+
+    pub fn set_claude_executable(&mut self, file: Option<&Path>) {
+        let value = file.map_or(Value::Null, |f| Value::String(f.to_string_lossy().into_owned()));
+        self.values.insert("claudeExecutable".into(), value);
+    }
+
     pub fn backup(&self) -> Option<crate::backup::Config> {
         serde_json::from_value(self.values.get("backup")?.clone()).ok()
     }

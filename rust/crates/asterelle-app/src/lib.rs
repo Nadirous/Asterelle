@@ -7,6 +7,7 @@ mod actions;
 mod agenda;
 pub mod agents;
 pub mod assistant;
+pub mod coworking;
 mod atlas;
 mod bureau;
 mod chrome;
@@ -45,6 +46,7 @@ use gpui::{
 use duo::{Duo, DuoEvent, Subject};
 use memoire::{Memoire, MemoireEvent};
 use assistant::{Assistant, AssistantEvent};
+use coworking::{Coworking, CoworkingEvent};
 use palette::{Catalog, Command, Palette, PaletteEvent};
 
 actions!(
@@ -265,6 +267,9 @@ pub struct Shell {
     pub assistant: Option<Entity<Assistant>>,
     pub assistant_open: bool,
     assistant_ends: asterelle_agents::providers::Endpoints,
+    pub coworking: Option<Entity<Coworking>>,
+    pub coworking_open: bool,
+    coworking_simulated: bool,
     /// Écriture demandée par une feuille, faite au prochain dessin (il faut la fenêtre).
     pub(crate) pending_op: Option<(actions::Op, Option<String>, &'static str)>,
     pub(crate) agents: agents::AgentsState,
@@ -388,6 +393,9 @@ impl Shell {
             assistant: None,
             assistant_open: false,
             assistant_ends,
+            coworking: None,
+            coworking_open: false,
+            coworking_simulated: simulated,
             pending_op: None,
             agents,
             sheet_focus: cx.focus_handle(),
@@ -503,6 +511,7 @@ impl Shell {
         self.memoire = None;
         self.duo_open = true;
         self.assistant_open = false;
+        self.coworking_open = false;
         self.focus_sheet = true;
         cx.notify();
     }
@@ -519,6 +528,7 @@ impl Shell {
         self._subscriptions.push(cx.subscribe(&entity, Self::on_memoire));
         self.memoire = Some(entity);
         self.assistant_open = false;
+        self.coworking_open = false;
         self.duo_open = false;
         self.focus_sheet = true;
         cx.notify();
@@ -568,7 +578,81 @@ impl Shell {
         self.memoire = None;
         self.duo_open = false;
         self.assistant_open = true;
+        self.coworking_open = false;
         self.focus_sheet = true;
+        cx.notify();
+    }
+
+    /// Feuille Coworking : missions Claude Code, gardée d’une ouverture à l’autre.
+    pub fn open_coworking(&mut self, cx: &mut Context<Self>) {
+        let root = self.store.as_ref().map(|s| s.root().to_path_buf());
+        if self.coworking.is_none() {
+            let (launch, connection) = if self.coworking_simulated {
+                (coworking::simulated(), None)
+            } else {
+                let preferred = self.settings().and_then(|s| s.lock().unwrap().claude_executable());
+                let connection = asterelle_agents::connection::Connection::new(preferred, root.clone());
+                (coworking::installed(connection.clone()), Some(connection))
+            };
+            let (reduced, kv) = (self.reduced_motion, self.kv.clone());
+            let c = cx.new(move |cx| {
+                let mut c = Coworking::new(launch, connection, kv, root, cx);
+                c.reduced_motion = reduced;
+                c
+            });
+            self._subscriptions.push(cx.subscribe(&c, Self::on_coworking));
+            self.coworking = Some(c);
+        }
+        self.memoire = None;
+        self.duo_open = false;
+        self.assistant_open = false;
+        self.coworking_open = true;
+        self.focus_sheet = true;
+        if let Some(c) = self.coworking.clone() {
+            c.update(cx, |c, cx| c.check(cx));
+        }
+        cx.notify();
+    }
+
+    fn on_coworking(&mut self, c: Entity<Coworking>, event: &CoworkingEvent, cx: &mut Context<Self>) {
+        match event {
+            CoworkingEvent::Close => self.coworking_open = false,
+            CoworkingEvent::SaveResult(text) => {
+                // Comme la 0.8.2 : note « Réponse Claude Code … » dans la Boîte de réception.
+                let title = format!("Réponse Claude Code {}", chrono::Local::now().format("%Y-%m-%d %Hh%M"));
+                let path = asterelle_core::store::free_path(&self.vault, "Boîte de réception", &title);
+                let name = path.rsplit('/').next().unwrap_or(&path).trim_end_matches(".md").to_owned();
+                self.pending_op = Some((actions::Op::Write { path: path.clone(), text: format!("# {name}\n\n{}\n", text.trim()), expected: None }, None, "Réponse enregistrée dans le coffre."));
+            }
+            CoworkingEvent::PickExecutable => {
+                let paths = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Choisir le fichier Claude Code".into()) });
+                let (c, settings) = (c.downgrade(), self.settings());
+                cx.spawn(async move |_, cx| {
+                    if let Ok(Ok(Some(mut paths))) = paths.await
+                        && let Some(file) = paths.pop()
+                        && let Ok(Some(chosen)) = c.update(cx, |c, cx| c.use_executable(file, cx))
+                        && let Some(settings) = settings
+                    {
+                        let mut s = settings.lock().unwrap();
+                        s.set_claude_executable(Some(&chosen));
+                        let _ = s.persist();
+                    }
+                })
+                .detach();
+            }
+            CoworkingEvent::PickFolder => {
+                let paths = cx.prompt_for_paths(gpui::PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Choisir ce dossier".into()) });
+                let c = c.downgrade();
+                cx.spawn(async move |_, cx| {
+                    if let Ok(Ok(Some(mut paths))) = paths.await
+                        && let Some(folder) = paths.pop()
+                    {
+                        let _ = c.update(cx, |c, cx| c.choose(folder, cx));
+                    }
+                })
+                .detach();
+            }
+        }
         cx.notify();
     }
 
@@ -647,6 +731,7 @@ impl Shell {
             Command::Go(view) => self.go(view, window, cx),
             Command::Duo => self.open_duo(None, cx),
             Command::Assistant => self.open_assistant(cx),
+            Command::Coworking => self.open_coworking(cx),
             Command::Memoire(tab) => self.open_memoire(tab, cx),
             Command::ToggleTheme => self.toggle_theme(cx),
             Command::NewNote => self.open_form(forms::Kind::NewNote, window, cx),
@@ -862,10 +947,11 @@ impl Shell {
             self.close_guide(window, cx);
         } else if self.form.is_some() {
             self.close_form(window, cx);
-        } else if self.duo_open || self.memoire.is_some() || self.assistant_open {
+        } else if self.duo_open || self.memoire.is_some() || self.assistant_open || self.coworking_open {
             self.duo_open = false;
             self.memoire = None;
             self.assistant_open = false;
+        self.coworking_open = false;
             window.focus(&self.focus_handle, cx);
             cx.notify();
         } else {
@@ -940,7 +1026,7 @@ impl Render for Shell {
         if let Some(form) = self.form.clone() {
             root = root.child(self.form_sheet(form, over_scene, cx));
         }
-        let sheet_open = self.duo_open || self.memoire.is_some() || self.assistant_open;
+        let sheet_open = self.duo_open || self.memoire.is_some() || self.assistant_open || self.coworking_open;
         if !sheet_open && self.sheet_focus.contains_focused(window, cx) {
             // Feuille fermée par un bouton ou le voile : le clavier revient au Shell.
             window.focus(&self.focus_handle, cx);
@@ -1008,6 +1094,7 @@ impl Shell {
                 this.duo_open = false;
                 this.memoire = None;
                 this.assistant_open = false;
+                this.coworking_open = false;
                 cx.notify();
             }))
             .child(
@@ -1027,9 +1114,10 @@ impl Shell {
                     .when(!over_scene, |d| d.bg(t.page))
                     .on_click(|_, _, cx| cx.stop_propagation())
                     .child(probe(&self.probe, |p, b| p.sheet = b))
-                    .child(div().absolute().inset_0().child(match (&self.memoire, &self.assistant) {
-                        (Some(m), _) => m.clone().into_any_element(),
-                        (None, Some(a)) if self.assistant_open => a.clone().into_any_element(),
+                    .child(div().absolute().inset_0().child(match (&self.memoire, &self.assistant, &self.coworking) {
+                        (Some(m), _, _) => m.clone().into_any_element(),
+                        (None, Some(a), _) if self.assistant_open => a.clone().into_any_element(),
+                        (None, _, Some(c)) if self.coworking_open => c.clone().into_any_element(),
                         _ => self.duo.clone().into_any_element(),
                     }))
                     .child(
@@ -1210,6 +1298,49 @@ mod tests {
         shell.update(cx, |s, cx| {
             assert!(!s.assistant_open);
             assert_eq!(s.assistant.clone().unwrap().read(cx).history.len(), 1);
+        });
+    }
+
+    #[gpui::test]
+    fn coworking_opens_on_the_vault_folder_and_replaces_the_other_sheets(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Optique.md"), "# Optique\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-coworking")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        shell.update_in(cx, |s, w, cx| s.run(Command::Assistant, w, cx));
+        shell.update_in(cx, |s, w, cx| s.run(Command::Coworking, w, cx));
+        let root = dir.path().canonicalize().unwrap();
+        shell.update(cx, |s, cx| {
+            assert!(s.coworking_open && !s.assistant_open && !s.duo_open && s.memoire.is_none());
+            let c = s.coworking.clone().expect("feuille Coworking");
+            c.update(cx, |c, cx| {
+                assert_eq!(c.vault_root.as_ref().map(|p| p.canonicalize().unwrap()), Some(root.clone()));
+                let folder = c.vault_root.clone().unwrap();
+                c.choose(folder, cx);
+                assert!(c.snapshot.folder.is_some() && c.error.is_none());
+            });
+        });
+        // « Garder la dernière réponse dans une note » : Boîte de réception, comme la 0.8.2.
+        shell.update(cx, |s, cx| {
+            s.coworking.clone().unwrap().update(cx, |_, cx| cx.emit(CoworkingEvent::SaveResult("Plan proposé : lire, puis réviser".into())));
+        });
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        let saved: Vec<_> = std::fs::read_dir(dir.path().join("Boîte de réception")).unwrap().map(|e| e.unwrap().path()).collect();
+        assert_eq!(saved.len(), 1);
+        let text = std::fs::read_to_string(&saved[0]).unwrap();
+        assert!(text.starts_with("# Réponse Claude Code ") && text.ends_with("\n\nPlan proposé : lire, puis réviser\n"), "{text}");
+        // Échap ferme la feuille ; la session reste pour la prochaine ouverture.
+        cx.dispatch_action(palette::Fermer);
+        shell.update(cx, |s, cx| {
+            assert!(!s.coworking_open);
+            assert!(s.coworking.clone().unwrap().read(cx).snapshot.folder.is_some());
         });
     }
 

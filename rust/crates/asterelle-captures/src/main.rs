@@ -292,6 +292,48 @@ fn main() -> Result<()> {
                 s.assistant_open = false;
             })?;
 
+            // Lot 4 : Coworking, mission simulée arrêtée sur une demande d’écriture.
+            let projet = std::env::temp_dir().join("asterelle-captures-projet-optique");
+            std::fs::create_dir_all(&projet)?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.open_coworking(cx);
+                if let Some(c) = s.coworking.clone() {
+                    c.update(cx, |c, cx| {
+                        c.close_session(cx);
+                        c.choose(projet.clone(), cx);
+                        if c.inbox.items.is_empty() {
+                            c.prompt.update(cx, |p, cx| p.set_text("Relis les fiches d’optique et liste les notions à revoir", cx));
+                            c.agent.update(cx, |p, cx| p.set_text("Codex", cx));
+                            c.keep_demand(cx);
+                        }
+                        c.options.budget = 1.0;
+                        c.prompt.update(cx, |p, cx| p.set_text("Prépare un plan de révision pour le partiel d’optique", cx));
+                        c.send(cx);
+                    });
+                }
+            })?;
+            for _ in 0..400 {
+                h.draw(window)?;
+                if h.cx.update(|cx| shell.read(cx).coworking.as_ref().is_some_and(|c| !c.read(cx).snapshot.requests.is_empty())) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+                h.cx.advance_clock(Duration::from_millis(60));
+            }
+            h.draw(window)?;
+            h.shot(window, &out.join(format!("coworking-{theme}-{tag}.jpg")))?;
+            let asked = h.cx.update(|cx| shell.read(cx).coworking.as_ref().is_some_and(|c| !c.read(cx).snapshot.requests.is_empty()));
+            let p = h.probe(&shell);
+            if !asked || f32::from(p.sheet_footer.bottom()) > f32::from(p.viewport.height) {
+                failures.push(format!("Coworking sans demande d’autorisation ou pied invisible en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, _, cx| {
+                if let Some(c) = s.coworking.clone() {
+                    c.update(cx, |c, cx| c.close_session(cx));
+                }
+                s.coworking_open = false;
+            })?;
+
             // Vues du lot 3 : agenda (trois rendez-vous), journal, espaces, réglages, formulaires.
             h.with_shell(window, &shell, |s, w, cx| {
                 s.duo_open = false;
