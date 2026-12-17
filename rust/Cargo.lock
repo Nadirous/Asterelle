@@ -414,7 +414,9 @@ dependencies = [
 name = "asterelle-studios"
 version = "0.9.0-rust.1"
 dependencies = [
+ "asterelle-core",
  "regex",
+ "serde_json",
 ]
 
 [[package]]

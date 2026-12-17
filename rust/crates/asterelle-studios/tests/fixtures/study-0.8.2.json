@@ -1,0 +1,35 @@
+{
+ "path": "Projets/Révisions/Optique/Révisions/Cartes de révision.md",
+ "created": "# Cartes de révision\n\n```asterelle-study\n{\"version\":1,\"intervals\":{\"again\":1,\"known\":3,\"easy\":7},\"cards\":[{\"kind\":\"qa\",\"prompt\":\"Foyer d’une lentille ?\",\"answer\":\"Le point où convergent les rayons\",\"chapter\":\"Lentilles\",\"hints\":[\"Pense au soleil\"],\"id\":\"carte-1\",\"due\":\"2026-12-17\",\"interval\":0,\"choices\":[{\"label\":\"Le centre\",\"reason\":\"Non, c’est le centre optique.\"},{\"label\":\"Le bord\",\"reason\":\"\"}]},{\"kind\":\"cloze\",\"prompt\":\"La vitesse de la lumière vaut {{300 000}} km/s dans le {{vide}}.\",\"answer\":\"\",\"chapter\":\"Général\",\"hints\":[],\"id\":\"carte-2\",\"due\":\"2026-12-17\",\"interval\":0,\"context\":\"Exemple de cours\"}]}\n```\n",
+ "parsed": "{\"version\":1,\"intervals\":{\"again\":1,\"known\":3,\"easy\":7},\"cards\":[{\"kind\":\"qa\",\"prompt\":\"Foyer d’une lentille ?\",\"answer\":\"Le point où convergent les rayons\",\"chapter\":\"Lentilles\",\"hints\":[\"Pense au soleil\"],\"id\":\"carte-1\",\"due\":\"2026-12-17\",\"interval\":0,\"choices\":[{\"label\":\"Le centre\",\"reason\":\"Non, c’est le centre optique.\"},{\"label\":\"Le bord\",\"reason\":\"\"}]},{\"kind\":\"cloze\",\"prompt\":\"La vitesse de la lumière vaut {{300 000}} km/s dans le {{vide}}.\",\"answer\":\"\",\"chapter\":\"Général\",\"hints\":[],\"id\":\"carte-2\",\"due\":\"2026-12-17\",\"interval\":0,\"context\":\"Exemple de cours\"}]}",
+ "rated": "[{\"kind\":\"qa\",\"prompt\":\"Foyer d’une lentille ?\",\"answer\":\"Le point où convergent les rayons\",\"chapter\":\"Lentilles\",\"hints\":[\"Pense au soleil\"],\"id\":\"carte-1\",\"due\":\"2026-12-20\",\"interval\":3,\"choices\":[{\"label\":\"Le centre\",\"reason\":\"Non, c’est le centre optique.\"},{\"label\":\"Le bord\",\"reason\":\"\"}]},{\"kind\":\"cloze\",\"prompt\":\"La vitesse de la lumière vaut {{300 000}} km/s dans le {{vide}}.\",\"answer\":\"\",\"chapter\":\"Général\",\"hints\":[],\"id\":\"carte-2\",\"due\":\"2027-01-01\",\"interval\":15,\"context\":\"Exemple de cours\"},{\"kind\":\"cloze\",\"prompt\":\"La vitesse de la lumière vaut {{300 000}} km/s dans le {{vide}}.\",\"answer\":\"\",\"chapter\":\"Général\",\"hints\":[],\"id\":\"carte-2\",\"due\":\"2026-12-18\",\"interval\":1,\"context\":\"Exemple de cours\"}]",
+ "rewritten": "# Cartes de révision\r\n\r\n```asterelle-study\r\n{\"version\":1,\"intervals\":{\"again\":1,\"known\":3,\"easy\":7},\"cards\":[{\"kind\":\"qa\",\"prompt\":\"Foyer d’une lentille ?\",\"answer\":\"Le point où convergent les rayons\",\"chapter\":\"Lentilles\",\"hints\":[\"Pense au soleil\"],\"id\":\"carte-1\",\"due\":\"2026-12-20\",\"interval\":3,\"choices\":[{\"label\":\"Le centre\",\"reason\":\"Non, c’est le centre optique.\"},{\"label\":\"Le bord\",\"reason\":\"\"}]},{\"kind\":\"cloze\",\"prompt\":\"La vitesse de la lumière vaut {{300 000}} km/s dans le {{vide}}.\",\"answer\":\"\",\"chapter\":\"Général\",\"hints\":[],\"id\":\"carte-2\",\"due\":\"2026-12-17\",\"interval\":0,\"context\":\"Exemple de cours\"}],\"history\":[{\"id\":\"carte-1\",\"date\":\"2026-12-17\",\"chapter\":\"Lentilles\",\"rating\":\"known\"}]}\r\n```\r\n",
+ "edited": "[{\"kind\":\"qa\",\"prompt\":\"Foyer d’une lentille ?\",\"answer\":\"Le point de convergence\",\"chapter\":\"Lentilles\",\"hints\":[],\"id\":\"carte-1\",\"due\":\"2026-12-18\",\"interval\":0},{\"kind\":\"qa\",\"prompt\":\"Foyer d’une lentille ?\",\"answer\":\"Le point où convergent les rayons\",\"chapter\":\"Optique\",\"hints\":[],\"id\":\"carte-1\",\"due\":\"2026-12-20\",\"interval\":3}]",
+ "faces": "[{\"question\":\"Foyer d’une lentille ?\",\"solution\":\"Le point où convergent les rayons\",\"comparison\":\"Le point où convergent les rayons\"},{\"question\":\"Le point où convergent les rayons\",\"solution\":\"Foyer d’une lentille ?\",\"comparison\":\"Foyer d’une lentille ?\"},{\"question\":\"La vitesse de la lumière vaut […] km/s dans le […].\",\"solution\":\"La vitesse de la lumière vaut 300 000 km/s dans le vide.\",\"comparison\":\"300 000 ; vide\"}]",
+ "queue": [
+  "x",
+  "carte-2"
+ ],
+ "practice": [
+  "carte-2",
+  "carte-1"
+ ],
+ "same": [
+  true,
+  false
+ ],
+ "errors": [
+  "Choisis un type de carte.",
+  "Écris une question ou un texte de 4 000 caractères maximum.",
+  "Écris une réponse de 4 000 caractères maximum.",
+  "Entoure les éléments à cacher avec {{ et }}.",
+  "Raccourcis le chapitre ou les indices.",
+  "Choisis au plus cinq propositions différentes de la bonne réponse."
+ ],
+ "bad": [
+  null,
+  null
+ ],
+ "normalized": "{\"version\":1,\"intervals\":{\"again\":1,\"known\":3,\"easy\":7},\"cards\":[{\"kind\":\"qa\",\"prompt\":\"Foyer d’une lentille ?\",\"answer\":\"Le point où convergent les rayons\",\"chapter\":\"Lentilles\",\"hints\":[\"Pense au soleil\"],\"id\":\"carte-1\",\"due\":\"2026-12-17\",\"interval\":0,\"choices\":[{\"label\":\"Le centre\",\"reason\":\"Non, c’est le centre optique.\"},{\"label\":\"Le bord\",\"reason\":\"\"}]}],\"history\":[{\"id\":\"carte-1\",\"date\":\"2026-12-01\",\"chapter\":\"a\",\"rating\":\"easy\",\"mistake\":\"forgot\"}]}",
+ "spread": "[{\"id\":\"a\",\"due\":\"2026-12-17\",\"chapter\":\"x\"},{\"id\":\"b\",\"due\":\"2026-12-18\",\"chapter\":\"x\"},{\"id\":\"c\",\"due\":\"2026-12-17\",\"chapter\":\"y\"},{\"id\":\"d\",\"due\":\"2026-12-20\",\"chapter\":\"x\"}]"
+}

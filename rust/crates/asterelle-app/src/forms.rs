@@ -4,6 +4,7 @@
 
 use asterelle_core::NoteId;
 use asterelle_core::agenda::{self, Event, Repeat};
+use asterelle_studios::levels;
 use asterelle_studios::projects::{self, TEMPLATES, Template};
 use asterelle_ui::components::{ButtonKind, button, field, icon, sheet_layout};
 use asterelle_ui::editor::{Newline, TextEditor};
@@ -27,6 +28,7 @@ pub enum Submit {
     NewProject { title: String, template: Template },
     AddTask { path: String, title: String, due: Option<String> },
     Steps { path: String, steps: Vec<String> },
+    NewLevel { title: String, width: usize, height: usize, starter: bool },
 }
 
 pub enum FormEvent {
@@ -50,6 +52,8 @@ pub enum Kind {
     AddTask { path: String },
     /// « Découper une consigne » en étapes.
     Steps { path: String },
+    /// Nouveau niveau de l’Atelier 2D : nom, taille, modèle de départ.
+    NewLevel,
 }
 
 pub struct Form {
@@ -89,6 +93,7 @@ impl Form {
             Kind::NewProject { .. } => vec![make("Nom du projet", "", "Mon projet")],
             Kind::AddTask { .. } => vec![make("Tâche", "", "Prochaine action"), make("Échéance", "", "AAAA-MM-JJ, facultatif")],
             Kind::Steps { .. } => vec![make("Consigne", "", "Colle la consigne : une étape par phrase")],
+            Kind::NewLevel => vec![make("Nom du niveau", "", "Mon niveau"), make("Largeur", "18", "6 à 40"), make("Hauteur", "12", "6 à 40")],
             Kind::NewNote => vec![make("Titre", "", "Titre de la note"), make("Dossier", "", "Racine du coffre")],
             Kind::Rename { path, .. } => vec![make("Chemin", path.trim_end_matches(".md"), "Dossier/Titre")],
             Kind::Trash { .. } => Vec::new(),
@@ -211,6 +216,15 @@ impl Form {
                 Ok(Submit::AddTask { path: path.clone(), title, due })
             }
             Kind::Steps { path } => Ok(Submit::Steps { path: path.clone(), steps: projects::split_directions(&self.text(0, cx))? }),
+            Kind::NewLevel => {
+                let title = self.text(0, cx);
+                let size = |i: usize| self.text(i, cx).parse::<usize>().ok().filter(|n| (6..=40).contains(n)).ok_or(levels::BAD_SIZE);
+                let (width, height) = (size(1)?, size(2)?);
+                if title.trim().is_empty() || title.contains(['/', '\\']) {
+                    return Err(levels::BAD_NAME.into());
+                }
+                Ok(Submit::NewLevel { title, width, height, starter: self.repeat == 0 })
+            }
         }
     }
 
@@ -243,6 +257,7 @@ impl Form {
             Kind::NewProject { .. } => "Nouveau projet".into(),
             Kind::AddTask { .. } => "Ajouter une tâche".into(),
             Kind::Steps { .. } => "Découper une consigne".into(),
+            Kind::NewLevel => "Nouveau niveau".into(),
         }
     }
 
@@ -258,6 +273,7 @@ impl Form {
             Kind::NewProject { .. } => "Créer mon projet",
             Kind::AddTask { .. } => "Ajouter",
             Kind::Steps { .. } => "Ajouter les étapes",
+            Kind::NewLevel => "Créer le niveau",
         }
     }
 }
@@ -375,6 +391,17 @@ impl Render for Form {
             }
             body = body.child(row);
         }
+        if matches!(self.kind, Kind::NewLevel) {
+            let mut row = div().flex().gap(space::S2);
+            for (i, label) in ["Parcours des cristaux · prêt à jouer", "Terrain libre"].into_iter().enumerate() {
+                let kind = if i == self.repeat { ButtonKind::Secondary } else { ButtonKind::Ghost };
+                row = row.child(button(("depart-niveau", i), label, kind, cx).aria_selected(i == self.repeat).on_click(cx.listener(move |this, _, _, cx| {
+                    this.repeat = i;
+                    cx.notify();
+                })));
+            }
+            body = body.child(row);
+        }
         if matches!(self.kind, Kind::Backup) {
             let mut row = div().flex().gap(space::S2);
             for (i, (_, label)) in HOURS.iter().enumerate() {
@@ -427,6 +454,7 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::NewProject { .. } => (620., 560.),
         Kind::AddTask { .. } => (560., 340.),
         Kind::Steps { .. } => (600., 320.),
+        Kind::NewLevel => (560., 480.),
     }
 }
 

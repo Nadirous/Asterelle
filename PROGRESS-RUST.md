@@ -20,7 +20,7 @@ Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aper�
 
 ```sh
 cd rust
-cargo test --workspace                                   # 181 tests
+cargo test --workspace                                   # 198 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
 xvfb-run -a cargo run -p asterelle-app --example raccourci_x11   # raccourci global réel
@@ -111,6 +111,8 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 | Archives | marque `<!-- Asterelle projet archivé -->` ajoutée ou retirée seule (`jm`), filtres Tous, Jeux, Études, Création, Organisation, Archives (`Xh`) |
 | De bout en bout sur un vrai dossier | `projects_live_in_the_vault_like_the_0_8_2` : création, doublon refusé, tâche datée, étapes, case cochée, archive écrites sur disque ; fiche modifiée ailleurs jamais écrasée (révision) |
 | Rapidité | `mesure_projets` : 100 projets parmi 10 000 notes en 4,8 ms (médiane), puis cache tant que le coffre ne change pas (BENCH) |
+| Atelier 2D (Jeu) | `asterelle-studios` `levels` : lecture `Ru`, écriture `Bu` (CRLF), niveau vide `Pu` et parcours des cristaux `Fu` identiques octet pour octet au vrai bundle 0.8.2 (`tests/levels.rs`, 5 tests sur `levels-0.8.2.json`) ; peinture qui garde l’orientation des départs et retire les liens de sortie ; essai au clavier (murs, eau, sac, repères, chrono, sortie fermée tant qu’il reste des cristaux) ; `the_2d_workshop_paints_saves_and_plays_levels_on_disk` : parcours écrit puis gagné au clavier, nouveau niveau libre, doublon refusé, mur peint et enregistré avant l’essai ; captures `atelier-2d-*`, `atelier-2d-essai-*`, `nouveau-niveau-*` |
+| Cartes de révision (cœur) | `asterelle-studios` `study` : bloc `asterelle-study`, validation `_r` (mêmes messages), création et retouche `xr`, évaluation `Sr`/`Cr`, file `wr`, faces `Tr`, réponses `Er`, retard étalé `Dr` ; `tests/study.rs` (5 tests sur `study-0.8.2.json`, tiré du vrai bundle) |
 | Interface | vue « Mon atelier » (dock, Ctrl+7, palette « Mon atelier » et « Nouveau projet »), page projet (Reprendre, Tâches avec « Une tâche à la fois », Terminées, Notes du projet), feuilles Nouveau projet, Ajouter une tâche, Découper une consigne ; captures `atelier-*`, `projet-*`, `nouveau-projet-*` |
 
 ## Limites connues
@@ -118,7 +120,8 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 - Hors Windows, le stockage de clés du système manque : les sauvegardes chiffrées s’activent seulement sous Windows (comme `safeStorage` dans la 0.8.3). La restauration marche partout.
 - Le Duo appelle Claude Code (profil Éco : Haiku, un tour, sans outils, budget 0,25 USD) et Codex installés par l’utilisateur. Aucun appel réel n’a été fait ici : les tests utilisent de faux exécutables et des clients simulés.
 - Coworking : aucune vraie mission n’a été lancée ici (cela coûterait) ; seuls le statut du compte et la version du vrai CLI ont été lus. Les sous-dossiers d’un projet (`claude:subfolders`, `claude:workspace`) attendent les projets du lot 5. « Garder la réponse » écrit directement dans `Boîte de réception` sans le formulaire titre/destination de la 0.8.2. Le budget se choisit parmi 0,25, 1, 3 et 10 USD au lieu d’un champ libre. L’installation par winget n’a pas été exécutée.
-- Projets : pas encore d’ateliers par type (boutons « Atelier 2D », « Cartes de révision »… de la 0.8.2), ni fichiers joints, export ZIP, corbeille de projet, tableau, budget, partage d’équipe. « Découper une consigne » ajoute les étapes directement, sans l’écran où la 0.8.2 permet de les retoucher une à une.
+- Projets : ateliers par type en cours (Atelier 2D fait ; « Cartes de révision » : cœur fait, écran à venir), ni fichiers joints, export ZIP, corbeille de projet, tableau, budget, partage d’équipe. « Découper une consigne » ajoute les étapes directement, sans l’écran où la 0.8.2 permet de les retoucher une à une.
+- Atelier 2D : la logique (interrupteurs, portes, plateformes, saut), les sprites, la caméra, les liens entre niveaux, l’export HTML et le ZIP jouable de la 0.8.2 ne sont pas encore portés ; ces champs restent intacts dans le fichier. Outils Segment, Sélection et Tampon absents (pinceau et gomme seulement).
 - Dans l’Assistant, restent les conversations par projet, les connecteurs Google et Notion, et la lecture à voix haute.
 - Hors Windows, l’Assistant ne peut pas enregistrer de clé (même règle que les sauvegardes) ; Ollama local marche partout. Aucun vrai fournisseur n’a été appelé ici.
 - Les i/s de l’Atlas sur vrai GPU restent à mesurer sur une machine réelle : ni le conteneur ni les runners CI n’ont de GPU. Sous Windows, la CI prouve que l’exécutable démarre et tient 8 s (62,5 Mo, 16,1 Mo sur disque).

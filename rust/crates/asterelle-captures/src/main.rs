@@ -399,6 +399,30 @@ fn main() -> Result<()> {
             h.with_shell(window, &shell, |s, w, cx| s.open_form(asterelle_app::forms::Kind::NewProject { template: None }, w, cx))?;
             h.shot(window, &out.join(format!("nouveau-projet-{theme}-{tag}.jpg")))?;
             h.with_shell(window, &shell, |s, w, cx| s.close_form_public(w, cx))?;
+            // Atelier 2D : le parcours des cristaux de la 0.8.2, en essai puis à dessiner.
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.open_levels("Projets/Jeux/Lucioles/Lucioles.md", w, cx);
+                s.try_starter_level(w, cx);
+                for key in ["right", "d", "d", "d", "d", "d", "d"] {
+                    s.level_key(key, cx);
+                }
+                s.notice = None;
+            })?;
+            h.shot(window, &out.join(format!("atelier-2d-essai-{theme}-{tag}.jpg")))?;
+            let playing = h.cx.update(|cx| shell.read(cx).level_playing());
+            if !playing {
+                failures.push(format!("Atelier 2D : l’essai ne s’est pas lancé en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.level_key("escape", cx);
+            })?;
+            h.shot(window, &out.join(format!("atelier-2d-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| s.open_form(asterelle_app::forms::Kind::NewLevel, w, cx))?;
+            h.shot(window, &out.join(format!("nouveau-niveau-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.close_form_public(w, cx);
+                s.close_levels(w, cx);
+            })?;
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.

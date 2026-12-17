@@ -5,7 +5,9 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+asterelle-core.workspace = true
 regex = "1"
+serde_json.workspace = true
 
 [lints]
 workspace = true

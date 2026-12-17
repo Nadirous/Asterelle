@@ -126,7 +126,7 @@ Ordre proposé pour le Lot 5, à confirmer par Nadir. Chaque atelier n’emploie
 |---|---|---|---|
 | 1 | Projets et modèles | `projects.mjs`, `workshop.mjs`, `portfolio*.mjs` | core + ui |
 | 2 | Jeu | `level*.mjs`, `game-*.mjs`, `scene-*.mjs`, `roblox-studio.mjs`, `engine-project.mjs`, `engines/*` | studios ; niveaux et scènes en GPUI, `mlua` (Luau) pour l’atelier Roblox |
-| 3 | Cours et révisions | `study*.mjs`, `course-cards.mjs`, `homework*.mjs`, `oral-preparation.mjs`, `reading-plan.mjs` | core + ui |
+| 3 | Cours et révisions | `study*.mjs`, `course-cards.mjs`, `homework*.mjs`, `oral-preparation.mjs`, `reading-plan.mjs` | core + ui · cœur des cartes porté dans `asterelle-studios::study` (bloc `asterelle-study`, intervalles, évaluation, file, trous) et comparé au vrai bundle (`study-0.8.2.json`) |
 | 4 | Dessin | `drawing*.mjs` | studios ; tracés en chemins GPUI, export PNG (`image`) |
 | 5 | Montage | `montage*.mjs`, `video.mjs`, `wave.mjs` | studios ; `symphonia`, `cpal`, muxeur WebM |
 | 6 | Budget et business | `budget*.mjs`, `business*.mjs`, `finance*.mjs`, `forecast*.mjs`, `stock-studio.mjs`, `venture*.mjs` | core + ui |
@@ -364,7 +364,7 @@ Générée par `node rust/outils/parite-exigences.mjs` depuis `docs/MATRICE.md`.
 
 | ID | Exigence | État 0.8.3 | Crate cible | Lot | Priorité | Preuve prévue |
 |---|---|---|---|---|---|---|
-| A15.01 | Projet Jeu | testé | asterelle-studios | 5 | P2 | tests des formats de niveaux et scènes repris de `test/levels*.test.mjs` |
+| A15.01 | Projet Jeu | testé | asterelle-studios | 5 | P2 | tests des formats de niveaux et scènes repris de `test/levels*.test.mjs` · fait (Rust) : Atelier 2D, niveaux `asterelle-level` écrits octet pour octet comme la 0.8.2 (`levels-0.8.2.json` tiré du vrai bundle), pinceau par calque, gomme, essai au clavier, parcours des cristaux · `tests/levels.rs`, `the_2d_workshop_paints_saves_and_plays_levels_on_disk`, captures `atelier-2d-*` |
 | A15.02 | Game design document | à auditer | asterelle-studios | 5 | P2 | tests des formats de niveaux et scènes repris de `test/levels*.test.mjs` |
 | A15.03 | Gestion des scènes | à auditer | asterelle-studios | 5 | P2 | tests des formats de niveaux et scènes repris de `test/levels*.test.mjs` |
 | A15.04 | Détection de moteurs | à auditer | asterelle-studios | 5 | P2 | tests des formats de niveaux et scènes repris de `test/levels*.test.mjs` |

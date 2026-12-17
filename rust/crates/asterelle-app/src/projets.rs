@@ -49,6 +49,8 @@ pub(crate) struct ProjetsState {
     pub one_at_a_time: bool,
     pub focus: usize,
     pub show_done: bool,
+    /// Atelier 2D ouvert pour le projet de jeu.
+    pub levels: Option<crate::atelier2d::LevelsState>,
     cache: RefCell<Option<CardCache>>,
 }
 
@@ -172,6 +174,9 @@ impl Shell {
     }
 
     pub(crate) fn render_projets(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.projets.levels.is_some() {
+            return self.render_levels(window, cx);
+        }
         match self.projets.open.clone() {
             Some(path) => self.render_project(&path, window, cx).into_any_element(),
             None => self.render_atelier(window, cx).into_any_element(),
@@ -365,7 +370,11 @@ impl Shell {
                 .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Le fichier principal est introuvable dans ce coffre."));
         };
         let notes = self.vault.notes();
-        let o = Overview::of(&project, notes.iter().filter(|n| project.contains(&n.path)).map(|n| (n.path.as_str(), n.text.as_str(), n.modified)));
+        let mut o = Overview::of(&project, notes.iter().filter(|n| project.contains(&n.path)).map(|n| (n.path.as_str(), n.text.as_str(), n.modified)));
+        // Comme la 0.8.2 : les niveaux restent dans l’Atelier 2D, pas dans les notes du projet.
+        if project.template == Template::Game {
+            o.notes.retain(|p| !notes.iter().any(|n| n.path == *p && asterelle_studios::levels::is_level_note(&project.folder, &n.path, &n.text)));
+        }
         let wide = f32::from(window.viewport_size().width) >= 1180.;
         let label = if o.archived { format!("{} · Archivé", project.template.name()) } else { project.template.name().to_owned() };
 
@@ -431,6 +440,15 @@ impl Shell {
                 }),
             ),
         );
+        if project.template == Template::Game {
+            let fiche = fiche.clone();
+            resume_actions = resume_actions.child(
+                button("atelier-2d", "Atelier 2D", ButtonKind::Secondary, cx)
+                    .child(icon(Icon::Gamepad, 16., t.text_secondary))
+                    .flex_row_reverse()
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_levels(&fiche, w, cx))),
+            );
+        }
         let resume = section("reprendre", cx)
             .child(card_title(Icon::Play, "Reprendre le projet", cx))
             .child(match o.open.first() {

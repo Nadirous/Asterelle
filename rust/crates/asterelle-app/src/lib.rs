@@ -20,6 +20,7 @@ mod journal;
 pub mod memoire;
 mod music;
 mod notes;
+pub mod atelier2d;
 pub mod projets;
 pub mod palette;
 mod reglages;
@@ -2041,5 +2042,99 @@ mod tests {
         shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::AddTask { path: path.clone(), title: "Perdue".into(), due: None }, w, cx));
         settle(cx);
         assert_eq!(std::fs::read_to_string(&fiche).unwrap(), "# Optique\n\nModifié ailleurs\n- [ ] Une\n");
+    }
+
+    #[gpui::test]
+    fn the_2d_workshop_paints_saves_and_plays_levels_on_disk(cx: &mut TestAppContext) {
+        use asterelle_studios::levels::{Layer, Level};
+        use asterelle_studios::projects::Template;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-niveaux")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewProject { title: "Lucioles".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let fiche = "Projets/Jeux/Lucioles/Lucioles.md".to_owned();
+        shell.update_in(cx, |s, w, cx| s.open_levels(&fiche, w, cx));
+        settle(cx);
+
+        // Aucun niveau : « Essayer le parcours » écrit le parcours de la 0.8.2 et lance l’essai.
+        shell.update_in(cx, |s, w, cx| s.try_starter_level(w, cx));
+        settle(cx);
+        let course = dir.path().join("Projets/Jeux/Lucioles/Niveaux/Parcours des cristaux.md");
+        let text = std::fs::read_to_string(&course).unwrap();
+        assert!(text.starts_with("# Parcours des cristaux\n\n```asterelle-level\n"), "{text}");
+        let level = Level::parse(&text).unwrap();
+        assert_eq!((level.width, level.height), (18, 12));
+        shell.read_with(cx, |s, _| assert!(s.projets.levels.as_ref().unwrap().play.is_some(), "l’essai est lancé"));
+
+        // Au clavier : flèches et ZQSD jusqu’à la sortie.
+        let keys = ["right"].iter().chain(["d"; 14].iter()).chain(["down"; 4].iter()).chain(["s"; 5].iter()).copied().collect::<Vec<_>>();
+        for key in keys {
+            shell.update(cx, |s, cx| assert!(s.level_key(key, cx)));
+        }
+        shell.read_with(cx, |s, _| {
+            let play = s.projets.levels.as_ref().unwrap().play.as_ref().unwrap();
+            assert!(play.won, "{}", play.reason);
+            assert_eq!(play.reason, "Sortie atteinte");
+        });
+        shell.update(cx, |s, cx| assert!(s.level_key("escape", cx)));
+
+        // Nouveau niveau libre, puis une case de mur peinte et enregistrée.
+        shell.update_in(cx, |s, w, cx| s.open_form(forms::Kind::NewLevel, w, cx));
+        let refused = shell.update(cx, |s, cx| {
+            let form = s.form.clone().unwrap();
+            form.update(cx, |f, cx| f.set_field(1, "3", cx));
+            form.read(cx).build(cx)
+        });
+        assert_eq!(refused, Err("Choisis une taille de 6 à 40 cases.".to_owned()));
+        shell.update_in(cx, |s, w, cx| {
+            s.close_form(w, cx);
+            s.run_submit(forms::Submit::NewLevel { title: "Caverne".into(), width: 8, height: 6, starter: false }, w, cx);
+        });
+        settle(cx);
+        // Même nom : refusé, rien n’est écrasé.
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewLevel { title: "caverne".into(), width: 8, height: 6, starter: false }, w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some("Ce nom est déjà utilisé dans les niveaux."));
+        let cave = dir.path().join("Projets/Jeux/Lucioles/Niveaux/Caverne.md");
+        let before = std::fs::read_to_string(&cave).unwrap();
+        assert_eq!(Level::parse(&before).unwrap().count("crystal"), 0, "terrain libre");
+        shell.update(cx, |s, cx| {
+            let st = s.projets.levels.as_mut().unwrap();
+            assert_eq!(st.selected.as_deref(), Some("Projets/Jeux/Lucioles/Niveaux/Caverne.md"));
+            st.layer = Layer::Walls;
+            st.tile = "wall";
+            s.paint_level(10, cx);
+            s.paint_level(10, cx);
+            assert!(s.projets.levels.as_ref().unwrap().dirty);
+        });
+        settle(cx);
+        // Lancer l’essai enregistre d’abord : le mur bloque le passage.
+        shell.update_in(cx, |s, w, cx| s.toggle_level_play(w, cx));
+        settle(cx);
+        let after = std::fs::read_to_string(&cave).unwrap();
+        let saved = Level::parse(&after).unwrap();
+        assert_eq!(saved.cell(Layer::Walls, 10), Some("wall"));
+        assert_eq!(saved.id, Level::parse(&before).unwrap().id, "le niveau garde son identité");
+        shell.read_with(cx, |s, _| assert!(!s.projets.levels.as_ref().unwrap().dirty));
+
+        // Arrêter l’essai puis revenir à la page du projet.
+        shell.update_in(cx, |s, w, cx| {
+            s.toggle_level_play(w, cx);
+            s.close_levels(w, cx);
+        });
+        settle(cx);
+        shell.read_with(cx, |s, _| assert!(s.projets.levels.is_none() && s.projets.open.as_deref() == Some(fiche.as_str())));
     }
 }
