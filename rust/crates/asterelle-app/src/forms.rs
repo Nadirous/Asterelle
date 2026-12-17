@@ -4,7 +4,8 @@
 
 use asterelle_core::NoteId;
 use asterelle_core::agenda::{self, Event, Repeat};
-use asterelle_ui::components::{ButtonKind, button, field, sheet_layout};
+use asterelle_studios::projects::{self, TEMPLATES, Template};
+use asterelle_ui::components::{ButtonKind, button, field, icon, sheet_layout};
 use asterelle_ui::editor::{Newline, TextEditor};
 use asterelle_ui::theme::{ActiveTheme, space};
 use gpui::prelude::FluentBuilder;
@@ -23,6 +24,9 @@ pub enum Submit {
     Capture { text: String },
     Backup { passphrase: String, hours: u32 },
     Restore { passphrase: String },
+    NewProject { title: String, template: Template },
+    AddTask { path: String, title: String, due: Option<String> },
+    Steps { path: String, steps: Vec<String> },
 }
 
 pub enum FormEvent {
@@ -40,6 +44,12 @@ pub enum Kind {
     /// Activer les sauvegardes chiffrées : phrase secrète, fréquence.
     Backup,
     Restore,
+    /// Nouveau projet, avec un modèle déjà choisi ou non.
+    NewProject { template: Option<Template> },
+    /// Tâche ajoutée en tête de la fiche d’un projet.
+    AddTask { path: String },
+    /// « Découper une consigne » en étapes.
+    Steps { path: String },
 }
 
 pub struct Form {
@@ -72,7 +82,13 @@ impl Form {
             (label.to_owned().into(), cx.new(|cx| TextEditor::new(text, cx).single_line(placeholder)))
         };
         let mut repeat = 0;
+        if let Kind::NewProject { template } = &kind {
+            repeat = template.and_then(|t| TEMPLATES.iter().position(|x| *x == t)).unwrap_or(usize::MAX);
+        }
         let fields = match &kind {
+            Kind::NewProject { .. } => vec![make("Nom du projet", "", "Mon projet")],
+            Kind::AddTask { .. } => vec![make("Tâche", "", "Prochaine action"), make("Échéance", "", "AAAA-MM-JJ, facultatif")],
+            Kind::Steps { .. } => vec![make("Consigne", "", "Colle la consigne : une étape par phrase")],
             Kind::NewNote => vec![make("Titre", "", "Titre de la note"), make("Dossier", "", "Racine du coffre")],
             Kind::Rename { path, .. } => vec![make("Chemin", path.trim_end_matches(".md"), "Dossier/Titre")],
             Kind::Trash { .. } => Vec::new(),
@@ -182,6 +198,19 @@ impl Form {
                 }
                 Ok(Submit::Capture { text })
             }
+            Kind::NewProject { .. } => {
+                let template = *TEMPLATES.get(self.repeat).ok_or(projects::BAD_TEMPLATE)?;
+                let title = self.text(0, cx);
+                projects::create(&title, template, |_| false)?;
+                Ok(Submit::NewProject { title, template })
+            }
+            Kind::AddTask { path } => {
+                let (title, due) = (self.text(0, cx), self.text(1, cx));
+                let due = (!due.is_empty()).then_some(due);
+                projects::add_task("", &title, due.as_deref())?;
+                Ok(Submit::AddTask { path: path.clone(), title, due })
+            }
+            Kind::Steps { path } => Ok(Submit::Steps { path: path.clone(), steps: projects::split_directions(&self.text(0, cx))? }),
         }
     }
 
@@ -211,6 +240,9 @@ impl Form {
             Kind::Capture => "Capture rapide".into(),
             Kind::Backup => "Activer les sauvegardes chiffrées".into(),
             Kind::Restore => "Restaurer une sauvegarde".into(),
+            Kind::NewProject { .. } => "Nouveau projet".into(),
+            Kind::AddTask { .. } => "Ajouter une tâche".into(),
+            Kind::Steps { .. } => "Découper une consigne".into(),
         }
     }
 
@@ -223,6 +255,9 @@ impl Form {
             Kind::Capture => "Garder l’idée",
             Kind::Backup => "Choisir le dossier",
             Kind::Restore => "Choisir la sauvegarde",
+            Kind::NewProject { .. } => "Créer mon projet",
+            Kind::AddTask { .. } => "Ajouter",
+            Kind::Steps { .. } => "Ajouter les étapes",
         }
     }
 }
@@ -277,6 +312,52 @@ impl Render for Form {
             }
             Kind::Rename { .. } => {
                 body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child("Les liens [[…]] vers cette note gardent son titre : change le titre seulement si tu les mets à jour"));
+            }
+            Kind::NewProject { .. } => {
+                let mut grid = div().flex().flex_wrap().gap(space::S2);
+                for (i, template) in TEMPLATES.into_iter().enumerate() {
+                    let chosen = i == self.repeat;
+                    let hover = t.raised;
+                    grid = grid.child(
+                        div()
+                            .id(("modele", i))
+                            .role(gpui::Role::RadioButton)
+                            .aria_label(template.name())
+                            .tab_index(0)
+                            .w(px(282.))
+                            .h(px(56.))
+                            .px(space::S3)
+                            .flex()
+                            .items_center()
+                            .gap(space::S3)
+                            .rounded(asterelle_ui::theme::radius::CONTROL)
+                            .border_1()
+                            .cursor_pointer()
+                            .focus_visible(|s| s.border_color(t.accent))
+                            .when(chosen, |d| d.bg(t.raised).border_color(t.accent))
+                            .when(!chosen, |d| d.border_color(t.hairline).hover(move |s| s.bg(hover)))
+                            .child(icon(crate::projets::template_icon(template), 18., if chosen { t.text } else { t.text_secondary }))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .min_w(px(0.))
+                                    .child(div().text_size(px(14.)).font_weight(gpui::FontWeight::MEDIUM).text_color(t.text).child(template.name()))
+                                    .child(div().text_size(px(12.)).text_color(t.text_muted).whitespace_nowrap().overflow_hidden().text_ellipsis().child(template.describe())),
+                            )
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.repeat = i;
+                                this.error = None;
+                                cx.notify();
+                            })),
+                    );
+                }
+                body = body.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Qu’est-ce que tu veux créer ?")).child(grid);
+            }
+            Kind::Steps { .. } => {
+                body = body.child(div().text_size(px(14.)).text_color(t.text_secondary).child(
+                    "Chaque phrase ou chaque ligne devient une tâche du projet, dans l’ordre. 18 étapes au plus.",
+                ));
             }
             _ => {}
         }
@@ -343,6 +424,9 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::Event { .. } => (600., 640.),
         Kind::Backup => (600., 460.),
         Kind::Restore => (560., 320.),
+        Kind::NewProject { .. } => (620., 560.),
+        Kind::AddTask { .. } => (560., 340.),
+        Kind::Steps { .. } => (600., 320.),
     }
 }
 

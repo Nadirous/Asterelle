@@ -12,7 +12,7 @@ macro_rules! embed {
 }
 
 const FILES: &[(&str, &[u8])] = embed![
-    "icons/book-heart.svg", "icons/layout-grid.svg", "icons/folder-open.svg", "icons/download.svg", "icons/upload.svg", "icons/refresh-cw.svg", "icons/archive.svg", "icons/music.svg", "icons/circle-alert.svg", "icons/shield-check.svg", "icons/key-round.svg", "icons/keyboard.svg", "icons/palette.svg", "icons/inbox.svg", "icons/file-plus.svg", "icons/folder-input.svg", "icons/hard-drive.svg", "icons/history.svg", "icons/lightbulb.svg", "icons/gamepad-2.svg", "icons/graduation-cap.svg", "icons/brush.svg", "icons/clapperboard.svg", "icons/wallet.svg", "icons/briefcase.svg", "icons/bot.svg", "icons/terminal.svg", "icons/send.svg", "icons/square.svg", "icons/globe.svg", "icons/brain.svg", "icons/share-2.svg", "icons/arrow-left.svg", "icons/info.svg", "icons/external-link.svg", "icons/rotate-ccw.svg", "icons/sliders-horizontal.svg", "icons/smile.svg", "icons/chevron-down.svg", "icons/log-out.svg",
+    "icons/book-heart.svg", "icons/layout-grid.svg", "icons/folder-open.svg", "icons/download.svg", "icons/upload.svg", "icons/refresh-cw.svg", "icons/archive.svg", "icons/music.svg", "icons/circle-alert.svg", "icons/shield-check.svg", "icons/key-round.svg", "icons/keyboard.svg", "icons/palette.svg", "icons/inbox.svg", "icons/file-plus.svg", "icons/folder-input.svg", "icons/hard-drive.svg", "icons/history.svg", "icons/lightbulb.svg", "icons/gamepad-2.svg", "icons/graduation-cap.svg", "icons/brush.svg", "icons/clapperboard.svg", "icons/wallet.svg", "icons/briefcase.svg", "icons/bot.svg", "icons/terminal.svg", "icons/send.svg", "icons/square.svg", "icons/globe.svg", "icons/brain.svg", "icons/share-2.svg", "icons/arrow-left.svg", "icons/info.svg", "icons/external-link.svg", "icons/rotate-ccw.svg", "icons/sliders-horizontal.svg", "icons/smile.svg", "icons/chevron-down.svg", "icons/log-out.svg", "icons/hammer.svg", "icons/square-check-big.svg", "icons/archive-restore.svg",
     "icons/arrow-up-right.svg", "icons/book-open.svg", "icons/calendar-days.svg", "icons/check.svg",
     "icons/chevron-left.svg", "icons/chevron-right.svg", "icons/circle-check.svg", "icons/clock.svg",
     "icons/command.svg", "icons/copy.svg", "icons/corner-down-left.svg", "icons/ellipsis.svg",
@@ -134,6 +134,10 @@ pub enum Icon {
     Smile,
     ChevronDown,
     LogOut,
+    Hammer,
+    Square,
+    SquareCheck,
+    ArchiveRestore,
 }
 
 impl Icon {
@@ -214,6 +218,10 @@ impl Icon {
             Icon::Smile => "icons/smile.svg",
             Icon::ChevronDown => "icons/chevron-down.svg",
             Icon::LogOut => "icons/log-out.svg",
+            Icon::Hammer => "icons/hammer.svg",
+            Icon::Square => "icons/square.svg",
+            Icon::SquareCheck => "icons/square-check-big.svg",
+            Icon::ArchiveRestore => "icons/archive-restore.svg",
         }
     }
 }

@@ -24,6 +24,7 @@ asterelle-ui = { path = "crates/asterelle-ui" }
 asterelle-atlas = { path = "crates/asterelle-atlas" }
 asterelle-app = { path = "crates/asterelle-app" }
 asterelle-agents = { path = "crates/asterelle-agents" }
+asterelle-studios = { path = "crates/asterelle-studios" }
 
 [workspace.lints.clippy]
 dbg_macro = "deny"

@@ -24,7 +24,7 @@ Un seul shell : barre supérieure, dock, feuilles modales. Chaque vue ci-dessous
 | Atlas : Réseau et filtre de carte (0.8.3) | `natif/renderer-patches/0.8.2/0007*`, `source-patches/0001-atlas-reseau.patch` | atlas, search | 3 | P0 | syntaxe du filtre testée (tag:, path:, -terme) | fait : disposition identique à `forceLayout` à 5·10⁻⁷ près (48 et 2 000 notes), `graph::tests`, captures `atlas-reseau-*` |
 | Agenda (mois, semaine, ICS, Google) | `calendar*.mjs`, `desktop/calendar-oauth.mjs` | core, ui | 3 | P1 | tests ICS et récurrences, OAuth simulé | à faire |
 | Journal | `school-journal.mjs`, `personal-*.mjs` | core, ui | 3 | P1 | test des entrées datées | à faire |
-| Espaces et projets | `projects.mjs`, `team-space.mjs`, `workshop.mjs` | core, studios | 3, 5 | P1 | test d’intégration projets | à faire |
+| Espaces et projets | `projects.mjs`, `team-space.mjs`, `workshop.mjs` | core, studios | 3, 5 | P1 | test d’intégration projets | fait (projets) : `projects::tests`, `projects_live_in_the_vault_like_the_0_8_2` ; ateliers par type et partage d’équipe à venir |
 | Ctrl+K (recherche et commandes) | `search-palette.mjs`, `natif/os/renderer/desktop.mjs` (Ctrl+J) | search, ui | 1, 3 | P0 | premier résultat < 16 ms à 10 000 notes | démo |
 | Capture rapide (Ctrl+Alt+N) | `src/main.mjs` `capture`, `desktop/main.mjs` `capture:open` | core, app | 3 | P1 | raccourci global Windows + écriture atomique | fait : raccourci de `settings.json` au format 0.8.3 (`shortcut::tests`), pris au système, fenêtre ramenée et capture ouverte (`global_shortcut_opens_quick_capture_from_anywhere`), preuve X11 réelle (BENCH) ; écriture atomique `quick_capture_writes_to_the_inbox`. Reste : passage sur Windows en CI (Lot 7) |
 | Réglages et thèmes | `preferences.mjs`, `preferences.css` | ui, core | 3 | P1 | lecture du profil Electron existant, capture par thème | à faire |
@@ -290,13 +290,13 @@ Générée par `node rust/outils/parite-exigences.mjs` depuis `docs/MATRICE.md`.
 | ID | Exigence | État 0.8.3 | Crate cible | Lot | Priorité | Preuve prévue |
 |---|---|---|---|---|---|---|
 | A10.01 | Espaces de travail | à auditer | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) |
-| A10.02 | Création de projet | testé | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) |
-| A10.03 | Vue projet | à auditer | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) |
+| A10.02 | Création de projet | testé | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) · fait : modèles et refus de la 0.8.2 (`creation_writes_the_0_8_2_template_word_for_word`, `projects_live_in_the_vault_like_the_0_8_2`) |
+| A10.03 | Vue projet | à auditer | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) · fait : page projet (Reprendre, Tâches, une à la fois, Terminées, Notes du projet), captures `projet-*` |
 | A10.04 | Explorateur de fichiers | à auditer | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) |
-| A10.05 | Templates de projet | à auditer | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) |
+| A10.05 | Templates de projet | à auditer | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) · fait : 8 modèles mot pour mot, choix du modèle (capture `nouveau-projet-*`) |
 | A10.06 | Actifs créatifs | à auditer | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) |
 | A10.07 | Activité et historique | testé | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) |
-| A10.08 | Archives de projet | testé | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) |
+| A10.08 | Archives de projet | testé | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) · fait : marque d’archive de la 0.8.2 et filtre Archives (`archiving_only_adds_or_removes_the_mark`) |
 | A10.09 | Relations entre projets | à auditer | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) |
 | A10.10 | Travail collaboratif futur | testé | asterelle-core + asterelle-studios | 3, 5 | P1 | test d’intégration (corbeille, déplacements, projets) |
 

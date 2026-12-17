@@ -357,6 +357,48 @@ fn main() -> Result<()> {
             h.shot(window, &out.join(format!("journal-{theme}-{tag}.jpg")))?;
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Espaces, w, cx))?;
             h.shot(window, &out.join(format!("espaces-{theme}-{tag}.jpg")))?;
+            // Lot 5 : Mon atelier, trois projets créés avec les modèles de la 0.8.2.
+            h.with_shell(window, &shell, |s, w, cx| {
+                use asterelle_studios::projects::{Template, split_directions};
+                s.create_project("Lucioles", Template::Game, w, cx);
+                s.create_project("Clip de fin d’année", Template::Video, w, cx);
+                s.create_project("Partiel d’optique", Template::Study, w, cx);
+                let fiche = "Projets/Révisions/Partiel d’optique/Partiel d’optique.md";
+                s.add_project_task(fiche, "Rendre le TP de spectrométrie", Some("2026-12-18"), w, cx);
+                let steps = split_directions("Relire le chapitre sur les lentilles. Refaire les exercices 4 et 5").unwrap();
+                s.add_project_steps(fiche, &steps, w, cx);
+                let done = s.project_cards().iter().find(|c| c.project.path == fiche).and_then(|c| c.overview.open.iter().find(|t| t.label == "Relire le cours").cloned());
+                if let Some(task) = done {
+                    s.toggle_project_task(&task, w, cx);
+                }
+                let lucioles = "Projets/Jeux/Lucioles/Lucioles.md";
+                if let Some(task) = s.project_cards().iter().find(|c| c.project.path == lucioles).and_then(|c| c.overview.open.first().cloned()) {
+                    s.toggle_project_task(&task, w, cx);
+                }
+                s.open_form(asterelle_app::forms::Kind::NewNote, w, cx);
+                if let Some(form) = s.form.clone() {
+                    form.update(cx, |f, cx| {
+                        f.set_field(0, "Fiche lentilles", cx);
+                        f.set_field(1, "Projets/Révisions/Partiel d’optique", cx);
+                        f.submit(cx);
+                    });
+                }
+            })?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.close_project(cx);
+                s.notice = None;
+                s.go(View::Projets, w, cx);
+            })?;
+            h.shot(window, &out.join(format!("atelier-{theme}-{tag}.jpg")))?;
+            let cards = h.cx.update(|cx| shell.read(cx).project_cards().len());
+            if cards != 3 {
+                failures.push(format!("Mon atelier : {cards} projets au lieu de 3 en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, w, cx| s.open_project("Projets/Révisions/Partiel d’optique/Partiel d’optique.md", w, cx))?;
+            h.shot(window, &out.join(format!("projet-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| s.open_form(asterelle_app::forms::Kind::NewProject { template: None }, w, cx))?;
+            h.shot(window, &out.join(format!("nouveau-projet-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| s.close_form_public(w, cx))?;
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.

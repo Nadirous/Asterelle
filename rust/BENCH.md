@@ -85,3 +85,14 @@ Sous Windows, la même crate passe par `RegisterHotKey` ; ce chemin n’a pas pu
 | Correspondances d’une note (fil séparé, interruptible) | 298 ms |
 
 La recherche du choix de note tient sous 16 ms. La construction (36 ms) dépasse une image : elle passera en arrière-plan si elle gêne sur de vrais coffres.
+
+## Mon atelier sur 10 000 notes (Lot 5, 17 décembre 2026)
+
+`cargo run --release -p asterelle-app --example mesure_projets` (8 000 notes synthétiques + 100 projets de 20 notes, 4 000 cases, conteneur Linux sans GPU) :
+
+| Mesure | Budget | Résultat | État |
+|---|---|---|---|
+| Liste des projets, tâches et progression (`projects::collect`) | ≤ 8 ms au changement de vue | 8,4 ms au premier essai ; médiane 4,8 ms, max 6,6 ms après filtrage des chemins hors `Projets/` et des lignes sans case | tenu |
+| Redessin de « Mon atelier » sans changement du coffre | ≤ 8 ms | liste gardée en cache tant que le coffre est le même (`Arc::ptr_eq`) : aucun recalcul | tenu |
+| Premier dessin (captures, 6 ouvertures) | < 300 ms à chaud | médiane 299 ms (330 ms au commit précédent, même code de démarrage) : mesure bruitée dans le conteneur | à reprendre sur Windows |
+| Changement de vue (6 vues) | ≤ 8 ms | médiane 0,78 ms, max 1,44 ms | tenu |

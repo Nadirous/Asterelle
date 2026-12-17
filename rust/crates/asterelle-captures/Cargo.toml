@@ -15,6 +15,7 @@ asterelle-core.workspace = true
 asterelle-ui.workspace = true
 asterelle-app.workspace = true
 asterelle-atlas.workspace = true
+asterelle-studios.workspace = true
 
 [lints]
 workspace = true

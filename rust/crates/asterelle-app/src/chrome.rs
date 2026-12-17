@@ -223,6 +223,7 @@ impl Shell {
             (View::Agenda, Icon::Calendar, "Agenda"),
             (View::Journal, Icon::Journal, "Journal"),
             (View::Espaces, Icon::Spaces, "Espaces"),
+            (View::Projets, Icon::Hammer, "Atelier"),
         ];
         let item = |id: &'static str, ic: Icon, label: &'static str, active: bool| {
             let hover = t.raised;

@@ -25,6 +25,7 @@ asterelle-search.workspace = true
 asterelle-ui.workspace = true
 asterelle-atlas.workspace = true
 asterelle-agents.workspace = true
+asterelle-studios.workspace = true
 
 [dev-dependencies]
 tempfile = "3"

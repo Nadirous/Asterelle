@@ -11,7 +11,8 @@
 | 2 | Cœur : coffre sur disque, écriture atomique, conflits, révisions, surveillance, corbeille, sauvegardes chiffrées, profil, agenda, journal, données de la 0.8.3 | fait (`a99ad8b`, `c203014`) |
 | 3 | Shell : Agenda, Journal, Espaces, Réglages, formulaires (nouvelle note, renommer, corbeille, rendez-vous, capture rapide, sauvegardes), cases du Bureau | fait : vues, Atlas (4 projections, filtre, repères, voisinage, touches), musique, guide de premier démarrage, raccourci global Ctrl+Alt+N (prouvé sous X11, Windows en CI au Lot 7) |
 | 4 | Mémoire, Relier deux idées, Correspondances, Mode Duo Claude Code + Codex | en cours : mémoire, correspondances, bureau des consultations et lanceurs portés avec leurs tests ; feuille « Ma mémoire » ; Duo branché sur le vrai bureau. Assistant (4 fournisseurs, flux, clés, vérification) porté. Coworking porté : missions Claude Code avec chaque outil validé, connexion officielle, demandes par agent. Restent les extras de l’Assistant (projets, connecteurs, voix) |
-| 5–7 | Ateliers, distribution, parité | à faire |
+| 5 | Ateliers | en cours : projets et modèles portés (« Mon atelier », page projet, tâches, consignes découpées, archives). Restent les ateliers par type (Jeu, Roblox, cours, dessin, montage, business) |
+| 6–7 | Distribution, parité | à faire |
 
 Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aperçu dans le launcher, en préversion séparée qui laisse la 0.8.3 par défaut.
 
@@ -19,11 +20,12 @@ Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aper�
 
 ```sh
 cd rust
-cargo test --workspace                                   # 159 tests
+cargo test --workspace                                   # 181 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
 xvfb-run -a cargo run -p asterelle-app --example raccourci_x11   # raccourci global réel
 cargo run --release -p asterelle-app --example mesure_memoire     # mémoire sur 10 000 notes
+cargo run --release -p asterelle-app --example mesure_projets     # Mon atelier sur 10 000 notes
 ASTERELLE_CLIENTS_SIMULES=1 cargo run --release -p asterelle-app  # Duo et Assistant sans appel réel
 cargo run --release -p asterelle-app                     # la démo
 ASTERELLE_THEME=papier cargo run --release -p asterelle-app
@@ -99,11 +101,24 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 | Coworking dans le shell | `coworking::tests` (4) : mission simulée, options gardées sous `claude-options`, demandes par agent sous `claude-inbox` (40 au plus, « Agent demandé · … »), envoi bloqué tant que le compte n’est pas connecté, connexion bloquée pendant une mission, coût au format `Intl` fr ; `coworking_opens_on_the_vault_folder_and_replaces_the_other_sheets` (réponse gardée dans `Boîte de réception`) ; captures `coworking-*` |
 | Assistant dans le shell | `assistant::tests` (réponse en flux, clé et modèle vérifiés avant envoi, comparaison de deux fournisseurs, arrêt qui garde la réponse partielle) ; `the_assistant_opens_from_the_palette_and_exports_into_the_vault` ; captures `assistant-*`, `assistant-cles-*` (réponse du serveur simulé, aucun service appelé) |
 
+## Ce que le Lot 5 prouve (en cours)
+
+| Exigence | Preuve |
+|---|---|
+| Modèles de projet de la 0.8.2 | `asterelle-studios` `projects::tests` (7) : huit modèles (`Nm`) écrits mot pour mot, chemin `Projets/<modèle>/<titre>/<titre>.md`, messages de refus de la 0.8.2, seule la fiche d’un dossier de modèle connu est un projet (`L`), note rangée dans le projet (`Fm`) |
+| Tâches comme la 0.8.2 | lecture `mi` (puces, numéros, échéance `@` ou 📅, commentaire `asterelle-task`, blocs de code ignorés), case cochée sur sa ligne, ajout `Im` en tête de fiche (CRLF, en-tête YAML, ligne vide), tri par échéance |
+| Découper une consigne | phrases et lignes, « veuillez / il faut / merci de » retirés, 18 étapes de 230 caractères au plus, ajoutées dans l’ordre |
+| Archives | marque `<!-- Asterelle projet archivé -->` ajoutée ou retirée seule (`jm`), filtres Tous, Jeux, Études, Création, Organisation, Archives (`Xh`) |
+| De bout en bout sur un vrai dossier | `projects_live_in_the_vault_like_the_0_8_2` : création, doublon refusé, tâche datée, étapes, case cochée, archive écrites sur disque ; fiche modifiée ailleurs jamais écrasée (révision) |
+| Rapidité | `mesure_projets` : 100 projets parmi 10 000 notes en 4,8 ms (médiane), puis cache tant que le coffre ne change pas (BENCH) |
+| Interface | vue « Mon atelier » (dock, Ctrl+7, palette « Mon atelier » et « Nouveau projet »), page projet (Reprendre, Tâches avec « Une tâche à la fois », Terminées, Notes du projet), feuilles Nouveau projet, Ajouter une tâche, Découper une consigne ; captures `atelier-*`, `projet-*`, `nouveau-projet-*` |
+
 ## Limites connues
 
 - Hors Windows, le stockage de clés du système manque : les sauvegardes chiffrées s’activent seulement sous Windows (comme `safeStorage` dans la 0.8.3). La restauration marche partout.
 - Le Duo appelle Claude Code (profil Éco : Haiku, un tour, sans outils, budget 0,25 USD) et Codex installés par l’utilisateur. Aucun appel réel n’a été fait ici : les tests utilisent de faux exécutables et des clients simulés.
 - Coworking : aucune vraie mission n’a été lancée ici (cela coûterait) ; seuls le statut du compte et la version du vrai CLI ont été lus. Les sous-dossiers d’un projet (`claude:subfolders`, `claude:workspace`) attendent les projets du lot 5. « Garder la réponse » écrit directement dans `Boîte de réception` sans le formulaire titre/destination de la 0.8.2. Le budget se choisit parmi 0,25, 1, 3 et 10 USD au lieu d’un champ libre. L’installation par winget n’a pas été exécutée.
+- Projets : pas encore d’ateliers par type (boutons « Atelier 2D », « Cartes de révision »… de la 0.8.2), ni fichiers joints, export ZIP, corbeille de projet, tableau, budget, partage d’équipe. « Découper une consigne » ajoute les étapes directement, sans l’écran où la 0.8.2 permet de les retoucher une à une.
 - Dans l’Assistant, restent les conversations par projet, les connecteurs Google et Notion, et la lecture à voix haute.
 - Hors Windows, l’Assistant ne peut pas enregistrer de clé (même règle que les sauvegardes) ; Ollama local marche partout. Aucun vrai fournisseur n’a été appelé ici.
 - Les i/s de l’Atlas sur vrai GPU restent à mesurer sur une machine réelle : ni le conteneur ni les runners CI n’ont de GPU. Sous Windows, la CI prouve que l’exécutable démarre et tient 8 s (62,5 Mo, 16,1 Mo sur disque).

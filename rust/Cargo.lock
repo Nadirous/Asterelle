@@ -333,6 +333,7 @@ dependencies = [
  "asterelle-atlas",
  "asterelle-core",
  "asterelle-search",
+ "asterelle-studios",
  "asterelle-ui",
  "chrono",
  "futures",
@@ -363,6 +364,7 @@ dependencies = [
  "asterelle-app",
  "asterelle-atlas",
  "asterelle-core",
+ "asterelle-studios",
  "asterelle-ui",
  "gpui",
  "gpui_platform",
@@ -411,6 +413,9 @@ dependencies = [
 [[package]]
 name = "asterelle-studios"
 version = "0.9.0-rust.1"
+dependencies = [
+ "regex",
+]
 
 [[package]]
 name = "asterelle-ui"

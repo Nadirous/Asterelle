@@ -20,6 +20,7 @@ mod journal;
 pub mod memoire;
 mod music;
 mod notes;
+pub mod projets;
 pub mod palette;
 mod reglages;
 pub use reglages::Secrets;
@@ -51,7 +52,7 @@ use palette::{Catalog, Command, Palette, PaletteEvent};
 
 actions!(
     asterelle,
-    [OuvrirPalette, VueBureau, VueNotes, VueAtlas, VueAgenda, VueJournal, VueEspaces, VueReglages, ModeDuo, BasculerTheme, Suivant, Precedent, Enregistrer, NouvelleNote, CaptureRapide]
+    [OuvrirPalette, VueBureau, VueNotes, VueAtlas, VueAgenda, VueJournal, VueEspaces, VueProjets, VueReglages, ModeDuo, BasculerTheme, Suivant, Precedent, Enregistrer, NouvelleNote, CaptureRapide]
 );
 
 /// Message affiché sous la barre du haut (enregistrement, conflit, coffre introuvable).
@@ -69,6 +70,8 @@ pub enum View {
     Agenda,
     Journal,
     Espaces,
+    /// Mon atelier : projets et page projet.
+    Projets,
     Reglages,
 }
 
@@ -219,6 +222,7 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("ctrl-4", VueAgenda, None),
         KeyBinding::new("ctrl-5", VueJournal, None),
         KeyBinding::new("ctrl-6", VueEspaces, None),
+        KeyBinding::new("ctrl-7", VueProjets, None),
         KeyBinding::new("ctrl-,", VueReglages, None),
         KeyBinding::new("ctrl-n", NouvelleNote, None),
         KeyBinding::new("ctrl-alt-n", CaptureRapide, None),
@@ -248,6 +252,7 @@ pub struct Shell {
     pub(crate) atlas: atlas::AtlasState,
     pub(crate) music: music::MusicState,
     pub(crate) guide: guide::GuideState,
+    pub(crate) projets: projets::ProjetsState,
     galaxy_subscription: Subscription,
     pub(crate) first_name: String,
     catalog: Catalog,
@@ -374,6 +379,7 @@ impl Shell {
             atlas: atlas::AtlasState::new(cx),
             music: music::MusicState::new(favorites, cx),
             guide: guide::GuideState::new(cx),
+            projets: projets::ProjetsState::default(),
             notice,
             galaxy_subscription,
             first_name,
@@ -735,6 +741,7 @@ impl Shell {
             Command::Memoire(tab) => self.open_memoire(tab, cx),
             Command::ToggleTheme => self.toggle_theme(cx),
             Command::NewNote => self.open_form(forms::Kind::NewNote, window, cx),
+            Command::NewProject => self.open_form(forms::Kind::NewProject { template: None }, window, cx),
             Command::Capture => self.open_form(forms::Kind::Capture, window, cx),
             Command::Guide => self.open_guide(cx),
             Command::Music => {
@@ -980,6 +987,7 @@ impl Render for Shell {
             View::Agenda => self.render_agenda(window, cx).into_any_element(),
             View::Journal => self.render_journal(window, cx).into_any_element(),
             View::Espaces => self.render_espaces(window, cx).into_any_element(),
+            View::Projets => self.render_projets(window, cx),
             View::Reglages => self.render_reglages(window, cx).into_any_element(),
         };
 
@@ -994,6 +1002,7 @@ impl Render for Shell {
             .on_action(cx.listener(|this, _: &VueAgenda, w, cx| this.go(View::Agenda, w, cx)))
             .on_action(cx.listener(|this, _: &VueJournal, w, cx| this.go(View::Journal, w, cx)))
             .on_action(cx.listener(|this, _: &VueEspaces, w, cx| this.go(View::Espaces, w, cx)))
+            .on_action(cx.listener(|this, _: &VueProjets, w, cx| this.go(View::Projets, w, cx)))
             .on_action(cx.listener(|this, _: &VueReglages, w, cx| this.go(View::Reglages, w, cx)))
             .on_action(cx.listener(|this, _: &NouvelleNote, w, cx| this.open_form(forms::Kind::NewNote, w, cx)))
             .on_action(cx.listener(|this, _: &CaptureRapide, w, cx| this.open_form(forms::Kind::Capture, w, cx)))
@@ -1948,5 +1957,89 @@ mod tests {
         assert!((176.0..=248.0).contains(&bureau::card_height(700.)));
         assert_eq!(bureau::card_height(600.), 176.);
         assert!(bureau::card_height(1440.) <= 248.);
+    }
+
+    #[gpui::test]
+    fn projects_live_in_the_vault_like_the_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-projets")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        // Le formulaire refuse un projet sans modèle, avec le texte de la 0.8.2.
+        shell.update_in(cx, |s, w, cx| s.open_form(forms::Kind::NewProject { template: None }, w, cx));
+        let refused = shell.update(cx, |s, cx| s.form.clone().unwrap().read(cx).build(cx));
+        assert_eq!(refused, Err("Choisis un modèle de projet.".to_owned()));
+        shell.update_in(cx, |s, w, cx| {
+            s.close_form(w, cx);
+            s.run_submit(forms::Submit::NewProject { title: "Optique".into(), template: Template::Study }, w, cx);
+        });
+        settle(cx);
+        let fiche = dir.path().join("Projets/Révisions/Optique/Optique.md");
+        assert_eq!(
+            std::fs::read_to_string(&fiche).unwrap(),
+            "# Optique\n\n## Objectif de révision\n\n## Notions à comprendre\n\n## Questions pour me tester\n\n## Exercices\n\n- [ ] Relire le cours\n- [ ] Répondre aux questions sans aide\n- [ ] Reprendre les erreurs\n"
+        );
+        shell.read_with(cx, |s, _| {
+            assert_eq!(s.view, View::Projets);
+            assert_eq!(s.projets.open.as_deref(), Some("Projets/Révisions/Optique/Optique.md"));
+            let cards = s.project_cards();
+            assert_eq!(cards.len(), 1);
+            assert_eq!(cards[0].overview.progress(), "0 sur 3 terminées");
+        });
+        // Même nom dans le même modèle : refusé, rien n’est écrasé.
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewProject { title: "Optique".into(), template: Template::Study }, w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some("Il y a déjà un projet de ce nom dans ce modèle."));
+
+        // Tâche datée en tête, étapes découpées, case cochée.
+        let path = "Projets/Révisions/Optique/Optique.md".to_owned();
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::AddTask { path: path.clone(), title: "Rendre le TP".into(), due: Some("2026-12-18".into()) }, w, cx));
+        settle(cx);
+        let steps = asterelle_studios::projects::split_directions("Lire le chapitre 3. Faire les exercices 4 et 5").unwrap();
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::Steps { path: path.clone(), steps }, w, cx));
+        settle(cx);
+        let first = shell.read_with(cx, |s, _| s.project_cards()[0].overview.open.iter().find(|t| t.label == "Relire le cours").cloned().unwrap());
+        shell.update_in(cx, |s, w, cx| s.toggle_project_task(&first, w, cx));
+        settle(cx);
+        let text = std::fs::read_to_string(&fiche).unwrap();
+        assert!(
+            text.starts_with("# Optique\n\n- [ ] Lire le chapitre 3.\n- [ ] Faire les exercices 4 et 5\n- [ ] Rendre le TP @2026-12-18\n\n## Objectif de révision"),
+            "{text}"
+        );
+        assert!(text.contains("- [x] Relire le cours\n"), "{text}");
+        shell.read_with(cx, |s, _| {
+            let o = &s.project_cards()[0].overview;
+            assert_eq!(o.open[0].label, "Rendre le TP", "l’échéance passe devant");
+            assert_eq!(o.progress(), "1 sur 6 terminée");
+        });
+
+        // Archiver range le projet sous « Archives » sans rien toucher d’autre.
+        shell.update_in(cx, |s, w, cx| s.toggle_archive(&path, w, cx));
+        settle(cx);
+        let archived = std::fs::read_to_string(&fiche).unwrap();
+        assert_eq!(archived, format!("{text}<!-- Asterelle projet archivé -->\n"));
+        shell.read_with(cx, |s, _| {
+            let card = &s.project_cards()[0];
+            assert!(card.overview.archived);
+            assert!(asterelle_studios::projects::Family::Archive.shows(&card.project, true));
+            assert_eq!(s.notice.as_ref().map(|n| n.text.to_string()).as_deref(), Some("Projet rangé dans Mes projets → Archives."));
+        });
+
+        // Une fiche changée ailleurs n’est pas écrasée : la révision ne correspond plus.
+        std::fs::write(&fiche, "# Optique\n\nModifié ailleurs\n- [ ] Une\n").unwrap();
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::AddTask { path: path.clone(), title: "Perdue".into(), due: None }, w, cx));
+        settle(cx);
+        assert_eq!(std::fs::read_to_string(&fiche).unwrap(), "# Optique\n\nModifié ailleurs\n- [ ] Une\n");
     }
 }

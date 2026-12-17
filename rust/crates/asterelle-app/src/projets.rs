@@ -1,0 +1,651 @@
+//! Mon atelier : les projets du coffre (modèles de la 0.8.2), leur page et leurs tâches.
+//! Tout reste dans les notes : une fiche par projet, des cases à cocher, une marque d’archive.
+
+use asterelle_core::NoteId;
+use asterelle_core::date::{civil_from_days, day_label_fr, days_from_civil};
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+pub use asterelle_studios::projects::Card;
+use asterelle_studios::projects::{self, FAMILIES, Family, Overview, Project, TEMPLATES, Task, Template};
+use asterelle_ui::assets::Icon;
+use asterelle_ui::components::{ButtonKind, button, card_title, chip, icon, list_row, meta, segmented};
+use asterelle_ui::theme::{ActiveTheme, font, radius, space};
+use gpui::prelude::FluentBuilder;
+use gpui::{
+    AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString, StatefulInteractiveElement, Styled, Window,
+    div, px, relative,
+};
+
+use crate::actions::Op;
+use crate::forms::Kind;
+use crate::{DOCK_ZONE, Notice, Shell, TOP_BAR, View};
+
+/// Icône d’un modèle (pas de couleur : la couleur reste à la scène et à l’Atlas).
+pub(crate) fn template_icon(t: Template) -> Icon {
+    match t {
+        Template::Game => Icon::Gamepad,
+        Template::Roblox => Icon::Play,
+        Template::Study => Icon::GraduationCap,
+        Template::Art => Icon::Brush,
+        Template::Video => Icon::Clapperboard,
+        Template::Business => Icon::Briefcase,
+        Template::Planning => Icon::Calendar,
+        Template::Blank => Icon::File,
+    }
+}
+
+/// Coffre lu et projets calculés pour lui.
+type CardCache = (Arc<asterelle_core::Vault>, Rc<Vec<Card>>);
+
+#[derive(Default)]
+pub(crate) struct ProjetsState {
+    /// Filtre de la liste (indice dans `FAMILIES`).
+    pub family: usize,
+    /// Fiche du projet ouvert.
+    pub open: Option<String>,
+    /// « Une tâche à la fois ».
+    pub one_at_a_time: bool,
+    pub focus: usize,
+    pub show_done: bool,
+    cache: RefCell<Option<CardCache>>,
+}
+
+/// « 20 déc. » pour une échéance `AAAA-MM-JJ` valide, sinon la date telle quelle.
+pub(crate) fn due_label(due: &str) -> String {
+    let parts: Vec<&str> = due.split('-').collect();
+    match parts[..] {
+        [y, m, d] => match (y.parse::<i64>(), m.parse::<u32>(), d.parse::<i64>()) {
+            (Ok(y), Ok(m), Ok(d)) if (1..=12).contains(&m) => {
+                let days = days_from_civil(y, m, d);
+                let (yy, mm, dd) = civil_from_days(days);
+                if (yy, mm, i64::from(dd)) == (y, m, d) { day_label_fr(days) } else { due.to_owned() }
+            }
+            _ => due.to_owned(),
+        },
+        _ => due.to_owned(),
+    }
+}
+
+impl Shell {
+    /// Projets du coffre, du plus récemment modifié au plus ancien.
+    /// Recalculé seulement quand le coffre change : le cache garde le coffre lu, donc son adresse.
+    pub fn project_cards(&self) -> Rc<Vec<Card>> {
+        let mut cache = self.projets.cache.borrow_mut();
+        if let Some((vault, cards)) = cache.as_ref()
+            && Arc::ptr_eq(vault, &self.vault)
+        {
+            return cards.clone();
+        }
+        let notes: Vec<(&str, &str, i64)> = self.vault.notes().iter().map(|n| (n.path.as_str(), n.text.as_str(), n.modified)).collect();
+        let cards = Rc::new(projects::collect(&notes));
+        *cache = Some((self.vault.clone(), cards.clone()));
+        cards
+    }
+
+    fn note_at(&self, path: &str) -> Option<NoteId> {
+        self.vault.notes().iter().position(|n| n.path == path).map(NoteId)
+    }
+
+    pub fn open_project(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.projets.open = Some(path.to_owned());
+        self.projets.focus = 0;
+        self.projets.show_done = false;
+        self.go(View::Projets, window, cx);
+    }
+
+    pub fn close_project(&mut self, cx: &mut Context<Self>) {
+        self.projets.open = None;
+        cx.notify();
+    }
+
+    /// Réécrit une note du coffre par une fonction de son texte, en vérifiant sa révision.
+    pub(crate) fn rewrite_note(
+        &mut self,
+        path: &str,
+        change: impl FnOnce(&str) -> Result<String, String>,
+        done: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(id) = self.note_at(path) else {
+            self.notice = Some(Notice { text: "Ce projet n’est plus disponible.".into(), problem: true });
+            cx.notify();
+            return;
+        };
+        match change(&self.vault.note(id).text) {
+            Ok(text) if text == self.vault.note(id).text => {}
+            Ok(text) => {
+                let expected = Some(self.revs.get(id.0).cloned().unwrap_or_default());
+                self.apply_op(Op::Write { path: path.to_owned(), text, expected }, None, done, window, cx);
+            }
+            Err(e) => {
+                self.notice = Some(Notice { text: e.into(), problem: true });
+                cx.notify();
+            }
+        }
+    }
+
+    pub fn create_project(&mut self, title: &str, template: Template, window: &mut Window, cx: &mut Context<Self>) {
+        let taken = |p: &str| self.vault.notes().iter().any(|n| n.path.to_lowercase() == p.to_lowercase());
+        match projects::create(title, template, taken) {
+            Ok((path, text)) => {
+                self.projets.open = Some(path.clone());
+                self.projets.focus = 0;
+                self.projets.family = 0;
+                self.go(View::Projets, window, cx);
+                self.apply_op(Op::Write { path, text, expected: None }, None, "Projet créé", window, cx);
+            }
+            Err(e) => {
+                self.notice = Some(Notice { text: e.into(), problem: true });
+                cx.notify();
+            }
+        }
+    }
+
+    pub fn toggle_project_task(&mut self, task: &Task, window: &mut Window, cx: &mut Context<Self>) {
+        let line = task.line;
+        self.rewrite_note(&task.path.clone(), |t| projects::toggle(t, line).ok_or_else(|| "Cette tâche a changé, recharge le projet.".to_owned()), "Tâche mise à jour", window, cx);
+    }
+
+    pub fn add_project_task(&mut self, path: &str, title: &str, due: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+        self.rewrite_note(path, |t| projects::add_task(t, title, due), "Tâche ajoutée", window, cx);
+    }
+
+    pub fn add_project_steps(&mut self, path: &str, steps: &[String], window: &mut Window, cx: &mut Context<Self>) {
+        self.rewrite_note(path, |t| projects::add_steps(t, steps), projects::STEPS_ADDED, window, cx);
+    }
+
+    pub(crate) fn toggle_archive(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.note_at(path) else { return };
+        let archive = !projects::is_archived(&self.vault.note(id).text);
+        let done = if archive { projects::ARCHIVED_DONE } else { projects::ACTIVE_AGAIN };
+        self.rewrite_note(path, |t| Ok(projects::set_archived(t, archive)), done, window, cx);
+    }
+
+    fn new_note_in(&mut self, folder: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_form(Kind::NewNote, window, cx);
+        if let Some(form) = self.form.clone() {
+            form.update(cx, |f, cx| f.set_field(1, &folder, cx));
+        }
+    }
+
+    pub(crate) fn render_projets(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        match self.projets.open.clone() {
+            Some(path) => self.render_project(&path, window, cx).into_any_element(),
+            None => self.render_atelier(window, cx).into_any_element(),
+        }
+    }
+
+    fn page(&self, id: &'static str) -> gpui::Stateful<gpui::Div> {
+        div().id(id).size_full().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S5)
+    }
+
+    fn render_atelier(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme().clone();
+        let cards = self.project_cards();
+        let family = FAMILIES[self.projets.family.min(FAMILIES.len() - 1)];
+        let active = cards.iter().filter(|c| !c.overview.archived).count();
+        let shown: Vec<&Card> = cards.iter().filter(|c| family.shows(&c.project, c.overview.archived)).collect();
+
+        let mut starters = div().flex().flex_wrap().gap(space::S2);
+        for (i, template) in TEMPLATES.into_iter().enumerate() {
+            starters = starters.child(
+                chip(("modele-projet", i), template_icon(template), template.action(), cx)
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_form(Kind::NewProject { template: Some(template) }, w, cx))),
+            );
+        }
+        let filters = segmented(
+            "filtres-projets",
+            FAMILIES.into_iter().enumerate().map(|(i, f)| {
+                (
+                    SharedString::from(f.label()),
+                    div().id(("filtre-projet", i)).on_click(cx.listener(move |this, _, _, cx| {
+                        this.projets.family = i;
+                        cx.notify();
+                    })),
+                )
+            }),
+            self.projets.family,
+            cx,
+        );
+
+        let width = f32::from(window.viewport_size().width) - 48.;
+        let columns = ((width + 16.) / (300. + 16.)).floor().clamp(1., 4.) as usize;
+        let card_w = (width - 16. * (columns as f32 - 1.)) / columns as f32;
+        let mut grid = div().flex().flex_wrap().gap(space::S4);
+        for (ci, card) in shown.iter().enumerate() {
+            grid = grid.child(self.project_card(ci, card, card_w, cx));
+        }
+        let empty = shown.is_empty().then(|| {
+            let (title, text) = match family {
+                Family::Archive => ("Aucun projet archivé", "Un projet archivé garde ses notes. Tu peux le réactiver depuis sa page."),
+                Family::All => ("Aucun projet pour l’instant", "Choisis un modèle au-dessus : Asterelle crée la fiche du projet et ses premières tâches."),
+                _ => ("Aucun projet dans cette catégorie", "Choisis un modèle au-dessus pour en commencer un."),
+            };
+            div()
+                .id("projets-vide")
+                .p(space::S6)
+                .rounded(radius::CARD)
+                .border_1()
+                .border_color(t.hairline)
+                .bg(t.card)
+                .flex()
+                .flex_col()
+                .gap(space::S2)
+                .child(div().text_size(px(16.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(title))
+                .child(div().text_size(px(14.)).text_color(t.text_secondary).child(text))
+        });
+
+        self.page("projets")
+            .child(
+                div()
+                    .flex()
+                    .items_end()
+                    .justify_between()
+                    .gap(space::S4)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(space::S1)
+                            .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Mon atelier"))
+                            .child(meta(
+                                match active {
+                                    0 => "Aucun projet actif".to_owned(),
+                                    1 => "1 projet actif".to_owned(),
+                                    n => format!("{n} projets actifs"),
+                                },
+                                cx,
+                            )),
+                    )
+                    .child(
+                        button("nouveau-projet", "Nouveau projet", ButtonKind::Primary, cx)
+                            .on_click(cx.listener(|this, _, w, cx| this.open_form(Kind::NewProject { template: None }, w, cx))),
+                    ),
+            )
+            .child(starters)
+            .child(div().flex().child(filters))
+            .child(div().id("projets-grille").flex_1().min_h(px(0.)).overflow_y_scroll().child(grid).children(empty))
+    }
+
+    fn project_card(&self, ci: usize, card: &Card, w: f32, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        let t = cx.theme().clone();
+        let o = &card.overview;
+        let next = o.open.first().map(|task| task.label.clone());
+        let ratio = if o.total() == 0 { 0. } else { o.done.len() as f32 / o.total() as f32 };
+        let path = card.project.path.clone();
+        let label = if o.archived { format!("{} · Archivé", card.project.template.name()) } else { card.project.template.name().to_owned() };
+        let hover = t.raised;
+        div()
+            .id(("projet", ci))
+            .role(Role::Link)
+            .aria_label(SharedString::from(card.project.title.clone()))
+            .tab_index(0)
+            .w(px(w))
+            .p(space::S5)
+            .rounded(radius::CARD)
+            .bg(t.card)
+            .border_1()
+            .border_color(t.hairline)
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .focus_visible(|s| s.border_color(t.accent))
+            .flex()
+            .flex_col()
+            .gap(space::S3)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(space::S2)
+                            .child(icon(template_icon(card.project.template), 16., t.text_secondary))
+                            .child(div().text_size(px(13.)).text_color(t.text_secondary).child(label)),
+                    )
+                    .child(meta(asterelle_core::date::day_label_fr(card.modified), cx)),
+            )
+            .child(
+                div()
+                    .font_family(font::DISPLAY)
+                    .text_size(px(22.))
+                    .line_height(px(28.))
+                    .text_color(t.text)
+                    .whitespace_nowrap()
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .child(card.project.title.clone()),
+            )
+            .child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(t.text_secondary)
+                    .whitespace_nowrap()
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .child(match (&next, o.total()) {
+                        (Some(n), _) => format!("Ensuite : {n}"),
+                        (None, 0) => "Choisis la première action à faire.".to_owned(),
+                        (None, _) => "Toutes les tâches sont terminées.".to_owned(),
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(space::S3)
+                    .child(
+                        div()
+                            .flex_1()
+                            .h(px(4.))
+                            .rounded(px(2.))
+                            .bg(t.raised)
+                            .child(div().h_full().w(relative(ratio)).rounded(px(2.)).bg(t.accent)),
+                    )
+                    .child(meta(o.progress(), cx)),
+            )
+            .on_click(cx.listener(move |this, _, w, cx| this.open_project(&path, w, cx)))
+    }
+
+    fn render_project(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.theme().clone();
+        let back = button("retour-atelier", "Mon atelier", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, _, cx| this.close_project(cx)));
+        let back = div().flex().child(back.child(icon(Icon::ChevronLeft, 16., t.text_secondary)).flex_row_reverse());
+        let project = Project::from_path(path).filter(|p| self.note_at(&p.path).is_some());
+        let Some(project) = project else {
+            return self
+                .page("projet")
+                .child(back)
+                .child(div().font_family(font::DISPLAY).text_size(px(28.)).text_color(t.text).child("Projet indisponible"))
+                .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Le fichier principal est introuvable dans ce coffre."));
+        };
+        let notes = self.vault.notes();
+        let o = Overview::of(&project, notes.iter().filter(|n| project.contains(&n.path)).map(|n| (n.path.as_str(), n.text.as_str(), n.modified)));
+        let wide = f32::from(window.viewport_size().width) >= 1180.;
+        let label = if o.archived { format!("{} · Archivé", project.template.name()) } else { project.template.name().to_owned() };
+
+        let fiche = project.path.clone();
+        let header = div()
+            .flex()
+            .items_end()
+            .justify_between()
+            .gap(space::S4)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(space::S1)
+                    .min_w(px(0.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(space::S2)
+                            .child(icon(template_icon(project.template), 16., t.text_secondary))
+                            .child(div().text_size(px(13.)).text_color(t.text_secondary).child(label)),
+                    )
+                    .child(
+                        div()
+                            .font_family(font::DISPLAY)
+                            .text_size(px(32.))
+                            .line_height(px(38.))
+                            .text_color(t.text)
+                            .whitespace_nowrap()
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .child(project.title.clone()),
+                    ),
+            )
+            .child(
+                div().flex().gap(space::S2).child(
+                    button("archiver-projet", if o.archived { "Réactiver le projet" } else { "Archiver le projet" }, ButtonKind::Ghost, cx)
+                        .child(icon(if o.archived { Icon::ArchiveRestore } else { Icon::Archive }, 16., t.text_secondary))
+                        .flex_row_reverse()
+                        .on_click(cx.listener({
+                            let fiche = fiche.clone();
+                            move |this, _, w, cx| this.toggle_archive(&fiche, w, cx)
+                        })),
+                ),
+            );
+
+        // Reprendre le projet.
+        let last = o.notes.first().cloned();
+        let mut resume_actions = div().flex().flex_wrap().gap(space::S2);
+        if let Some(last) = last.clone() {
+            let title = notes.iter().find(|n| n.path == last).map(|n| n.title.clone()).unwrap_or_default();
+            resume_actions = resume_actions.child(
+                button("reprendre-note", format!("Reprendre {title}"), ButtonKind::Primary, cx)
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_path(&last, w, cx))),
+            );
+        }
+        resume_actions = resume_actions.child(
+            button("ouvrir-fiche", "Ouvrir la fiche du projet", if last.is_some() { ButtonKind::Secondary } else { ButtonKind::Primary }, cx).on_click(
+                cx.listener({
+                    let fiche = fiche.clone();
+                    move |this, _, w, cx| this.open_path(&fiche, w, cx)
+                }),
+            ),
+        );
+        let resume = section("reprendre", cx)
+            .child(card_title(Icon::Play, "Reprendre le projet", cx))
+            .child(match o.open.first() {
+                Some(task) => div()
+                    .text_size(px(15.))
+                    .text_color(t.text_secondary)
+                    .child("À faire ensuite ")
+                    .child(div().text_color(t.text).font_weight(FontWeight::MEDIUM).child(task.label.clone()))
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(4.)),
+                None => div()
+                    .text_size(px(15.))
+                    .text_color(t.text_secondary)
+                    .child(if o.total() > 0 { "Toutes les tâches sont terminées." } else { "Choisis la première action à faire." }),
+            })
+            .child(resume_actions);
+
+        let tasks = self.tasks_section(&project, &o, cx);
+        let notes_card = self.notes_section(&project, &o, cx);
+
+        let columns = if wide {
+            div()
+                .flex()
+                .items_start()
+                .gap(space::S4)
+                .child(div().flex_1().min_w(px(0.)).flex().flex_col().gap(space::S4).child(resume).child(tasks))
+                .child(div().w(px(360.)).flex_none().child(notes_card))
+        } else {
+            div().flex().flex_col().gap(space::S4).child(resume).child(tasks).child(notes_card)
+        };
+        self.page("projet").child(back).child(header).child(div().id("projet-contenu").flex_1().min_h(px(0.)).overflow_y_scroll().child(columns))
+    }
+
+    fn task_row(&self, id: (&'static str, usize), task: &Task, project: &Project, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        let t = cx.theme().clone();
+        let hover = t.raised;
+        let other = (task.path != project.path).then(|| task.path.rsplit('/').next().unwrap_or("").trim_end_matches(".md").to_owned());
+        let toggle = task.clone();
+        let open = task.path.clone();
+        div()
+            .id(id)
+            .min_h(px(36.))
+            .px(space::S3)
+            .py(space::S2)
+            .flex()
+            .items_center()
+            .gap(space::S3)
+            .rounded(radius::ROW)
+            .hover(move |s| s.bg(hover))
+            .child(
+                div()
+                    .id((if task.done { "decocher" } else { "cocher" }, id.1))
+                    .role(Role::CheckBox)
+                    .aria_label(SharedString::from(format!("{} {}", if task.done { "Décocher" } else { "Cocher" }, task.label)))
+                    .tab_index(0)
+                    .cursor_pointer()
+                    .rounded(px(4.))
+                    .focus_visible(|s| s.border_1().border_color(t.accent))
+                    .child(icon(if task.done { Icon::SquareCheck } else { Icon::Square }, 16., if task.done { t.text_muted } else { t.text_secondary }))
+                    .on_click(cx.listener(move |this, _, w, cx| this.toggle_project_task(&toggle, w, cx))),
+            )
+            .child(
+                div()
+                    .id((if task.done { "tache-faite" } else { "tache" }, id.1))
+                    .flex_1()
+                    .min_w(px(0.))
+                    .cursor_pointer()
+                    .text_size(px(14.))
+                    .text_color(if task.done { t.text_muted } else { t.text })
+                    .when(task.done, |d| d.line_through())
+                    .child(task.label.clone())
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_path(&open, w, cx))),
+            )
+            .children(other.map(|o| meta(o, cx)))
+            .children(task.real_due().map(|d| meta(due_label(d), cx)))
+    }
+
+    fn tasks_section(&self, project: &Project, o: &Overview, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        let t = cx.theme().clone();
+        let fiche = project.path.clone();
+        let ratio = if o.total() == 0 { 0. } else { o.done.len() as f32 / o.total() as f32 };
+        let mut toolbar = div().flex().flex_wrap().gap(space::S2).child(
+            button("ajouter-tache", "Ajouter une tâche", ButtonKind::Secondary, cx).on_click(cx.listener({
+                let fiche = fiche.clone();
+                move |this, _, w, cx| this.open_form(Kind::AddTask { path: fiche.clone() }, w, cx)
+            })),
+        );
+        toolbar = toolbar
+            .child(button("decouper-consigne", "Découper une consigne", ButtonKind::Ghost, cx).on_click(cx.listener({
+                let fiche = fiche.clone();
+                move |this, _, w, cx| this.open_form(Kind::Steps { path: fiche.clone() }, w, cx)
+            })))
+            .when(o.open.len() > 1, |d| {
+                d.child(
+                    button("une-a-la-fois", if self.projets.one_at_a_time { "Voir toutes les tâches" } else { "Une tâche à la fois" }, ButtonKind::Ghost, cx).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.projets.one_at_a_time = !this.projets.one_at_a_time;
+                            this.projets.focus = 0;
+                            cx.notify();
+                        }),
+                    ),
+                )
+            });
+
+        let mut list = div().flex().flex_col();
+        if o.open.is_empty() {
+            list = list.child(
+                div()
+                    .px(space::S3)
+                    .py(space::S2)
+                    .text_size(px(14.))
+                    .text_color(t.text_secondary)
+                    .child(if o.done.is_empty() { "Ajoute la première action à faire." } else { "Toutes les tâches sont terminées." }),
+            );
+        } else if self.projets.one_at_a_time && o.open.len() > 1 {
+            let i = self.projets.focus.min(o.open.len() - 1);
+            let n = o.open.len();
+            list = list.child(self.task_row(("tache-ouverte", i), &o.open[i], project, cx)).child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(space::S2)
+                    .pt(space::S2)
+                    .child(button("tache-precedente", "Tâche précédente", ButtonKind::Ghost, cx).on_click(cx.listener(move |this, _, _, cx| {
+                        this.projets.focus = (i + n - 1) % n;
+                        cx.notify();
+                    })))
+                    .child(meta(format!("{} sur {n} à faire", i + 1), cx))
+                    .child(button("tache-suivante", "Tâche suivante", ButtonKind::Ghost, cx).on_click(cx.listener(move |this, _, _, cx| {
+                        this.projets.focus = (i + 1) % n;
+                        cx.notify();
+                    }))),
+            );
+        } else {
+            for (i, task) in o.open.iter().enumerate() {
+                list = list.child(self.task_row(("tache-ouverte", i), task, project, cx));
+            }
+        }
+        let done = (!o.done.is_empty()).then(|| {
+            let mut block = div().flex().flex_col().child(
+                div().flex().child(
+                    button("voir-terminees", format!("Terminées ({})", o.done.len()), ButtonKind::Ghost, cx)
+                        .child(icon(if self.projets.show_done { Icon::ChevronDown } else { Icon::ChevronRight }, 16., t.text_muted))
+                        .flex_row_reverse()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.projets.show_done = !this.projets.show_done;
+                            cx.notify();
+                        })),
+                ),
+            );
+            if self.projets.show_done {
+                for (i, task) in o.done.iter().enumerate() {
+                    block = block.child(self.task_row(("tache-terminee", i), task, project, cx));
+                }
+            }
+            block
+        });
+        section("taches", cx)
+            .child(div().flex().items_center().justify_between().child(card_title(Icon::ListChecks, "Tâches", cx)).child(meta(o.progress(), cx)))
+            .child(div().h(px(4.)).rounded(px(2.)).bg(t.raised).child(div().h_full().w(relative(ratio)).rounded(px(2.)).bg(t.accent)))
+            .child(toolbar)
+            .child(list)
+            .children(done)
+    }
+
+    fn notes_section(&self, project: &Project, o: &Overview, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        let notes = self.vault.notes();
+        let fiche = project.path.clone();
+        let folder = project.folder.clone();
+        let mut rows = div().flex().flex_col().child(
+            list_row("note-fiche", Icon::File, "Fiche du projet", "Objectif et tâches", false, cx).on_click(cx.listener(move |this, _, w, cx| this.open_path(&fiche, w, cx))),
+        );
+        for (i, path) in o.notes.iter().enumerate() {
+            let Some(n) = notes.iter().find(|n| &n.path == path) else { continue };
+            let path = path.clone();
+            rows = rows.child(
+                list_row(("note-projet", i), Icon::NotebookPen, n.title.clone(), day_label_fr(n.modified), false, cx)
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_path(&path, w, cx))),
+            );
+        }
+        section("notes-projet", cx)
+            .child(card_title(Icon::NotebookPen, "Notes du projet", cx))
+            .child(rows)
+            .child(
+                div().flex().child(
+                    button("ajouter-note-projet", "Ajouter une note", ButtonKind::Ghost, cx)
+                        .on_click(cx.listener(move |this, _, w, cx| this.new_note_in(folder.clone(), w, cx))),
+                ),
+            )
+    }
+}
+
+fn section(id: &'static str, cx: &Context<Shell>) -> gpui::Stateful<gpui::Div> {
+    let t = cx.theme();
+    div()
+        .id(id)
+        .role(Role::Group)
+        .p(space::S5)
+        .rounded(radius::CARD)
+        .bg(t.card)
+        .border_1()
+        .border_color(t.hairline)
+        .flex()
+        .flex_col()
+        .gap(space::S3)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::due_label;
+
+    #[test]
+    fn dues_read_as_french_days() {
+        assert_eq!(due_label("2026-12-20"), "Dimanche 20 décembre");
+        assert_eq!(due_label("2026-02-30"), "2026-02-30");
+    }
+}

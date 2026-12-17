@@ -97,6 +97,9 @@ impl Shell {
             Submit::DeleteEvent(id) => self.delete_event(&id, cx),
             Submit::Backup { passphrase, hours } => self.configure_backup(passphrase, hours, window, cx),
             Submit::Restore { passphrase } => self.restore_backup(passphrase, window, cx),
+            Submit::NewProject { title, template } => self.create_project(&title, template, window, cx),
+            Submit::AddTask { path, title, due } => self.add_project_task(&path, &title, due.as_deref(), window, cx),
+            Submit::Steps { path, steps } => self.add_project_steps(&path, &steps, window, cx),
         }
     }
 
