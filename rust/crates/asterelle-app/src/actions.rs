@@ -13,6 +13,9 @@ use gpui::prelude::FluentBuilder;
 use gpui::{AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window, div, px};
 
 use crate::forms::{self, Form, FormEvent, Kind, Submit};
+
+/// Suite d’une écriture : le shell et si elle a réussi.
+pub(crate) type AfterOp = Box<dyn FnOnce(&mut Shell, bool, &mut Context<Shell>)>;
 use crate::{Notice, Shell, catalog};
 
 /// Opération sur un fichier du coffre.
@@ -97,6 +100,7 @@ impl Shell {
             Submit::DeleteEvent(id) => self.delete_event(&id, cx),
             Submit::Backup { passphrase, hours } => self.configure_backup(passphrase, hours, window, cx),
             Submit::Restore { passphrase } => self.restore_backup(passphrase, window, cx),
+            Submit::StudyCard { id, card } => self.save_study_card(id, &card, window, cx),
             Submit::NewLevel { title, width, height, starter } => self.create_level(&title, width, height, starter, window, cx),
             Submit::NewProject { title, template } => self.create_project(&title, template, window, cx),
             Submit::AddTask { path, title, due } => self.add_project_task(&path, &title, due.as_deref(), window, cx),
@@ -106,8 +110,15 @@ impl Shell {
 
     /// Exécute une opération ; à la fin, recharge le coffre et ouvre `open` s’il est donné.
     pub(crate) fn apply_op(&mut self, op: Op, open: Option<String>, done: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        self.apply_op_then(op, open, done, None, window, cx);
+    }
+
+    /// Comme `apply_op`, puis `then(réussi)` une fois l’écriture finie (et le coffre relu).
+    pub(crate) fn apply_op_then(&mut self, op: Op, open: Option<String>, done: &'static str, then: Option<AfterOp>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(store) = self.store.clone() else {
-            match self.apply_in_memory(op) {
+            let result = self.apply_in_memory(op);
+            let ok = result.is_ok();
+            match result {
                 Ok(()) => {
                     self.notice = Some(Notice { text: done.into(), problem: false });
                     if let Some(path) = open {
@@ -115,6 +126,9 @@ impl Shell {
                     }
                 }
                 Err(e) => self.notice = Some(Notice { text: e.into(), problem: true }),
+            }
+            if let Some(then) = then {
+                then(self, ok, cx);
             }
             cx.notify();
             return;
@@ -137,6 +151,7 @@ impl Shell {
                 if let Some((catalog, loaded)) = loaded {
                     this.apply(loaded, catalog, cx);
                 }
+                let ok = matches!(outcome, Ok(None));
                 this.notice = Some(match outcome {
                     Ok(None) => {
                         if let Some(path) = open {
@@ -147,6 +162,9 @@ impl Shell {
                     Ok(Some(problem)) => Notice { text: problem.into(), problem: true },
                     Err(e) => Notice { text: e.to_string().into(), problem: true },
                 });
+                if let Some(then) = then {
+                    then(this, ok, cx);
+                }
                 cx.notify();
             });
         })

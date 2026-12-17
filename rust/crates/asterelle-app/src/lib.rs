@@ -22,6 +22,7 @@ mod music;
 mod notes;
 pub mod atelier2d;
 pub mod projets;
+pub mod revisions;
 pub mod palette;
 mod reglages;
 pub use reglages::Secrets;
@@ -2042,6 +2043,111 @@ mod tests {
         shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::AddTask { path: path.clone(), title: "Perdue".into(), due: None }, w, cx));
         settle(cx);
         assert_eq!(std::fs::read_to_string(&fiche).unwrap(), "# Optique\n\nModifié ailleurs\n- [ ] Une\n");
+    }
+
+    #[gpui::test]
+    fn revision_cards_are_written_reviewed_and_rated_on_disk(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        use asterelle_studios::study::{CardForm, Deck, Rating};
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-cartes")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewProject { title: "Optique".into(), template: Template::Study }, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| {
+            s.open_study("Projets/Révisions/Optique/Optique.md", w, cx);
+            s.set_study_today("2026-12-17");
+        });
+        settle(cx);
+        // Le formulaire refuse une question sans réponse, avec le message de la 0.8.2.
+        shell.update_in(cx, |s, w, cx| s.new_study_card(w, cx));
+        let refused = shell.update(cx, |s, cx| {
+            let form = s.form.clone().unwrap();
+            form.update(cx, |f, cx| f.set_field(1, "Foyer d’une lentille ?", cx));
+            form.read(cx).build(cx)
+        });
+        assert_eq!(refused, Err("Écris une réponse de 4 000 caractères maximum.".to_owned()));
+        shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+
+        let qa = CardForm { prompt: "Foyer d’une lentille ?".into(), answer: "Le point où convergent les rayons".into(), chapter: "Lentilles".into(), hints: "Pense au soleil".into(), ..Default::default() };
+        let cloze = CardForm { cloze: true, prompt: "La lumière va à {{300 000}} km/s.".into(), ..Default::default() };
+        for card in [qa, cloze] {
+            shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::StudyCard { id: None, card: Box::new(card) }, w, cx));
+            settle(cx);
+        }
+        let file = dir.path().join("Projets/Révisions/Optique/Révisions/Cartes de révision.md");
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.starts_with("# Cartes de révision\n\n```asterelle-study\n{\"version\":1,\"intervals\":{\"again\":1,\"known\":3,\"easy\":7},\"cards\":[{\"kind\":\"qa\""), "{text}");
+        let deck = Deck::parse(&text).unwrap();
+        assert_eq!(deck.cards.len(), 2);
+        assert_eq!(deck.cards[1].chapter(), "Général");
+        assert!(deck.cards.iter().all(|c| c.due() == "2026-12-17" && c.interval() == 0));
+
+        // Séance du jour : réponse révélée puis évaluée, échéance et historique écrits.
+        shell.update_in(cx, |s, w, cx| s.start_study(false, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| {
+            s.rate_study(Rating::Known, w, cx);
+            assert_eq!(s.study_session().unwrap().index, 0, "pas d’évaluation avant la réponse");
+            s.reveal_study(cx);
+            s.rate_study(Rating::Known, w, cx);
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| {
+            assert_eq!(s.study_session().unwrap().index, 1);
+            s.reveal_study(cx);
+            s.rate_study(Rating::Again, w, cx);
+        });
+        settle(cx);
+        let deck = Deck::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!((deck.cards[0].due(), deck.cards[0].interval()), ("2026-12-20", 3));
+        assert_eq!((deck.cards[1].due(), deck.cards[1].interval()), ("2026-12-18", 1));
+        assert_eq!(deck.history.as_ref().map(Vec::len), Some(2));
+        shell.read_with(cx, |s, _| {
+            let session = s.study_session().unwrap();
+            assert_eq!(session.index, 2, "bilan de séance");
+            assert_eq!(session.results.iter().map(|r| r.rating).collect::<Vec<_>>(), [Rating::Known, Rating::Again]);
+            assert_eq!(session.results[1].question, "La lumière va à […] km/s.");
+        });
+
+        // Modifier la réponse remet la carte à aujourd’hui ; changer le chapitre la garde.
+        let id = shell.read_with(cx, |s, _| s.study_cards()[0].id().to_owned());
+        shell.update_in(cx, |s, w, cx| {
+            s.end_study(cx);
+            let card = CardForm { prompt: "Foyer d’une lentille ?".into(), answer: "Le point où convergent les rayons".into(), chapter: "Optique".into(), ..Default::default() };
+            s.run_submit(forms::Submit::StudyCard { id: Some(id.clone()), card: Box::new(card) }, w, cx);
+        });
+        settle(cx);
+        let deck = Deck::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!((deck.cards[0].chapter(), deck.cards[0].due()), ("Optique", "2026-12-20"));
+
+        // Un paquet abîmé n’est jamais réécrit : la carte est refusée.
+        let broken = "# Cartes de révision\n\n```asterelle-study\n{abîmé\n```\n";
+        shell.update_in(cx, |s, w, cx| {
+            let path = "Projets/Révisions/Optique/Révisions/Cartes de révision.md".to_owned();
+            let id = s.note_at(&path).unwrap();
+            let expected = Some(s.revs.get(id.0).cloned().unwrap_or_default());
+            s.apply_op(actions::Op::Write { path, text: broken.into(), expected }, None, "ok", w, cx);
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| {
+            let card = CardForm { prompt: "Q".into(), answer: "R".into(), ..Default::default() };
+            s.run_submit(forms::Submit::StudyCard { id: None, card: Box::new(card) }, w, cx);
+        });
+        settle(cx);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some("Résous le conflit dans le fichier de cartes avant de le modifier."));
     }
 
     #[gpui::test]

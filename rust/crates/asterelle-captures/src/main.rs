@@ -423,6 +423,45 @@ fn main() -> Result<()> {
                 s.close_form_public(w, cx);
                 s.close_levels(w, cx);
             })?;
+            // Cartes de révision du partiel d’optique, puis une séance.
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.open_study("Projets/Révisions/Partiel d’optique/Partiel d’optique.md", w, cx);
+                s.set_study_today("2026-12-17");
+            })?;
+            let cards = [
+                ("Lentilles", "Où convergent les rayons parallèles après une lentille convergente ?", "Au foyer image", "Pense au soleil et à la loupe"),
+                ("Lentilles", "Que vaut la vergence d’une lentille de focale 50 cm ?", "2 dioptries", ""),
+                ("Lumière", "Vitesse de la lumière dans le vide", "Environ 300 000 km/s", ""),
+            ];
+            for (chapter, prompt, answer, hints) in cards {
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.new_study_card(w, cx);
+                    if let Some(form) = s.form.clone() {
+                        form.update(cx, |f, cx| {
+                            f.set_field(0, chapter, cx);
+                            f.set_field(1, prompt, cx);
+                            f.set_field(2, answer, cx);
+                            f.set_field(3, hints, cx);
+                            f.submit(cx);
+                        });
+                    }
+                })?;
+            }
+            h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
+            h.shot(window, &out.join(format!("revisions-{theme}-{tag}.jpg")))?;
+            let count = h.cx.update(|cx| shell.read(cx).study_cards().len());
+            if count != 3 {
+                failures.push(format!("Révisions : {count} cartes au lieu de 3 en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.start_study(false, w, cx);
+                s.reveal_study(cx);
+            })?;
+            h.shot(window, &out.join(format!("revisions-seance-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.end_study(cx);
+                s.close_study(cx);
+            })?;
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.

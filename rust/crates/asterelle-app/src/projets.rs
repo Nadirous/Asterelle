@@ -51,6 +51,8 @@ pub(crate) struct ProjetsState {
     pub show_done: bool,
     /// Atelier 2D ouvert pour le projet de jeu.
     pub levels: Option<crate::atelier2d::LevelsState>,
+    /// Cartes de révision ouvertes pour le projet de cours.
+    pub study: Option<crate::revisions::StudyState>,
     cache: RefCell<Option<CardCache>>,
 }
 
@@ -86,7 +88,7 @@ impl Shell {
         cards
     }
 
-    fn note_at(&self, path: &str) -> Option<NoteId> {
+    pub(crate) fn note_at(&self, path: &str) -> Option<NoteId> {
         self.vault.notes().iter().position(|n| n.path == path).map(NoteId)
     }
 
@@ -176,6 +178,9 @@ impl Shell {
     pub(crate) fn render_projets(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if self.projets.levels.is_some() {
             return self.render_levels(window, cx);
+        }
+        if self.projets.study.is_some() {
+            return self.render_study(window, cx);
         }
         match self.projets.open.clone() {
             Some(path) => self.render_project(&path, window, cx).into_any_element(),
@@ -372,6 +377,10 @@ impl Shell {
         let notes = self.vault.notes();
         let mut o = Overview::of(&project, notes.iter().filter(|n| project.contains(&n.path)).map(|n| (n.path.as_str(), n.text.as_str(), n.modified)));
         // Comme la 0.8.2 : les niveaux restent dans l’Atelier 2D, pas dans les notes du projet.
+        if project.template == Template::Study {
+            let deck = asterelle_studios::study::deck_path(&project.folder);
+            o.notes.retain(|p| *p != deck);
+        }
         if project.template == Template::Game {
             o.notes.retain(|p| !notes.iter().any(|n| n.path == *p && asterelle_studios::levels::is_level_note(&project.folder, &n.path, &n.text)));
         }
@@ -440,6 +449,15 @@ impl Shell {
                 }),
             ),
         );
+        if project.template == Template::Study {
+            let fiche = fiche.clone();
+            resume_actions = resume_actions.child(
+                button("cartes-revision", "Cartes de révision", ButtonKind::Secondary, cx)
+                    .child(icon(Icon::GraduationCap, 16., t.text_secondary))
+                    .flex_row_reverse()
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_study(&fiche, w, cx))),
+            );
+        }
         if project.template == Template::Game {
             let fiche = fiche.clone();
             resume_actions = resume_actions.child(

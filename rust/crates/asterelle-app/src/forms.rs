@@ -4,7 +4,7 @@
 
 use asterelle_core::NoteId;
 use asterelle_core::agenda::{self, Event, Repeat};
-use asterelle_studios::levels;
+use asterelle_studios::{levels, study};
 use asterelle_studios::projects::{self, TEMPLATES, Template};
 use asterelle_ui::components::{ButtonKind, button, field, icon, sheet_layout};
 use asterelle_ui::editor::{Newline, TextEditor};
@@ -29,6 +29,7 @@ pub enum Submit {
     AddTask { path: String, title: String, due: Option<String> },
     Steps { path: String, steps: Vec<String> },
     NewLevel { title: String, width: usize, height: usize, starter: bool },
+    StudyCard { id: Option<String>, card: Box<study::CardForm> },
 }
 
 pub enum FormEvent {
@@ -54,6 +55,8 @@ pub enum Kind {
     Steps { path: String },
     /// Nouveau niveau de l’Atelier 2D : nom, taille, modèle de départ.
     NewLevel,
+    /// Carte de révision, neuve (`id` vide) ou à modifier.
+    StudyCard { id: Option<String>, card: Box<study::CardForm> },
 }
 
 pub struct Form {
@@ -94,6 +97,18 @@ impl Form {
             Kind::AddTask { .. } => vec![make("Tâche", "", "Prochaine action"), make("Échéance", "", "AAAA-MM-JJ, facultatif")],
             Kind::Steps { .. } => vec![make("Consigne", "", "Colle la consigne : une étape par phrase")],
             Kind::NewLevel => vec![make("Nom du niveau", "", "Mon niveau"), make("Largeur", "18", "6 à 40"), make("Hauteur", "12", "6 à 40")],
+            Kind::StudyCard { card, .. } => {
+                repeat = usize::from(card.cloze);
+                let lines = |t: &str| t.split('\n').map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ; ");
+                vec![
+                    make("Chapitre", &card.chapter, "Général"),
+                    make("Question ou texte à trous", &card.prompt, "Pour un texte à trous : La capitale est {{Paris}}"),
+                    make("Réponse", &card.answer, "Vide pour un texte à trous"),
+                    make("Indices facultatifs", &lines(&card.hints), "Séparés par « ; »"),
+                    make("Phrase d’exemple", &card.context, "Facultative"),
+                    make("Fausses réponses pour le QCM", &lines(&card.choices), "Lyon | Ce n’est pas la capitale ; Marseille | …"),
+                ]
+            }
             Kind::NewNote => vec![make("Titre", "", "Titre de la note"), make("Dossier", "", "Racine du coffre")],
             Kind::Rename { path, .. } => vec![make("Chemin", path.trim_end_matches(".md"), "Dossier/Titre")],
             Kind::Trash { .. } => Vec::new(),
@@ -216,6 +231,20 @@ impl Form {
                 Ok(Submit::AddTask { path: path.clone(), title, due })
             }
             Kind::Steps { path } => Ok(Submit::Steps { path: path.clone(), steps: projects::split_directions(&self.text(0, cx))? }),
+            Kind::StudyCard { id, .. } => {
+                let lines = |t: String| t.split(';').map(str::trim).collect::<Vec<_>>().join("\n");
+                let card = study::CardForm {
+                    cloze: self.repeat == 1,
+                    chapter: self.text(0, cx),
+                    prompt: self.text(1, cx),
+                    answer: self.text(2, cx),
+                    hints: lines(self.text(3, cx)),
+                    context: self.text(4, cx),
+                    choices: lines(self.text(5, cx)),
+                };
+                card.validate()?;
+                Ok(Submit::StudyCard { id: id.clone(), card: Box::new(card) })
+            }
             Kind::NewLevel => {
                 let title = self.text(0, cx);
                 let size = |i: usize| self.text(i, cx).parse::<usize>().ok().filter(|n| (6..=40).contains(n)).ok_or(levels::BAD_SIZE);
@@ -258,6 +287,7 @@ impl Form {
             Kind::AddTask { .. } => "Ajouter une tâche".into(),
             Kind::Steps { .. } => "Découper une consigne".into(),
             Kind::NewLevel => "Nouveau niveau".into(),
+            Kind::StudyCard { id, .. } => if id.is_some() { "Modifier la carte" } else { "Nouvelle carte" }.into(),
         }
     }
 
@@ -274,6 +304,7 @@ impl Form {
             Kind::AddTask { .. } => "Ajouter",
             Kind::Steps { .. } => "Ajouter les étapes",
             Kind::NewLevel => "Créer le niveau",
+            Kind::StudyCard { .. } => "Enregistrer la carte",
         }
     }
 }
@@ -377,6 +408,21 @@ impl Render for Form {
             }
             _ => {}
         }
+        if matches!(self.kind, Kind::StudyCard { .. }) {
+            let mut row = div().flex().gap(space::S2);
+            for (i, label) in ["Question-réponse", "Texte à trous"].into_iter().enumerate() {
+                let kind = if i == self.repeat { ButtonKind::Secondary } else { ButtonKind::Ghost };
+                row = row.child(button(("type-carte", i), label, kind, cx).aria_selected(i == self.repeat).on_click(cx.listener(move |this, _, _, cx| {
+                    this.repeat = i;
+                    this.error = None;
+                    cx.notify();
+                })));
+            }
+            body = body.child(row);
+            if self.repeat == 1 {
+                body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child("Entoure les mots à retrouver avec des doubles accolades, par exemple La capitale est {{Paris}}"));
+            }
+        }
         for (label, editor) in &self.fields {
             body = body.child(field(label.clone(), editor.clone(), cx));
         }
@@ -455,6 +501,7 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::AddTask { .. } => (560., 340.),
         Kind::Steps { .. } => (600., 320.),
         Kind::NewLevel => (560., 480.),
+        Kind::StudyCard { .. } => (620., 720.),
     }
 }
 
