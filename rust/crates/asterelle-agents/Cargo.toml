@@ -9,6 +9,8 @@ description = "Mémoire locale, correspondances et agents simulés d’Asterelle
 regex = "1"
 serde_json.workspace = true
 tempfile = "3"
+ureq = { version = "2", default-features = false, features = ["tls"] }
+serde.workspace = true
 unicode-normalization.workspace = true
 
 [lints]

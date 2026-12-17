@@ -30,7 +30,7 @@ Un seul shell : barre supérieure, dock, feuilles modales. Chaque vue ci-dessous
 | Réglages et thèmes | `preferences.mjs`, `preferences.css` | ui, core | 3 | P1 | lecture du profil Electron existant, capture par thème | à faire |
 | Musique | `music-dock.mjs`, `music-links.mjs` | app | 3 | P2 | test des liens (`test/music-links.test.mjs`) | fait : validation des liens traduite, favoris repris de la 0.8.3, ouverture chez le service (D-19) ; `music::tests`, `music_favorites_follow_the_0_8_3_rules_and_storage` |
 | Guide de premier démarrage | `update-guide.mjs`, action `getting-started` | app | 3 | P1 | parcours clavier complet | fait : cinq étapes, Précédent, Suivant, Passer, bouton d’étape, une fois par édition (`rust:guide`), « Premiers pas » dans la palette, Tab gardé dans le guide ; `first_launch_guide_opens_once_and_works_with_the_keyboard` |
-| Assistant | `assistant.mjs`, `assistant-checks.mjs`, `desktop/providers.mjs` | agents | 4 | P1 | serveur SSE simulé | à faire |
+| Assistant | `assistant.mjs`, `assistant-checks.mjs`, `desktop/providers.mjs` | agents | 4 | P1 | serveur SSE simulé | fait : quatre fournisseurs au format de la 0.8.2, flux SSE et lignes Ollama, arrêt, comparaison, contexte choisi, origine, export, cas de vérification, clés protégées (`providers::tests`, `conversation::tests`, `assistant::tests`) ; projets, connecteurs Google/Notion et lecture à voix haute restent à faire |
 | Coworking et missions | `coworking*.mjs`, `cowork-*.mjs`, `natif/os/renderer/missions.mjs` | agents, ui | 4 | P1 | client Claude Code simulé | à faire |
 | Mémoire | `natif/os/renderer/memory.mjs` | core, agents | 4 | P1 | `natif/os/test/memory.test.mjs` traduit | fait (7 tests traduits, feuille « Ma mémoire ») |
 | Correspondances | `natif/os/renderer/matches.mjs` | search | 4 | P1 | `natif/os/test/matches.test.mjs` traduit + défaut n° 4 | fait (4 tests traduits, onglet Correspondances) |
@@ -334,16 +334,16 @@ Générée par `node rust/outils/parite-exigences.mjs` depuis `docs/MATRICE.md`.
 
 | ID | Exigence | État 0.8.3 | Crate cible | Lot | Priorité | Preuve prévue |
 |---|---|---|---|---|---|---|
-| A13.01 | Assistant conversationnel | testé | asterelle-agents | 4 | P1 | serveur SSE simulé (reqwest), budget Éco affiché |
-| A13.02 | Adaptateurs de fournisseurs | testé | asterelle-agents | 4 | P1 | serveur SSE simulé (reqwest), budget Éco affiché |
-| A13.03 | Authentification des modèles | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (reqwest), budget Éco affiché |
-| A13.04 | Sélecteur de modèles | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (reqwest), budget Éco affiché |
-| A13.05 | Contexte et pièces jointes | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (reqwest), budget Éco affiché |
-| A13.06 | Réponses avec sources | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (reqwest), budget Éco affiché |
-| A13.07 | Actions de l’assistant | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (reqwest), budget Éco affiché |
-| A13.08 | Gestion des prompts | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (reqwest), budget Éco affiché |
-| A13.09 | IA locale | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (reqwest), budget Éco affiché |
-| A13.10 | Évaluation de réponses | bloqué | asterelle-agents | 4 | P1 | serveur SSE simulé (reqwest), budget Éco affiché |
+| A13.01 | Assistant conversationnel | testé | asterelle-agents | 4 | P1 | serveur SSE simulé (ureq) · fait : `a_question_streams_through_the_simulated_server_and_keeps_its_origin`, captures `assistant-*` |
+| A13.02 | Adaptateurs de fournisseurs | testé | asterelle-agents | 4 | P1 | serveur SSE simulé (ureq) · fait : requêtes et flux des 4 fournisseurs (`requests_follow_the_0_8_2_shape_for_each_provider`, `each_provider_reads_its_own_stream…`, `the_preview_server_answers_in_the_format_of_each_provider`) |
+| A13.03 | Authentification des modèles | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (ureq) · fait : clés protégées par le système (`settings.tokens`), jamais affichées ni dans les erreurs (`http_errors_redirects_and_closed_ports_give_french_messages_without_the_key`, `keys_and_models_are_checked_before_sending…`), onglet Clés |
+| A13.04 | Sélecteur de modèles | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (ureq) · fait : choix du fournisseur et du modèle gardés sous `models`, « Tester la connexion » liste les modèles (`model_lists_are_read_for_every_provider`) |
+| A13.05 | Contexte et pièces jointes | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (ureq) · fait : notes, faits, pièces jointes texte, 20 derniers messages, limite 240 000 caractères (`the_context_is_sent_with_the_same_words_and_limits_as_0_8_2`) |
+| A13.06 | Réponses avec sources | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (ureq) · fait : origine de chaque réponse (modèle, longueur, notes, fichiers, faits) |
+| A13.07 | Actions de l’assistant | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (ureq) · partiel : export Markdown dans le coffre (`the_assistant_opens_from_the_palette_and_exports_into_the_vault`) ; lecture à voix haute à faire |
+| A13.08 | Gestion des prompts | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (ureq) · partiel : longueurs de réponse Libre à Détaillée ; faits réutilisables |
+| A13.09 | IA locale | à auditer | asterelle-agents | 4 | P1 | serveur SSE simulé (ureq) · fait : Ollama local sans clé sur 127.0.0.1:11434 |
+| A13.10 | Évaluation de réponses | bloqué | asterelle-agents | 4 | P1 | serveur SSE simulé (ureq) · fait : cas à trouver / à éviter sans accents ni casse (`answer_checks_ignore_accents_and_case`), onglet Vérifier |
 
 ### 14 · Mémoire, voix et connecteurs
 

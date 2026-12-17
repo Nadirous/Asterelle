@@ -109,6 +109,12 @@ impl TextEditor {
         self
     }
 
+    /// Texte d’aide d’un champ de plusieurs lignes.
+    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
+        self.placeholder = placeholder.into();
+        self
+    }
+
     /// Masque le texte à l’écran et refuse la copie.
     pub fn secret(mut self) -> Self {
         self.secret = true;

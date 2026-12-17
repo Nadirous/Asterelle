@@ -49,7 +49,7 @@ fn ms_label(ms: f64) -> String {
 }
 
 impl Shell {
-    fn settings(&self) -> Option<Arc<std::sync::Mutex<asterelle_core::profile::Settings>>> {
+    pub(crate) fn settings(&self) -> Option<Arc<std::sync::Mutex<asterelle_core::profile::Settings>>> {
         self.profile.as_ref().map(|(_, s)| s.clone())
     }
 

@@ -247,6 +247,51 @@ fn main() -> Result<()> {
             }
             h.with_shell(window, &shell, |s, _, _| s.memoire = None)?;
 
+            // Lot 4 : Assistant, réponse en flux du serveur simulé (aucun service appelé).
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.open_assistant(cx);
+                if let Some(a) = s.assistant.clone() {
+                    a.update(cx, |a, cx| {
+                        a.set_model("llama3.2:3b", cx);
+                        a.add_current_note(cx);
+                        a.include_history = true;
+                        a.prompt.update(cx, |p, cx| p.set_text("Explique-moi la lentille convergente en trois phrases", cx));
+                        a.send(cx);
+                    });
+                }
+            })?;
+            for _ in 0..400 {
+                h.draw(window)?;
+                if h.cx.update(|cx| shell.read(cx).assistant.as_ref().is_some_and(|a| a.read(cx).job.is_none())) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+                h.cx.advance_clock(Duration::from_millis(20));
+            }
+            h.shot(window, &out.join(format!("assistant-{theme}-{tag}.jpg")))?;
+            let answered = h.cx.update(|cx| {
+                shell.read(cx).assistant.as_ref().is_some_and(|a| a.read(cx).history.last().is_some_and(|e| !e.is_user() && e.text.starts_with("Réponse simulée")))
+            });
+            let p = h.probe(&shell);
+            if !answered || f32::from(p.sheet_footer.bottom()) > f32::from(p.viewport.height) {
+                failures.push(format!("Assistant sans réponse ou pied invisible en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, _, cx| {
+                if let Some(a) = s.assistant.clone() {
+                    a.update(cx, |a, cx| a.set_tab(asterelle_app::assistant::Tab::Cles, cx));
+                }
+            })?;
+            h.shot(window, &out.join(format!("assistant-cles-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                if let Some(a) = s.assistant.clone() {
+                    a.update(cx, |a, cx| {
+                        a.set_tab(asterelle_app::assistant::Tab::Conversation, cx);
+                        a.history.clear();
+                    });
+                }
+                s.assistant_open = false;
+            })?;
+
             // Vues du lot 3 : agenda (trois rendez-vous), journal, espaces, réglages, formulaires.
             h.with_shell(window, &shell, |s, w, cx| {
                 s.duo_open = false;

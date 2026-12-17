@@ -6,6 +6,7 @@
 mod actions;
 mod agenda;
 pub mod agents;
+pub mod assistant;
 mod atlas;
 mod bureau;
 mod chrome;
@@ -43,6 +44,7 @@ use gpui::{
 
 use duo::{Duo, DuoEvent, Subject};
 use memoire::{Memoire, MemoireEvent};
+use assistant::{Assistant, AssistantEvent};
 use palette::{Catalog, Command, Palette, PaletteEvent};
 
 actions!(
@@ -259,6 +261,10 @@ pub struct Shell {
     pub duo: Entity<Duo>,
     pub duo_open: bool,
     pub memoire: Option<Entity<Memoire>>,
+    /// Assistant : gardé entre deux ouvertures pour qu’une réponse en cours continue.
+    pub assistant: Option<Entity<Assistant>>,
+    pub assistant_open: bool,
+    assistant_ends: asterelle_agents::providers::Endpoints,
     /// Écriture demandée par une feuille, faite au prochain dessin (il faut la fenêtre).
     pub(crate) pending_op: Option<(actions::Op, Option<String>, &'static str)>,
     pub(crate) agents: agents::AgentsState,
@@ -305,6 +311,13 @@ impl Shell {
         let memory = agents.memory();
         let desk = agents.desk.clone();
         let simulated = clients == agents::Clients::Simulated;
+        // Clients simulés : un serveur local joue les fournisseurs, aucun service n’est appelé.
+        let assistant_ends = if simulated {
+            let (base, _) = asterelle_agents::providers::simulated::serve(asterelle_agents::providers::simulated::assistant(30));
+            asterelle_agents::providers::Endpoints::all(&base)
+        } else {
+            asterelle_agents::providers::Endpoints::default()
+        };
         let key = vault_key.clone();
         let duo = cx.new(move |_| Duo::new(desk, memory, key, simulated));
         Self::forward_phases(phases, duo.clone(), cx);
@@ -372,6 +385,9 @@ impl Shell {
             duo,
             duo_open: false,
             memoire: None,
+            assistant: None,
+            assistant_open: false,
+            assistant_ends,
             pending_op: None,
             agents,
             sheet_focus: cx.focus_handle(),
@@ -486,6 +502,7 @@ impl Shell {
         self.duo.update(cx, |d, cx| d.set_subject(subject, memory, key, cx));
         self.memoire = None;
         self.duo_open = true;
+        self.assistant_open = false;
         self.focus_sheet = true;
         cx.notify();
     }
@@ -501,6 +518,7 @@ impl Shell {
         });
         self._subscriptions.push(cx.subscribe(&entity, Self::on_memoire));
         self.memoire = Some(entity);
+        self.assistant_open = false;
         self.duo_open = false;
         self.focus_sheet = true;
         cx.notify();
@@ -527,6 +545,70 @@ impl Shell {
         cx.notify();
     }
 
+    /// Feuille Assistant, créée au premier appel puis gardée.
+    pub fn open_assistant(&mut self, cx: &mut Context<Self>) {
+        let current = self.vault.notes().get(self.note.0).map(|n| n.path.clone());
+        let entity = match self.assistant.clone() {
+            Some(a) => a,
+            None => {
+                let keys = assistant::Keys::new(self.secrets, self.settings());
+                let (kv, ends, vault, reduced) = (self.kv.clone(), self.assistant_ends.clone(), self.vault.clone(), self.reduced_motion);
+                let a = cx.new(move |cx| {
+                    let mut a = Assistant::new(kv, keys, ends, vault, cx);
+                    a.reduced_motion = reduced;
+                    a
+                });
+                self._subscriptions.push(cx.subscribe(&a, Self::on_assistant));
+                self.assistant = Some(a.clone());
+                a
+            }
+        };
+        let vault = self.vault.clone();
+        entity.update(cx, |a, cx| a.set_vault(vault, current, cx));
+        self.memoire = None;
+        self.duo_open = false;
+        self.assistant_open = true;
+        self.focus_sheet = true;
+        cx.notify();
+    }
+
+    fn on_assistant(&mut self, a: Entity<Assistant>, event: &AssistantEvent, cx: &mut Context<Self>) {
+        match event.clone() {
+            AssistantEvent::Close => self.assistant_open = false,
+            AssistantEvent::Export(markdown) => {
+                let title = format!("Conversation {}", chrono::Local::now().format("%Y-%m-%d %Hh%M"));
+                let path = asterelle_core::store::free_path(&self.vault, "Assistant", &title);
+                self.pending_op = Some((actions::Op::Write { path: path.clone(), text: markdown, expected: None }, None, "Conversation exportée dans le coffre"));
+            }
+            AssistantEvent::Attach => {
+                let paths = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Joindre ce fichier".into()) });
+                let a = a.downgrade();
+                cx.spawn(async move |_, cx| {
+                    if let Ok(Ok(Some(mut paths))) = paths.await
+                        && let Some(file) = paths.pop()
+                    {
+                        let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        let bytes = std::fs::metadata(&file)
+                            .ok()
+                            .filter(|m| m.len() <= 1_000_000)
+                            .and_then(|_| std::fs::read(&file).ok())
+                            .unwrap_or_default();
+                        let _ = a.update(cx, |a, cx| {
+                            if bytes.is_empty() {
+                                a.error = Some("Fichier illisible ou trop lourd : 1 Mo au plus".into());
+                                cx.notify();
+                            } else {
+                                a.attach(name, &bytes, cx);
+                            }
+                        });
+                    }
+                })
+                .detach();
+            }
+        }
+        cx.notify();
+    }
+
     /// Transmet au Duo les phases envoyées par le bureau des consultations.
     fn forward_phases(mut phases: futures::channel::mpsc::UnboundedReceiver<asterelle_agents::jobs::Event>, duo: Entity<Duo>, cx: &mut Context<Self>) {
         use futures::StreamExt;
@@ -548,6 +630,10 @@ impl Shell {
             let memory = self.agents.memory();
             m.update(cx, |m, cx| m.set_memory(memory, cx));
         }
+        if let Some(a) = self.assistant.clone() {
+            let (vault, current) = (self.vault.clone(), self.vault.notes().get(self.note.0).map(|n| n.path.clone()));
+            a.update(cx, |a, cx| a.set_vault(vault, current, cx));
+        }
     }
 
     pub fn toggle_theme(&mut self, cx: &mut Context<Self>) {
@@ -560,6 +646,7 @@ impl Shell {
         match command {
             Command::Go(view) => self.go(view, window, cx),
             Command::Duo => self.open_duo(None, cx),
+            Command::Assistant => self.open_assistant(cx),
             Command::Memoire(tab) => self.open_memoire(tab, cx),
             Command::ToggleTheme => self.toggle_theme(cx),
             Command::NewNote => self.open_form(forms::Kind::NewNote, window, cx),
@@ -775,9 +862,10 @@ impl Shell {
             self.close_guide(window, cx);
         } else if self.form.is_some() {
             self.close_form(window, cx);
-        } else if self.duo_open || self.memoire.is_some() {
+        } else if self.duo_open || self.memoire.is_some() || self.assistant_open {
             self.duo_open = false;
             self.memoire = None;
+            self.assistant_open = false;
             window.focus(&self.focus_handle, cx);
             cx.notify();
         } else {
@@ -852,7 +940,7 @@ impl Render for Shell {
         if let Some(form) = self.form.clone() {
             root = root.child(self.form_sheet(form, over_scene, cx));
         }
-        let sheet_open = self.duo_open || self.memoire.is_some();
+        let sheet_open = self.duo_open || self.memoire.is_some() || self.assistant_open;
         if !sheet_open && self.sheet_focus.contains_focused(window, cx) {
             // Feuille fermée par un bouton ou le voile : le clavier revient au Shell.
             window.focus(&self.focus_handle, cx);
@@ -919,6 +1007,7 @@ impl Shell {
             .on_click(cx.listener(|this, _, _, cx| {
                 this.duo_open = false;
                 this.memoire = None;
+                this.assistant_open = false;
                 cx.notify();
             }))
             .child(
@@ -938,9 +1027,10 @@ impl Shell {
                     .when(!over_scene, |d| d.bg(t.page))
                     .on_click(|_, _, cx| cx.stop_propagation())
                     .child(probe(&self.probe, |p, b| p.sheet = b))
-                    .child(div().absolute().inset_0().child(match &self.memoire {
-                        Some(m) => m.clone().into_any_element(),
-                        None => self.duo.clone().into_any_element(),
+                    .child(div().absolute().inset_0().child(match (&self.memoire, &self.assistant) {
+                        (Some(m), _) => m.clone().into_any_element(),
+                        (None, Some(a)) if self.assistant_open => a.clone().into_any_element(),
+                        _ => self.duo.clone().into_any_element(),
                     }))
                     .child(
                         div()
@@ -1080,6 +1170,46 @@ mod tests {
         shell.update(cx, |s, cx| {
             let jobs = s.duo.read(cx).jobs.clone();
             assert!(jobs.iter().all(|j| j.error.as_deref().is_some_and(|e| e.contains("disque"))), "{jobs:?}");
+        });
+    }
+
+    #[gpui::test]
+    fn the_assistant_opens_from_the_palette_and_exports_into_the_vault(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Optique.md"), "# Optique\n\nLentilles\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-assistant")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        shell.update_in(cx, |s, w, cx| s.run(Command::Assistant, w, cx));
+        shell.update(cx, |s, cx| {
+            assert!(s.assistant_open && !s.duo_open && s.memoire.is_none());
+            let a = s.assistant.clone().expect("feuille Assistant");
+            a.update(cx, |a, cx| {
+                assert_eq!(a.current.as_deref(), Some("Optique.md"), "la note ouverte est proposée comme contexte");
+                a.history.push(asterelle_agents::conversation::Entry::user("Question sur l’optique", 0.0));
+                a.export(cx);
+            });
+        });
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        let folder = dir.path().join("Assistant");
+        let files: Vec<_> = std::fs::read_dir(&folder).unwrap().map(|e| e.unwrap().path()).collect();
+        assert_eq!(files.len(), 1);
+        let text = std::fs::read_to_string(&files[0]).unwrap();
+        assert!(text.contains("# Conversation Asterelle") && text.contains("Question sur l’optique"), "{text}");
+        // La feuille se ferme, la conversation reste pour la prochaine ouverture.
+        shell.update(cx, |s, cx| {
+            s.assistant.clone().unwrap().update(cx, |_, cx| cx.emit(AssistantEvent::Close));
+        });
+        cx.run_until_parked();
+        shell.update(cx, |s, cx| {
+            assert!(!s.assistant_open);
+            assert_eq!(s.assistant.clone().unwrap().read(cx).history.len(), 1);
         });
     }
 
