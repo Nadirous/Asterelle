@@ -105,6 +105,8 @@ impl Shell {
             Submit::NewDrawing { title, width, height, dpi } => self.create_drawing(&title, width, height, dpi, window, cx),
             Submit::Montage { track, id, item, remove } => self.save_montage_item(track, id, item, remove, window, cx),
             Submit::MontageExport { chapters, duration } => self.run_montage_export(chapters, duration, cx),
+            Submit::Business { op, fields } => self.save_business(op, fields, window, cx),
+            Submit::BusinessReport { limits, questions } => self.run_business_report(limits, questions, cx),
             Submit::NewProject { title, template } => self.create_project(&title, template, window, cx),
             Submit::AddTask { path, title, due } => self.add_project_task(&path, &title, due.as_deref(), window, cx),
             Submit::Steps { path, steps } => self.add_project_steps(&path, &steps, window, cx),

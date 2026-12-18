@@ -4,38 +4,94 @@
 
 use asterelle_core::NoteId;
 use asterelle_core::agenda::{self, Event, Repeat};
-use asterelle_studios::{drawing, levels, montage, study};
-use serde_json::{Value, json};
 use asterelle_studios::projects::{self, TEMPLATES, Template};
+use asterelle_studios::{business, drawing, levels, montage, study};
 use asterelle_ui::components::{ButtonKind, button, field, icon, sheet_layout};
 use asterelle_ui::editor::{Newline, TextEditor};
 use asterelle_ui::theme::{ActiveTheme, space};
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
+use serde_json::{Value, json};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Submit {
-    NewNote { folder: String, title: String },
-    Rename { note: NoteId, to: String },
-    Trash { note: NoteId },
+    NewNote {
+        folder: String,
+        title: String,
+    },
+    Rename {
+        note: NoteId,
+        to: String,
+    },
+    Trash {
+        note: NoteId,
+    },
     Event(Box<Event>),
     DeleteEvent(String),
-    Capture { text: String },
-    Backup { passphrase: String, hours: u32 },
-    Restore { passphrase: String },
-    NewProject { title: String, template: Template },
-    AddTask { path: String, title: String, due: Option<String> },
-    Steps { path: String, steps: Vec<String> },
-    NewLevel { title: String, width: usize, height: usize, starter: bool },
-    StudyCard { id: Option<String>, card: Box<study::CardForm> },
-    NewDrawing { title: String, width: i64, height: i64, dpi: i64 },
+    Capture {
+        text: String,
+    },
+    Backup {
+        passphrase: String,
+        hours: u32,
+    },
+    Restore {
+        passphrase: String,
+    },
+    NewProject {
+        title: String,
+        template: Template,
+    },
+    AddTask {
+        path: String,
+        title: String,
+        due: Option<String>,
+    },
+    Steps {
+        path: String,
+        steps: Vec<String>,
+    },
+    NewLevel {
+        title: String,
+        width: usize,
+        height: usize,
+        starter: bool,
+    },
+    StudyCard {
+        id: Option<String>,
+        card: Box<study::CardForm>,
+    },
+    NewDrawing {
+        title: String,
+        width: i64,
+        height: i64,
+        dpi: i64,
+    },
     /// Élément du carnet de montage, validé comme la 0.8.2 (`remove` : « Retirer »).
-    Montage { track: Track, id: Option<String>, item: Value, remove: bool },
+    Montage {
+        track: Track,
+        id: Option<String>,
+        item: Value,
+        remove: bool,
+    },
     /// Export des chapitres (`chapters`) ou des sous-titres, pour une vidéo de `duration` ms.
-    MontageExport { chapters: bool, duration: i64 },
+    MontageExport {
+        chapters: bool,
+        duration: i64,
+    },
+    /// Formulaire du cahier de tests, déjà vérifié sur le cahier ouvert.
+    Business {
+        op: business::Operation,
+        fields: Vec<(String, String)>,
+    },
+    /// « Exporter le bilan ».
+    BusinessReport {
+        limits: String,
+        questions: String,
+    },
 }
 
 /// Piste du carnet de montage modifiée par un formulaire.
@@ -55,29 +111,65 @@ pub enum FormEvent {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
     NewNote,
-    Rename { note: NoteId, path: String },
-    Trash { note: NoteId, title: String },
-    Event { existing: Option<Box<Event>>, day: String },
+    Rename {
+        note: NoteId,
+        path: String,
+    },
+    Trash {
+        note: NoteId,
+        title: String,
+    },
+    Event {
+        existing: Option<Box<Event>>,
+        day: String,
+    },
     Capture,
     /// Activer les sauvegardes chiffrées : phrase secrète, fréquence.
     Backup,
     Restore,
     /// Nouveau projet, avec un modèle déjà choisi ou non.
-    NewProject { template: Option<Template> },
+    NewProject {
+        template: Option<Template>,
+    },
     /// Tâche ajoutée en tête de la fiche d’un projet.
-    AddTask { path: String },
+    AddTask {
+        path: String,
+    },
     /// « Découper une consigne » en étapes.
-    Steps { path: String },
+    Steps {
+        path: String,
+    },
     /// Nouveau niveau de l’Atelier 2D : nom, taille, modèle de départ.
     NewLevel,
     /// Carte de révision, neuve (`id` vide) ou à modifier.
-    StudyCard { id: Option<String>, card: Box<study::CardForm> },
+    StudyCard {
+        id: Option<String>,
+        card: Box<study::CardForm>,
+    },
     /// Nouvelle toile de l’atelier de dessin : nom, taille, résolution.
     NewDrawing,
     /// Repère, plan, extrait ou sous-titre : `values` remplit les champs, `variant_b` la version.
-    Montage { track: Track, id: Option<String>, values: Vec<String>, variant_b: bool },
+    Montage {
+        track: Track,
+        id: Option<String>,
+        values: Vec<String>,
+        variant_b: bool,
+    },
     /// Durée de la vidéo pour exporter chapitres ou sous-titres.
-    MontageExport { chapters: bool, duration: String },
+    MontageExport {
+        chapters: bool,
+        duration: String,
+    },
+    /// Hypothèse, élément observé, essai, mesure ou décision du cahier de tests (`op` vide : bilan).
+    Business {
+        op: Option<business::Operation>,
+        id: Option<String>,
+        hypothesis: String,
+        values: Vec<String>,
+        choice: usize,
+        note: String,
+        book: Box<Value>,
+    },
 }
 
 pub struct Form {
@@ -130,7 +222,48 @@ impl Form {
                         make("Mots-clés ou annotation", &v(3), "Facultatif"),
                     ],
                     Track::Cuts => vec![make("Titre", &v(0), "Ouverture"), make("Début (s)", &v(1), "0"), make("Fin (s)", &v(2), "5")],
-                    Track::Subtitles => vec![make("Texte à lire", &v(0), "Ce qui est dit à l’écran"), make("Début (s)", &v(1), "0"), make("Fin (s)", &v(2), "3")],
+                    Track::Subtitles => {
+                        vec![make("Texte à lire", &v(0), "Ce qui est dit à l’écran"), make("Début (s)", &v(1), "0"), make("Fin (s)", &v(2), "3")]
+                    }
+                }
+            }
+            Kind::Business { op, values, choice, note, .. } => {
+                use business::Operation as O;
+                repeat = *choice;
+                let v = |i: usize| values.get(i).cloned().unwrap_or_default();
+                match op {
+                    Some(O::Hypothesis) => vec![
+                        make("Hypothèse", &v(0), "Les étudiants paieraient une réparation"),
+                        make("Ce qui reste à prouver", &v(1), "Ce qui te permettrait de le vérifier"),
+                    ],
+                    Some(O::Proof) => vec![
+                        make("Ce que tu as observé", &v(0), "12 personnes intéressées"),
+                        make("Source ou contexte", &v(1), "Sondage, rendez-vous, essai…"),
+                        make("Date", &v(2), "AAAA-MM-JJ"),
+                        make("Note liée", &v(3), "Chemin d’une note du coffre, facultatif"),
+                    ],
+                    Some(O::Trial) => vec![
+                        make("Nom de l’essai", &v(0), "Stand du jeudi"),
+                        make("Mesure à relever", &v(1), "Réparations payées"),
+                        make("Unité (facultative)", &v(2), "vélos, €, %…"),
+                        make("Seuil d’arrêt", &v(3), "2"),
+                        make("Seuil de poursuite", &v(4), "8"),
+                    ],
+                    Some(O::Measure) => vec![
+                        make(if note.is_empty() { "Résultat" } else { note.as_str() }, "", "Valeur relevée"),
+                        make("Date", &v(1), "AAAA-MM-JJ"),
+                        make("Contexte (facultatif)", "", "Météo, lieu, imprévu…"),
+                    ],
+                    Some(O::Decision) => vec![
+                        make("Ce que tu changes", "", "Garder le jeudi"),
+                        make("Pourquoi", "", "Ce que les mesures montrent"),
+                        make("Prochaine action (facultative)", "", "Tester le mardi"),
+                        make("Date", &v(3), "AAAA-MM-JJ"),
+                    ],
+                    None => vec![
+                        make("Limites observées (facultatif)", "", "Ce que ces essais ne montrent pas"),
+                        make("Questions à creuser (facultatif)", "", "Ce qu’il reste à vérifier"),
+                    ],
                 }
             }
             Kind::MontageExport { duration, .. } => vec![make("Durée de la vidéo (secondes)", duration, "Durée totale de la vidéo source")],
@@ -174,11 +307,10 @@ impl Form {
                     ("Confirmer la phrase".into(), cx.new(|cx| TextEditor::new("", cx).single_line("La même phrase").secret())),
                 ]
             }
-            Kind::Restore => vec![("Phrase secrète de la sauvegarde".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Phrase choisie à l’activation").secret()))],
-            Kind::Capture => vec![(
-                "Idée".into(),
-                cx.new(|cx| TextEditor::new("", cx).single_line("Note une idée, elle part dans Boîte de réception")),
-            )],
+            Kind::Restore => {
+                vec![("Phrase secrète de la sauvegarde".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Phrase choisie à l’activation").secret()))]
+            }
+            Kind::Capture => vec![("Idée".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Note une idée, elle part dans Boîte de réception")))],
         };
         Self { kind, fields, repeat, error: None, focus: cx.focus_handle(), focused_once: false }
     }
@@ -221,20 +353,13 @@ impl Form {
                 };
                 let base = existing.as_deref().cloned().unwrap_or_else(|| Event { id: uuid_like(), ..Default::default() });
                 let frequency = REPEATS[self.repeat].0;
-                let repeat = (!frequency.is_empty()).then(|| Repeat { frequency: frequency.into(), interval: 1.into(), ..base.repeat.clone().unwrap_or_default() });
+                let repeat =
+                    (!frequency.is_empty()).then(|| Repeat { frequency: frequency.into(), interval: 1.into(), ..base.repeat.clone().unwrap_or_default() });
                 let time = match self.text(2, cx) {
                     t if t.is_empty() => t,
                     t => clock(&t).ok_or_else(|| "L’heure s’écrit 9h, 9h30 ou 09:30".to_owned())?,
                 };
-                let event = Event {
-                    title: self.text(0, cx),
-                    day: self.text(1, cx),
-                    time,
-                    duration,
-                    category: self.text(4, cx),
-                    repeat,
-                    ..base
-                };
+                let event = Event { title: self.text(0, cx), day: self.text(1, cx), time, duration, category: self.text(4, cx), repeat, ..base };
                 agenda::calendar_entry(event).map(|e| Submit::Event(Box::new(e))).map_err(|e| e.to_string())
             }
             Kind::Backup => {
@@ -307,7 +432,8 @@ impl Form {
                         item
                     }
                     Track::Shots => {
-                        let item = json!({ "id": fresh(), "title": self.text(0, cx), "length": secs(1)?, "place": self.text(2, cx), "keywords": self.text(3, cx) });
+                        let item =
+                            json!({ "id": fresh(), "title": self.text(0, cx), "length": secs(1)?, "place": self.text(2, cx), "keywords": self.text(3, cx) });
                         montage::shot(&item)?;
                         item
                     }
@@ -324,6 +450,52 @@ impl Form {
                     }
                 };
                 Ok(Submit::Montage { track: *track, id: id.clone(), item, remove: false })
+            }
+            Kind::Business { op: None, .. } => Ok(Submit::BusinessReport { limits: self.text(0, cx), questions: self.text(1, cx) }),
+            Kind::Business { op: Some(op), id, hypothesis, book, .. } => {
+                use business::Operation as O;
+                let mut fields: Vec<(String, String)> = Vec::new();
+                let mut put = |k: &str, v: String| fields.push((k.to_owned(), v));
+                put("id", id.clone().unwrap_or_default());
+                let linked = *op != O::Decision || self.repeat == 1;
+                put("hypothesis", if linked { hypothesis.clone() } else { String::new() });
+                let pick = |list: &[(&'static str, &'static str)]| list.get(self.repeat).map_or("", |c| c.0).to_owned();
+                match op {
+                    O::Hypothesis => {
+                        put("title", self.text(0, cx));
+                        put("missing", self.text(1, cx));
+                        put("state", pick(&business::STATES));
+                    }
+                    O::Proof => {
+                        put("kind", pick(&business::KINDS));
+                        put("detail", self.text(0, cx));
+                        put("source", self.text(1, cx));
+                        put("on", self.text(2, cx));
+                        put("note", self.text(3, cx));
+                    }
+                    O::Trial => {
+                        put("title", self.text(0, cx));
+                        put("metric", self.text(1, cx));
+                        put("unit", self.text(2, cx));
+                        put("direction", pick(&business::DIRECTIONS));
+                        put("stop", self.text(3, cx));
+                        put("go", self.text(4, cx));
+                    }
+                    O::Measure => {
+                        put("value", self.text(0, cx));
+                        put("on", self.text(1, cx));
+                        put("comment", self.text(2, cx));
+                    }
+                    O::Decision => {
+                        put("title", self.text(0, cx));
+                        put("reason", self.text(1, cx));
+                        put("next", self.text(2, cx));
+                        put("on", self.text(3, cx));
+                    }
+                }
+                let map: std::collections::HashMap<&str, String> = fields.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+                business::apply(book, *op, &map, || "verification".into())?;
+                Ok(Submit::Business { op: *op, fields })
             }
             Kind::MontageExport { chapters, .. } => {
                 let duration = montage::seconds(&self.text(0, cx))?;
@@ -387,6 +559,21 @@ impl Form {
                 (Track::Subtitles, _) => "Sous-titre",
             }
             .into(),
+            Kind::Business { op, id, .. } => {
+                use business::Operation as O;
+                match (op, id.is_some()) {
+                    (Some(O::Hypothesis), true) => "Modifier l’hypothèse",
+                    (Some(O::Hypothesis), false) => "Ajouter une hypothèse",
+                    (Some(O::Proof), true) => "Modifier l’élément",
+                    (Some(O::Proof), false) => "Ajouter un élément observé",
+                    (Some(O::Trial), true) => "Modifier l’essai",
+                    (Some(O::Trial), false) => "Préparer un essai",
+                    (Some(O::Measure), _) => "Noter une mesure",
+                    (Some(O::Decision), _) => "Noter une décision",
+                    (None, _) => "Préparer le bilan",
+                }
+                .into()
+            }
             Kind::MontageExport { chapters: true, .. } => "Exporter les chapitres".into(),
             Kind::MontageExport { .. } => "Exporter les sous-titres VTT".into(),
         }
@@ -409,6 +596,8 @@ impl Form {
             Kind::NewDrawing => "Créer la toile",
             Kind::Montage { .. } => "Enregistrer",
             Kind::MontageExport { .. } => "Choisir le fichier",
+            Kind::Business { op: None, .. } => "Exporter le bilan",
+            Kind::Business { .. } => "Enregistrer",
         }
     }
 }
@@ -452,17 +641,26 @@ impl Render for Form {
                 );
             }
             Kind::Backup => {
-                body = body.child(div().text_size(px(14.)).text_color(t.text_secondary).child(
-                    "Chaque copie est chiffrée avec cette phrase. Sans elle, personne ne peut la lire, toi compris : garde-la dans un endroit sûr.",
-                ));
+                body =
+                    body.child(div().text_size(px(14.)).text_color(t.text_secondary).child(
+                        "Chaque copie est chiffrée avec cette phrase. Sans elle, personne ne peut la lire, toi compris : garde-la dans un endroit sûr.",
+                    ));
             }
             Kind::Restore => {
-                body = body.child(div().text_size(px(14.)).text_color(t.text_secondary).child(
-                    "La sauvegarde est déchiffrée dans un nouveau dossier Asterelle-Restauration. Ton coffre actuel n’est pas touché.",
-                ));
+                body = body.child(
+                    div()
+                        .text_size(px(14.))
+                        .text_color(t.text_secondary)
+                        .child("La sauvegarde est déchiffrée dans un nouveau dossier Asterelle-Restauration. Ton coffre actuel n’est pas touché."),
+                );
             }
             Kind::Rename { .. } => {
-                body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child("Les liens [[…]] vers cette note gardent son titre : change le titre seulement si tu les mets à jour"));
+                body = body.child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(t.text_muted)
+                        .child("Les liens [[…]] vers cette note gardent son titre : change le titre seulement si tu les mets à jour"),
+                );
             }
             Kind::NewProject { .. } => {
                 let mut grid = div().flex().flex_wrap().gap(space::S2);
@@ -494,7 +692,15 @@ impl Render for Form {
                                     .flex_col()
                                     .min_w(px(0.))
                                     .child(div().text_size(px(14.)).font_weight(gpui::FontWeight::MEDIUM).text_color(t.text).child(template.name()))
-                                    .child(div().text_size(px(12.)).text_color(t.text_muted).whitespace_nowrap().overflow_hidden().text_ellipsis().child(template.describe())),
+                                    .child(
+                                        div()
+                                            .text_size(px(12.))
+                                            .text_color(t.text_muted)
+                                            .whitespace_nowrap()
+                                            .overflow_hidden()
+                                            .text_ellipsis()
+                                            .child(template.describe()),
+                                    ),
                             )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.repeat = i;
@@ -506,9 +712,12 @@ impl Render for Form {
                 body = body.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Qu’est-ce que tu veux créer ?")).child(grid);
             }
             Kind::Steps { .. } => {
-                body = body.child(div().text_size(px(14.)).text_color(t.text_secondary).child(
-                    "Chaque phrase ou chaque ligne devient une tâche du projet, dans l’ordre. 18 étapes au plus.",
-                ));
+                body = body.child(
+                    div()
+                        .text_size(px(14.))
+                        .text_color(t.text_secondary)
+                        .child("Chaque phrase ou chaque ligne devient une tâche du projet, dans l’ordre. 18 étapes au plus."),
+                );
             }
             _ => {}
         }
@@ -524,7 +733,12 @@ impl Render for Form {
             }
             body = body.child(row);
             if self.repeat == 1 {
-                body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child("Entoure les mots à retrouver avec des doubles accolades, par exemple La capitale est {{Paris}}"));
+                body = body.child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(t.text_muted)
+                        .child("Entoure les mots à retrouver avec des doubles accolades, par exemple La capitale est {{Paris}}"),
+                );
             }
         }
         for (label, editor) in &self.fields {
@@ -563,21 +777,70 @@ impl Render for Form {
             }
             body = body.child(row);
         }
+        if let Kind::Business { op: Some(op), .. } = &self.kind {
+            use business::Operation as O;
+            let choices: Option<(&str, &[(&'static str, &'static str)])> = match op {
+                O::Hypothesis => Some(("État", &business::STATES)),
+                O::Proof => Some(("Type d’élément", &business::KINDS)),
+                O::Trial => Some(("Un meilleur résultat est", &business::DIRECTIONS)),
+                _ => None,
+            };
+            if let Some((title, list)) = choices {
+                let mut row = div().flex().flex_wrap().items_center().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child(title));
+                for (i, (_, label)) in list.iter().enumerate() {
+                    let kind = if i == self.repeat { ButtonKind::Secondary } else { ButtonKind::Ghost };
+                    row = row.child(button(("choix-cahier", i), *label, kind, cx).aria_selected(i == self.repeat).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            this.repeat = i;
+                            cx.notify();
+                        },
+                    )));
+                }
+                body = body.child(row);
+            }
+            if let (O::Decision, Kind::Business { hypothesis, note, .. }) = (op, &self.kind)
+                && !hypothesis.is_empty()
+            {
+                // `note` porte le titre de l’hypothèse sélectionnée.
+                let mut row =
+                    div().flex().flex_wrap().items_center().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Hypothèse liée"));
+                for (i, label) in ["Projet entier".to_owned(), note.clone()].into_iter().enumerate() {
+                    let kind = if i == self.repeat { ButtonKind::Secondary } else { ButtonKind::Ghost };
+                    row = row.child(button(("hypothese-liee", i), label, kind, cx).aria_selected(i == self.repeat).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            this.repeat = i;
+                            cx.notify();
+                        },
+                    )));
+                }
+                body = body.child(row);
+            }
+            if *op == O::Trial {
+                body = body.child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(t.text_muted)
+                        .child("Entre les deux seuils, le cahier indique Ajuster. Les seuils sont fixés dès la première mesure."),
+                );
+            }
+        }
         if matches!(self.kind, Kind::Montage { track: Track::Cuts, .. }) {
             let mut row = div().flex().items_center().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Version du montage"));
             for (i, label) in ["Version A", "Version B"].into_iter().enumerate() {
                 let kind = if i == self.repeat { ButtonKind::Secondary } else { ButtonKind::Ghost };
-                row = row.child(button(("version-extrait", i), label, kind, cx).aria_selected(i == self.repeat).on_click(cx.listener(move |this, _, _, cx| {
-                    this.repeat = i;
-                    cx.notify();
-                })));
+                row =
+                    row.child(button(("version-extrait", i), label, kind, cx).aria_selected(i == self.repeat).on_click(cx.listener(move |this, _, _, cx| {
+                        this.repeat = i;
+                        cx.notify();
+                    })));
             }
             body = body.child(row);
         }
         if let Some(error) = &self.error {
             body = body.child(div().text_size(px(13.)).text_color(t.negative).child(error.clone()));
         }
-        let mut actions = vec![button("annuler", "Annuler", ButtonKind::Ghost, cx).on_click(cx.listener(|_, _, _, cx| cx.emit(FormEvent::Close))).into_any_element()];
+        let mut actions =
+            vec![button("annuler", "Annuler", ButtonKind::Ghost, cx).on_click(cx.listener(|_, _, _, cx| cx.emit(FormEvent::Close))).into_any_element()];
         if let Kind::Event { existing: Some(e), .. } = &self.kind {
             let id = e.id.clone();
             actions.insert(
@@ -598,17 +861,20 @@ impl Render for Form {
                     .into_any_element(),
             );
         }
-        actions.push(button("valider", self.confirm_label(), ButtonKind::Primary, cx).on_click(cx.listener(|this, _, _, cx| this.submit(cx))).into_any_element());
+        actions
+            .push(button("valider", self.confirm_label(), ButtonKind::Primary, cx).on_click(cx.listener(|this, _, _, cx| this.submit(cx))).into_any_element());
         div()
             .id("formulaire")
             .track_focus(&self.focus)
             .size_full()
             .on_action(cx.listener(|this, _: &Newline, _, cx| this.submit(cx)))
-            .when(matches!(self.kind, Kind::Trash { .. }), |d| d.on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| {
-                if e.keystroke.key == "enter" {
-                    this.submit(cx);
-                }
-            })))
+            .when(matches!(self.kind, Kind::Trash { .. }), |d| {
+                d.on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| {
+                    if e.keystroke.key == "enter" {
+                        this.submit(cx);
+                    }
+                }))
+            })
             .child(sheet_layout(self.title(), body, actions, cx))
     }
 }
@@ -633,6 +899,9 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::Montage { track: Track::Cuts, .. } => (560., 460.),
         Kind::Montage { .. } => (560., 380.),
         Kind::MontageExport { .. } => (560., 280.),
+        Kind::Business { op: Some(business::Operation::Trial), .. } => (600., 700.),
+        Kind::Business { op: Some(business::Operation::Proof), .. } => (600., 620.),
+        Kind::Business { .. } => (600., 520.),
     }
 }
 

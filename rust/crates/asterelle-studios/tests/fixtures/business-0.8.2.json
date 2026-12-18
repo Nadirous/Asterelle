@@ -1,0 +1,703 @@
+{
+ "path": "Projets/Business/Atelier vélo/Cahier de tests.md",
+ "empty": {
+  "version": 1,
+  "hypotheses": [],
+  "proofs": [],
+  "trials": [],
+  "decisions": []
+ },
+ "unfinished": null,
+ "steps": [
+  {
+   "ok": {
+    "version": 1,
+    "hypotheses": [
+     {
+      "id": "id1",
+      "title": "Les étudiants paieraient 5 € par réparation",
+      "missing": "Savoir combien reviennent",
+      "state": "testing"
+     }
+    ],
+    "proofs": [],
+    "trials": [],
+    "decisions": []
+   }
+  },
+  {
+   "ok": {
+    "version": 1,
+    "hypotheses": [
+     {
+      "id": "id1",
+      "title": "Les étudiants paieraient 5 € par réparation",
+      "missing": "Savoir combien reviennent",
+      "state": "testing"
+     },
+     {
+      "id": "id2",
+      "title": "Un stand au campus suffit",
+      "missing": "Voir le passage",
+      "state": "todo"
+     }
+    ],
+    "proofs": [],
+    "trials": [],
+    "decisions": []
+   }
+  },
+  {
+   "ok": {
+    "version": 1,
+    "hypotheses": [
+     {
+      "id": "id1",
+      "title": "Les étudiants paieraient 5 € par réparation",
+      "missing": "Savoir combien reviennent",
+      "state": "testing"
+     },
+     {
+      "id": "id2",
+      "title": "Un stand au campus suffit",
+      "missing": "Voir le passage",
+      "state": "todo"
+     }
+    ],
+    "proofs": [
+     {
+      "id": "id3",
+      "hypothesis": "id1",
+      "kind": "said",
+      "detail": "12 étudiants intéressés",
+      "source": "Sondage du hall",
+      "on": "2026-11-03",
+      "note": ""
+     }
+    ],
+    "trials": [],
+    "decisions": []
+   }
+  },
+  {
+   "ok": {
+    "version": 1,
+    "hypotheses": [
+     {
+      "id": "id1",
+      "title": "Les étudiants paieraient 5 € par réparation",
+      "missing": "Savoir combien reviennent",
+      "state": "testing"
+     },
+     {
+      "id": "id2",
+      "title": "Un stand au campus suffit",
+      "missing": "Voir le passage",
+      "state": "todo"
+     }
+    ],
+    "proofs": [
+     {
+      "id": "id3",
+      "hypothesis": "id1",
+      "kind": "said",
+      "detail": "12 étudiants intéressés",
+      "source": "Sondage du hall",
+      "on": "2026-11-03",
+      "note": ""
+     },
+     {
+      "id": "id4",
+      "hypothesis": "id1",
+      "kind": "committed",
+      "detail": "3 préinscriptions",
+      "source": "Formulaire",
+      "on": "2026-11-10",
+      "note": "Projets/Business/Atelier vélo/Formulaire.md"
+     }
+    ],
+    "trials": [],
+    "decisions": []
+   }
+  },
+  {
+   "ok": {
+    "version": 1,
+    "hypotheses": [
+     {
+      "id": "id1",
+      "title": "Les étudiants paieraient 5 € par réparation",
+      "missing": "Savoir combien reviennent",
+      "state": "testing"
+     },
+     {
+      "id": "id2",
+      "title": "Un stand au campus suffit",
+      "missing": "Voir le passage",
+      "state": "todo"
+     }
+    ],
+    "proofs": [
+     {
+      "id": "id3",
+      "hypothesis": "id1",
+      "kind": "said",
+      "detail": "12 étudiants intéressés",
+      "source": "Sondage du hall",
+      "on": "2026-11-03",
+      "note": ""
+     },
+     {
+      "id": "id4",
+      "hypothesis": "id1",
+      "kind": "committed",
+      "detail": "3 préinscriptions",
+      "source": "Formulaire",
+      "on": "2026-11-10",
+      "note": "Projets/Business/Atelier vélo/Formulaire.md"
+     }
+    ],
+    "trials": [
+     {
+      "id": "id5",
+      "hypothesis": "id1",
+      "title": "Stand du jeudi",
+      "metric": "Réparations payées",
+      "unit": "vélos",
+      "direction": "higher",
+      "stop": 2,
+      "go": 8.5,
+      "observations": []
+     }
+    ],
+    "decisions": []
+   }
+  },
+  {
+   "ok": {
+    "version": 1,
+    "hypotheses": [
+     {
+      "id": "id1",
+      "title": "Les étudiants paieraient 5 € par réparation",
+      "missing": "Savoir combien reviennent",
+      "state": "testing"
+     },
+     {
+      "id": "id2",
+      "title": "Un stand au campus suffit",
+      "missing": "Voir le passage",
+      "state": "todo"
+     }
+    ],
+    "proofs": [
+     {
+      "id": "id3",
+      "hypothesis": "id1",
+      "kind": "said",
+      "detail": "12 étudiants intéressés",
+      "source": "Sondage du hall",
+      "on": "2026-11-03",
+      "note": ""
+     },
+     {
+      "id": "id4",
+      "hypothesis": "id1",
+      "kind": "committed",
+      "detail": "3 préinscriptions",
+      "source": "Formulaire",
+      "on": "2026-11-10",
+      "note": "Projets/Business/Atelier vélo/Formulaire.md"
+     }
+    ],
+    "trials": [
+     {
+      "id": "id5",
+      "hypothesis": "id1",
+      "title": "Stand du jeudi",
+      "metric": "Réparations payées",
+      "unit": "vélos",
+      "direction": "higher",
+      "stop": 2,
+      "go": 8.5,
+      "observations": [
+       {
+        "id": "id6",
+        "on": "2026-11-12",
+        "value": 4,
+        "comment": "Pluie"
+       }
+      ]
+     }
+    ],
+    "decisions": []
+   }
+  },
+  {
+   "ok": {
+    "version": 1,
+    "hypotheses": [
+     {
+      "id": "id1",
+      "title": "Les étudiants paieraient 5 € par réparation",
+      "missing": "Savoir combien reviennent",
+      "state": "testing"
+     },
+     {
+      "id": "id2",
+      "title": "Un stand au campus suffit",
+      "missing": "Voir le passage",
+      "state": "todo"
+     }
+    ],
+    "proofs": [
+     {
+      "id": "id3",
+      "hypothesis": "id1",
+      "kind": "said",
+      "detail": "12 étudiants intéressés",
+      "source": "Sondage du hall",
+      "on": "2026-11-03",
+      "note": ""
+     },
+     {
+      "id": "id4",
+      "hypothesis": "id1",
+      "kind": "committed",
+      "detail": "3 préinscriptions",
+      "source": "Formulaire",
+      "on": "2026-11-10",
+      "note": "Projets/Business/Atelier vélo/Formulaire.md"
+     }
+    ],
+    "trials": [
+     {
+      "id": "id5",
+      "hypothesis": "id1",
+      "title": "Stand du jeudi",
+      "metric": "Réparations payées",
+      "unit": "vélos",
+      "direction": "higher",
+      "stop": 2,
+      "go": 8.5,
+      "observations": [
+       {
+        "id": "id6",
+        "on": "2026-11-12",
+        "value": 4,
+        "comment": "Pluie"
+       },
+       {
+        "id": "id7",
+        "on": "2026-11-19",
+        "value": 9,
+        "comment": ""
+       }
+      ]
+     }
+    ],
+    "decisions": []
+   }
+  },
+  {
+   "ok": {
+    "version": 1,
+    "hypotheses": [
+     {
+      "id": "id1",
+      "title": "Les étudiants paieraient 5 € par réparation",
+      "missing": "Savoir combien reviennent",
+      "state": "testing"
+     },
+     {
+      "id": "id2",
+      "title": "Un stand au campus suffit",
+      "missing": "Voir le passage",
+      "state": "todo"
+     }
+    ],
+    "proofs": [
+     {
+      "id": "id3",
+      "hypothesis": "id1",
+      "kind": "said",
+      "detail": "12 étudiants intéressés",
+      "source": "Sondage du hall",
+      "on": "2026-11-03",
+      "note": ""
+     },
+     {
+      "id": "id4",
+      "hypothesis": "id1",
+      "kind": "committed",
+      "detail": "3 préinscriptions",
+      "source": "Formulaire",
+      "on": "2026-11-10",
+      "note": "Projets/Business/Atelier vélo/Formulaire.md"
+     }
+    ],
+    "trials": [
+     {
+      "id": "id5",
+      "hypothesis": "id1",
+      "title": "Stand du jeudi",
+      "metric": "Réparations payées",
+      "unit": "vélos",
+      "direction": "higher",
+      "stop": 2,
+      "go": 8.5,
+      "observations": [
+       {
+        "id": "id6",
+        "on": "2026-11-12",
+        "value": 4,
+        "comment": "Pluie"
+       },
+       {
+        "id": "id7",
+        "on": "2026-11-19",
+        "value": 9,
+        "comment": ""
+       }
+      ]
+     },
+     {
+      "id": "id8",
+      "hypothesis": "id2",
+      "title": "Coût du stand",
+      "metric": "Euros dépensés",
+      "unit": "",
+      "direction": "lower",
+      "stop": 50,
+      "go": 20,
+      "observations": []
+     }
+    ],
+    "decisions": []
+   }
+  },
+  {
+   "ok": {
+    "version": 1,
+    "hypotheses": [
+     {
+      "id": "id1",
+      "title": "Les étudiants paieraient 5 € par réparation",
+      "missing": "Savoir combien reviennent",
+      "state": "testing"
+     },
+     {
+      "id": "id2",
+      "title": "Un stand au campus suffit",
+      "missing": "Voir le passage",
+      "state": "todo"
+     }
+    ],
+    "proofs": [
+     {
+      "id": "id3",
+      "hypothesis": "id1",
+      "kind": "said",
+      "detail": "12 étudiants intéressés",
+      "source": "Sondage du hall",
+      "on": "2026-11-03",
+      "note": ""
+     },
+     {
+      "id": "id4",
+      "hypothesis": "id1",
+      "kind": "committed",
+      "detail": "3 préinscriptions",
+      "source": "Formulaire",
+      "on": "2026-11-10",
+      "note": "Projets/Business/Atelier vélo/Formulaire.md"
+     }
+    ],
+    "trials": [
+     {
+      "id": "id5",
+      "hypothesis": "id1",
+      "title": "Stand du jeudi",
+      "metric": "Réparations payées",
+      "unit": "vélos",
+      "direction": "higher",
+      "stop": 2,
+      "go": 8.5,
+      "observations": [
+       {
+        "id": "id6",
+        "on": "2026-11-12",
+        "value": 4,
+        "comment": "Pluie"
+       },
+       {
+        "id": "id7",
+        "on": "2026-11-19",
+        "value": 9,
+        "comment": ""
+       }
+      ]
+     },
+     {
+      "id": "id8",
+      "hypothesis": "id2",
+      "title": "Coût du stand",
+      "metric": "Euros dépensés",
+      "unit": "",
+      "direction": "lower",
+      "stop": 50,
+      "go": 20,
+      "observations": []
+     }
+    ],
+    "decisions": [
+     {
+      "id": "id9",
+      "hypothesis": "id1",
+      "title": "Garder le jeudi",
+      "reason": "Le seuil est atteint",
+      "next": "Tester le mardi",
+      "on": "2026-11-20"
+     }
+    ]
+   }
+  },
+  {
+   "ok": {
+    "version": 1,
+    "hypotheses": [
+     {
+      "id": "id1",
+      "title": "Les étudiants paieraient 5 € par réparation",
+      "missing": "Savoir combien reviennent",
+      "state": "testing"
+     },
+     {
+      "id": "id2",
+      "title": "Un stand au campus suffit",
+      "missing": "Voir le passage",
+      "state": "todo"
+     }
+    ],
+    "proofs": [
+     {
+      "id": "id3",
+      "hypothesis": "id1",
+      "kind": "said",
+      "detail": "12 étudiants intéressés",
+      "source": "Sondage du hall",
+      "on": "2026-11-03",
+      "note": ""
+     },
+     {
+      "id": "id4",
+      "hypothesis": "id1",
+      "kind": "committed",
+      "detail": "3 préinscriptions",
+      "source": "Formulaire",
+      "on": "2026-11-10",
+      "note": "Projets/Business/Atelier vélo/Formulaire.md"
+     }
+    ],
+    "trials": [
+     {
+      "id": "id5",
+      "hypothesis": "id1",
+      "title": "Stand du jeudi",
+      "metric": "Réparations payées",
+      "unit": "vélos",
+      "direction": "higher",
+      "stop": 2,
+      "go": 8.5,
+      "observations": [
+       {
+        "id": "id6",
+        "on": "2026-11-12",
+        "value": 4,
+        "comment": "Pluie"
+       },
+       {
+        "id": "id7",
+        "on": "2026-11-19",
+        "value": 9,
+        "comment": ""
+       }
+      ]
+     },
+     {
+      "id": "id8",
+      "hypothesis": "id2",
+      "title": "Coût du stand",
+      "metric": "Euros dépensés",
+      "unit": "",
+      "direction": "lower",
+      "stop": 50,
+      "go": 20,
+      "observations": []
+     }
+    ],
+    "decisions": [
+     {
+      "id": "id9",
+      "hypothesis": "id1",
+      "title": "Garder le jeudi",
+      "reason": "Le seuil est atteint",
+      "next": "Tester le mardi",
+      "on": "2026-11-20"
+     },
+     {
+      "id": "id10",
+      "hypothesis": "",
+      "title": "Ouvrir un compte",
+      "reason": "Encaisser plus simplement",
+      "next": "",
+      "on": "2026-11-20"
+     }
+    ]
+   }
+  },
+  {
+   "ok": {
+    "version": 1,
+    "hypotheses": [
+     {
+      "id": "id1",
+      "title": "Les étudiants paieraient 5 €",
+      "missing": "Savoir combien reviennent",
+      "state": "supported"
+     },
+     {
+      "id": "id2",
+      "title": "Un stand au campus suffit",
+      "missing": "Voir le passage",
+      "state": "todo"
+     }
+    ],
+    "proofs": [
+     {
+      "id": "id3",
+      "hypothesis": "id1",
+      "kind": "said",
+      "detail": "12 étudiants intéressés",
+      "source": "Sondage du hall",
+      "on": "2026-11-03",
+      "note": ""
+     },
+     {
+      "id": "id4",
+      "hypothesis": "id1",
+      "kind": "committed",
+      "detail": "3 préinscriptions",
+      "source": "Formulaire",
+      "on": "2026-11-10",
+      "note": "Projets/Business/Atelier vélo/Formulaire.md"
+     }
+    ],
+    "trials": [
+     {
+      "id": "id5",
+      "hypothesis": "id1",
+      "title": "Stand du jeudi",
+      "metric": "Réparations payées",
+      "unit": "vélos",
+      "direction": "higher",
+      "stop": 2,
+      "go": 8.5,
+      "observations": [
+       {
+        "id": "id6",
+        "on": "2026-11-12",
+        "value": 4,
+        "comment": "Pluie"
+       },
+       {
+        "id": "id7",
+        "on": "2026-11-19",
+        "value": 9,
+        "comment": ""
+       }
+      ]
+     },
+     {
+      "id": "id8",
+      "hypothesis": "id2",
+      "title": "Coût du stand",
+      "metric": "Euros dépensés",
+      "unit": "",
+      "direction": "lower",
+      "stop": 50,
+      "go": 20,
+      "observations": []
+     }
+    ],
+    "decisions": [
+     {
+      "id": "id9",
+      "hypothesis": "id1",
+      "title": "Garder le jeudi",
+      "reason": "Le seuil est atteint",
+      "next": "Tester le mardi",
+      "on": "2026-11-20"
+     },
+     {
+      "id": "id10",
+      "hypothesis": "",
+      "title": "Ouvrir un compte",
+      "reason": "Encaisser plus simplement",
+      "next": "",
+      "on": "2026-11-20"
+     }
+    ]
+   }
+  }
+ ],
+ "errors": [
+  {
+   "err": "Saisis deux seuils distincts dans l’ordre du sens d’amélioration."
+  },
+  {
+   "err": "Cet essai a déjà des mesures. Crée un autre essai pour changer les seuils."
+  },
+  {
+   "err": "Saisis une mesure numérique entre −1 milliard et 1 milliard."
+  },
+  {
+   "err": "Cet essai n’est plus disponible."
+  },
+  {
+   "err": "Vérifie les champs et la date avant d’enregistrer."
+  },
+  {
+   "err": "Cette hypothèse n’est plus disponible."
+  },
+  {
+   "err": "Cette action n’existe plus."
+  }
+ ],
+ "signals": [
+  "wait",
+  "stop",
+  "stop",
+  "adjust",
+  "go",
+  "stop",
+  "adjust",
+  "go"
+ ],
+ "numbers": [
+  "0 vélos",
+  "8,5 vélos",
+  "-3,25 vélos",
+  "1234567,5 vélos",
+  "0,30000000000000004 vélos",
+  "1000000000 vélos"
+ ],
+ "written": "# Cahier de tests\r\n\r\n```asterelle-business\r\n{\"version\":1,\"hypotheses\":[{\"id\":\"id1\",\"title\":\"Les étudiants paieraient 5 €\",\"missing\":\"Savoir combien reviennent\",\"state\":\"supported\"},{\"id\":\"id2\",\"title\":\"Un stand au campus suffit\",\"missing\":\"Voir le passage\",\"state\":\"todo\"}],\"proofs\":[{\"id\":\"id3\",\"hypothesis\":\"id1\",\"kind\":\"said\",\"detail\":\"12 étudiants intéressés\",\"source\":\"Sondage du hall\",\"on\":\"2026-11-03\",\"note\":\"\"},{\"id\":\"id4\",\"hypothesis\":\"id1\",\"kind\":\"committed\",\"detail\":\"3 préinscriptions\",\"source\":\"Formulaire\",\"on\":\"2026-11-10\",\"note\":\"Projets/Business/Atelier vélo/Formulaire.md\"}],\"trials\":[{\"id\":\"id5\",\"hypothesis\":\"id1\",\"title\":\"Stand du jeudi\",\"metric\":\"Réparations payées\",\"unit\":\"vélos\",\"direction\":\"higher\",\"stop\":2,\"go\":8.5,\"observations\":[{\"id\":\"id6\",\"on\":\"2026-11-12\",\"value\":4,\"comment\":\"Pluie\"},{\"id\":\"id7\",\"on\":\"2026-11-19\",\"value\":9,\"comment\":\"\"}]},{\"id\":\"id8\",\"hypothesis\":\"id2\",\"title\":\"Coût du stand\",\"metric\":\"Euros dépensés\",\"unit\":\"\",\"direction\":\"lower\",\"stop\":50,\"go\":20,\"observations\":[]}],\"decisions\":[{\"id\":\"id9\",\"hypothesis\":\"id1\",\"title\":\"Garder le jeudi\",\"reason\":\"Le seuil est atteint\",\"next\":\"Tester le mardi\",\"on\":\"2026-11-20\"},{\"id\":\"id10\",\"hypothesis\":\"\",\"title\":\"Ouvrir un compte\",\"reason\":\"Encaisser plus simplement\",\"next\":\"\",\"on\":\"2026-11-20\"}]}\r\n```\r\n",
+ "replaced": "# Cahier de tests\r\n\r\n```asterelle-business\r\n{\"version\":1,\"hypotheses\":[{\"id\":\"id1\",\"title\":\"Les étudiants paieraient 5 €\",\"missing\":\"Savoir combien reviennent\",\"state\":\"supported\"},{\"id\":\"id2\",\"title\":\"Un stand au campus suffit\",\"missing\":\"Voir le passage\",\"state\":\"todo\"}],\"proofs\":[{\"id\":\"id3\",\"hypothesis\":\"id1\",\"kind\":\"said\",\"detail\":\"12 étudiants intéressés\",\"source\":\"Sondage du hall\",\"on\":\"2026-11-03\",\"note\":\"\"},{\"id\":\"id4\",\"hypothesis\":\"id1\",\"kind\":\"committed\",\"detail\":\"3 préinscriptions\",\"source\":\"Formulaire\",\"on\":\"2026-11-10\",\"note\":\"Projets/Business/Atelier vélo/Formulaire.md\"}],\"trials\":[{\"id\":\"id5\",\"hypothesis\":\"id1\",\"title\":\"Stand du jeudi\",\"metric\":\"Réparations payées\",\"unit\":\"vélos\",\"direction\":\"higher\",\"stop\":2,\"go\":8.5,\"observations\":[{\"id\":\"id6\",\"on\":\"2026-11-12\",\"value\":4,\"comment\":\"Pluie\"},{\"id\":\"id7\",\"on\":\"2026-11-19\",\"value\":9,\"comment\":\"\"}]},{\"id\":\"id8\",\"hypothesis\":\"id2\",\"title\":\"Coût du stand\",\"metric\":\"Euros dépensés\",\"unit\":\"\",\"direction\":\"lower\",\"stop\":50,\"go\":20,\"observations\":[]}],\"decisions\":[]}\r\n```\r\n",
+ "report": "# Bilan d’exploration — Atelier vélo\n\n2026-11-21\n\n## Les étudiants paieraient 5 €\n\n- État : Étayée\n- À prouver : Savoir combien reviennent\n\n- 2026-11-10 · Engagement · Formulaire — 3 préinscriptions (note du coffre : Projets/Business/Atelier vélo/Formulaire.md)\n- 2026-11-03 · Déclaration · Sondage du hall — 12 étudiants intéressés\n\n### Stand du jeudi\n\n- Mesure : Réparations payées\n- Seuil d’arrêt ≤ 2 vélos\n- Seuil de poursuite ≥ 8,5 vélos\n- Signal actuel : Poursuivre\n- 2026-11-19 · 9 vélos\n- 2026-11-12 · 4 vélos — Pluie\n\n## Un stand au campus suffit\n\n- État : À tester\n- À prouver : Voir le passage\n\n\n### Coût du stand\n\n- Mesure : Euros dépensés\n- Seuil d’arrêt ≥ 50\n- Seuil de poursuite ≤ 20\n- Signal actuel : En attente d’une mesure\n\n## Décisions prises\n\n- 2026-11-20 · Ouvrir un compte — Encaisser plus simplement\n- 2026-11-20 · Garder le jeudi · Les étudiants paieraient 5 € — Le seuil est atteint · Suite : Tester le mardi\n\n## Limites observées\n\nPeu de \\*données\\*\n",
+ "parsedBack": "{\"version\":1,\"hypotheses\":[{\"id\":\"id1\",\"title\":\"Les étudiants paieraient 5 €\",\"missing\":\"Savoir combien reviennent\",\"state\":\"supported\"},{\"id\":\"id2\",\"title\":\"Un stand au campus suffit\",\"missing\":\"Voir le passage\",\"state\":\"todo\"}],\"proofs\":[{\"id\":\"id3\",\"hypothesis\":\"id1\",\"kind\":\"said\",\"detail\":\"12 étudiants intéressés\",\"source\":\"Sondage du hall\",\"on\":\"2026-11-03\",\"note\":\"\"},{\"id\":\"id4\",\"hypothesis\":\"id1\",\"kind\":\"committed\",\"detail\":\"3 préinscriptions\",\"source\":\"Formulaire\",\"on\":\"2026-11-10\",\"note\":\"Projets/Business/Atelier vélo/Formulaire.md\"}],\"trials\":[{\"id\":\"id5\",\"hypothesis\":\"id1\",\"title\":\"Stand du jeudi\",\"metric\":\"Réparations payées\",\"unit\":\"vélos\",\"direction\":\"higher\",\"stop\":2,\"go\":8.5,\"observations\":[{\"id\":\"id6\",\"on\":\"2026-11-12\",\"value\":4,\"comment\":\"Pluie\"},{\"id\":\"id7\",\"on\":\"2026-11-19\",\"value\":9,\"comment\":\"\"}]},{\"id\":\"id8\",\"hypothesis\":\"id2\",\"title\":\"Coût du stand\",\"metric\":\"Euros dépensés\",\"unit\":\"\",\"direction\":\"lower\",\"stop\":50,\"go\":20,\"observations\":[]}],\"decisions\":[{\"id\":\"id9\",\"hypothesis\":\"id1\",\"title\":\"Garder le jeudi\",\"reason\":\"Le seuil est atteint\",\"next\":\"Tester le mardi\",\"on\":\"2026-11-20\"},{\"id\":\"id10\",\"hypothesis\":\"\",\"title\":\"Ouvrir un compte\",\"reason\":\"Encaisser plus simplement\",\"next\":\"\",\"on\":\"2026-11-20\"}]}",
+ "invalid": [
+  null,
+  null
+ ]
+}

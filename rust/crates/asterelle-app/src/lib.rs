@@ -22,6 +22,7 @@ mod music;
 mod notes;
 pub mod atelier2d;
 pub mod dessin;
+pub mod cahier;
 pub mod montage;
 pub mod projets;
 pub mod revisions;
@@ -2470,5 +2471,119 @@ mod tests {
         );
         shell.update(cx, |s, cx| s.close_montage(cx));
         shell.read_with(cx, |s, _| assert!(s.projets.montage.is_none() && s.projets.open.as_deref() == Some(fiche.as_str())));
+    }
+    #[gpui::test]
+    fn the_business_book_tests_an_idea_on_disk(cx: &mut TestAppContext) {
+        use asterelle_studios::business::{self, Operation};
+        use asterelle_studios::projects::Template;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-cahier")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Atelier vélo".into(), template: Template::Business }, w, cx));
+        settle(cx);
+        let fiche = "Projets/Business/Atelier vélo/Atelier vélo.md".to_owned();
+        shell.update_in(cx, |s, w, cx| s.open_business(&fiche, w, cx));
+        shell.update(cx, |s, _| s.set_business_today("2026-03-10"));
+        settle(cx);
+        let file = dir.path().join("Projets/Business/Atelier vélo/Cahier de tests.md");
+        assert!(!file.exists(), "aucun cahier tant que rien n’est noté");
+
+        let build = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, op: Option<Operation>, id: Option<&str>, fields: &[&str]| {
+            shell.update_in(cx, |s, w, cx| s.edit_business(op, id, w, cx));
+            shell.update(cx, |s, cx| {
+                let form = s.form.clone().unwrap();
+                form.update(cx, |f, cx| {
+                    for (i, v) in fields.iter().enumerate() {
+                        f.set_field(i, v, cx);
+                    }
+                });
+                form.read(cx).build(cx)
+            })
+        };
+        let run = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, op: Operation, id: Option<&str>, fields: &[&str]| {
+            let submit = build(shell, cx, Some(op), id, fields).unwrap();
+            shell.update_in(cx, |s, w, cx| {
+                s.close_form(w, cx);
+                s.run_submit(submit, w, cx);
+            });
+            settle(cx);
+        };
+        let read = || business::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+
+        // Les champs sont vérifiés comme dans la 0.8.2 avant toute écriture.
+        assert_eq!(build(&shell, cx, Some(Operation::Hypothesis), None, &["", ""]), Err(business::CHECK_FIELDS.to_owned()));
+        shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+        run(&shell, cx, Operation::Hypothesis, None, &["Les étudiants paieraient une réparation", "Trouver cinq clients payants"]);
+        let h = read()["hypotheses"][0]["id"].as_str().unwrap().to_owned();
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.business.as_ref().unwrap().selected.clone()), Some(h.clone()), "l’hypothèse créée est affichée");
+        run(&shell, cx, Operation::Proof, None, &["Douze personnes intéressées", "Sondage du campus", "2026-03-01", ""]);
+        assert_eq!(build(&shell, cx, Some(Operation::Trial), None, &["Stand du jeudi", "Réparations payées", "vélos", "8", "2"]), Err(business::BAD_THRESHOLDS.to_owned()));
+        shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+        run(&shell, cx, Operation::Trial, None, &["Stand du jeudi", "Réparations payées", "vélos", "2", "8"]);
+        let trial = read()["trials"][0]["id"].as_str().unwrap().to_owned();
+        assert_eq!(build(&shell, cx, Some(Operation::Measure), Some(&trial), &["beaucoup"]), Err(business::BAD_MEASURE.to_owned()));
+        shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+        run(&shell, cx, Operation::Measure, Some(&trial), &["5,5", "2026-03-05", "pluie"]);
+        // Les seuils sont fixés dès la première mesure.
+        assert_eq!(build(&shell, cx, Some(Operation::Trial), Some(&trial), &["Stand", "Réparations", "", "1", "9"]), Err(business::MEASURED.to_owned()));
+        shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+        run(&shell, cx, Operation::Decision, None, &["Garder le jeudi", "Les mesures montent", "Tester le mardi", "2026-03-06"]);
+
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.starts_with("# Cahier de tests\n\n```asterelle-business\n{\"version\":1,\"hypotheses\":[{\"id\":"), "{text}");
+        let book = read();
+        assert_eq!(book["hypotheses"][0]["state"], "todo");
+        assert_eq!((book["proofs"][0]["hypothesis"].as_str(), book["proofs"][0]["kind"].as_str()), (Some(h.as_str()), Some("said")));
+        assert_eq!(book["trials"][0]["observations"][0]["value"], 5.5);
+        assert_eq!(business::signal(&book["trials"][0], book["trials"][0]["observations"].as_array().unwrap().last()), "adjust");
+        assert_eq!(book["decisions"][0]["hypothesis"].as_str(), Some(h.as_str()), "la décision se rattache à l’hypothèse affichée");
+
+        // Les clés inconnues restent après une nouvelle écriture.
+        let id = shell.read_with(cx, |s, _| s.note_at("Projets/Business/Atelier vélo/Cahier de tests.md").unwrap());
+        let rev = shell.read_with(cx, |s, _| s.revs.get(id.0).cloned());
+        let extra = text.replacen("{\"version\":1,", "{\"version\":1,\"perso\":\"gardé\",", 1);
+        shell.update_in(cx, |s, w, cx| {
+            s.apply_op(actions::Op::Write { path: "Projets/Business/Atelier vélo/Cahier de tests.md".into(), text: extra, expected: rev }, None, "", w, cx)
+        });
+        settle(cx);
+        run(&shell, cx, Operation::Hypothesis, Some(&h), &["Les étudiants paieraient une réparation", "Trouver cinq clients payants"]);
+        let book = read();
+        assert_eq!(book["perso"], "gardé");
+        assert_eq!(book["hypotheses"].as_array().unwrap().len(), 1, "modifier garde l’identifiant");
+
+        // Bilan d’exploration en Markdown.
+        let report = shell.read_with(cx, |s, _| s.business_report("Un seul campus", "")).unwrap();
+        assert!(report.starts_with("# Bilan d’exploration — Atelier vélo\n\n2026-03-10\n\n## Les étudiants paieraient une réparation\n"), "{report}");
+        assert!(report.contains("- Signal actuel : Ajuster\n- 2026-03-05 · 5,5 vélos — pluie"), "{report}");
+        assert!(report.contains("## Limites observées\n\nUn seul campus"), "{report}");
+
+        // Un cahier abîmé n’est jamais réécrit.
+        let broken = "# Cahier de tests\n\n```asterelle-business\n{abîmé\n```\n";
+        let rev = shell.read_with(cx, |s, _| s.revs.get(id.0).cloned());
+        shell.update_in(cx, |s, w, cx| {
+            s.apply_op(actions::Op::Write { path: "Projets/Business/Atelier vélo/Cahier de tests.md".into(), text: broken.into(), expected: rev }, None, "", w, cx)
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.save_business(Operation::Decision, vec![("title".into(), "Neuf".into())], w, cx));
+        settle(cx);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+        assert_eq!(
+            shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(),
+            Some("Le cahier ne peut pas être lu. Consulte sa note pour récupérer le contenu.")
+        );
+        shell.update(cx, |s, cx| s.close_business(cx));
+        shell.read_with(cx, |s, _| assert!(s.projets.business.is_none() && s.projets.open.as_deref() == Some(fiche.as_str())));
     }
 }

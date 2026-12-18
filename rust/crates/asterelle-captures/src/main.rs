@@ -538,6 +538,62 @@ fn main() -> Result<()> {
                 s.close_form_public(w, cx);
                 s.close_montage(cx);
             })?;
+            // Cahier de tests d’un projet Business : deux hypothèses, des éléments, un essai mesuré et une décision.
+            {
+                use asterelle_studios::business::Operation as B;
+                let fiche = "Projets/Business/Atelier vélo solidaire/Atelier vélo solidaire.md";
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.create_project("Atelier vélo solidaire", asterelle_studios::projects::Template::Business, w, cx);
+                    s.open_business(fiche, w, cx);
+                    s.set_business_today("2026-03-12");
+                })?;
+                let trial = |shell: &Entity<Shell>, cx: &mut HeadlessAppContext| {
+                    cx.update(|cx| {
+                        shell.read(cx).business_book().and_then(|b| b.2).and_then(|b| b["trials"].as_array().and_then(|a| a.first()).and_then(|t| t["id"].as_str().map(str::to_owned)))
+                    })
+                };
+                let steps: [(B, bool, &[&str]); 8] = [
+                    (B::Hypothesis, false, &["Les commerces du quartier prêteraient un local", "Un accord écrit pour un samedi par mois"]),
+                    (B::Hypothesis, false, &["Les étudiants paieraient une réparation rapide", "Cinq réparations payées sur un même stand"]),
+                    (B::Proof, false, &["Douze étudiants disent qu’ils viendraient", "Sondage à la sortie du restaurant universitaire", "2026-03-02", ""]),
+                    (B::Proof, false, &["Trois vélos réparés contre un café", "Premier stand improvisé", "2026-03-05", ""]),
+                    (B::Trial, false, &["Stand du jeudi midi", "Réparations payées", "vélos", "2", "6"]),
+                    (B::Measure, true, &["3", "2026-03-06", "Pluie à partir de 13 h"]),
+                    (B::Measure, true, &["5", "2026-03-12", "Affiche posée la veille"]),
+                    (B::Decision, false, &["Garder le jeudi midi", "Les deux mesures montent et la file d’attente reste courte", "Tester une affiche au bâtiment B", "2026-03-12"]),
+                ];
+                for (op, on_trial, fields) in steps {
+                    let id = if on_trial { trial(&shell, &mut h.cx) } else { None };
+                    h.with_shell(window, &shell, |s, w, cx| {
+                        s.edit_business(Some(op), id.as_deref(), w, cx);
+                        if let Some(form) = s.form.clone() {
+                            form.update(cx, |f, cx| {
+                                for (i, v) in fields.iter().enumerate() {
+                                    f.set_field(i, v, cx);
+                                }
+                                f.submit(cx);
+                            });
+                        }
+                    })?;
+                }
+                h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
+                h.shot(window, &out.join(format!("cahier-{theme}-{tag}.jpg")))?;
+                let counted = h.cx.update(|cx| {
+                    shell.read(cx).business_book().and_then(|b| b.2).map_or(0, |b| {
+                        let n = |k: &str| b[k].as_array().map_or(0, Vec::len);
+                        n("hypotheses") + n("proofs") + n("trials") + n("decisions") + b["trials"][0]["observations"].as_array().map_or(0, Vec::len)
+                    })
+                });
+                if counted != 8 {
+                    failures.push(format!("Cahier de tests : {counted} éléments au lieu de 8 en {tag} ({theme})"));
+                }
+                h.with_shell(window, &shell, |s, w, cx| s.edit_business(Some(B::Trial), None, w, cx))?;
+                h.shot(window, &out.join(format!("cahier-essai-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.close_form_public(w, cx);
+                    s.close_business(cx);
+                })?;
+            }
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.

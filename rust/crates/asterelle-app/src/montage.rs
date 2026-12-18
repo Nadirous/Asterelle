@@ -528,6 +528,6 @@ fn upsert<T>(list: &mut Vec<T>, at: Option<usize>, item: T, max: usize) -> Resul
     Ok(())
 }
 
-fn dirs_home() -> std::path::PathBuf {
+pub(crate) fn dirs_home() -> std::path::PathBuf {
     std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(std::path::PathBuf::from).unwrap_or_else(|| ".".into())
 }

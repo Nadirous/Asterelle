@@ -57,6 +57,8 @@ pub(crate) struct ProjetsState {
     pub drawing: Option<crate::dessin::DrawingState>,
     /// Carnet de montage ouvert pour le projet vidéo.
     pub montage: Option<crate::montage::MontageState>,
+    /// Cahier de tests ouvert pour le projet Business.
+    pub business: Option<crate::cahier::BusinessState>,
     cache: RefCell<Option<CardCache>>,
 }
 
@@ -191,6 +193,9 @@ impl Shell {
         }
         if self.projets.montage.is_some() {
             return self.render_montage(window, cx);
+        }
+        if self.projets.business.is_some() {
+            return self.render_business(window, cx);
         }
         match self.projets.open.clone() {
             Some(path) => self.render_project(&path, window, cx).into_any_element(),
@@ -478,6 +483,15 @@ impl Shell {
                     .child(icon(Icon::Play, 16., t.text_secondary))
                     .flex_row_reverse()
                     .on_click(cx.listener(move |this, _, w, cx| this.open_montage(&fiche, w, cx))),
+            );
+        }
+        if project.template == Template::Business {
+            let fiche = fiche.clone();
+            resume_actions = resume_actions.child(
+                button("tester-idee", "Tester mon idée", ButtonKind::Secondary, cx)
+                    .child(icon(Icon::Lightbulb, 16., t.text_secondary))
+                    .flex_row_reverse()
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_business(&fiche, w, cx))),
             );
         }
         if project.template == Template::Art {
