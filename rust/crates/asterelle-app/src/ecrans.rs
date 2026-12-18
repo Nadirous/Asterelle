@@ -404,4 +404,3 @@ impl Shell {
         out
     }
 }
-

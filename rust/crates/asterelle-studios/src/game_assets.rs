@@ -299,6 +299,18 @@ fn collate(a: &str, b: &str) -> std::cmp::Ordering {
 /// `scanAssets` : médias du dossier du projet (800 fichiers, 150 dossiers au plus), chemins
 /// relatifs au coffre ; les dossiers cachés, les liens et les chemins refusés sont ignorés.
 pub fn scan(root: &Path, folder: &str) -> Vec<Value> {
+    scan_with(root, folder, media_type)
+}
+
+/// Versions jouables du dossier (`scanAssets(…, true)` : `.rbxl`, `.rbxlx`, `.html`, `.zip`).
+pub fn scan_builds(root: &Path, folder: &str) -> Vec<Value> {
+    scan_with(root, folder, |p| {
+        let ext = Path::new(p).extension()?.to_str()?.to_lowercase();
+        ["rbxl", "rbxlx", "html", "zip"].contains(&ext.as_str()).then_some("build")
+    })
+}
+
+fn scan_with(root: &Path, folder: &str, classify: impl Fn(&str) -> Option<&'static str>) -> Vec<Value> {
     let mut pending = vec![root.join(folder)];
     let mut files = Vec::new();
     let mut visited = 0;
@@ -326,7 +338,7 @@ pub fn scan(root: &Path, folder: &str) -> Vec<Value> {
             if kind.is_dir() && short.split('/').count() < 8 && pending.len() < 200 {
                 pending.push(path.clone());
             }
-            let Some(t) = kind.is_file().then(|| media_type(&short)).flatten() else { continue };
+            let Some(t) = kind.is_file().then(|| classify(&short)).flatten() else { continue };
             files.push(json!({"path": short, "title": name, "type": t}));
             if files.len() == 800 {
                 break;

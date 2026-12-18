@@ -29,6 +29,7 @@ pub mod projets;
 pub mod revisions;
 pub mod carnets;
 pub mod ecrans;
+pub mod guide_jeu;
 pub mod recit;
 pub mod ressources;
 pub mod essais;
@@ -2756,6 +2757,95 @@ mod tests {
         assert_eq!(ga::loose(&b, &files, &ga::Filter::default()).len(), 1);
         assert!(ga::credits(&b, "Phare").contains("## titre.png\n\nType et état · Image · À relire\n\nAttribution · Mira"));
         settle(cx);
+    }
+    #[gpui::test]
+    fn the_game_guide_composes_from_project_notes_and_saves(cx: &mut TestAppContext) {
+        use asterelle_studios::game_guide as gg;
+        use asterelle_studios::projects::Template;
+        use carnets::Carnet;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-guide")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) =
+            cx.add_window_view(|_, cx| Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx));
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Phare".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let idea = "Projets/Jeux/Phare/Idées.md";
+        shell.update_in(cx, |s, w, cx| {
+            s.apply_op(actions::Op::Write { path: idea.into(), text: "---\ntags: jeu\n---\n# Idées\n\nUn phare guide les bateaux.\n".into(), expected: None }, None, "", w, cx)
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.open_carnet("Projets/Jeux/Phare/Phare.md", Carnet::Guide, w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, cx| s.guide_draft(cx)), gg::starter("Phare"));
+        // Les notes d’outils et le guide lui-même ne sont jamais proposés.
+        let notes: Vec<String> = shell.read_with(cx, |s, _| {
+            let p = asterelle_studios::projects::Project::from_path("Projets/Jeux/Phare/Phare.md").unwrap();
+            s.guide_notes(&p).into_iter().map(|n| n.0).collect()
+        });
+        let at = notes.iter().position(|p| p == idea).expect("note proposée");
+        assert!(notes.iter().all(|p| !p.ends_with("Guide du jeu.md")));
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("compose", None, w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().expect("fiche ouverte"));
+        form.update(cx, |f, cx| {
+            if let forms::Kind::Carnet { choices, .. } = &mut f.kind {
+                choices[at].1.selected = 1;
+            }
+            f.reset_picks();
+            f.set_field(0, "Un jeu calme.", cx);
+            f.set_field(3, "Flèches", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        let draft = shell.read_with(cx, |s, cx| s.guide_draft(cx));
+        assert_eq!(draft, "# Guide de Phare\n\nUn jeu calme.\n\n## Commandes\n\nFlèches\n\n## Idées\n\nUn phare guide les bateaux.\n");
+        shell.update_in(cx, |s, w, cx| s.save_guide(w, cx));
+        settle(cx);
+        let note = dir.path().join("Projets/Jeux/Phare/Guide du jeu.md");
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), draft);
+        // La composition garde les rubriques et l’ordre choisi.
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("compose", None, w, cx));
+        let kept = shell.read_with(cx, |s, cx| match s.form.as_ref().map(|f| &f.read(cx).kind) {
+            Some(forms::Kind::Carnet { values, choices, .. }) => (values[0].1.clone(), choices[at].1.selected),
+            _ => (String::new(), 0),
+        });
+        assert_eq!(kept, ("Un jeu calme.".to_owned(), 1));
+        shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+        // Brouillon vide refusé.
+        shell.update_in(cx, |s, _, cx| {
+            let e = s.projets.carnet.as_ref().unwrap().sim[0].clone();
+            e.update(cx, |e, cx| e.set_text("  ", cx));
+        });
+        shell.update_in(cx, |s, w, cx| s.save_guide(w, cx));
+        let notice = shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        assert_eq!(notice.as_deref(), Some(gg::EMPTY));
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), draft);
+        // Note changée ailleurs : le brouillon reste affiché et n’écrase rien.
+        shell.update_in(cx, |s, w, cx| {
+            let path = "Projets/Jeux/Phare/Guide du jeu.md";
+            let expected = s.note_at(path).map(|id| s.revs.get(id.0).cloned().unwrap_or_default());
+            s.apply_op(actions::Op::Write { path: path.into(), text: "# Autre\n".into(), expected }, None, "", w, cx)
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| {
+            let e = s.projets.carnet.as_ref().unwrap().sim[0].clone();
+            e.update(cx, |e, cx| e.set_text("# Mon brouillon\n", cx));
+            s.save_guide(w, cx);
+        });
+        settle(cx);
+        let notice = shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        assert_eq!(notice.as_deref(), Some("Le guide a changé sur le disque. Ton brouillon est toujours affiché."));
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "# Autre\n");
+        assert_eq!(shell.read_with(cx, |s, cx| s.guide_draft(cx)), "# Mon brouillon\n");
     }
     #[gpui::test]
     fn the_screens_book_previews_plays_and_translates_screens(cx: &mut TestAppContext) {

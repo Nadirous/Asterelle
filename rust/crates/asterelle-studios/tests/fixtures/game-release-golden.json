@@ -1,0 +1,620 @@
+{
+ "kit": [
+  [
+   {},
+   {
+    "ok": {
+     "title": "",
+     "summary": "",
+     "instructions": "",
+     "commands": "",
+     "version": "",
+     "notes": "",
+     "url": "",
+     "build": "",
+     "thumbnail": "",
+     "icon": "",
+     "alternative": "",
+     "iconAlternative": "",
+     "mode": "full"
+    }
+   }
+  ],
+  [
+   {
+    "title": "  Obby des lucioles  ",
+    "summary": "Un parcours de nuit.",
+    "version": "1.0",
+    "url": "https://example.com/jeu",
+    "commands": "Espace pour sauter",
+    "instructions": "Suis les lucioles.",
+    "notes": "Première sortie",
+    "thumbnail": "a1",
+    "icon": "a2",
+    "alternative": "Tour éclairée",
+    "mode": "side",
+    "build": "x"
+   },
+   {
+    "ok": {
+     "title": "Obby des lucioles",
+     "summary": "Un parcours de nuit.",
+     "instructions": "Suis les lucioles.",
+     "commands": "Espace pour sauter",
+     "version": "1.0",
+     "notes": "Première sortie",
+     "url": "https://example.com/jeu",
+     "build": "x",
+     "thumbnail": "a1",
+     "icon": "a2",
+     "alternative": "Tour éclairée",
+     "iconAlternative": "",
+     "mode": "side"
+    }
+   }
+  ],
+  [
+   {
+    "title": "T",
+    "url": "http://example.com"
+   },
+   {
+    "err": "Choisis un lien HTTPS vers la version jouable."
+   }
+  ],
+  [
+   {
+    "title": "T",
+    "url": "https://u:p@example.com"
+   },
+   {
+    "err": "Choisis un lien HTTPS vers la version jouable."
+   }
+  ],
+  [
+   {
+    "title": "T",
+    "url": "https://example.com:8080/x"
+   },
+   {
+    "err": "Choisis un lien HTTPS vers la version jouable."
+   }
+  ],
+  [
+   {
+    "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "mode": "bad",
+    "url": "https://EXAMPLE.com/a b"
+   },
+   {
+    "ok": {
+     "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "summary": "",
+     "instructions": "",
+     "commands": "",
+     "version": "",
+     "notes": "",
+     "url": "https://example.com/a%20b",
+     "build": "",
+     "thumbnail": "",
+     "icon": "",
+     "alternative": "",
+     "iconAlternative": "",
+     "mode": "full"
+    }
+   }
+  ]
+ ],
+ "platform": [
+  [
+   {
+    "id": "p1",
+    "name": "PC",
+    "input": "Clavier et souris",
+    "resolution": "1920 × 1080",
+    "distribution": "Steam",
+    "state": "yes"
+   },
+   {
+    "ok": {
+     "id": "p1",
+     "name": "PC",
+     "input": "Clavier et souris",
+     "resolution": "1920 × 1080",
+     "distribution": "Steam",
+     "state": "yes"
+    }
+   }
+  ],
+  [
+   {
+    "id": "p2",
+    "name": "Téléphone",
+    "input": "Tactile",
+    "resolution": "390 × 844",
+    "distribution": "Roblox",
+    "state": "zzz"
+   },
+   {
+    "ok": {
+     "id": "p2",
+     "name": "Téléphone",
+     "input": "Tactile",
+     "resolution": "390 × 844",
+     "distribution": "Roblox",
+     "state": "todo"
+    }
+   }
+  ],
+  [
+   {
+    "id": "p3",
+    "name": "",
+    "input": "x",
+    "resolution": "x",
+    "distribution": "x"
+   },
+   {
+    "err": "Indique la plateforme."
+   }
+  ],
+  [
+   {
+    "id": "p4",
+    "name": "x",
+    "input": "",
+    "resolution": "x",
+    "distribution": "x"
+   },
+   {
+    "err": "Indique les commandes ou le contrôleur."
+   }
+  ]
+ ],
+ "update": [
+  [
+   {
+    "id": "u1",
+    "version": "1.1",
+    "date": "2026-02-03",
+    "changes": "Correctifs",
+    "announcement": ""
+   },
+   {
+    "ok": {
+     "id": "u1",
+     "version": "1.1",
+     "date": "2026-02-03",
+     "changes": "Correctifs",
+     "announcement": ""
+    }
+   }
+  ],
+  [
+   {
+    "id": "u2",
+    "version": "1.2",
+    "date": "2026-02-30",
+    "changes": "x"
+   },
+   {
+    "err": "Choisis une date de livraison valide."
+   }
+  ],
+  [
+   {
+    "id": "u3",
+    "version": "1.2",
+    "date": "2026-2-3",
+    "changes": "x"
+   },
+   {
+    "err": "Choisis une date de livraison."
+   }
+  ],
+  [
+   {
+    "id": "u4",
+    "version": "",
+    "date": "2026-02-03",
+    "changes": "x"
+   },
+   {
+    "err": "Indique la version."
+   }
+  ],
+  [
+   {
+    "id": "u5",
+    "version": "1.3",
+    "date": "2026-03-01",
+    "changes": ""
+   },
+   {
+    "err": "Indique les changements ou correctifs."
+   }
+  ],
+  [
+   {
+    "id": "u6",
+    "version": "1.3",
+    "date": "2026-03-01",
+    "changes": "Nouveau niveau",
+    "announcement": "Le niveau de la tour arrive"
+   },
+   {
+    "ok": {
+     "id": "u6",
+     "version": "1.3",
+     "date": "2026-03-01",
+     "changes": "Nouveau niveau",
+     "announcement": "Le niveau de la tour arrive"
+    }
+   }
+  ]
+ ],
+ "access": [
+  [
+   {
+    "id": "c1",
+    "area": "subtitles",
+    "needs": "Lire les dialogues",
+    "test": "Activer les sous-titres",
+    "state": "no"
+   },
+   {
+    "ok": {
+     "id": "c1",
+     "area": "subtitles",
+     "needs": "Lire les dialogues",
+     "test": "Activer les sous-titres",
+     "state": "no"
+    }
+   }
+  ],
+  [
+   {
+    "id": "c2",
+    "area": "zzz",
+    "needs": "x",
+    "test": "y"
+   },
+   {
+    "ok": {
+     "id": "c2",
+     "area": "controls",
+     "needs": "x",
+     "test": "y",
+     "state": "todo"
+    }
+   }
+  ],
+  [
+   {
+    "id": "c3",
+    "area": "touch",
+    "needs": "",
+    "test": "y"
+   },
+   {
+    "err": "Indique le besoin à prendre en compte."
+   }
+  ],
+  [
+   {
+    "id": "c4",
+    "area": "touch",
+    "needs": "x",
+    "test": ""
+   },
+   {
+    "err": "Indique comment vérifier ce besoin."
+   }
+  ]
+ ],
+ "fresh": {
+  "version": 1,
+  "kit": {
+   "title": "",
+   "summary": "",
+   "instructions": "",
+   "commands": "",
+   "version": "",
+   "notes": "",
+   "url": "",
+   "build": "",
+   "thumbnail": "",
+   "icon": "",
+   "alternative": "",
+   "iconAlternative": "",
+   "mode": "full"
+  },
+  "platforms": [],
+  "updates": [],
+  "access": []
+ },
+ "read": [
+  [
+   "# Sortie du jeu\n",
+   {
+    "ok": {
+     "version": 1,
+     "kit": {
+      "title": "",
+      "summary": "",
+      "instructions": "",
+      "commands": "",
+      "version": "",
+      "notes": "",
+      "url": "",
+      "build": "",
+      "thumbnail": "",
+      "icon": "",
+      "alternative": "",
+      "iconAlternative": "",
+      "mode": "full"
+     },
+     "platforms": [],
+     "updates": [],
+     "access": []
+    }
+   }
+  ],
+  [
+   "# Sortie\n\n```asterelle-game-release\n{\"version\":1,\"kit\":{\"title\":\"Obby des lucioles\",\"summary\":\"Un parcours de nuit.\",\"instructions\":\"Suis les lucioles.\",\"commands\":\"Espace pour sauter\",\"version\":\"1.0\",\"notes\":\"Première sortie\",\"url\":\"https://example.com/jeu\",\"build\":\"x\",\"thumbnail\":\"a1\",\"icon\":\"a2\",\"alternative\":\"Tour éclairée\",\"iconAlternative\":\"\",\"mode\":\"side\"},\"platforms\":[{\"id\":\"p1\",\"name\":\"PC\",\"input\":\"Clavier et souris\",\"resolution\":\"1920 × 1080\",\"distribution\":\"Steam\",\"state\":\"yes\"},{\"id\":\"p2\",\"name\":\"Téléphone\",\"input\":\"Tactile\",\"resolution\":\"390 × 844\",\"distribution\":\"Roblox\",\"state\":\"todo\"}],\"updates\":[{\"id\":\"u1\",\"version\":\"1.1\",\"date\":\"2026-02-03\",\"changes\":\"Correctifs\",\"announcement\":\"\"},{\"id\":\"u6\",\"version\":\"1.3\",\"date\":\"2026-03-01\",\"changes\":\"Nouveau niveau\",\"announcement\":\"Le niveau de la tour arrive\"}],\"access\":[{\"id\":\"c1\",\"area\":\"subtitles\",\"needs\":\"Lire les dialogues\",\"test\":\"Activer les sous-titres\",\"state\":\"no\"}]}\n```\n",
+   {
+    "ok": {
+     "version": 1,
+     "kit": {
+      "title": "Obby des lucioles",
+      "summary": "Un parcours de nuit.",
+      "instructions": "Suis les lucioles.",
+      "commands": "Espace pour sauter",
+      "version": "1.0",
+      "notes": "Première sortie",
+      "url": "https://example.com/jeu",
+      "build": "x",
+      "thumbnail": "a1",
+      "icon": "a2",
+      "alternative": "Tour éclairée",
+      "iconAlternative": "",
+      "mode": "side"
+     },
+     "platforms": [
+      {
+       "id": "p1",
+       "name": "PC",
+       "input": "Clavier et souris",
+       "resolution": "1920 × 1080",
+       "distribution": "Steam",
+       "state": "yes"
+      },
+      {
+       "id": "p2",
+       "name": "Téléphone",
+       "input": "Tactile",
+       "resolution": "390 × 844",
+       "distribution": "Roblox",
+       "state": "todo"
+      }
+     ],
+     "updates": [
+      {
+       "id": "u1",
+       "version": "1.1",
+       "date": "2026-02-03",
+       "changes": "Correctifs",
+       "announcement": ""
+      },
+      {
+       "id": "u6",
+       "version": "1.3",
+       "date": "2026-03-01",
+       "changes": "Nouveau niveau",
+       "announcement": "Le niveau de la tour arrive"
+      }
+     ],
+     "access": [
+      {
+       "id": "c1",
+       "area": "subtitles",
+       "needs": "Lire les dialogues",
+       "test": "Activer les sous-titres",
+       "state": "no"
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "# Sortie\n\n```asterelle-game-release\n{\"version\":2,\"kit\":{\"title\":\"Obby des lucioles\",\"summary\":\"Un parcours de nuit.\",\"instructions\":\"Suis les lucioles.\",\"commands\":\"Espace pour sauter\",\"version\":\"1.0\",\"notes\":\"Première sortie\",\"url\":\"https://example.com/jeu\",\"build\":\"x\",\"thumbnail\":\"a1\",\"icon\":\"a2\",\"alternative\":\"Tour éclairée\",\"iconAlternative\":\"\",\"mode\":\"side\"},\"platforms\":[{\"id\":\"p1\",\"name\":\"PC\",\"input\":\"Clavier et souris\",\"resolution\":\"1920 × 1080\",\"distribution\":\"Steam\",\"state\":\"yes\"},{\"id\":\"p2\",\"name\":\"Téléphone\",\"input\":\"Tactile\",\"resolution\":\"390 × 844\",\"distribution\":\"Roblox\",\"state\":\"todo\"}],\"updates\":[{\"id\":\"u1\",\"version\":\"1.1\",\"date\":\"2026-02-03\",\"changes\":\"Correctifs\",\"announcement\":\"\"},{\"id\":\"u6\",\"version\":\"1.3\",\"date\":\"2026-03-01\",\"changes\":\"Nouveau niveau\",\"announcement\":\"Le niveau de la tour arrive\"}],\"access\":[{\"id\":\"c1\",\"area\":\"subtitles\",\"needs\":\"Lire les dialogues\",\"test\":\"Activer les sous-titres\",\"state\":\"no\"}]}\n```\n",
+   {
+    "err": "Le bloc de sortie du jeu est illisible. Ouvre la note du projet pour le corriger."
+   }
+  ],
+  [
+   "# Sortie\n\n```asterelle-game-release\n{\"version\":1,\"kit\":{\"title\":\"Obby des lucioles\",\"summary\":\"Un parcours de nuit.\",\"instructions\":\"Suis les lucioles.\",\"commands\":\"Espace pour sauter\",\"version\":\"1.0\",\"notes\":\"Première sortie\",\"url\":\"https://example.com/jeu\",\"build\":\"x\",\"thumbnail\":\"a1\",\"icon\":\"a2\",\"alternative\":\"Tour éclairée\",\"iconAlternative\":\"\",\"mode\":\"side\"},\"platforms\":[{\"id\":\"p1\",\"name\":\"PC\",\"input\":\"Clavier et souris\",\"resolution\":\"1920 × 1080\",\"distribution\":\"Steam\",\"state\":\"yes\"},{\"id\":\"p1\",\"name\":\"PC\",\"input\":\"Clavier et souris\",\"resolution\":\"1920 × 1080\",\"distribution\":\"Steam\",\"state\":\"yes\"}],\"updates\":[{\"id\":\"u1\",\"version\":\"1.1\",\"date\":\"2026-02-03\",\"changes\":\"Correctifs\",\"announcement\":\"\"},{\"id\":\"u6\",\"version\":\"1.3\",\"date\":\"2026-03-01\",\"changes\":\"Nouveau niveau\",\"announcement\":\"Le niveau de la tour arrive\"}],\"access\":[{\"id\":\"c1\",\"area\":\"subtitles\",\"needs\":\"Lire les dialogues\",\"test\":\"Activer les sous-titres\",\"state\":\"no\"}]}\n```\n",
+   {
+    "err": "Le bloc de sortie du jeu est illisible. Ouvre la note du projet pour le corriger."
+   }
+  ],
+  [
+   "# Sortie\n\n```asterelle-game-release\n{\"version\":1,\"kit\":null,\"platforms\":[{\"id\":\"p1\",\"name\":\"PC\",\"input\":\"Clavier et souris\",\"resolution\":\"1920 × 1080\",\"distribution\":\"Steam\",\"state\":\"yes\"},{\"id\":\"p2\",\"name\":\"Téléphone\",\"input\":\"Tactile\",\"resolution\":\"390 × 844\",\"distribution\":\"Roblox\",\"state\":\"todo\"}],\"updates\":[{\"id\":\"u1\",\"version\":\"1.1\",\"date\":\"2026-02-03\",\"changes\":\"Correctifs\",\"announcement\":\"\"},{\"id\":\"u6\",\"version\":\"1.3\",\"date\":\"2026-03-01\",\"changes\":\"Nouveau niveau\",\"announcement\":\"Le niveau de la tour arrive\"}],\"access\":[{\"id\":\"c1\",\"area\":\"subtitles\",\"needs\":\"Lire les dialogues\",\"test\":\"Activer les sous-titres\",\"state\":\"no\"}]}\n```\n",
+   {
+    "err": "Le bloc de sortie du jeu est illisible. Ouvre la note du projet pour le corriger."
+   }
+  ],
+  [
+   "# X\n\n```asterelle-game-release\n{oops\n```\n",
+   {
+    "err": "Le bloc de sortie du jeu est illisible. Ouvre la note du projet pour le corriger."
+   }
+  ]
+ ],
+ "write": [
+  [
+   "# Sortie du jeu\n",
+   "# Sortie du jeu\n\n```asterelle-game-release\n{\"version\":1,\"kit\":{\"title\":\"Obby des lucioles\",\"summary\":\"Un parcours de nuit.\",\"instructions\":\"Suis les lucioles.\",\"commands\":\"Espace pour sauter\",\"version\":\"1.0\",\"notes\":\"Première sortie\",\"url\":\"https://example.com/jeu\",\"build\":\"x\",\"thumbnail\":\"a1\",\"icon\":\"a2\",\"alternative\":\"Tour éclairée\",\"iconAlternative\":\"\",\"mode\":\"side\"},\"platforms\":[{\"id\":\"p1\",\"name\":\"PC\",\"input\":\"Clavier et souris\",\"resolution\":\"1920 × 1080\",\"distribution\":\"Steam\",\"state\":\"yes\"},{\"id\":\"p2\",\"name\":\"Téléphone\",\"input\":\"Tactile\",\"resolution\":\"390 × 844\",\"distribution\":\"Roblox\",\"state\":\"todo\"}],\"updates\":[{\"id\":\"u1\",\"version\":\"1.1\",\"date\":\"2026-02-03\",\"changes\":\"Correctifs\",\"announcement\":\"\"},{\"id\":\"u6\",\"version\":\"1.3\",\"date\":\"2026-03-01\",\"changes\":\"Nouveau niveau\",\"announcement\":\"Le niveau de la tour arrive\"}],\"access\":[{\"id\":\"c1\",\"area\":\"subtitles\",\"needs\":\"Lire les dialogues\",\"test\":\"Activer les sous-titres\",\"state\":\"no\"}]}\n```\n"
+  ],
+  [
+   "# Sortie\n\n```asterelle-game-release\n{\"version\":1,\"kit\":{\"title\":\"Obby des lucioles\",\"summary\":\"Un parcours de nuit.\",\"instructions\":\"Suis les lucioles.\",\"commands\":\"Espace pour sauter\",\"version\":\"1.0\",\"notes\":\"Première sortie\",\"url\":\"https://example.com/jeu\",\"build\":\"x\",\"thumbnail\":\"a1\",\"icon\":\"a2\",\"alternative\":\"Tour éclairée\",\"iconAlternative\":\"\",\"mode\":\"side\"},\"platforms\":[{\"id\":\"p1\",\"name\":\"PC\",\"input\":\"Clavier et souris\",\"resolution\":\"1920 × 1080\",\"distribution\":\"Steam\",\"state\":\"yes\"},{\"id\":\"p2\",\"name\":\"Téléphone\",\"input\":\"Tactile\",\"resolution\":\"390 × 844\",\"distribution\":\"Roblox\",\"state\":\"todo\"}],\"updates\":[{\"id\":\"u1\",\"version\":\"1.1\",\"date\":\"2026-02-03\",\"changes\":\"Correctifs\",\"announcement\":\"\"},{\"id\":\"u6\",\"version\":\"1.3\",\"date\":\"2026-03-01\",\"changes\":\"Nouveau niveau\",\"announcement\":\"Le niveau de la tour arrive\"}],\"access\":[{\"id\":\"c1\",\"area\":\"subtitles\",\"needs\":\"Lire les dialogues\",\"test\":\"Activer les sous-titres\",\"state\":\"no\"}]}\n```\n",
+   "# Sortie\n\n```asterelle-game-release\n{\"version\":1,\"kit\":{\"title\":\"\",\"summary\":\"\",\"instructions\":\"\",\"commands\":\"\",\"version\":\"\",\"notes\":\"\",\"url\":\"\",\"build\":\"\",\"thumbnail\":\"\",\"icon\":\"\",\"alternative\":\"\",\"iconAlternative\":\"\",\"mode\":\"full\"},\"platforms\":[],\"updates\":[],\"access\":[]}\n```\n"
+  ],
+  [
+   "# A\r\n",
+   "# A\r\n\r\n```asterelle-game-release\r\n{\"version\":1,\"kit\":{\"title\":\"\",\"summary\":\"\",\"instructions\":\"\",\"commands\":\"\",\"version\":\"\",\"notes\":\"\",\"url\":\"\",\"build\":\"\",\"thumbnail\":\"\",\"icon\":\"\",\"alternative\":\"\",\"iconAlternative\":\"\",\"mode\":\"full\"},\"platforms\":[],\"updates\":[],\"access\":[]}\r\n```\r\n"
+  ],
+  [
+   "# B",
+   "# B\n\n```asterelle-game-release\n{\"version\":1,\"kit\":{\"title\":\"\",\"summary\":\"\",\"instructions\":\"\",\"commands\":\"\",\"version\":\"\",\"notes\":\"\",\"url\":\"\",\"build\":\"\",\"thumbnail\":\"\",\"icon\":\"\",\"alternative\":\"\",\"iconAlternative\":\"\",\"mode\":\"full\"},\"platforms\":[],\"updates\":[],\"access\":[]}\n```\n"
+  ]
+ ],
+ "availability": [
+  [
+   {
+    "title": "Obby des lucioles",
+    "summary": "Un parcours de nuit.",
+    "instructions": "Suis les lucioles.",
+    "commands": "Espace pour sauter",
+    "version": "1.0",
+    "notes": "Première sortie",
+    "url": "https://example.com/jeu",
+    "build": "x",
+    "thumbnail": "a1",
+    "icon": "a2",
+    "alternative": "Tour éclairée",
+    "iconAlternative": "",
+    "mode": "side"
+   },
+   [
+    {
+     "id": "p1",
+     "name": "PC",
+     "input": "Clavier et souris",
+     "resolution": "1920 × 1080",
+     "distribution": "Steam",
+     "state": "yes"
+    },
+    {
+     "id": "p2",
+     "name": "Téléphone",
+     "input": "Tactile",
+     "resolution": "390 × 844",
+     "distribution": "Roblox",
+     "state": "todo"
+    }
+   ],
+   "# Obby des lucioles\n\nUn parcours de nuit.\n\nVersion · 1.0\n\n## Accéder au jeu\n\nhttps://example.com/jeu\n\n## Plateformes\n\n- PC · Compatible · Clavier et souris · 1920 × 1080 · Steam\n- Téléphone · À vérifier · Tactile · 390 × 844 · Roblox\n\n## Prise en main\n\nSuis les lucioles.\n\n## Commandes\n\nEspace pour sauter\n"
+  ],
+  [
+   {
+    "title": "",
+    "summary": "",
+    "instructions": "",
+    "commands": "",
+    "version": "",
+    "notes": "",
+    "url": "",
+    "build": "",
+    "thumbnail": "",
+    "icon": "",
+    "alternative": "",
+    "iconAlternative": "",
+    "mode": "full"
+   },
+   [],
+   "# Fiche de disponibilité\n"
+  ]
+ ],
+ "announcement": [
+  [
+   {
+    "title": "Obby des lucioles",
+    "summary": "Un parcours de nuit.",
+    "instructions": "Suis les lucioles.",
+    "commands": "Espace pour sauter",
+    "version": "1.0",
+    "notes": "Première sortie",
+    "url": "https://example.com/jeu",
+    "build": "x",
+    "thumbnail": "a1",
+    "icon": "a2",
+    "alternative": "Tour éclairée",
+    "iconAlternative": "",
+    "mode": "side"
+   },
+   {
+    "id": "u1",
+    "version": "1.1",
+    "date": "2026-02-03",
+    "changes": "Correctifs",
+    "announcement": ""
+   },
+   "**Obby des lucioles · 1.1**\n\nCorrectifs\n\nJouer · https://example.com/jeu"
+  ],
+  [
+   {
+    "title": "",
+    "summary": "",
+    "instructions": "",
+    "commands": "",
+    "version": "",
+    "notes": "",
+    "url": "",
+    "build": "",
+    "thumbnail": "",
+    "icon": "",
+    "alternative": "",
+    "iconAlternative": "",
+    "mode": "full"
+   },
+   {
+    "id": "u6",
+    "version": "1.3",
+    "date": "2026-03-01",
+    "changes": "Nouveau niveau",
+    "announcement": "Le niveau de la tour arrive"
+   },
+   "**Projet · 1.3**\n\nLe niveau de la tour arrive"
+  ],
+  [
+   {
+    "title": "Obby des lucioles",
+    "summary": "Un parcours de nuit.",
+    "instructions": "Suis les lucioles.",
+    "commands": "Espace pour sauter",
+    "version": "1.0",
+    "notes": "Première sortie",
+    "url": "",
+    "build": "x",
+    "thumbnail": "a1",
+    "icon": "a2",
+    "alternative": "Tour éclairée",
+    "iconAlternative": "",
+    "mode": "side"
+   },
+   {
+    "id": "u6",
+    "version": "1.3",
+    "date": "2026-03-01",
+    "changes": "Nouveau niveau",
+    "announcement": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "**Obby des lucioles · 1.3**\n\nééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+  ]
+ ],
+ "contrast": [
+  [
+   "full",
+   null
+  ],
+  [
+   "side",
+   15.616914867637515
+  ],
+  [
+   "low",
+   5.478224903606212
+  ]
+ ]
+}

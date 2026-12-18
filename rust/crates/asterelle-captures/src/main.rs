@@ -1233,6 +1233,43 @@ fn main() -> Result<()> {
                 h.shot(window, &out.join(format!("interfaces-essai-{theme}-{tag}.jpg")))?;
                 h.with_shell(window, &shell, |s, _, cx| s.close_carnet(cx))?;
             }
+            // Guide du jeu du même projet : brouillon composé depuis les rubriques et une note.
+            {
+                use asterelle_app::carnets::Carnet;
+                use asterelle_app::forms::Kind as FormKind;
+                let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md";
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.open_carnet(fiche, Carnet::Guide, w, cx);
+                    s.edit_carnet("compose", None, w, cx);
+                    if let Some(form) = s.form.clone() {
+                        form.update(cx, |f, cx| {
+                            if let FormKind::Carnet { choices, .. } = &mut f.kind
+                                && let Some((_, c)) = choices.get_mut(0)
+                            {
+                                c.selected = 1;
+                            }
+                            f.reset_picks();
+                            for (i, v) in [
+                                (0, "Un parcours d’obstacles de nuit où les lucioles éclairent le chemin."),
+                                (1, "Rallume les trois lanternes avant que la tour ne s’éteigne."),
+                                (3, "Espace pour sauter, Maj pour courir. Sur mobile, le bouton en bas à droite saute."),
+                                (5, "Les lucioles restent près des plateformes sûres : suis-les."),
+                            ] {
+                                f.set_field(i, v, cx);
+                            }
+                            f.submit(cx);
+                        });
+                    }
+                })?;
+                h.with_shell(window, &shell, |s, w, cx| s.save_guide(w, cx))?;
+                h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
+                h.shot(window, &out.join(format!("guide-du-jeu-{theme}-{tag}.jpg")))?;
+                let draft = h.cx.update(|cx| shell.read(cx).guide_draft(cx));
+                if !draft.starts_with("# Guide de Obby des lucioles\n\nUn parcours") || !draft.contains("## Conseils") {
+                    failures.push(format!("Guide du jeu : brouillon inattendu en {tag} ({theme}) : {draft:?}"));
+                }
+                h.with_shell(window, &shell, |s, _, cx| s.close_carnet(cx))?;
+            }
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.

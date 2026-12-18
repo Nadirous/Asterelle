@@ -648,7 +648,7 @@ impl Shell {
                 vec![("Conception du jeu", Some(Carnet::Design)), ("Récit du jeu", Some(Carnet::Story)), ("Progression du jeu", Some(Carnet::Progression))],
             ),
             ("Construire", vec![("Ressources du jeu", Some(Carnet::Assets)), ("Interfaces du jeu", Some(Carnet::Screens))]),
-            ("Tester et partager", vec![("Essais du jeu", None)]),
+            ("Tester et partager", vec![("Essais du jeu", None), ("Guide du jeu", Some(Carnet::Guide))]),
         ];
         let mut out = section("autres-outils", cx).child(card_title(Icon::Panels, "Autres outils du projet", cx));
         let mut n = 0usize;

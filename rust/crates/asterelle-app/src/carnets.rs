@@ -4,6 +4,7 @@
 use asterelle_studios::carnet::{self, Field, FieldKind, Fields};
 use asterelle_studios::game_assets as ga;
 use asterelle_studios::game_design as gd;
+use asterelle_studios::game_guide as gg;
 use asterelle_studios::game_progression as gp;
 use asterelle_studios::game_screens as gsc;
 use asterelle_studios::game_story as gs;
@@ -31,6 +32,7 @@ pub enum Carnet {
     Story,
     Assets,
     Screens,
+    Guide,
 }
 
 impl Carnet {
@@ -41,6 +43,7 @@ impl Carnet {
             Carnet::Story => "Récit du jeu",
             Carnet::Assets => "Ressources du jeu",
             Carnet::Screens => "Interfaces du jeu",
+            Carnet::Guide => "Guide du jeu",
         }
     }
 
@@ -51,16 +54,18 @@ impl Carnet {
             Carnet::Story => gs::book_path(folder),
             Carnet::Assets => ga::book_path(folder),
             Carnet::Screens => gsc::book_path(folder),
+            Carnet::Guide => gg::book_path(folder),
         }
     }
 
-    fn done(self) -> &'static str {
+    pub(crate) fn done(self) -> &'static str {
         match self {
             Carnet::Design => "Conception enregistrée",
             Carnet::Progression => "Progression enregistrée",
             Carnet::Story => "Récit enregistré",
             Carnet::Assets => "Bibliothèque enregistrée",
             Carnet::Screens => "Interfaces enregistrées",
+            Carnet::Guide => "Guide enregistré dans le projet.",
         }
     }
 
@@ -71,6 +76,8 @@ impl Carnet {
             Carnet::Story => gs::read(text),
             Carnet::Assets => ga::read(text),
             Carnet::Screens => gsc::read(text),
+            // Le guide est une note libre : son texte est le carnet.
+            Carnet::Guide => Ok(Value::String(text.to_owned())),
         }
     }
 
@@ -81,6 +88,7 @@ impl Carnet {
             Carnet::Story => gs::write(text, book),
             Carnet::Assets => ga::write(text, book),
             Carnet::Screens => gsc::write(text, book),
+            Carnet::Guide => book.as_str().unwrap_or(text).to_owned(),
         }
     }
 
@@ -96,6 +104,7 @@ impl Carnet {
             (Carnet::Screens, "screens") => &gsc::SCREEN_FIELDS,
             (Carnet::Screens, "controls") => &gsc::CONTROL_FIELDS,
             (Carnet::Screens, _) => &[],
+            (Carnet::Guide, _) => &gg::FIELDS,
         }
     }
 
@@ -117,6 +126,7 @@ impl Carnet {
             }
             (Carnet::Assets, "convention") => Ok(ga::save_convention(book, fields)),
             (Carnet::Assets, _) => ga::save(book, fields, carnet::fresh_id),
+            (Carnet::Guide, _) => Ok(book.clone()),
             (Carnet::Screens, key) => {
                 let text = |k: &str| fields.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
                 match key {
@@ -168,6 +178,10 @@ pub(crate) struct CarnetState {
     pub screen: String,
     pub trying: bool,
     pub zones: bool,
+    /// Guide : texte de la note au chargement du brouillon (`sim[0]`) et dernières rubriques
+    /// et notes choisies dans « Composer le guide ».
+    pub base: String,
+    pub memo: Fields,
     _subs: Vec<Subscription>,
 }
 
@@ -229,6 +243,16 @@ impl Shell {
                 sim.push(e);
             }
         }
+        let mut base = String::new();
+        if carnet == Carnet::Guide
+            && let Some(p) = Project::from_path(project)
+        {
+            let path = gg::book_path(&p.folder);
+            base = self.vault.notes().iter().find(|n| n.path == path).map_or_else(|| gg::starter(&p.title), |n| n.text.clone());
+            let e = cx.new(|cx| TextEditor::new(base.clone(), cx).placeholder("Écris le guide pour les joueurs"));
+            subs.push(cx.subscribe(&e, |_, _, _: &Changed, cx| cx.notify()));
+            sim.push(e);
+        }
         let mut files = Vec::new();
         if carnet == Carnet::Assets {
             for hint in ["Nom, créateur ou mot-clé", "Toutes les scènes"] {
@@ -257,6 +281,8 @@ impl Shell {
             screen: "title".into(),
             trying: false,
             zones: false,
+            base,
+            memo: Fields::new(),
             _subs: subs,
         });
         self.go(crate::View::Projets, window, cx);
@@ -309,6 +335,9 @@ impl Shell {
         if carnet == Carnet::Screens {
             return self.edit_screens(collection, id, window, cx);
         }
+        if carnet == Carnet::Guide {
+            return self.compose_guide(window, cx);
+        }
         let book = match book {
             Ok(b) => b,
             Err(e) => return self.carnet_problem(e, cx),
@@ -344,7 +373,7 @@ impl Shell {
         }
         let title = match (carnet, collection) {
             (Carnet::Design, "constraints") => "Ressources disponibles".to_owned(),
-            (Carnet::Screens, _) => String::new(),
+            (Carnet::Screens | Carnet::Guide, _) => String::new(),
             (Carnet::Assets, "convention") => "Convention de noms".to_owned(),
             (Carnet::Assets, _) => if id.is_some() { "Modifier la ressource" } else { "Ajouter une ressource" }.to_owned(),
             (_, _) if !fresh => "Modifier la fiche".to_owned(),
@@ -391,6 +420,9 @@ impl Shell {
 
     pub(crate) fn save_carnet(&mut self, collection: &str, fields: Fields, window: &mut Window, cx: &mut Context<Self>) {
         let Some(carnet) = self.projets.carnet.as_ref().map(|st| st.carnet) else { return };
+        if carnet == Carnet::Guide {
+            return self.guide_composed(fields, cx);
+        }
         if carnet == Carnet::Screens && collection == "screens" {
             let pick = [fields.get("id"), fields.get("_fresh")].into_iter().flatten().filter_map(Value::as_str).find(|x| !x.is_empty()).map(str::to_owned);
             if let (Some(st), Some(id)) = (self.projets.carnet.as_mut(), pick) {
@@ -440,6 +472,10 @@ impl Shell {
             }
         };
         match carnet {
+            Carnet::Guide => {
+                let (header, content) = self.render_game_guide(title, &path, &project, cx);
+                page.child(div().flex().child(back)).child(header).child(content).into_any_element()
+            }
             Carnet::Screens => {
                 let (header, nav, content) = self.render_screens(title, &book, &project, window, cx);
                 page.child(div().flex().child(back)).child(header).child(nav).child(content).into_any_element()

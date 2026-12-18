@@ -9,6 +9,7 @@ pub mod game_assets;
 pub mod game_design;
 pub mod game_guide;
 pub mod game_progression;
+pub mod game_release;
 pub mod game_screens;
 pub mod game_story;
 pub mod game_tests;

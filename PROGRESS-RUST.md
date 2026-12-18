@@ -20,7 +20,7 @@ Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aper�
 
 ```sh
 cd rust
-cargo test --workspace                                   # 246 tests
+cargo test --workspace                                   # 252 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
 xvfb-run -a cargo run -p asterelle-app --example raccourci_x11   # raccourci global réel
@@ -124,7 +124,8 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 | Récit du jeu (Jeu et Roblox) | `game_story` : scènes, choix (objet requis, choix préalable, objet obtenu, objectif), personnages, vocabulaire et variantes, indices, chronologie ; vérification des branches (scène sans accès, sans issue, destination introuvable), durée des répliques selon le rythme de lecture, essai du récit, alertes de causalité, export CSV des répliques pour le doublage protégé des formules ; témoin du bundle 0.8.2 ; écran `recit.rs` ; test `game_story.rs` et un test d’app ; captures `recit-*` |
 | Ressources du jeu (Jeu et Roblox) | `game_assets` : lecture et écriture du bloc, liens HTTPS, convention de noms, filtres sans accents, groupes par scène, médias du dossier du projet trouvés sur le disque (800 fichiers au plus, dossiers cachés et liens ignorés), crédits Markdown, contrôle des fichiers manquants ; écran `ressources.rs` (recherche, type, scène, « Renseigner » un fichier trouvé, convention, export des crédits) ; témoin du bundle 0.8.2 ; test `game_assets.rs` et un test d’app ; captures `ressources-*` |
 | Interfaces du jeu (Jeu et Roblox) | `game_screens` : prototype de départ, contrôles ancrés, rectangles par appareil, pseudo-traduction, traductions, contrôles hors écran, texte coupé, cible sous 44 px, zone difficile à toucher et contrôles trop proches ; témoin du bundle 0.8.2 ; écran `ecrans.rs` (écrans, aperçu PC, téléphone, petit téléphone et tablette, texte français, pseudo-traduit ou traduit, essai des enchaînements, zones tactiles, contrôles à vérifier, fiches de contrôle et tableau des traductions) ; test `game_screens.rs` et un test d’app ; captures `interfaces-*` |
-| Guide du jeu (modèle) | `game_guide` : guide de départ, notes du projet reprises sans propriétés ni premier titre, composition des six rubriques, limite de 85 000 caractères, export HTML qui montre le HTML brut comme du texte ; témoin du bundle 0.8.2 ; test `game_guide.rs` ; écran à venir |
+| Guide du jeu (Jeu et Roblox) | `game_guide` : guide de départ, notes du projet reprises sans propriétés ni premier titre, composition des six rubriques, limite de 85 000 caractères, export HTML qui montre le HTML brut comme du texte ; témoin du bundle 0.8.2 ; écran `guide_jeu.rs` (brouillon, aperçu pour les joueurs, « Composer avec les notes » qui garde les rubriques et l’ordre choisi, enregistrement refusé si la note a changé ailleurs, export Markdown et HTML) ; test `game_guide.rs` et un test d’app ; captures `guide-du-jeu-*` |
+| Sortie du jeu (modèle) | `game_release` : fiche de présentation, plateformes, mises à jour, plan d’accessibilité (120 fiches au plus), lien HTTPS de la version jouable, fiche de disponibilité, annonce de 2 000 caractères, contraste du titre sur la miniature, ordre des titres, préparation Steam en six étapes ; versions jouables du dossier (`.rbxl`, `.rbxlx`, `.html`, `.zip`) ; témoin du bundle 0.8.2 ; test `game_release.rs` ; écran à venir |
 | Interface | vue « Mon atelier » (dock, Ctrl+7, palette « Mon atelier » et « Nouveau projet »), page projet (Reprendre, Tâches avec « Une tâche à la fois », Terminées, Notes du projet), feuilles Nouveau projet, Ajouter une tâche, Découper une consigne ; captures `atelier-*`, `projet-*`, `nouveau-projet-*` |
 
 ## Limites connues
@@ -142,7 +143,8 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 - Roblox Studio : pas de capture PNG jointe au résultat d’un scénario ; pas de comparaison détaillée entre passages ; le choix de version de place se fait par boutons, sans liste déroulante.
 - Ressources du jeu : la recherche dans le Roblox Creator Store, la création de ressources et l’aperçu des médias (image, son, modèle 3D, Blender) ne sont pas encore portés.
 - Interfaces du jeu : la largeur du texte est estimée (0,6 × taille par caractère) au lieu d’être mesurée par la police, comme une approximation du canvas de la 0.8.2.
-- Autres outils du projet : écran Guide, Versions et Sortie du jeu, ainsi que tableau des tâches, agenda, prévisions, budget, équipe et partage, ne sont pas encore portés.
+- Guide du jeu : l’ordre des notes reprises se choisit par position (« En position 2 ») au lieu des flèches Monter et Descendre ; 40 notes au plus sont proposées.
+- Autres outils du projet : Versions et Sortie du jeu, ainsi que tableau des tâches, agenda, prévisions, budget, équipe et partage, ne sont pas encore portés.
 - Progression du jeu : le nombre d’essais se lit en entier (la 0.8.2 accepte une décimale tapée à la main).
 - Essais du jeu : les vérifications Studio et les commandes rejouées se saisissent en lignes de texte (une par ligne) au lieu de lignes de formulaire ; les cases des étapes d’un scénario ne sont pas proposées (la 0.8.2 ne les enregistrait pas).
 - Dans l’Assistant, restent les conversations par projet, les connecteurs Google et Notion, et la lecture à voix haute.

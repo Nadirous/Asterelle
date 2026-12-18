@@ -6,6 +6,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::carnet::{Field, FieldKind, f};
+
 /// Limite du brouillon (en unités UTF-16, comme `value.length`).
 pub const MAX_LEN: usize = 85_000;
 pub const EMPTY: &str = "Écris un guide avant de continuer.";
@@ -19,6 +21,16 @@ pub const SECTIONS: [(&str, &str, &str); 6] = [
     ("controls", "Commandes", "Clavier, mobile ou manette"),
     ("rules", "Règles", "Quand la partie prend fin, ce qui aide ou bloque"),
     ("tips", "Conseils", "Le point où les nouveaux joueurs hésitent"),
+];
+
+/// Champs du formulaire « Composer le guide » (1 200 caractères chacun).
+pub const FIELDS: [Field; 6] = [
+    f("intro", "Présentation", FieldKind::Long(1200), false),
+    f("goal", "But du jeu", FieldKind::Long(1200), false),
+    f("start", "Première partie", FieldKind::Long(1200), false),
+    f("controls", "Commandes", FieldKind::Long(1200), false),
+    f("rules", "Règles", FieldKind::Long(1200), false),
+    f("tips", "Conseils", FieldKind::Long(1200), false),
 ];
 
 /// Notes d’outils du projet, jamais reprises dans le guide (`cM`).
