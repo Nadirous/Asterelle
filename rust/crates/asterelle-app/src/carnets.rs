@@ -5,6 +5,7 @@ use asterelle_studios::carnet::{self, Field, FieldKind, Fields};
 use asterelle_studios::game_assets as ga;
 use asterelle_studios::game_design as gd;
 use asterelle_studios::game_progression as gp;
+use asterelle_studios::game_screens as gsc;
 use asterelle_studios::game_story as gs;
 use asterelle_studios::projects::Project;
 use asterelle_ui::assets::Icon;
@@ -29,6 +30,7 @@ pub enum Carnet {
     Progression,
     Story,
     Assets,
+    Screens,
 }
 
 impl Carnet {
@@ -38,6 +40,7 @@ impl Carnet {
             Carnet::Progression => "Progression du jeu",
             Carnet::Story => "Récit du jeu",
             Carnet::Assets => "Ressources du jeu",
+            Carnet::Screens => "Interfaces du jeu",
         }
     }
 
@@ -47,6 +50,7 @@ impl Carnet {
             Carnet::Progression => gp::book_path(folder),
             Carnet::Story => gs::book_path(folder),
             Carnet::Assets => ga::book_path(folder),
+            Carnet::Screens => gsc::book_path(folder),
         }
     }
 
@@ -56,6 +60,7 @@ impl Carnet {
             Carnet::Progression => "Progression enregistrée",
             Carnet::Story => "Récit enregistré",
             Carnet::Assets => "Bibliothèque enregistrée",
+            Carnet::Screens => "Interfaces enregistrées",
         }
     }
 
@@ -65,6 +70,7 @@ impl Carnet {
             Carnet::Progression => gp::read(text),
             Carnet::Story => gs::read(text),
             Carnet::Assets => ga::read(text),
+            Carnet::Screens => gsc::read(text),
         }
     }
 
@@ -74,6 +80,7 @@ impl Carnet {
             Carnet::Progression => gp::write(text, book),
             Carnet::Story => gs::write(text, book),
             Carnet::Assets => ga::write(text, book),
+            Carnet::Screens => gsc::write(text, book),
         }
     }
 
@@ -86,6 +93,9 @@ impl Carnet {
             (Carnet::Story, key) => gs::fields(key),
             (Carnet::Assets, "convention") => &ga::CONVENTION,
             (Carnet::Assets, _) => &ga::FIELDS,
+            (Carnet::Screens, "screens") => &gsc::SCREEN_FIELDS,
+            (Carnet::Screens, "controls") => &gsc::CONTROL_FIELDS,
+            (Carnet::Screens, _) => &[],
         }
     }
 
@@ -107,6 +117,24 @@ impl Carnet {
             }
             (Carnet::Assets, "convention") => Ok(ga::save_convention(book, fields)),
             (Carnet::Assets, _) => ga::save(book, fields, carnet::fresh_id),
+            (Carnet::Screens, key) => {
+                let text = |k: &str| fields.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
+                match key {
+                    "screens" => {
+                        let id = text("id");
+                        gsc::save_screen(book, (!id.is_empty()).then_some(id.as_str()), &text("title"), || text("_fresh")).map(|(b, _)| b)
+                    }
+                    "controls" => {
+                        let mut fields = fields.clone();
+                        fields.remove("_screen");
+                        gsc::save_control(book, &text("_screen"), &fields, carnet::fresh_id)
+                    }
+                    _ => {
+                        let langs: Vec<&str> = gsc::LANGUAGES.iter().map(|(k, _)| *k).filter(|k| text(k) == "yes").collect();
+                        Ok(gsc::save_matrix(book, &langs, fields))
+                    }
+                }
+            }
         }
     }
 }
@@ -134,6 +162,12 @@ pub(crate) struct CarnetState {
     /// (`sim` porte alors la recherche et la scène).
     pub files: Vec<Value>,
     pub kind: String,
+    /// Interfaces : appareil d’aperçu, langue affichée, écran ouvert, essai et zones tactiles.
+    pub device: usize,
+    pub lang: String,
+    pub screen: String,
+    pub trying: bool,
+    pub zones: bool,
     _subs: Vec<Subscription>,
 }
 
@@ -218,6 +252,11 @@ impl Shell {
             play: gs::Play::default(),
             files,
             kind: String::new(),
+            device: 0,
+            lang: "fr".into(),
+            screen: "title".into(),
+            trying: false,
+            zones: false,
             _subs: subs,
         });
         self.go(crate::View::Projets, window, cx);
@@ -267,6 +306,9 @@ impl Shell {
         if carnet == Carnet::Story {
             return self.edit_story(collection, None, id, window, cx);
         }
+        if carnet == Carnet::Screens {
+            return self.edit_screens(collection, id, window, cx);
+        }
         let book = match book {
             Ok(b) => b,
             Err(e) => return self.carnet_problem(e, cx),
@@ -302,6 +344,7 @@ impl Shell {
         }
         let title = match (carnet, collection) {
             (Carnet::Design, "constraints") => "Ressources disponibles".to_owned(),
+            (Carnet::Screens, _) => String::new(),
             (Carnet::Assets, "convention") => "Convention de noms".to_owned(),
             (Carnet::Assets, _) => if id.is_some() { "Modifier la ressource" } else { "Ajouter une ressource" }.to_owned(),
             (_, _) if !fresh => "Modifier la fiche".to_owned(),
@@ -348,6 +391,12 @@ impl Shell {
 
     pub(crate) fn save_carnet(&mut self, collection: &str, fields: Fields, window: &mut Window, cx: &mut Context<Self>) {
         let Some(carnet) = self.projets.carnet.as_ref().map(|st| st.carnet) else { return };
+        if carnet == Carnet::Screens && collection == "screens" {
+            let pick = [fields.get("id"), fields.get("_fresh")].into_iter().flatten().filter_map(Value::as_str).find(|x| !x.is_empty()).map(str::to_owned);
+            if let (Some(st), Some(id)) = (self.projets.carnet.as_mut(), pick) {
+                st.screen = id;
+            }
+        }
         let collection = collection.to_owned();
         self.persist_carnet(move |book| carnet.save(book, &collection, &fields), window, cx);
     }
@@ -364,7 +413,7 @@ impl Shell {
         self.persist_carnet(move |book| gd::shift(book, key, &id, up).ok_or_else(|| "Cette fiche ne peut pas bouger.".to_owned()), window, cx);
     }
 
-    pub(crate) fn render_carnet(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_carnet(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let Some(tab) = self.projets.carnet.as_ref().map(|st| st.tab) else { return div().into_any_element() };
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
@@ -391,6 +440,10 @@ impl Shell {
             }
         };
         match carnet {
+            Carnet::Screens => {
+                let (header, nav, content) = self.render_screens(title, &book, &project, window, cx);
+                page.child(div().flex().child(back)).child(header).child(nav).child(content).into_any_element()
+            }
             Carnet::Assets => {
                 let (header, content) = self.render_assets(title, &book, &project, cx);
                 page.child(div().flex().child(back)).child(header).child(content).into_any_element()

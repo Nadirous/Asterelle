@@ -1177,6 +1177,62 @@ fn main() -> Result<()> {
                 h.shot(window, &out.join(format!("ressources-sons-{theme}-{tag}.jpg")))?;
                 h.with_shell(window, &shell, |s, _, cx| s.close_carnet(cx))?;
             }
+            // Interfaces du jeu du même projet : aperçu téléphone avec zones tactiles et
+            // pseudo-traduction, puis essai sur ordinateur en anglais.
+            {
+                use asterelle_app::carnets::Carnet;
+                use asterelle_app::forms::Kind as FormKind;
+                let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md";
+                h.with_shell(window, &shell, |s, w, cx| s.open_carnet(fiche, Carnet::Screens, w, cx))?;
+                type Entry<'a> = (&'static str, Vec<(usize, usize)>, Vec<(usize, &'a str)>);
+                let entries: Vec<Entry> = vec![
+                    ("controls", vec![(1, 2), (2, 2)], vec![(0, "Boutique"), (3, "36"), (4, "36"), (5, "14")]),
+                    ("controls", vec![(0, 1), (1, 7)], vec![(0, "Sauvegarde automatique activée"), (3, "120"), (4, "30"), (5, "15")]),
+                    ("matrix", vec![(0, 1)], vec![(0, "Firefly Obby"), (4, "Play"), (8, "Options"), (12, "Shop"), (16, "Autosave on")]),
+                ];
+                for (collection, picks, fields) in entries {
+                    h.with_shell(window, &shell, |s, w, cx| {
+                        s.edit_screens(collection, None, w, cx);
+                        if let Some(form) = s.form.clone() {
+                            form.update(cx, |f, cx| {
+                                if let FormKind::Carnet { choices, .. } = &mut f.kind {
+                                    for (i, n) in &picks {
+                                        if let Some((_, c)) = choices.get_mut(*i) {
+                                            c.selected = *n;
+                                        }
+                                    }
+                                }
+                                f.reset_picks();
+                                for (i, v) in &fields {
+                                    f.set_field(*i, v, cx);
+                                }
+                                f.submit(cx);
+                            });
+                        }
+                    })?;
+                }
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.notice = None;
+                    s.set_screen_view(Some(1), Some("pseudo"), cx);
+                    s.toggle_screen_play(true, cx);
+                })?;
+                h.shot(window, &out.join(format!("interfaces-{theme}-{tag}.jpg")))?;
+                let counts = h.cx.update(|cx| {
+                    shell.read(cx).carnet_book().and_then(|b| b.3.ok()).map(|b| {
+                        (b["screens"][0]["controls"].as_array().map_or(0, Vec::len), b["translations"].clone(), b["screens"][0]["controls"][0]["translation"]["en"].clone())
+                    })
+                });
+                if counts != Some((5, serde_json::json!(["en"]), serde_json::json!("Firefly Obby"))) {
+                    failures.push(format!("Interfaces du jeu : {counts:?} au lieu de 5 contrôles traduits en anglais en {tag} ({theme})"));
+                }
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.toggle_screen_play(true, cx);
+                    s.set_screen_view(Some(0), Some("en"), cx);
+                    s.toggle_screen_play(false, cx);
+                })?;
+                h.shot(window, &out.join(format!("interfaces-essai-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| s.close_carnet(cx))?;
+            }
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.

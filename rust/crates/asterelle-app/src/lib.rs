@@ -28,6 +28,7 @@ pub mod portefeuille;
 pub mod projets;
 pub mod revisions;
 pub mod carnets;
+pub mod ecrans;
 pub mod recit;
 pub mod ressources;
 pub mod essais;
@@ -2754,6 +2755,94 @@ mod tests {
         let files = shell.read_with(cx, |s, _| s.projets.carnet.as_ref().unwrap().files.clone());
         assert_eq!(ga::loose(&b, &files, &ga::Filter::default()).len(), 1);
         assert!(ga::credits(&b, "Phare").contains("## titre.png\n\nType et état · Image · À relire\n\nAttribution · Mira"));
+        settle(cx);
+    }
+    #[gpui::test]
+    fn the_screens_book_previews_plays_and_translates_screens(cx: &mut TestAppContext) {
+        use asterelle_studios::game_screens as gsc;
+        use asterelle_studios::projects::Template;
+        use carnets::Carnet;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-ecrans")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) =
+            cx.add_window_view(|_, cx| Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx));
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Phare".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let note = dir.path().join("Projets/Jeux/Phare/Interfaces du jeu.md");
+        shell.update_in(cx, |s, w, cx| s.open_carnet("Projets/Jeux/Phare/Phare.md", Carnet::Screens, w, cx));
+        settle(cx);
+        let book = || gsc::read(&std::fs::read_to_string(&note).unwrap()).unwrap();
+        let submit = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, values: &[(usize, &str)], pick: &[(usize, usize)]| -> Option<String> {
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("fiche ouverte"));
+            form.update(cx, |f, cx| {
+                if let forms::Kind::Carnet { choices, .. } = &mut f.kind {
+                    for (i, n) in pick {
+                        choices[*i].1.selected = *n;
+                    }
+                }
+                f.reset_picks();
+                for (i, v) in values {
+                    f.set_field(*i, v, cx);
+                }
+                f.submit(cx);
+            });
+            settle(cx);
+            let error = form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+            if error.is_some() {
+                shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+            }
+            error
+        };
+        // Nouvel écran : nom déjà pris, puis « Inventaire », qui devient l’écran ouvert.
+        shell.update_in(cx, |s, w, cx| s.edit_screens("screens", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[(0, "Écran titre")], &[]).as_deref(), Some("Ce nom est déjà utilisé."));
+        shell.update_in(cx, |s, w, cx| s.edit_screens("screens", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[(0, "Inventaire")], &[]), None);
+        let b = book();
+        let inv = b["screens"][4]["id"].as_str().unwrap().to_owned();
+        assert_eq!((b["screens"].as_array().unwrap().len(), b["screens"][4]["title"].as_str()), (5, Some("Inventaire")));
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.carnet.as_ref().unwrap().screen.clone()), inv);
+        // Contrôle sans texte refusé ; « Fermer » trop petit, en haut à droite, vise l’écran titre.
+        shell.update_in(cx, |s, w, cx| s.edit_screens("controls", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[], &[]).as_deref(), Some("Donne un texte au contrôle."));
+        shell.update_in(cx, |s, w, cx| s.edit_screens("controls", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[(0, "Fermer"), (3, "30"), (4, "30")], &[(1, 2), (2, 1)]), None);
+        let b = book();
+        let close = &b["screens"][4]["controls"][0];
+        assert_eq!((close["anchor"].as_str(), close["target"].as_str(), close["width"].as_f64()), (Some("tr"), Some("title"), Some(30.)));
+        let found = gsc::issues(&b["screens"][4], &gsc::DEVICES[1], "fr", gsc::estimate);
+        assert!(found.iter().any(|(_, label, kind)| label == "Fermer" && *kind == "small"), "{found:?}");
+        // Traductions : anglais livré, titre traduit.
+        shell.update_in(cx, |s, w, cx| s.edit_screens("matrix", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[(0, "My game")], &[(0, 1)]), None);
+        let b = book();
+        assert_eq!(b["translations"], serde_json::json!(["en"]));
+        assert_eq!(b["screens"][0]["controls"][0]["translation"]["en"], "My game");
+        assert_eq!(gsc::shown(&b["screens"][0]["controls"][0], "en"), "My game");
+        // Essai : « Fermer » ramène à l’écran titre, « Options » ouvre les options.
+        shell.update_in(cx, |s, _, cx| s.toggle_screen_play(false, cx));
+        let close_id = close["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, w, cx| s.press_preview(&close_id, w, cx));
+        shell.update_in(cx, |s, w, cx| s.press_preview("settings", w, cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.carnet.as_ref().unwrap().screen.clone()), "options");
+        // Hors essai, un clic ouvre la fiche du contrôle.
+        shell.update_in(cx, |s, _, cx| s.toggle_screen_play(false, cx));
+        shell.update_in(cx, |s, w, cx| s.press_preview("back", w, cx));
+        let title = shell.read_with(cx, |s, cx| match s.form.as_ref().map(|f| &f.read(cx).kind) {
+            Some(forms::Kind::Carnet { title, .. }) => Some(title.clone()),
+            _ => None,
+        });
+        assert_eq!(title.as_deref(), Some("Modifier le contrôle"));
         settle(cx);
     }
     #[gpui::test]

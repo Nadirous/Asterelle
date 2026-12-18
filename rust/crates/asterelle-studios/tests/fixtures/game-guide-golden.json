@@ -1,0 +1,84 @@
+{
+ "strip": [
+  [
+   "---\ntags: jeu\n---\n# Idées\n\nUn phare qui guide les bateaux.\n",
+   "Un phare qui guide les bateaux."
+  ],
+  [
+   "# Vide\n",
+   ""
+  ],
+  [
+   "﻿Des vagues\n\n## Détail\nOui\n",
+   "Des vagues\n\n## Détail\nOui"
+  ],
+  [
+   "# Un\n# Deux\nTexte",
+   "# Deux\nTexte"
+  ],
+  [
+   "---\na: 1\n---\nCorps",
+   "Corps"
+  ],
+  [
+   "Texte seul",
+   "Texte seul"
+  ]
+ ],
+ "compose": [
+  {
+   "title": "Phare",
+   "fields": {
+    "intro": "  Un jeu calme. ",
+    "goal": "Allume les trois lanternes",
+    "start": "",
+    "controls": "Flèches",
+    "rules": " ",
+    "tips": "Écoute les vagues"
+   },
+   "notes": [
+    {
+     "title": "Idées",
+     "text": "---\ntags: jeu\n---\n# Idées\n\nUn phare qui guide les bateaux.\n"
+    },
+    {
+     "title": "Vide",
+     "text": "# Vide\n"
+    },
+    {
+     "title": "Sans titre",
+     "text": "﻿Des vagues\n\n## Détail\nOui\n"
+    },
+    {
+     "title": "Deux titres",
+     "text": "# Un\n# Deux\nTexte"
+    }
+   ],
+   "out": "# Guide de Phare\n\nUn jeu calme.\n\n## But du jeu\n\nAllume les trois lanternes\n\n## Commandes\n\nFlèches\n\n## Conseils\n\nÉcoute les vagues\n\n## Idées\n\nUn phare qui guide les bateaux.\n\n## Sans titre\n\nDes vagues\n\n## Détail\nOui\n\n## Deux titres\n\n# Deux\nTexte\n"
+  },
+  {
+   "title": "Vide",
+   "fields": {},
+   "notes": [],
+   "out": "# Guide de Vide\n"
+  },
+  {
+   "title": "Notes",
+   "fields": {
+    "intro": ""
+   },
+   "notes": [
+    {
+     "title": "Sans titre",
+     "text": "﻿Des vagues\n\n## Détail\nOui\n"
+    },
+    {
+     "title": "Deux titres",
+     "text": "# Un\n# Deux\nTexte"
+    }
+   ],
+   "out": "# Guide de Notes\n\n## Sans titre\n\nDes vagues\n\n## Détail\nOui\n\n## Deux titres\n\n# Deux\nTexte\n"
+  }
+ ],
+ "starter": "# Guide de Phare\n"
+}
