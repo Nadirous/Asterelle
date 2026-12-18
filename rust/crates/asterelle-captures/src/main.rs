@@ -12,12 +12,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
-use asterelle_app::forms::Track;
 use asterelle_app::duo::Stage;
+use asterelle_app::forms::Track;
 use asterelle_app::memoire::Tab;
-use asterelle_atlas::model::Projection;
 use asterelle_app::palette::{Catalog, Palette};
 use asterelle_app::{Clock, Options, Probe, Shell, View, catalog, init};
+use asterelle_atlas::model::Projection;
 use asterelle_core::{Note, Vault, demo, synthetic};
 use asterelle_ui::{Assets, Matter, Theme, load_fonts};
 use gpui::{AnyWindowHandle, AppContext as _, Entity, HeadlessAppContext, WindowHandle, px, size};
@@ -34,11 +34,7 @@ fn options(vault: Vault) -> Options {
 impl Harness {
     fn new() -> Result<Self> {
         gpui_platform::current_headless_renderer()?.context("pas de moteur de rendu sans écran sur cette plateforme")?;
-        let mut cx = HeadlessAppContext::with_platform(
-            gpui_platform::bench_text_system(),
-            Arc::new(Assets),
-            gpui_platform::current_headless_renderer,
-        );
+        let mut cx = HeadlessAppContext::with_platform(gpui_platform::bench_text_system(), Arc::new(Assets), gpui_platform::current_headless_renderer);
         cx.update(|cx| -> Result<()> {
             load_fonts(cx)?;
             init(cx);
@@ -85,7 +81,12 @@ impl Harness {
         Ok(())
     }
 
-    fn with_shell<R>(&mut self, window: AnyWindowHandle, shell: &Entity<Shell>, f: impl FnOnce(&mut Shell, &mut gpui::Window, &mut gpui::Context<Shell>) -> R) -> Result<R> {
+    fn with_shell<R>(
+        &mut self,
+        window: AnyWindowHandle,
+        shell: &Entity<Shell>,
+        f: impl FnOnce(&mut Shell, &mut gpui::Window, &mut gpui::Context<Shell>) -> R,
+    ) -> Result<R> {
         self.cx.update_window(window, |_, window, cx| shell.update(cx, |s, cx| f(s, window, cx)))
     }
 
@@ -230,9 +231,13 @@ fn main() -> Result<()> {
                         && let Some(m) = s.memoire.clone()
                     {
                         m.update(cx, |m, cx| {
-                            let far = m.memory().recent.iter().rev().map(|&i| m.memory().rows[i].path().to_owned()).find(|p| {
-                                m.a.as_deref().is_some_and(|a| m.memory().route(a, p).len() > 3)
-                            });
+                            let far = m
+                                .memory()
+                                .recent
+                                .iter()
+                                .rev()
+                                .map(|&i| m.memory().rows[i].path().to_owned())
+                                .find(|p| m.a.as_deref().is_some_and(|a| m.memory().route(a, p).len() > 3));
                             m.b = far;
                             cx.notify();
                         });
@@ -271,7 +276,11 @@ fn main() -> Result<()> {
             }
             h.shot(window, &out.join(format!("assistant-{theme}-{tag}.jpg")))?;
             let answered = h.cx.update(|cx| {
-                shell.read(cx).assistant.as_ref().is_some_and(|a| a.read(cx).history.last().is_some_and(|e| !e.is_user() && e.text.starts_with("Réponse simulée")))
+                shell
+                    .read(cx)
+                    .assistant
+                    .as_ref()
+                    .is_some_and(|a| a.read(cx).history.last().is_some_and(|e| !e.is_user() && e.text.starts_with("Réponse simulée")))
             });
             let p = h.probe(&shell);
             if !answered || f32::from(p.sheet_footer.bottom()) > f32::from(p.viewport.height) {
@@ -368,7 +377,11 @@ fn main() -> Result<()> {
                 s.add_project_task(fiche, "Rendre le TP de spectrométrie", Some("2026-12-18"), w, cx);
                 let steps = split_directions("Relire le chapitre sur les lentilles. Refaire les exercices 4 et 5").unwrap();
                 s.add_project_steps(fiche, &steps, w, cx);
-                let done = s.project_cards().iter().find(|c| c.project.path == fiche).and_then(|c| c.overview.open.iter().find(|t| t.label == "Relire le cours").cloned());
+                let done = s
+                    .project_cards()
+                    .iter()
+                    .find(|c| c.project.path == fiche)
+                    .and_then(|c| c.overview.open.iter().find(|t| t.label == "Relire le cours").cloned());
                 if let Some(task) = done {
                     s.toggle_project_task(&task, w, cx);
                 }
@@ -483,10 +496,12 @@ fn main() -> Result<()> {
             h.with_shell(window, &shell, |s, w, cx| s.add_drawing_layer(w, cx))?;
             h.with_shell(window, &shell, |s, w, cx| {
                 s.set_drawing_brush(asterelle_studios::drawing::PALETTE[1], 14., cx);
-                let moon: Vec<(f64, f64)> = (0..=40).map(|i| {
-                    let a = -1.9 + 3.8 * f64::from(i) / 40.;
-                    (690. + 70. * a.cos(), 150. + 70. * a.sin())
-                }).collect();
+                let moon: Vec<(f64, f64)> = (0..=40)
+                    .map(|i| {
+                        let a = -1.9 + 3.8 * f64::from(i) / 40.;
+                        (690. + 70. * a.cos(), 150. + 70. * a.sin())
+                    })
+                    .collect();
                 s.draw_stroke(&moon, w, cx);
                 s.notice = None;
             })?;
@@ -527,7 +542,12 @@ fn main() -> Result<()> {
             h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
             h.shot(window, &out.join(format!("montage-{theme}-{tag}.jpg")))?;
             let counted = h.cx.update(|cx| {
-                shell.read(cx).montage_book().and_then(|b| b.2.ok()).map_or(0, |b| b.markers.len() + b.shots.len() + b.list(asterelle_studios::montage::Kind::Cuts).len() + b.list(asterelle_studios::montage::Kind::Subtitles).len())
+                shell.read(cx).montage_book().and_then(|b| b.2.ok()).map_or(0, |b| {
+                    b.markers.len()
+                        + b.shots.len()
+                        + b.list(asterelle_studios::montage::Kind::Cuts).len()
+                        + b.list(asterelle_studios::montage::Kind::Subtitles).len()
+                })
             });
             if counted != 11 {
                 failures.push(format!("Montage : {counted} éléments au lieu de 11 en {tag} ({theme})"));
@@ -549,7 +569,11 @@ fn main() -> Result<()> {
                 })?;
                 let trial = |shell: &Entity<Shell>, cx: &mut HeadlessAppContext| {
                     cx.update(|cx| {
-                        shell.read(cx).business_book().and_then(|b| b.2).and_then(|b| b["trials"].as_array().and_then(|a| a.first()).and_then(|t| t["id"].as_str().map(str::to_owned)))
+                        shell
+                            .read(cx)
+                            .business_book()
+                            .and_then(|b| b.2)
+                            .and_then(|b| b["trials"].as_array().and_then(|a| a.first()).and_then(|t| t["id"].as_str().map(str::to_owned)))
                     })
                 };
                 let steps: [(B, bool, &[&str]); 8] = [
@@ -560,7 +584,16 @@ fn main() -> Result<()> {
                     (B::Trial, false, &["Stand du jeudi midi", "Réparations payées", "vélos", "2", "6"]),
                     (B::Measure, true, &["3", "2026-03-06", "Pluie à partir de 13 h"]),
                     (B::Measure, true, &["5", "2026-03-12", "Affiche posée la veille"]),
-                    (B::Decision, false, &["Garder le jeudi midi", "Les deux mesures montent et la file d’attente reste courte", "Tester une affiche au bâtiment B", "2026-03-12"]),
+                    (
+                        B::Decision,
+                        false,
+                        &[
+                            "Garder le jeudi midi",
+                            "Les deux mesures montent et la file d’attente reste courte",
+                            "Tester une affiche au bâtiment B",
+                            "2026-03-12",
+                        ],
+                    ),
                 ];
                 for (op, on_trial, fields) in steps {
                     let id = if on_trial { trial(&shell, &mut h.cx) } else { None };
@@ -642,7 +675,11 @@ fn main() -> Result<()> {
                 h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
                 h.shot(window, &out.join(format!("portefeuille-{theme}-{tag}.jpg")))?;
                 let counted = h.cx.update(|cx| {
-                    shell.read(cx).portfolio_book().and_then(|b| b.2.ok()).map_or(0, |b| b.items.len() + b.edges.len() + b.roles.len() + usize::from(b.capacity == 15.))
+                    shell
+                        .read(cx)
+                        .portfolio_book()
+                        .and_then(|b| b.2.ok())
+                        .map_or(0, |b| b.items.len() + b.edges.len() + b.roles.len() + usize::from(b.capacity == 15.))
                 });
                 if counted != 8 {
                     failures.push(format!("Portefeuille : {counted} éléments au lieu de 8 en {tag} ({theme})"));
@@ -656,6 +693,95 @@ fn main() -> Result<()> {
                 h.with_shell(window, &shell, |s, w, cx| {
                     s.close_form_public(w, cx);
                     s.close_portfolio(cx);
+                })?;
+            }
+            // Atelier Roblox Studio : deux places, une version appliquée, un contrôle et un scénario rendus par un faux plugin.
+            {
+                use asterelle_app::studio::{StudioField as Sf, StudioSave};
+                let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md";
+                let source = "local Lucioles = {}\n\nlocal Players = game:GetService(\"Players\")\n\n-- Une luciole allumée par balise atteinte.\nfunction Lucioles.allumer(player: Player, balise: BasePart)\n\tlocal score = player:FindFirstChild(\"leaderstats\")\n\tif score then\n\t\tscore.Balises.Value += 1\n\tend\n\tbalise.Color = Color3.fromRGB(252, 198, 113)\nend\n\nfunction Lucioles.message(): string\n\treturn \"Les lucioles t’attendent\"\nend\n\nreturn Lucioles\n";
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.create_project("Obby des lucioles", asterelle_studios::projects::Template::Roblox, w, cx);
+                    s.open_studio(fiche, w, cx);
+                    s.set_studio_field(Sf::Module, "Lucioles", cx);
+                    s.set_studio_field(Sf::Source, source, cx);
+                    s.set_studio_field(Sf::Label, "Obby des lucioles", cx);
+                    s.save_studio(StudioSave::Draft, w, cx);
+                })?;
+                h.with_shell(window, &shell, |s, w, cx| s.add_roblox_place("Monde des cristaux", "4242", w, cx))?;
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.select_studio_place("", cx);
+                    s.add_starter_scenario(w, cx);
+                    s.save_studio(StudioSave::Start, w, cx);
+                })?;
+                let code = h.cx.update(|cx| shell.update(cx, |s, cx| s.studio_snapshot(cx)))["code"].as_str().unwrap_or("").to_owned();
+                let plugin = |route: &str, extra: serde_json::Value| -> serde_json::Value {
+                    use std::io::{Read, Write};
+                    let Some((port, secret)) = code.split_once('.') else { return serde_json::Value::Null };
+                    let mut body = serde_json::json!({"client": "0f8fad5b-d9cb-469f-a165-70867728950e", "place": "0", "universe": "0", "name": "Obby des lucioles", "audit": true, "scenario": true, "replay": true});
+                    for (k, v) in extra.as_object().into_iter().flatten() {
+                        body[k] = v.clone();
+                    }
+                    let text = body.to_string();
+                    let Ok(mut stream) = std::net::TcpStream::connect(("127.0.0.1", port.parse::<u16>().unwrap_or(0))) else { return serde_json::Value::Null };
+                    let _ = write!(stream, "POST /asterelle/v1/{route} HTTP/1.1\r\nX-Asterelle-Link: {secret}\r\nContent-Length: {}\r\n\r\n{text}", text.len());
+                    let mut out = String::new();
+                    let _ = stream.read_to_string(&mut out);
+                    out.split_once("\r\n\r\n").and_then(|(_, b)| serde_json::from_str(b).ok()).unwrap_or_default()
+                };
+                let pending = |h: &mut Harness, shell: &Entity<Shell>| {
+                    h.cx.update(|cx| shell.update(cx, |s, cx| s.studio_snapshot(cx)))["pending"]["id"].as_str().unwrap_or("").to_owned()
+                };
+                plugin("ping", serde_json::json!({}));
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.set_studio_field(Sf::Title, "Premier parcours", cx);
+                    s.save_studio(StudioSave::Prepare, w, cx);
+                })?;
+                let id = pending(&mut h, &shell);
+                plugin("take", serde_json::json!({"id": id}));
+                plugin("result", serde_json::json!({"id": id, "ok": true}));
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.set_studio_field(Sf::Audit, "Zone de départ", cx);
+                    s.studio_link("audit", cx);
+                })?;
+                let id = pending(&mut h, &shell);
+                plugin("take", serde_json::json!({"id": id}));
+                plugin(
+                    "result",
+                    serde_json::json!({"id": id, "ok": true, "report": {"placeVersion": 18, "partial": false, "viewport": [12.5, 8, -40],
+                    "stats": {"objects": 412, "spawns": 1, "unanchored": 3, "triangles": 18240, "calls": 96, "frameMs": 7.4},
+                    "findings": [
+                        {"kind": "objects", "object": "Workspace.Parcours_Asterelle.Sentier_2", "message": "Pièce non ancrée : elle tombera au lancement du jeu.", "position": [23, 0, 0]},
+                        {"kind": "legibility", "object": "Workspace.Parcours_Asterelle.Balise_2", "message": "Couleur proche du sol : la balise se voit mal de loin.", "position": [30, 0, 0]},
+                    ]}}),
+                );
+                h.with_shell(window, &shell, |s, _, cx| s.studio_link("scenario", cx))?;
+                let id = pending(&mut h, &shell);
+                plugin("take", serde_json::json!({"id": id}));
+                plugin(
+                    "result",
+                    serde_json::json!({"id": id, "ok": true, "report": {"placeVersion": 18, "mode": "play", "consoleReady": true,
+                    "checks": [{"found": true}, {"found": true}, {"found": true}, {"found": false}],
+                    "console": [{"level": "warning", "text": "Arrivee introuvable dans Parcours_Asterelle"}]}}),
+                );
+                plugin("ping", serde_json::json!({}));
+                h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
+                h.shot(window, &out.join(format!("roblox-{theme}-{tag}.jpg")))?;
+                let snap = h.cx.update(|cx| shell.update(cx, |s, cx| s.studio_snapshot(cx)));
+                let places = h.cx.update(|cx| shell.read(cx).studio_places().len());
+                if snap["state"] != "paired"
+                    || snap["last"]["title"] != "Premier parcours"
+                    || snap["audit"]["findings"].as_array().map_or(0, Vec::len) != 2
+                    || snap["scenario"]["steps"].as_array().map_or(0, Vec::len) != 4
+                    || places != 2
+                {
+                    failures.push(format!("Atelier Roblox : état inattendu en {tag} ({theme}) : {snap}"));
+                }
+                h.with_shell(window, &shell, |s, _, cx| s.scroll_studio_to_bottom(cx))?;
+                h.shot(window, &out.join(format!("roblox-resultats-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.shutdown_studio_bridge();
+                    s.close_studio(cx);
                 })?;
             }
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
@@ -855,18 +981,28 @@ type Stroke = (u32, f64, Vec<(f64, f64)>);
 /// Croquis de démonstration : collines, étoiles et un sentier, en pixels de la toile.
 fn sketch() -> Vec<Stroke> {
     use asterelle_studios::drawing::PALETTE;
-    let wave = |base: f64, amp: f64, phase: f64| (0..=45).map(move |i| {
-        let x = f64::from(i) * 20.;
-        (x, base + amp * (x / 140. + phase).sin())
-    }).collect::<Vec<_>>();
+    let wave = |base: f64, amp: f64, phase: f64| {
+        (0..=45)
+            .map(move |i| {
+                let x = f64::from(i) * 20.;
+                (x, base + amp * (x / 140. + phase).sin())
+            })
+            .collect::<Vec<_>>()
+    };
     let mut out = vec![
         (PALETTE[5], 36., wave(430., 26., 0.4)),
         (PALETTE[3], 36., wave(500., 20., 2.1)),
         (PALETTE[0], 14., wave(560., 12., 4.0)),
-        (PALETTE[1], 4., (0..=30).map(|i| {
-            let t = f64::from(i) / 30.;
-            (300. + 260. * t, 590. - 150. * t + 30. * (t * 9.).sin())
-        }).collect()),
+        (
+            PALETTE[1],
+            4.,
+            (0..=30)
+                .map(|i| {
+                    let t = f64::from(i) / 30.;
+                    (300. + 260. * t, 590. - 150. * t + 30. * (t * 9.).sin())
+                })
+                .collect(),
+        ),
     ];
     for (x, y) in [(120., 90.), (240., 160.), (380., 70.), (470., 200.), (820., 290.), (560., 110.)] {
         out.push((PALETTE[4], 4., vec![(x - 9., y), (x + 9., y)]));

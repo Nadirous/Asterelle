@@ -83,7 +83,7 @@ pub fn book_path(project_folder: &str) -> String {
 }
 
 /// `Wg` : texte nettoyé (`String(e ?? '')`).
-fn plain(v: &Value) -> String {
+pub(crate) fn plain(v: &Value) -> String {
     match v {
         Value::Null => String::new(),
         Value::String(s) => s.trim().to_owned(),
@@ -95,7 +95,7 @@ fn plain(v: &Value) -> String {
 }
 
 /// Coupe à `max` unités UTF-16, comme `slice` en JavaScript.
-fn cut(s: &str, max: usize) -> String {
+pub(crate) fn cut(s: &str, max: usize) -> String {
     let mut n = 0;
     let mut out = String::new();
     for c in s.chars() {
@@ -128,7 +128,7 @@ fn path_of(v: &Value) -> Option<String> {
 }
 
 /// `Number(e)` de JavaScript, `NaN` pour ce qui ne se lit pas.
-fn js_number(v: &Value) -> f64 {
+pub(crate) fn js_number(v: &Value) -> f64 {
     match v {
         Value::Null => 0.,
         Value::Bool(b) => f64::from(u8::from(*b)),

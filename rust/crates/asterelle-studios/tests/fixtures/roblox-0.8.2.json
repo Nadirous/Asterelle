@@ -1,0 +1,1917 @@
+{
+ "roblox": {
+  "plugin": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<roblox version=\"4\"><External>null</External><External>nil</External><Item class=\"Script\" referent=\"RBX0\"><Properties><string name=\"Name\">Asterelle Studio</string><bool name=\"Disabled\">false</bool><ProtectedString name=\"Source\">-- Asterelle Studio. Installer comme plugin local depuis Roblox Studio.\nif not plugin then return end\n\nlocal Http = game:GetService(&quot;HttpService&quot;)\nlocal Run = game:GetService(&quot;RunService&quot;)\nlocal Storage = game:GetService(&quot;ServerStorage&quot;)\nlocal Editor = game:GetService(&quot;ScriptEditorService&quot;)\nlocal History = game:GetService(&quot;ChangeHistoryService&quot;)\nlocal toolbar = plugin:CreateToolbar(&quot;Asterelle&quot;)\nlocal open = toolbar:CreateButton(&quot;AsterelleStudio&quot;, &quot;Relier une place de test à Asterelle&quot;, &quot;&quot;, &quot;Asterelle&quot;)\nlocal info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 345, 296, 260, 250)\nlocal widget = plugin:CreateDockWidgetPluginGuiAsync(&quot;AsterelleTestPlaceV1&quot;, info)\nwidget.Title = &quot;Asterelle · Place de test&quot;\nlocal frame = Instance.new(&quot;Frame&quot;)\nframe.Size = UDim2.fromScale(1, 1)\nframe.BackgroundColor3 = Color3.fromRGB(28, 24, 42)\nframe.Parent = widget\nlocal spacing = Instance.new(&quot;UIListLayout&quot;)\nspacing.Padding = UDim.new(0, 7)\nspacing.Parent = frame\nlocal padding = Instance.new(&quot;UIPadding&quot;)\npadding.PaddingTop = UDim.new(0, 10)\npadding.PaddingLeft = UDim.new(0, 10)\npadding.PaddingRight = UDim.new(0, 10)\npadding.Parent = frame\n\nlocal function text(class, caption, height)\n    local field = Instance.new(class)\n    field.Size = UDim2.new(1, 0, 0, height)\n    field.Font = Enum.Font.Gotham\n    field.TextSize = 14\n    field.TextWrapped = true\n    field.TextColor3 = Color3.fromRGB(248, 243, 255)\n    field.BackgroundColor3 = Color3.fromRGB(59, 48, 86)\n    field.BorderSizePixel = 0\n    field.Text = caption\n    field.Parent = frame\n    return field\nend\n\nlocal heading = text(&quot;TextLabel&quot;, &quot;Asterelle · Place de test&quot;, 25)\nheading.BackgroundTransparency = 1\nlocal code = text(&quot;TextBox&quot;, &quot;&quot;, 36)\ncode.ClearTextOnFocus = false\ncode.PlaceholderText = &quot;Colle le code de liaison&quot;\nlocal connect = text(&quot;TextButton&quot;, &quot;Relier cette place&quot;, 32)\nlocal status = text(&quot;TextLabel&quot;, &quot;Copie le code dans ton projet Roblox Asterelle.&quot;, 52)\nstatus.BackgroundTransparency = 1\nlocal apply = text(&quot;TextButton&quot;, &quot;Appliquer une version&quot;, 33)\napply.Visible = false\nlocal disconnect = text(&quot;TextButton&quot;, &quot;Déconnecter&quot;, 31)\ndisconnect.Visible = false\n\nlocal client = Http:GenerateGUID(false)\nlocal session = nil\nlocal pending = nil\nlocal receipt = nil\nlocal busy = false\nlocal alive = true\n\nlocal function request(link, route, extra)\n    local body = extra or {}\n    body.client = client\n    body.place = string.format(&quot;%.0f&quot;, game.PlaceId)\n    body.universe = string.format(&quot;%.0f&quot;, game.GameId)\n    body.name = game.Name\n    body.audit = true\n    body.scenario = true\n    body.replay = true\n    local success, response = pcall(function()\n        return Http:RequestAsync({\n            Url = link.url .. &quot;/asterelle/v1/&quot; .. route,\n            Method = &quot;POST&quot;,\n            Headers = { [&quot;Content-Type&quot;] = &quot;application/json&quot;, [&quot;X-Asterelle-Link&quot;] = link.secret },\n            Body = Http:JSONEncode(body),\n        })\n    end)\n    if not success then return nil, &quot;Liaison indisponible. Autorise l’accès local du plugin et vérifie le code.&quot; end\n    local decoded, data = pcall(function() return Http:JSONDecode(response.Body) end)\n    if not decoded or type(data) ~= &quot;table&quot; then return nil, &quot;Réponse Asterelle illisible.&quot; end\n    if not response.Success then return nil, data.error or &quot;La liaison a été refusée.&quot; end\n    return data\nend\n\nlocal function refresh()\n    local current = session\n    if not current or busy then return end\n    busy = true\n    local confirmed, reason\n    if receipt then\n        confirmed, reason = request(current, &quot;result&quot;, receipt)\n        if confirmed then receipt = nil end\n    end\n    local payload, errorMessage\n    if not reason then payload, errorMessage = request(current, &quot;ping&quot;) end\n    busy = false\n    if session ~= current then return end\n    if not payload then\n        pending = nil\n        status.Text = reason or errorMessage\n    else\n        pending = payload.pending\n        status.Text = pending and (&quot;À lancer · &quot; .. pending.title) or &quot;Place reliée à ton atelier.&quot;\n    end\n    apply.Text = pending and pending.kind == &quot;audit&quot; and &quot;Vérifier cette carte&quot;\n        or pending and pending.kind == &quot;scenario&quot; and &quot;Lancer ce scénario&quot; or &quot;Appliquer une version&quot;\n    apply.Visible = pending ~= nil and receipt == nil\nend\n\nlocal function installVersion(payload)\n    if Run:IsRunning() then error(&quot;Arrête le test en cours avant d’appliquer la version.&quot;, 0) end\n    if not string.match(payload.module, &quot;^[A-Za-z][A-Za-z0-9_]*$&quot;) or #payload.module &gt; 48 then\n        error(&quot;Le nom du module est invalide.&quot;, 0)\n    end\n    local container = Storage:FindFirstChild(&quot;Asterelle_Test&quot;)\n    if container and (not container:IsA(&quot;Folder&quot;) or container:GetAttribute(&quot;AsterelleManaged&quot;) ~= true) then\n        error(&quot;Un dossier portant déjà le nom Asterelle_Test existe. Renomme-le pour réserver cet emplacement.&quot;, 0)\n    end\n    local leaf = payload.module .. &quot;_&quot; .. string.gsub(payload.id, &quot;-&quot;, &quot;&quot;)\n    local existing = container and container:FindFirstChild(leaf)\n    if existing then\n        if existing:IsA(&quot;ModuleScript&quot;) and existing:GetAttribute(&quot;AsterelleVersion&quot;) == payload.id\n            and Editor:GetEditorSource(existing) == payload.source then return end\n        error(&quot;Ce module a déjà été modifié dans Studio. Prépare une nouvelle version.&quot;, 0)\n    end\n    local recording = History:TryBeginRecording(&quot;AsterelleVersion&quot;, &quot;Appliquer une version Asterelle&quot;)\n    if not recording then error(&quot;Termine l’opération d’édition en cours dans Studio.&quot;, 0) end\n    local createdFolder = nil\n    local module = nil\n    local success, reason = pcall(function()\n        if not container then\n            createdFolder = Instance.new(&quot;Folder&quot;)\n            createdFolder.Name = &quot;Asterelle_Test&quot;\n            createdFolder:SetAttribute(&quot;AsterelleManaged&quot;, true)\n            createdFolder.Parent = Storage\n            container = createdFolder\n        end\n        module = Instance.new(&quot;ModuleScript&quot;)\n        module.Name = leaf\n        module:SetAttribute(&quot;AsterelleVersion&quot;, payload.id)\n        module:SetAttribute(&quot;AsterelleLabel&quot;, payload.title)\n        module.Parent = container\n        Editor:UpdateSourceAsync(module, function() return payload.source end)\n    end)\n    if success then\n        History:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)\n    else\n        if module then module:Destroy() end\n        if createdFolder then createdFolder:Destroy() end\n        History:FinishRecording(recording, Enum.FinishRecordingOperation.Cancel)\n        error(reason, 0)\n    end\nend\n\nlocal function auditMap()\n    local world = game:GetService(&quot;Workspace&quot;)\n    local stats = game:GetService(&quot;Stats&quot;)\n    local camera = world.CurrentCamera\n    local sampledPosition = camera and camera.CFrame.Position\n    local findings = {}\n    local categories = {}\n    local objects, spawns, moving = 0, 0, 0\n    local function coordinates(point)\n        if not point then return nil end\n        local function round(value) return math.round(value * 10) / 10 end\n        return {round(point.X), round(point.Y), round(point.Z)}\n    end\n    local function mark(kind, instance, message, position)\n        if (categories[kind] or 0) &gt;= 3 then return end\n        categories[kind] = (categories[kind] or 0) + 1\n        local path = instance and instance:GetFullName() or &quot;Vue en cours&quot;\n        table.insert(findings, {kind=kind, object=string.sub(path, 1, 120), message=message, position=coordinates(position)})\n    end\n    local function luminance(color)\n        local function linear(value)\n            return value &lt;= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4\n        end\n        return linear(color.R) * 0.2126 + linear(color.G) * 0.7152 + linear(color.B) * 0.0722\n    end\n    local function textChecks(item,position)\n        if item:IsA(&quot;TextLabel&quot;) or item:IsA(&quot;TextButton&quot;) then\n            if not item.Visible or item.Text == &quot;&quot; then return end\n            if item.BackgroundTransparency &lt;= 0.05 and item.TextTransparency &lt;= 0.05 then\n                local foreground, background = luminance(item.TextColor3), luminance(item.BackgroundColor3)\n                local ratio = (math.max(foreground, background) + 0.05) / (math.min(foreground, background) + 0.05)\n                if ratio &lt; 4.5 then\n                    mark(&quot;legibility&quot;,item,string.format(&quot;Contraste du texte à vérifier (%.1f:1).&quot;,ratio),position)\n                end\n            end\n            if not item.TextScaled and item.TextSize &lt; 14 then\n                mark(&quot;legibility&quot;,item,&quot;Texte de moins de 14 px à relire sur un petit écran.&quot;,position)\n            end\n        end\n    end\n    local scene = world:GetDescendants()\n    local partial = #scene &gt; 24000\n    for index = 1, math.min(24000, #scene) do\n        local item = scene[index]\n        if item:IsA(&quot;BasePart&quot;) then\n            objects += 1\n            if not item.Anchored then moving += 1 end\n            if item:IsA(&quot;SpawnLocation&quot;) and item.Enabled then\n                spawns += 1\n                if spawns &lt;= 45 then\n                    local filter = RaycastParams.new()\n                    filter.FilterType = Enum.RaycastFilterType.Exclude\n                    filter.FilterDescendantsInstances = {item}\n                    filter.RespectCanCollide = true\n                    local ground = world:Raycast(item.Position, Vector3.new(0,-12,0), filter)\n                    if not ground and (not item.Anchored or not item.CanCollide) then\n                        mark(&quot;terrain&quot;,item,&quot;Aucun sol solide à moins de 12 studs sous ce départ.&quot;,item.Position)\n                    end\n                    if ground and ground.Material == Enum.Material.Water then\n                        mark(&quot;terrain&quot;,item,&quot;Le terrain sous ce départ est de l’eau.&quot;,ground.Position)\n                    end\n                    local obstacle = world:Raycast(item.Position+Vector3.new(0,item.Size.Y/2+0.1,0),Vector3.new(0,5,0),filter)\n                    if obstacle then mark(&quot;spawn&quot;,item,&quot;Un obstacle occupe l’espace au-dessus du départ.&quot;,obstacle.Position) end\n                end\n            end\n            if item.CanCollide and item.Transparency &gt;= 0.95 and item.CanTouch and item.Size.Magnitude &gt;= 12 then\n                mark(&quot;objects&quot;,item,&quot;Grand objet quasi invisible et solide. Vérifie que le blocage est voulu.&quot;,item.Position)\n            end\n        else\n            local parent = item:FindFirstAncestorWhichIsA(&quot;BasePart&quot;)\n            textChecks(item,parent and parent.Position)\n        end\n        if index % 1200 == 0 then task.wait() end\n    end\n    if spawns == 0 then mark(&quot;spawn&quot;,nil,&quot;Aucun point de départ actif trouvé dans la carte.&quot;,sampledPosition) end\n    if spawns &gt; 45 then partial = true end\n    if moving &gt; 250 then mark(&quot;objects&quot;,nil, tostring(moving) .. &quot; pièces non ancrées. Vérifie le coût de la physique.&quot;,sampledPosition) end\n    local interface = game:GetService(&quot;StarterGui&quot;):GetDescendants()\n    if #interface &gt; 4000 then partial = true end\n    for index = 1, math.min(#interface,4000) do textChecks(interface[index],sampledPosition) end\n    local samples = {}\n    for index = 1, 12 do\n        local seconds = stats.FrameTime\n        if seconds &gt; 0 and seconds &lt; 1 then table.insert(samples, seconds*1000) end\n        task.wait(0.12)\n    end\n    table.sort(samples)\n    local frameMs = #samples &gt; 4 and samples[math.ceil(#samples * 0.9)] or nil\n    if frameMs and frameMs &gt; 25 then\n        mark(&quot;rendering&quot;,nil,string.format(&quot;Les images les plus lentes dépassent 25 ms (%.1f ms relevées).&quot;, frameMs),sampledPosition)\n    end\n    return {\n        findings=findings, partial=partial, viewport=coordinates(sampledPosition), placeVersion=game.PlaceVersion,\n        stats={objects=objects, spawns=spawns, unanchored=moving, frameMs=frameMs, triangles=stats.SceneTriangleCount, calls=stats.SceneDrawcallCount},\n    }\nend\n\nlocal function gameplayCommands(replay, find)\n    if Run:IsEdit() or not Run:IsRunning() then\n        error(&quot;Démarre Jouer ou un serveur de test dans Roblox Studio, puis relie cette fenêtre.&quot;, 0)\n    end\n    if replay.platform == &quot;mobile&quot; and not game:GetService(&quot;UserInputService&quot;).TouchEnabled then\n        error(&quot;Active l’émulation tactile dans la fenêtre joueur de Roblox Studio avant de relancer.&quot;, 0)\n    end\n    local players = game:GetService(&quot;Players&quot;):GetPlayers()\n    table.sort(players, function(a, b) return a.UserId &lt; b.UserId end)\n    if #players &lt; replay.players then\n        error(&quot;Ce scénario attend &quot; .. tostring(replay.players) .. &quot; joueurs. Ajoute-les dans le serveur de test de Studio.&quot;, 0)\n    end\n    local function runCommand(command)\n        if command.action == &quot;wait&quot; then\n            task.wait(command.seconds)\n            return {passed=true, detail=&quot;Attente effectuée.&quot;}\n        end\n        local target\n        if command.action == &quot;walk&quot; then\n            local marker = find(command.path)\n            if marker and marker:IsA(&quot;BasePart&quot;) then target = marker.Position end\n            if marker and marker:IsA(&quot;Model&quot;) then target = marker:GetPivot().Position end\n            if not target then\n                return {passed=false, detail=&quot;Le point à rejoindre doit être une pièce ou un modèle dans Workspace.&quot;}\n            end\n        end\n        local characters = {}\n        local first = command.player == 0 and 1 or command.player\n        local last = command.player == 0 and replay.players or command.player\n        for index = first, last do\n            local actor = players[index].Character\n            local humanoid = actor and actor:FindFirstChildOfClass(&quot;Humanoid&quot;)\n            local root = actor and actor:FindFirstChild(&quot;HumanoidRootPart&quot;)\n            if not humanoid or not root or humanoid.Health &lt;= 0 then\n                return {passed=false, detail=&quot;Un personnage est absent ou doit réapparaître.&quot;}\n            end\n            table.insert(characters, {humanoid=humanoid, root=root, baseY=root.Position.Y, done=false})\n        end\n        for _, avatar in ipairs(characters) do\n            if target then avatar.humanoid:MoveTo(target)\n            else avatar.humanoid.Jump = true end\n        end\n        local passed = 0\n        for _ = 1, math.ceil(command.seconds / 0.1) do\n            if not Run:IsRunning() then error(&quot;Le test Studio s’est arrêté pendant le scénario.&quot;, 0) end\n            task.wait(0.1)\n            for _, avatar in ipairs(characters) do\n                if not avatar.done and avatar.root.Parent and avatar.humanoid.Health &gt; 0 then\n                    local point = avatar.root.Position\n                    local reached = if target then (Vector2.new(point.X, point.Z)-Vector2.new(target.X, target.Z)).Magnitude &lt;= 4\n                        and math.abs(point.Y-target.Y) &lt;= 8 else point.Y &gt;= avatar.baseY+0.35\n                    if reached then avatar.done = true; passed += 1 end\n                end\n            end\n            if passed == #characters then break end\n        end\n        if target then\n            for _, avatar in ipairs(characters) do\n                if not avatar.done and avatar.root.Parent then avatar.humanoid:MoveTo(avatar.root.Position) end\n            end\n        end\n        local noun = target and &quot; arrivée(s)&quot; or &quot; saut(s)&quot;\n        return {passed=passed==#characters, detail=tostring(passed) .. &quot;/&quot; .. tostring(#characters) .. noun .. &quot; constaté(s).&quot;}\n    end\n    local outcomes = {}\n    for _, command in ipairs(replay.commands) do table.insert(outcomes, runCommand(command)) end\n    return outcomes, #players\nend\n\nlocal function replayScenario(payload)\n    local world = game:GetService(&quot;Workspace&quot;)\n    local results, messages = {}, {}\n    local function find(path)\n        local object = world\n        for _, name in ipairs(path) do\n            object = object:FindFirstChild(name)\n            if not object then return nil end\n        end\n        return object\n    end\n    local consoleReady, connection = pcall(function()\n        return game:GetService(&quot;LogService&quot;).MessageOut:Connect(function(message, kind)\n            local level = kind == Enum.MessageType.MessageError and &quot;error&quot; or kind == Enum.MessageType.MessageWarning and &quot;warning&quot;\n            if not level then return end\n            local limit = utf8.offset(message, 241)\n            if limit then message = string.sub(message, 1, limit - 1) end\n            if #messages &gt;= 12 then table.remove(messages, 1) end\n            table.insert(messages, {level=level, text=message})\n        end)\n    end)\n    local editing = Run:IsEdit()\n    local commands, playerCount = nil, nil\n    local success, reason = pcall(function()\n        task.wait(0.25)\n        if payload.replay then commands, playerCount = gameplayCommands(payload.replay, find) end\n        for _, check in ipairs(payload.checks) do\n            local found = find(check.path) ~= nil\n            for attempt = 1, 6 do\n                if found ~= check.absent or editing then break end\n                task.wait(0.25)\n                found = find(check.path) ~= nil\n            end\n            table.insert(results, {found=found})\n        end\n        if Run:IsEdit() ~= editing then error(&quot;Le mode de Studio a changé. Relance le scénario dans la même fenêtre.&quot;, 0) end\n    end)\n    if consoleReady then connection:Disconnect() end\n    if not success then error(reason, 0) end\n    return {placeVersion=game.PlaceVersion, mode=editing and &quot;edit&quot; or &quot;play&quot;, checks=results,\n        console=messages, consoleReady=consoleReady, commands=commands, playerCount=playerCount,\n        platform=payload.replay and payload.replay.platform or nil}\nend\n\nopen.Click:Connect(function() widget.Enabled = not widget.Enabled end)\nconnect.Activated:Connect(function()\n    if busy then return end\n    local port, secret = string.match(code.Text, &quot;^%s*(%d+)%.([0-9a-f]+)%s*$&quot;)\n    local number = tonumber(port)\n    if not number or number &lt; 1024 or number &gt; 65535 or #secret ~= 64 then\n        status.Text = &quot;Le code de liaison est invalide. Recopie celui d’Asterelle.&quot;\n        return\n    end\n    if not session or session.secret ~= secret then receipt = nil end\n    session = {url = &quot;http://127.0.0.1:&quot; .. tostring(number), secret = secret}\n    pending = nil\n    code.Text = &quot;&quot;\n    disconnect.Visible = true\n    refresh()\nend)\ndisconnect.Activated:Connect(function()\n    if busy then return end\n    session = nil\n    pending = nil\n    receipt = nil\n    apply.Visible = false\n    disconnect.Visible = false\n    status.Text = &quot;Place déconnectée.&quot;\nend)\napply.Activated:Connect(function()\n    if busy or not session or not pending then return end\n    if not pending.kind and Run:IsRunning() then status.Text = &quot;Arrête le test en cours avant d’appliquer la version.&quot;; return end\n    local current = session\n    busy = true\n    apply.Visible = false\n    local payload, reason = request(current, &quot;take&quot;, {id = pending.id})\n    if not payload then\n        busy = false\n        status.Text = reason\n        return\n    end\n    local run = payload.kind == &quot;scenario&quot; and replayScenario or payload.kind == &quot;audit&quot; and auditMap or installVersion\n    if payload.kind == &quot;scenario&quot; then status.Text = &quot;Vérifications en cours…&quot; end\n    local success, message = pcall(run, payload)\n    receipt = {id = payload.id, ok = success, error = not success and tostring(message) or nil, report = success and message or nil}\n    pending = nil\n    local response = request(current, &quot;result&quot;, receipt)\n    if response then receipt = nil end\n    busy = false\n    if session ~= current then return end\n    status.Text = success and (payload.kind and &quot;Résultat envoyé à Asterelle.&quot; or &quot;Module ajouté dans ServerStorage → Asterelle_Test.&quot;) or tostring(message)\nend)\n\nplugin.Unloading:Connect(function() alive = false; session = nil end)\ntask.spawn(function()\n    while alive do\n        task.wait(3)\n        if alive then refresh() end\n    end\nend)\n</ProtectedString></Properties></Item></roblox>\n",
+  "starter": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<roblox version=\"4\"><External>null</External><External>nil</External><Item class=\"Model\" referent=\"RBXCOURSE\"><Properties><string name=\"Name\">Parcours_Asterelle</string></Properties><Item class=\"SpawnLocation\" referent=\"RBX0\"><Properties><string name=\"Name\">Depart</string><bool name=\"Anchored\">true</bool><bool name=\"CanCollide\">true</bool><bool name=\"CanTouch\">true</bool><Vector3 name=\"size\"><X>12</X><Y>1</Y><Z>14</Z></Vector3><CoordinateFrame name=\"CFrame\"><X>0</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name=\"Color3uint8\">4287260366</Color3uint8></Properties></Item><Item class=\"Part\" referent=\"RBX1\"><Properties><string name=\"Name\">Sentier_1</string><bool name=\"Anchored\">true</bool><bool name=\"CanCollide\">true</bool><bool name=\"CanTouch\">true</bool><Vector3 name=\"size\"><X>6</X><Y>1</Y><Z>6</Z></Vector3><CoordinateFrame name=\"CFrame\"><X>9</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name=\"Color3uint8\">4284304266</Color3uint8></Properties></Item><Item class=\"Part\" referent=\"RBX2\"><Properties><string name=\"Name\">Balise_1</string><bool name=\"Anchored\">true</bool><bool name=\"CanCollide\">true</bool><bool name=\"CanTouch\">true</bool><Vector3 name=\"size\"><X>8</X><Y>1</Y><Z>8</Z></Vector3><CoordinateFrame name=\"CFrame\"><X>16</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name=\"Color3uint8\">4287028400</Color3uint8></Properties></Item><Item class=\"Part\" referent=\"RBX3\"><Properties><string name=\"Name\">Sentier_2</string><bool name=\"Anchored\">true</bool><bool name=\"CanCollide\">true</bool><bool name=\"CanTouch\">true</bool><Vector3 name=\"size\"><X>6</X><Y>1</Y><Z>6</Z></Vector3><CoordinateFrame name=\"CFrame\"><X>23</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name=\"Color3uint8\">4284304266</Color3uint8></Properties></Item><Item class=\"Part\" referent=\"RBX4\"><Properties><string name=\"Name\">Balise_2</string><bool name=\"Anchored\">true</bool><bool name=\"CanCollide\">true</bool><bool name=\"CanTouch\">true</bool><Vector3 name=\"size\"><X>8</X><Y>1</Y><Z>8</Z></Vector3><CoordinateFrame name=\"CFrame\"><X>30</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name=\"Color3uint8\">4287028400</Color3uint8></Properties></Item><Item class=\"Part\" referent=\"RBX5\"><Properties><string name=\"Name\">Sentier_3</string><bool name=\"Anchored\">true</bool><bool name=\"CanCollide\">true</bool><bool name=\"CanTouch\">true</bool><Vector3 name=\"size\"><X>6</X><Y>1</Y><Z>6</Z></Vector3><CoordinateFrame name=\"CFrame\"><X>37</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name=\"Color3uint8\">4284304266</Color3uint8></Properties></Item><Item class=\"Part\" referent=\"RBX6\"><Properties><string name=\"Name\">Arrivee</string><bool name=\"Anchored\">true</bool><bool name=\"CanCollide\">true</bool><bool name=\"CanTouch\">true</bool><Vector3 name=\"size\"><X>10</X><Y>1</Y><Z>10</Z></Vector3><CoordinateFrame name=\"CFrame\"><X>45</X><Y>0</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name=\"Color3uint8\">4294755953</Color3uint8></Properties></Item><Item class=\"Script\" referent=\"RBXSCRIPT\"><Properties><string name=\"Name\">Regles</string><bool name=\"Disabled\">false</bool><ProtectedString name=\"Source\"><![CDATA[local Players = game:GetService(\"Players\")\nlocal course = script.Parent\nlocal start = course:WaitForChild(\"Depart\")\nlocal parts = {course:WaitForChild(\"Balise_1\"), course:WaitForChild(\"Balise_2\")}\nlocal finish = course:WaitForChild(\"Arrivee\")\nlocal states = {}\n\nlocal function track(player)\n    if states[player] then return end\n    local score = Instance.new(\"Folder\")\n    score.Name = \"leaderstats\"\n    score.Parent = player\n    local stage = Instance.new(\"IntValue\")\n    stage.Name = \"Balises\"\n    stage.Parent = score\n    local wins = Instance.new(\"IntValue\")\n    wins.Name = \"Arrivees\"\n    wins.Parent = score\n    states[player] = {stage = stage, wins = wins, last = start, won = false}\n    player.RespawnLocation = start\n    local function placeCharacter(character)\n        local root = character:WaitForChild(\"HumanoidRootPart\", 5)\n        if root and states[player] then\n            character:PivotTo(states[player].last.CFrame * CFrame.new(0, 4, 0))\n        end\n    end\n    player.CharacterAdded:Connect(placeCharacter)\n    if player.Character then task.spawn(placeCharacter, player.Character) end\nend\n\nlocal function whoTouched(hit)\n    local avatar = hit:FindFirstAncestorOfClass(\"Model\")\n    return avatar and Players:GetPlayerFromCharacter(avatar)\nend\n\nfor index, checkpoint in ipairs(parts) do\n    checkpoint.Touched:Connect(function(hit)\n        local player = whoTouched(hit)\n        local state = player and states[player]\n        if state and state.stage.Value == index - 1 then\n            state.stage.Value = index\n            state.last = checkpoint\n        end\n    end)\nend\n\nfinish.Touched:Connect(function(hit)\n    local player = whoTouched(hit)\n    local state = player and states[player]\n    if state and state.stage.Value == #parts and not state.won then\n        state.won = true\n        state.wins.Value += 1\n    end\nend)\n\nPlayers.PlayerAdded:Connect(track)\nPlayers.PlayerRemoving:Connect(function(player) states[player] = nil end)\nfor _, player in Players:GetPlayers() do task.spawn(track, player) end\n]]></ProtectedString></Properties></Item></Item></roblox>\n",
+  "starterScenario": {
+   "id": "asterelle-parcours",
+   "name": "Parcours Asterelle",
+   "place": "Parcours_Asterelle",
+   "version": "",
+   "steps": [
+    "Vérifier le départ dans Workspace.",
+    "Lancer Jouer.",
+    "Marcher sur Balise_1, puis Balise_2.",
+    "Atteindre Arrivee."
+   ],
+   "expected": "Deux balises et une arrivée sont comptées dans le classement du joueur.",
+   "result": "pending",
+   "observed": "",
+   "studio": [
+    {
+     "path": [
+      "Parcours_Asterelle",
+      "Depart"
+     ],
+     "absent": false
+    },
+    {
+     "path": [
+      "Parcours_Asterelle",
+      "Balise_1"
+     ],
+     "absent": false
+    },
+    {
+     "path": [
+      "Parcours_Asterelle",
+      "Balise_2"
+     ],
+     "absent": false
+    },
+    {
+     "path": [
+      "Parcours_Asterelle",
+      "Arrivee"
+     ],
+     "absent": false
+    }
+   ]
+  },
+  "paths": [
+   "Projets/Jeux Roblox/Obby/Studio Roblox.md",
+   "Projets/Jeux Roblox/Obby/Studio Roblox - 123.md"
+  ],
+  "slots": [
+   [
+    "Projets/Jeux Roblox/Obby/Studio Roblox.md",
+    ""
+   ],
+   [
+    "Projets/Jeux Roblox/Obby/Studio Roblox - 42.md",
+    "42"
+   ],
+   [
+    "Projets/Jeux Roblox/Obby/Studio Roblox - 042.md",
+    null
+   ],
+   [
+    "Projets/Jeux Roblox/Obby/Sous/Studio Roblox - 4.md",
+    null
+   ],
+   [
+    "Projets/Autre/Studio Roblox - 4.md",
+    null
+   ],
+   [
+    "Projets/Jeux Roblox/Obby/Notes.md",
+    null
+   ]
+  ],
+  "places": [
+   [
+    "0",
+    "0"
+   ],
+   [
+    " 42 ",
+    "42"
+   ],
+   [
+    "012",
+    null
+   ],
+   [
+    "https://www.roblox.com/games/123456/Mon-jeu",
+    "123456"
+   ],
+   [
+    "https://roblox.com/games/9",
+    "9"
+   ],
+   [
+    "http://www.roblox.com/games/1",
+    null
+   ],
+   [
+    "https://www.roblox.com:8443/games/1",
+    null
+   ],
+   [
+    "https://www.roblox.com:443/games/3",
+    "3"
+   ],
+   [
+    "https://user@www.roblox.com/games/1",
+    null
+   ],
+   [
+    "https://create.roblox.com/dashboard/creations/experiences/77/places/88/configure",
+    "88"
+   ],
+   [
+    "https://evil.com/games/1",
+    null
+   ],
+   [
+    "https://WWW.ROBLOX.COM/games/5",
+    "5"
+   ],
+   [
+    "",
+    null
+   ],
+   [
+    "abc",
+    null
+   ],
+   [
+    "123456789012345678901",
+    null
+   ],
+   [
+    "12345678901234567890",
+    "12345678901234567890"
+   ],
+   [
+    "https://www.roblox.com/games/0",
+    null
+   ],
+   [
+    "https://www.roblox.com/games/12?x=1#y",
+    "12"
+   ]
+  ],
+  "names": [
+   [
+    "Prototype",
+    true
+   ],
+   [
+    "1abc",
+    false
+   ],
+   [
+    "a_b9",
+    true
+   ],
+   [
+    "é",
+    false
+   ],
+   [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    true
+   ],
+   [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    false
+   ],
+   [
+    "",
+    false
+   ]
+  ],
+  "versions": [
+   [
+    "",
+    false
+   ],
+   [
+    "   ",
+    false
+   ],
+   [
+    "Premier parcours",
+    true
+   ],
+   [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    true
+   ],
+   [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    false
+   ]
+  ],
+  "validate": [
+   [
+    {
+     "version": 1,
+     "place": "0",
+     "label": "Place de test",
+     "module": "Prototype",
+     "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+    },
+    {
+     "ok": {
+      "version": 1,
+      "place": "0",
+      "label": "Place de test",
+      "module": "Prototype",
+      "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+     }
+    }
+   ],
+   [
+    {
+     "version": 1,
+     "place": "https://www.roblox.com/games/99",
+     "label": "  Ma place  ",
+     "module": "Prototype",
+     "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+    },
+    {
+     "ok": {
+      "version": 1,
+      "place": "99",
+      "label": "Ma place",
+      "module": "Prototype",
+      "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+     }
+    }
+   ],
+   [
+    {
+     "version": 1,
+     "place": "nope",
+     "label": "Place de test",
+     "module": "Prototype",
+     "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+    },
+    {
+     "err": "Choisis une place locale ou saisis l’identifiant ou le lien Roblox de la place de test."
+    }
+   ],
+   [
+    {
+     "version": 1,
+     "place": "0",
+     "label": "  ",
+     "module": "Prototype",
+     "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+    },
+    {
+     "err": "Donne un nom à la place de test, sur 72 caractères maximum."
+    }
+   ],
+   [
+    {
+     "version": 1,
+     "place": "0",
+     "label": "a\nb",
+     "module": "Prototype",
+     "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+    },
+    {
+     "err": "Donne un nom à la place de test, sur 72 caractères maximum."
+    }
+   ],
+   [
+    {
+     "version": 1,
+     "place": "0",
+     "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "module": "Prototype",
+     "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+    },
+    {
+     "err": "Donne un nom à la place de test, sur 72 caractères maximum."
+    }
+   ],
+   [
+    {
+     "version": 1,
+     "place": "0",
+     "label": "Place de test",
+     "module": "9",
+     "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+    },
+    {
+     "err": "Le nom du module doit commencer par une lettre et ne contenir que des lettres, chiffres et traits de soulignement."
+    }
+   ],
+   [
+    {
+     "version": 1,
+     "place": "0",
+     "label": "Place de test",
+     "module": "Prototype",
+     "source": "   "
+    },
+    {
+     "err": "Écris un module Luau de 60 000 caractères maximum."
+    }
+   ],
+   [
+    {
+     "version": 1,
+     "place": "0",
+     "label": "Place de test",
+     "module": "Prototype",
+     "source": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "err": "Écris un module Luau de 60 000 caractères maximum."
+    }
+   ],
+   [
+    {
+     "version": 1,
+     "place": 7,
+     "label": "Place de test",
+     "module": "Prototype",
+     "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+    },
+    {
+     "ok": {
+      "version": 1,
+      "place": "7",
+      "label": "Place de test",
+      "module": "Prototype",
+      "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+     }
+    }
+   ]
+  ],
+  "read": [
+   [
+    "# Place\n",
+    {
+     "ok": {
+      "version": 1,
+      "place": "0",
+      "label": "Place de test",
+      "module": "Prototype",
+      "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+     }
+    }
+   ],
+   [
+    "# Place\n\n```asterelle-roblox\n{\"version\":1,\"place\":\"5\",\"label\":\"Test\",\"module\":\"M\",\"source\":\"return 1\"}\n```\n",
+    {
+     "ok": {
+      "version": 1,
+      "place": "5",
+      "label": "Test",
+      "module": "M",
+      "source": "return 1"
+     }
+    }
+   ],
+   [
+    "# Place\n\n```asterelle-roblox\n{abîmé\n```\n",
+    {
+     "err": "La configuration de cette place est illisible. Corrige le bloc Studio Roblox de la note avant de l’enregistrer."
+    }
+   ],
+   [
+    "# Place\n\n```asterelle-roblox\n{\"version\":2,\"place\":\"0\",\"label\":\"Place de test\",\"module\":\"Prototype\",\"source\":\"local Prototype = {}\\n\\nfunction Prototype.message(): string\\n\\treturn \\\"Bonjour depuis Asterelle !\\\"\\nend\\n\\nreturn Prototype\\n\"}\n```\n",
+    {
+     "err": "La configuration de cette place est illisible. Corrige le bloc Studio Roblox de la note avant de l’enregistrer."
+    }
+   ],
+   [
+    "# Place\n\n```asterelle-roblox\n{\"version\":1,\"place\":12,\"label\":\"Place de test\",\"module\":\"Prototype\",\"source\":\"local Prototype = {}\\n\\nfunction Prototype.message(): string\\n\\treturn \\\"Bonjour depuis Asterelle !\\\"\\nend\\n\\nreturn Prototype\\n\"}\n```\n",
+    {
+     "ok": {
+      "version": 1,
+      "place": "12",
+      "label": "Place de test",
+      "module": "Prototype",
+      "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+     }
+    }
+   ],
+   [
+    "# Place\n\n```asterelle-roblox\n{\"version\":1,\"place\":\"0\",\"label\":\"Place de test\",\"module\":5,\"source\":\"local Prototype = {}\\n\\nfunction Prototype.message(): string\\n\\treturn \\\"Bonjour depuis Asterelle !\\\"\\nend\\n\\nreturn Prototype\\n\"}\n```\n",
+    {
+     "err": "La configuration de cette place est illisible. Corrige le bloc Studio Roblox de la note avant de l’enregistrer."
+    }
+   ],
+   [
+    "# P\r\n\r\n```asterelle-roblox\r\n{\"version\":1,\"place\":\"0\",\"label\":\"Place de test\",\"module\":\"Prototype\",\"source\":\"local Prototype = {}\\n\\nfunction Prototype.message(): string\\n\\treturn \\\"Bonjour depuis Asterelle !\\\"\\nend\\n\\nreturn Prototype\\n\"}\r\n```\r\n",
+    {
+     "ok": {
+      "version": 1,
+      "place": "0",
+      "label": "Place de test",
+      "module": "Prototype",
+      "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+     }
+    }
+   ]
+  ],
+  "write": [
+   [
+    "# T",
+    "# T\n\n```asterelle-roblox\n{\"version\":1,\"place\":\"77\",\"label\":\"Place B\",\"module\":\"Prototype\",\"source\":\"local Prototype = {}\\n\\nfunction Prototype.message(): string\\n\\treturn \\\"Bonjour depuis Asterelle !\\\"\\nend\\n\\nreturn Prototype\\n\"}\n```\n"
+   ],
+   [
+    "# T\n",
+    "# T\n\n```asterelle-roblox\n{\"version\":1,\"place\":\"77\",\"label\":\"Place B\",\"module\":\"Prototype\",\"source\":\"local Prototype = {}\\n\\nfunction Prototype.message(): string\\n\\treturn \\\"Bonjour depuis Asterelle !\\\"\\nend\\n\\nreturn Prototype\\n\"}\n```\n"
+   ],
+   [
+    "# Place\n\n```asterelle-roblox\n{\"version\":1,\"place\":\"0\",\"label\":\"Place de test\",\"module\":\"Prototype\",\"source\":\"local Prototype = {}\\n\\nfunction Prototype.message(): string\\n\\treturn \\\"Bonjour depuis Asterelle !\\\"\\nend\\n\\nreturn Prototype\\n\"}\n```\nSuite\n",
+    "# Place\n\n```asterelle-roblox\n{\"version\":1,\"place\":\"77\",\"label\":\"Place B\",\"module\":\"Prototype\",\"source\":\"local Prototype = {}\\n\\nfunction Prototype.message(): string\\n\\treturn \\\"Bonjour depuis Asterelle !\\\"\\nend\\n\\nreturn Prototype\\n\"}\n```\nSuite\n"
+   ],
+   [
+    "# T\r\nLigne\r\n",
+    "# T\r\nLigne\r\n\r\n```asterelle-roblox\r\n{\"version\":1,\"place\":\"77\",\"label\":\"Place B\",\"module\":\"Prototype\",\"source\":\"local Prototype = {}\\n\\nfunction Prototype.message(): string\\n\\treturn \\\"Bonjour depuis Asterelle !\\\"\\nend\\n\\nreturn Prototype\\n\"}\r\n```\r\n"
+   ],
+   [
+    "# T\r\n\r\n```asterelle-roblox\r\n{}\r\n```\r\nFin\r\n",
+    "# T\r\n\r\n```asterelle-roblox\r\n{\"version\":1,\"place\":\"77\",\"label\":\"Place B\",\"module\":\"Prototype\",\"source\":\"local Prototype = {}\\n\\nfunction Prototype.message(): string\\n\\treturn \\\"Bonjour depuis Asterelle !\\\"\\nend\\n\\nreturn Prototype\\n\"}\r\n```\r\nFin\r\n"
+   ]
+  ],
+  "writeFields": {
+   "version": 1,
+   "place": "77",
+   "label": "Place B",
+   "module": "Prototype",
+   "source": "local Prototype = {}\n\nfunction Prototype.message(): string\n\treturn \"Bonjour depuis Asterelle !\"\nend\n\nreturn Prototype\n"
+  }
+ },
+ "tests": {
+  "path": "Projets/Jeux Roblox/Obby/Essais du jeu.md",
+  "fresh": {
+   "version": 1,
+   "groups": [],
+   "reports": [],
+   "terms": [],
+   "plans": [],
+   "scenarios": [],
+   "activity": [],
+   "interview": ""
+  },
+  "keys": [
+   [
+    "  Élan ",
+    "elan"
+   ],
+   [
+    "CAFÉ",
+    "cafe"
+   ],
+   [
+    "Œuvre",
+    "œuvre"
+   ]
+  ],
+  "groups": [
+   [
+    {
+     "id": "g1",
+     "name": " Classe ",
+     "version": " 0.3 ",
+     "code": "abc234",
+     "used": "",
+     "notes": "n"
+    },
+    {
+     "ok": {
+      "id": "g1",
+      "name": "Classe",
+      "version": "0.3",
+      "code": "ABC234",
+      "used": "",
+      "notes": "n"
+     }
+    }
+   ],
+   [
+    {
+     "id": "g2",
+     "name": "B",
+     "version": "1",
+     "code": "ABC1",
+     "used": ""
+    },
+    {
+     "err": "Choisis un code de 6 à 12 caractères avec des lettres ou des chiffres de 2 à 9."
+    }
+   ],
+   [
+    {
+     "id": "g3",
+     "name": "B",
+     "version": "1",
+     "code": "ABCDEF",
+     "used": "xyz"
+    },
+    {
+     "err": "Choisis un code de 6 à 12 caractères avec des lettres ou des chiffres de 2 à 9."
+    }
+   ],
+   [
+    {
+     "id": "g4",
+     "name": "",
+     "version": "1",
+     "code": "ABCDEF"
+    },
+    {
+     "err": "Indique le nom du groupe."
+    }
+   ],
+   [
+    {
+     "id": "g5",
+     "name": "N",
+     "version": "",
+     "code": "ABCDEF",
+     "used": "ZZZZZZ"
+    },
+    {
+     "err": "Indique la version attribuée au groupe."
+    }
+   ]
+  ],
+  "reportGroups": [
+   {
+    "id": "g1",
+    "name": "Classe",
+    "version": "0.3",
+    "code": "ABC234",
+    "used": "",
+    "notes": ""
+   }
+  ],
+  "reports": [
+   [
+    {
+     "id": "r1",
+     "type": "bug",
+     "scene": "Niveau 1",
+     "version": "0.3",
+     "steps": "Sauter",
+     "expected": "Atterrir",
+     "body": "Tombe",
+     "minute": "12:30",
+     "tags": "saut, saut ,chute",
+     "when": "2026-03-02T10:15:00.000Z"
+    },
+    {
+     "ok": {
+      "id": "r1",
+      "type": "bug",
+      "scene": "Niveau 1",
+      "moment": "",
+      "minute": "12:30",
+      "player": "",
+      "group": "",
+      "version": "0.3",
+      "expected": "Atterrir",
+      "steps": "Sauter",
+      "body": "Tombe",
+      "tags": [
+       "saut",
+       "chute"
+      ],
+      "when": "2026-03-02T10:15:00.000Z"
+     }
+    }
+   ],
+   [
+    {
+     "id": "r2",
+     "type": "bug",
+     "scene": "Niveau 1",
+     "steps": "x",
+     "expected": "y",
+     "body": "z",
+     "when": "2026-03-02T10:15:00.000Z"
+    },
+    {
+     "err": "Pour un bug, indique la version ou le groupe, les étapes et le résultat attendu."
+    }
+   ],
+   [
+    {
+     "id": "r3",
+     "type": "feedback",
+     "scene": "Niveau 2",
+     "moment": "Boss",
+     "player": "Lina",
+     "body": "Trop dur",
+     "tags": "difficulté,Boss,a,b,c,d,e,f,g",
+     "minute": "4 min",
+     "when": "2026-03-02T10:15:00.000Z"
+    },
+    {
+     "ok": {
+      "id": "r3",
+      "type": "feedback",
+      "scene": "Niveau 2",
+      "moment": "Boss",
+      "minute": "4 min",
+      "player": "Lina",
+      "group": "",
+      "version": "",
+      "expected": "",
+      "steps": "",
+      "body": "Trop dur",
+      "tags": [
+       "difficulté",
+       "Boss",
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f"
+      ],
+      "when": "2026-03-02T10:15:00.000Z"
+     }
+    }
+   ],
+   [
+    {
+     "id": "r4",
+     "type": "feedback",
+     "scene": "Niveau 2",
+     "body": "x",
+     "when": "2026-03-02T10:15:00.000Z"
+    },
+    {
+     "err": "Pour un avis, indique le moment ou la mécanique et un alias de testeur."
+    }
+   ],
+   [
+    {
+     "id": "r5",
+     "type": "nope",
+     "scene": "x",
+     "body": "y",
+     "when": "2026-03-02T10:15:00.000Z"
+    },
+    {
+     "err": "Choisis le type du retour."
+    }
+   ],
+   [
+    {
+     "id": "r6",
+     "type": "success",
+     "scene": "x",
+     "body": "y",
+     "group": "zz",
+     "when": "2026-03-02T10:15:00.000Z"
+    },
+    {
+     "err": "Ce groupe n’existe plus."
+    }
+   ],
+   [
+    {
+     "id": "r7",
+     "type": "success",
+     "scene": "",
+     "body": "y",
+     "when": "2026-03-02T10:15:00.000Z"
+    },
+    {
+     "err": "Indique le niveau ou la scène."
+    }
+   ],
+   [
+    {
+     "id": "r8",
+     "type": "hesitation",
+     "scene": "x",
+     "body": "",
+     "when": "2026-03-02T10:15:00.000Z"
+    },
+    {
+     "err": "Décris ce que tu as observé."
+    }
+   ],
+   [
+    {
+     "id": "r9",
+     "type": "workaround",
+     "scene": "x",
+     "body": "y",
+     "group": "g1",
+     "minute": "25:00",
+     "when": "2026-03-02"
+    },
+    {
+     "ok": {
+      "id": "r9",
+      "type": "workaround",
+      "scene": "x",
+      "moment": "",
+      "minute": "",
+      "player": "",
+      "group": "g1",
+      "version": "",
+      "expected": "",
+      "steps": "",
+      "body": "y",
+      "tags": [],
+      "when": "2026-03-02T00:00:00.000Z"
+     }
+    }
+   ]
+  ],
+  "terms": [
+   [
+    {
+     "id": "t1",
+     "title": " Élan ",
+     "definition": "Saut long",
+     "aliases": "saut, bond,saut"
+    },
+    {
+     "ok": {
+      "id": "t1",
+      "title": "Élan",
+      "definition": "Saut long",
+      "aliases": [
+       "saut",
+       "bond"
+      ]
+     }
+    }
+   ],
+   [
+    {
+     "id": "t2",
+     "title": "",
+     "definition": "x"
+    },
+    {
+     "err": "Indique le mot commun à utiliser."
+    }
+   ],
+   [
+    {
+     "id": "t3",
+     "title": "x",
+     "definition": ""
+    },
+    {
+     "err": "Explique le sens de ce mot dans le projet."
+    }
+   ]
+  ],
+  "plans": [
+   [
+    {
+     "id": "p1",
+     "scene": "Niveau 1",
+     "discover": "5",
+     "practice": 10,
+     "finish": "0",
+     "notes": "n"
+    },
+    {
+     "ok": {
+      "id": "p1",
+      "scene": "Niveau 1",
+      "discover": 5,
+      "practice": 10,
+      "finish": 0,
+      "notes": "n"
+     }
+    }
+   ],
+   [
+    {
+     "id": "p2",
+     "scene": "Niveau 1",
+     "discover": "1.5",
+     "practice": 10,
+     "finish": 0
+    },
+    {
+     "err": "Indique des durées entières entre 0 et 360 minutes."
+    }
+   ],
+   [
+    {
+     "id": "p3",
+     "scene": "Niveau 1",
+     "discover": "400",
+     "practice": 10,
+     "finish": 0
+    },
+    {
+     "err": "Indique des durées entières entre 0 et 360 minutes."
+    }
+   ],
+   [
+    {
+     "id": "p4",
+     "scene": "",
+     "discover": 1,
+     "practice": 1,
+     "finish": 1
+    },
+    {
+     "err": "Indique le niveau ou la scène."
+    }
+   ]
+  ],
+  "checks": [
+   [
+    "",
+    {
+     "ok": []
+    }
+   ],
+   [
+    "+ Décor/Porte\n- Décor/Mur\n\nCoffre",
+    {
+     "ok": [
+      {
+       "path": [
+        "Décor",
+        "Porte"
+       ],
+       "absent": false
+      },
+      {
+       "path": [
+        "Décor",
+        "Mur"
+       ],
+       "absent": true
+      },
+      {
+       "path": [
+        "Coffre"
+       ],
+       "absent": false
+      }
+     ]
+    }
+   ],
+   [
+    "a\nb\nc\nd\ne\nf\ng",
+    {
+     "err": "Ajoute au maximum 6 vérifications Studio."
+    }
+   ],
+   [
+    "+ a//b",
+    {
+     "err": "Utilise les noms de l’Explorateur séparés par des barres obliques. Exemple · Décor/Porte."
+    }
+   ],
+   [
+    "+ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    {
+     "err": "Utilise les noms de l’Explorateur séparés par des barres obliques. Exemple · Décor/Porte."
+    }
+   ],
+   [
+    "+ a​b",
+    {
+     "err": "Utilise les noms de l’Explorateur séparés par des barres obliques. Exemple · Décor/Porte."
+    }
+   ]
+  ],
+  "replays": [
+   [
+    {
+     "platform": "any",
+     "commands": []
+    },
+    {
+     "ok": {
+      "platform": "any",
+      "players": 1,
+      "commands": []
+     }
+    }
+   ],
+   [
+    {
+     "platform": "mobile",
+     "players": "2",
+     "commands": [
+      {
+       "action": "walk",
+       "player": 1,
+       "seconds": "1.5",
+       "path": "Décor/Porte"
+      },
+      {
+       "action": "jump",
+       "player": 0,
+       "seconds": 0.25
+      }
+     ]
+    },
+    {
+     "ok": {
+      "platform": "mobile",
+      "players": 2,
+      "commands": [
+       {
+        "action": "walk",
+        "player": 1,
+        "seconds": 1.5,
+        "path": [
+         "Décor",
+         "Porte"
+        ]
+       },
+       {
+        "action": "jump",
+        "player": 0,
+        "seconds": 0.25
+       }
+      ]
+     }
+    }
+   ],
+   [
+    {
+     "platform": "pc",
+     "commands": []
+    },
+    {
+     "err": "Choisis entre un et quatre joueurs et un mode de test."
+    }
+   ],
+   [
+    {
+     "platform": "any",
+     "players": 5,
+     "commands": []
+    },
+    {
+     "err": "Choisis entre un et quatre joueurs et un mode de test."
+    }
+   ],
+   [
+    {
+     "platform": "any",
+     "commands": [
+      {
+       "action": "wait",
+       "player": 2,
+       "seconds": 1
+      }
+     ]
+    },
+    {
+     "err": "Choisis une action, un joueur présent et une durée de 0,25 à 6 secondes."
+    }
+   ],
+   [
+    {
+     "platform": "any",
+     "commands": [
+      {
+       "action": "wait",
+       "player": 1,
+       "seconds": 7
+      }
+     ]
+    },
+    {
+     "err": "Choisis une action, un joueur présent et une durée de 0,25 à 6 secondes."
+    }
+   ],
+   [
+    {
+     "platform": "any",
+     "commands": [
+      {
+       "action": "wait",
+       "player": 1,
+       "seconds": 1
+      },
+      {
+       "action": "wait",
+       "player": 1,
+       "seconds": 1
+      },
+      {
+       "action": "wait",
+       "player": 1,
+       "seconds": 1
+      },
+      {
+       "action": "wait",
+       "player": 1,
+       "seconds": 1
+      },
+      {
+       "action": "wait",
+       "player": 1,
+       "seconds": 1
+      },
+      {
+       "action": "wait",
+       "player": 1,
+       "seconds": 1
+      },
+      {
+       "action": "wait",
+       "player": 1,
+       "seconds": 1
+      }
+     ]
+    },
+    {
+     "err": "Ajoute au maximum 6 commandes au scénario."
+    }
+   ],
+   [
+    {
+     "platform": "any",
+     "commands": [
+      {
+       "action": "walk",
+       "player": 1,
+       "seconds": 1
+      }
+     ]
+    },
+    {
+     "err": "Choisis le chemin de l’objet dans Workspace."
+    }
+   ]
+  ],
+  "scenarios": [
+   [
+    {
+     "id": "s1",
+     "name": "Départ",
+     "place": "Obby",
+     "version": "0.3",
+     "steps": "Lancer\r\n\r\nSauter",
+     "expected": "Arriver",
+     "result": "passed",
+     "observed": "ok",
+     "studio": "+ Décor/Porte"
+    },
+    {
+     "ok": {
+      "id": "s1",
+      "name": "Départ",
+      "place": "Obby",
+      "version": "0.3",
+      "steps": [
+       "Lancer",
+       "Sauter"
+      ],
+      "expected": "Arriver",
+      "result": "passed",
+      "observed": "ok",
+      "studio": [
+       {
+        "path": [
+         "Décor",
+         "Porte"
+        ],
+        "absent": false
+       }
+      ]
+     }
+    }
+   ],
+   [
+    {
+     "id": "s2",
+     "name": "Rejeu",
+     "place": "Obby",
+     "steps": "a",
+     "expected": "b",
+     "result": "pending",
+     "replay": {
+      "platform": "any",
+      "commands": [
+       {
+        "action": "jump",
+        "player": 1,
+        "seconds": 1
+       }
+      ]
+     }
+    },
+    {
+     "ok": {
+      "id": "s2",
+      "name": "Rejeu",
+      "place": "Obby",
+      "version": "",
+      "steps": [
+       "a"
+      ],
+      "expected": "b",
+      "result": "pending",
+      "observed": "",
+      "studio": [],
+      "replay": {
+       "platform": "any",
+       "players": 1,
+       "commands": [
+        {
+         "action": "jump",
+         "player": 1,
+         "seconds": 1
+        }
+       ]
+      }
+     }
+    }
+   ],
+   [
+    {
+     "id": "s3",
+     "name": "Rejeu vide",
+     "place": "Obby",
+     "steps": "a",
+     "expected": "b",
+     "result": "pending",
+     "replay": {
+      "platform": "any",
+      "commands": []
+     }
+    },
+    {
+     "ok": {
+      "id": "s3",
+      "name": "Rejeu vide",
+      "place": "Obby",
+      "version": "",
+      "steps": [
+       "a"
+      ],
+      "expected": "b",
+      "result": "pending",
+      "observed": "",
+      "studio": []
+     }
+    }
+   ],
+   [
+    {
+     "id": "s4",
+     "name": "x",
+     "place": "y",
+     "steps": "",
+     "expected": "b",
+     "result": "pending"
+    },
+    {
+     "err": "Indique entre 1 et 20 étapes, une par ligne."
+    }
+   ],
+   [
+    {
+     "id": "s5",
+     "name": "x",
+     "place": "y",
+     "steps": "a",
+     "expected": "b",
+     "result": "won"
+    },
+    {
+     "err": "Choisis un résultat de test."
+    }
+   ],
+   [
+    {
+     "id": "s6",
+     "name": "",
+     "place": "y",
+     "steps": "a",
+     "expected": "b",
+     "result": "failed"
+    },
+    {
+     "err": "Donne un nom au scénario."
+    }
+   ],
+   [
+    {
+     "id": "s7",
+     "name": "x",
+     "place": "",
+     "steps": "a",
+     "expected": "b",
+     "result": "failed"
+    },
+    {
+     "err": "Indique la place ou le niveau à tester."
+    }
+   ],
+   [
+    {
+     "id": "s8",
+     "name": "x",
+     "place": "y",
+     "steps": "a",
+     "expected": "",
+     "result": "failed"
+    },
+    {
+     "err": "Indique ce qui doit se passer."
+    }
+   ]
+  ],
+  "activity": [
+   [
+    {
+     "id": "a1",
+     "date": "2026-03-02",
+     "version": "0.3",
+     "scene": "Niveau 1",
+     "started": "40",
+     "continued": "31",
+     "source": "Analytics"
+    },
+    {
+     "ok": {
+      "id": "a1",
+      "date": "2026-03-02",
+      "version": "0.3",
+      "scene": "Niveau 1",
+      "started": 40,
+      "continued": 31,
+      "source": "Analytics"
+     }
+    }
+   ],
+   [
+    {
+     "id": "a2",
+     "date": "2026-02-30",
+     "version": "0.3",
+     "scene": "Niveau 1",
+     "started": 4,
+     "continued": 3
+    },
+    {
+     "err": "Choisis une date valide."
+    }
+   ],
+   [
+    {
+     "id": "a3",
+     "date": "hier",
+     "version": "0.3",
+     "scene": "Niveau 1",
+     "started": 4,
+     "continued": 3
+    },
+    {
+     "err": "Choisis la date de mesure."
+    }
+   ],
+   [
+    {
+     "id": "a4",
+     "date": "2026-03-02",
+     "version": "0.3",
+     "scene": "Niveau 1",
+     "started": "",
+     "continued": 3
+    },
+    {
+     "err": "Indique le nombre de joueurs entrés dans l’étape et combien ont continué."
+    }
+   ],
+   [
+    {
+     "id": "a5",
+     "date": "2026-03-02",
+     "version": "0.3",
+     "scene": "Niveau 1",
+     "started": 4,
+     "continued": 5
+    },
+    {
+     "err": "Indique le nombre de joueurs entrés dans l’étape et combien ont continué."
+    }
+   ],
+   [
+    {
+     "id": "a6",
+     "date": "2026-03-02",
+     "version": "",
+     "scene": "Niveau 1",
+     "started": 4,
+     "continued": 3
+    },
+    {
+     "err": "Indique la version du jeu."
+    }
+   ]
+  ],
+  "book": {
+   "version": 1,
+   "groups": [
+    {
+     "id": "g1",
+     "name": "Classe",
+     "version": "0.3",
+     "code": "ABC234",
+     "used": "XYZ789"
+    },
+    {
+     "id": "g2",
+     "name": "Club",
+     "version": "0.4",
+     "code": "XYZ789"
+    }
+   ],
+   "reports": [
+    {
+     "id": "r1",
+     "type": "feedback",
+     "scene": "Niveau 2",
+     "moment": "Boss",
+     "player": "Lina",
+     "group": "g1",
+     "body": "Trop dur",
+     "tags": [
+      "Difficulté",
+      "boss"
+     ],
+     "when": "2026-03-02T10:15:00.000Z"
+    },
+    {
+     "id": "r2",
+     "type": "feedback",
+     "scene": "Niveau 3",
+     "moment": "Boss",
+     "player": "Hugo",
+     "version": "0.3",
+     "body": "Dur",
+     "tags": [
+      "difficulte",
+      "Caméra"
+     ],
+     "when": "2026-03-02T10:15:00.000Z"
+    },
+    {
+     "id": "r3",
+     "type": "feedback",
+     "scene": "Niveau 2",
+     "moment": "Fin",
+     "player": "lina",
+     "version": "0.3",
+     "body": "Bien",
+     "tags": [
+      "élan"
+     ],
+     "when": "2026-03-02T10:15:00.000Z"
+    },
+    {
+     "id": "r4",
+     "type": "bug",
+     "scene": "Niveau 2",
+     "version": "0.4",
+     "steps": "a",
+     "expected": "b",
+     "body": "c",
+     "when": "2026-03-02T10:15:00.000Z"
+    }
+   ],
+   "terms": [
+    {
+     "id": "t1",
+     "title": "Difficulté",
+     "definition": "Effort",
+     "aliases": [
+      "dur"
+     ]
+    },
+    {
+     "id": "t2",
+     "title": "Saut",
+     "definition": "x",
+     "aliases": [
+      "élan"
+     ]
+    }
+   ],
+   "plans": [
+    {
+     "id": "p1",
+     "scene": "Niveau 1",
+     "discover": 5,
+     "practice": 10,
+     "finish": 2
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "s1",
+     "name": "Départ",
+     "place": "Obby",
+     "steps": [
+      "Lancer",
+      "Sauter"
+     ],
+     "expected": "Arriver",
+     "result": "failed",
+     "studio": [
+      {
+       "path": [
+        "Décor",
+        "Porte"
+       ],
+       "absent": false
+      },
+      {
+       "path": [
+        "Mur"
+       ],
+       "absent": true
+      }
+     ],
+     "replay": {
+      "platform": "mobile",
+      "players": 2,
+      "commands": [
+       {
+        "action": "walk",
+        "player": 2,
+        "seconds": 2,
+        "path": [
+         "Décor",
+         "Porte"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "activity": [
+    {
+     "id": "a1",
+     "date": "2026-03-02",
+     "version": "0.3",
+     "scene": "niveau 2",
+     "started": 40,
+     "continued": 31
+    }
+   ],
+   "interview": "  Questions  ",
+   "extra": true
+  },
+  "read": [
+   [
+    "# Essais du jeu\n",
+    {
+     "ok": {
+      "version": 1,
+      "groups": [],
+      "reports": [],
+      "terms": [],
+      "plans": [],
+      "scenarios": [],
+      "activity": [],
+      "interview": ""
+     }
+    }
+   ],
+   [
+    "# Essais du jeu\n\n```asterelle-game-tests\n{\"version\":1,\"groups\":[{\"id\":\"g1\",\"name\":\"Classe\",\"version\":\"0.3\",\"code\":\"ABC234\",\"used\":\"XYZ789\"},{\"id\":\"g2\",\"name\":\"Club\",\"version\":\"0.4\",\"code\":\"XYZ789\"}],\"reports\":[{\"id\":\"r1\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Boss\",\"player\":\"Lina\",\"group\":\"g1\",\"body\":\"Trop dur\",\"tags\":[\"Difficulté\",\"boss\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r2\",\"type\":\"feedback\",\"scene\":\"Niveau 3\",\"moment\":\"Boss\",\"player\":\"Hugo\",\"version\":\"0.3\",\"body\":\"Dur\",\"tags\":[\"difficulte\",\"Caméra\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r3\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Fin\",\"player\":\"lina\",\"version\":\"0.3\",\"body\":\"Bien\",\"tags\":[\"élan\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r4\",\"type\":\"bug\",\"scene\":\"Niveau 2\",\"version\":\"0.4\",\"steps\":\"a\",\"expected\":\"b\",\"body\":\"c\",\"when\":\"2026-03-02T10:15:00.000Z\"}],\"terms\":[{\"id\":\"t1\",\"title\":\"Difficulté\",\"definition\":\"Effort\",\"aliases\":[\"dur\"]},{\"id\":\"t2\",\"title\":\"Saut\",\"definition\":\"x\",\"aliases\":[\"élan\"]}],\"plans\":[{\"id\":\"p1\",\"scene\":\"Niveau 1\",\"discover\":5,\"practice\":10,\"finish\":2}],\"scenarios\":[{\"id\":\"s1\",\"name\":\"Départ\",\"place\":\"Obby\",\"steps\":[\"Lancer\",\"Sauter\"],\"expected\":\"Arriver\",\"result\":\"failed\",\"studio\":[{\"path\":[\"Décor\",\"Porte\"],\"absent\":false},{\"path\":[\"Mur\"],\"absent\":true}],\"replay\":{\"platform\":\"mobile\",\"players\":2,\"commands\":[{\"action\":\"walk\",\"player\":2,\"seconds\":2,\"path\":[\"Décor\",\"Porte\"]}]}}],\"activity\":[{\"id\":\"a1\",\"date\":\"2026-03-02\",\"version\":\"0.3\",\"scene\":\"niveau 2\",\"started\":40,\"continued\":31}],\"interview\":\"  Questions  \",\"extra\":true}\n```\n",
+    {
+     "ok": {
+      "version": 1,
+      "groups": [
+       {
+        "id": "g1",
+        "name": "Classe",
+        "version": "0.3",
+        "code": "ABC234",
+        "used": "XYZ789",
+        "notes": ""
+       },
+       {
+        "id": "g2",
+        "name": "Club",
+        "version": "0.4",
+        "code": "XYZ789",
+        "used": "",
+        "notes": ""
+       }
+      ],
+      "reports": [
+       {
+        "id": "r1",
+        "type": "feedback",
+        "scene": "Niveau 2",
+        "moment": "Boss",
+        "minute": "",
+        "player": "Lina",
+        "group": "g1",
+        "version": "",
+        "expected": "",
+        "steps": "",
+        "body": "Trop dur",
+        "tags": [
+         "Difficulté",
+         "boss"
+        ],
+        "when": "2026-03-02T10:15:00.000Z"
+       },
+       {
+        "id": "r2",
+        "type": "feedback",
+        "scene": "Niveau 3",
+        "moment": "Boss",
+        "minute": "",
+        "player": "Hugo",
+        "group": "",
+        "version": "0.3",
+        "expected": "",
+        "steps": "",
+        "body": "Dur",
+        "tags": [
+         "difficulte",
+         "Caméra"
+        ],
+        "when": "2026-03-02T10:15:00.000Z"
+       },
+       {
+        "id": "r3",
+        "type": "feedback",
+        "scene": "Niveau 2",
+        "moment": "Fin",
+        "minute": "",
+        "player": "lina",
+        "group": "",
+        "version": "0.3",
+        "expected": "",
+        "steps": "",
+        "body": "Bien",
+        "tags": [
+         "élan"
+        ],
+        "when": "2026-03-02T10:15:00.000Z"
+       },
+       {
+        "id": "r4",
+        "type": "bug",
+        "scene": "Niveau 2",
+        "moment": "",
+        "minute": "",
+        "player": "",
+        "group": "",
+        "version": "0.4",
+        "expected": "b",
+        "steps": "a",
+        "body": "c",
+        "tags": [],
+        "when": "2026-03-02T10:15:00.000Z"
+       }
+      ],
+      "terms": [
+       {
+        "id": "t1",
+        "title": "Difficulté",
+        "definition": "Effort",
+        "aliases": [
+         "dur"
+        ]
+       },
+       {
+        "id": "t2",
+        "title": "Saut",
+        "definition": "x",
+        "aliases": [
+         "élan"
+        ]
+       }
+      ],
+      "plans": [
+       {
+        "id": "p1",
+        "scene": "Niveau 1",
+        "discover": 5,
+        "practice": 10,
+        "finish": 2,
+        "notes": ""
+       }
+      ],
+      "scenarios": [
+       {
+        "id": "s1",
+        "name": "Départ",
+        "place": "Obby",
+        "version": "",
+        "steps": [
+         "Lancer",
+         "Sauter"
+        ],
+        "expected": "Arriver",
+        "result": "failed",
+        "observed": "",
+        "studio": [
+         {
+          "path": [
+           "Décor",
+           "Porte"
+          ],
+          "absent": false
+         },
+         {
+          "path": [
+           "Mur"
+          ],
+          "absent": true
+         }
+        ],
+        "replay": {
+         "platform": "mobile",
+         "players": 2,
+         "commands": [
+          {
+           "action": "walk",
+           "player": 2,
+           "seconds": 2,
+           "path": [
+            "Décor",
+            "Porte"
+           ]
+          }
+         ]
+        }
+       }
+      ],
+      "activity": [
+       {
+        "id": "a1",
+        "date": "2026-03-02",
+        "version": "0.3",
+        "scene": "niveau 2",
+        "started": 40,
+        "continued": 31,
+        "source": ""
+       }
+      ],
+      "interview": "Questions"
+     }
+    }
+   ],
+   [
+    "# Essais du jeu\n\n```asterelle-game-tests\n{abîmé\n```\n",
+    {
+     "err": "Le carnet de test est illisible. Ouvre la note Essais du jeu pour corriger son bloc."
+    }
+   ],
+   [
+    "# Essais du jeu\n\n```asterelle-game-tests\n{\"version\":2,\"groups\":[{\"id\":\"g1\",\"name\":\"Classe\",\"version\":\"0.3\",\"code\":\"ABC234\",\"used\":\"XYZ789\"},{\"id\":\"g2\",\"name\":\"Club\",\"version\":\"0.4\",\"code\":\"XYZ789\"}],\"reports\":[{\"id\":\"r1\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Boss\",\"player\":\"Lina\",\"group\":\"g1\",\"body\":\"Trop dur\",\"tags\":[\"Difficulté\",\"boss\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r2\",\"type\":\"feedback\",\"scene\":\"Niveau 3\",\"moment\":\"Boss\",\"player\":\"Hugo\",\"version\":\"0.3\",\"body\":\"Dur\",\"tags\":[\"difficulte\",\"Caméra\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r3\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Fin\",\"player\":\"lina\",\"version\":\"0.3\",\"body\":\"Bien\",\"tags\":[\"élan\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r4\",\"type\":\"bug\",\"scene\":\"Niveau 2\",\"version\":\"0.4\",\"steps\":\"a\",\"expected\":\"b\",\"body\":\"c\",\"when\":\"2026-03-02T10:15:00.000Z\"}],\"terms\":[{\"id\":\"t1\",\"title\":\"Difficulté\",\"definition\":\"Effort\",\"aliases\":[\"dur\"]},{\"id\":\"t2\",\"title\":\"Saut\",\"definition\":\"x\",\"aliases\":[\"élan\"]}],\"plans\":[{\"id\":\"p1\",\"scene\":\"Niveau 1\",\"discover\":5,\"practice\":10,\"finish\":2}],\"scenarios\":[{\"id\":\"s1\",\"name\":\"Départ\",\"place\":\"Obby\",\"steps\":[\"Lancer\",\"Sauter\"],\"expected\":\"Arriver\",\"result\":\"failed\",\"studio\":[{\"path\":[\"Décor\",\"Porte\"],\"absent\":false},{\"path\":[\"Mur\"],\"absent\":true}],\"replay\":{\"platform\":\"mobile\",\"players\":2,\"commands\":[{\"action\":\"walk\",\"player\":2,\"seconds\":2,\"path\":[\"Décor\",\"Porte\"]}]}}],\"activity\":[{\"id\":\"a1\",\"date\":\"2026-03-02\",\"version\":\"0.3\",\"scene\":\"niveau 2\",\"started\":40,\"continued\":31}],\"interview\":\"  Questions  \",\"extra\":true}\n```\n",
+    {
+     "err": "Le carnet de test est illisible. Ouvre la note Essais du jeu pour corriger son bloc."
+    }
+   ],
+   [
+    "# Essais du jeu\n\n```asterelle-game-tests\n{\"version\":1,\"groups\":[{\"id\":\"g1\",\"name\":\"Classe\",\"version\":\"0.3\",\"code\":\"ABC234\",\"used\":\"XYZ789\"},{\"id\":\"g1\",\"name\":\"Classe\",\"version\":\"0.3\",\"code\":\"ABC234\",\"used\":\"XYZ789\"}],\"reports\":[{\"id\":\"r1\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Boss\",\"player\":\"Lina\",\"group\":\"g1\",\"body\":\"Trop dur\",\"tags\":[\"Difficulté\",\"boss\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r2\",\"type\":\"feedback\",\"scene\":\"Niveau 3\",\"moment\":\"Boss\",\"player\":\"Hugo\",\"version\":\"0.3\",\"body\":\"Dur\",\"tags\":[\"difficulte\",\"Caméra\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r3\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Fin\",\"player\":\"lina\",\"version\":\"0.3\",\"body\":\"Bien\",\"tags\":[\"élan\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r4\",\"type\":\"bug\",\"scene\":\"Niveau 2\",\"version\":\"0.4\",\"steps\":\"a\",\"expected\":\"b\",\"body\":\"c\",\"when\":\"2026-03-02T10:15:00.000Z\"}],\"terms\":[{\"id\":\"t1\",\"title\":\"Difficulté\",\"definition\":\"Effort\",\"aliases\":[\"dur\"]},{\"id\":\"t2\",\"title\":\"Saut\",\"definition\":\"x\",\"aliases\":[\"élan\"]}],\"plans\":[{\"id\":\"p1\",\"scene\":\"Niveau 1\",\"discover\":5,\"practice\":10,\"finish\":2}],\"scenarios\":[{\"id\":\"s1\",\"name\":\"Départ\",\"place\":\"Obby\",\"steps\":[\"Lancer\",\"Sauter\"],\"expected\":\"Arriver\",\"result\":\"failed\",\"studio\":[{\"path\":[\"Décor\",\"Porte\"],\"absent\":false},{\"path\":[\"Mur\"],\"absent\":true}],\"replay\":{\"platform\":\"mobile\",\"players\":2,\"commands\":[{\"action\":\"walk\",\"player\":2,\"seconds\":2,\"path\":[\"Décor\",\"Porte\"]}]}}],\"activity\":[{\"id\":\"a1\",\"date\":\"2026-03-02\",\"version\":\"0.3\",\"scene\":\"niveau 2\",\"started\":40,\"continued\":31}],\"interview\":\"  Questions  \",\"extra\":true}\n```\n",
+    {
+     "err": "Le carnet de test est illisible. Ouvre la note Essais du jeu pour corriger son bloc."
+    }
+   ],
+   [
+    "# Essais du jeu\n\n```asterelle-game-tests\n{\"version\":1,\"groups\":[{\"id\":\"g1\",\"name\":\"Classe\",\"version\":\"0.3\",\"code\":\"ABC234\",\"used\":\"XYZ789\"},{\"id\":\"g2\",\"name\":\"Club\",\"version\":\"0.4\",\"code\":\"XYZ789\"}],\"reports\":[{\"id\":\"r1\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Boss\",\"player\":\"Lina\",\"group\":\"g1\",\"body\":\"Trop dur\",\"tags\":[\"Difficulté\",\"boss\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r2\",\"type\":\"feedback\",\"scene\":\"Niveau 3\",\"moment\":\"Boss\",\"player\":\"Hugo\",\"version\":\"0.3\",\"body\":\"Dur\",\"tags\":[\"difficulte\",\"Caméra\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r3\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Fin\",\"player\":\"lina\",\"version\":\"0.3\",\"body\":\"Bien\",\"tags\":[\"élan\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r4\",\"type\":\"bug\",\"scene\":\"Niveau 2\",\"version\":\"0.4\",\"steps\":\"a\",\"expected\":\"b\",\"body\":\"c\",\"when\":\"2026-03-02T10:15:00.000Z\"}],\"terms\":[{\"id\":\"t1\",\"title\":\"Difficulté\",\"definition\":\"Effort\",\"aliases\":[\"dur\"]},{\"id\":\"t2\",\"title\":\"Saut\",\"definition\":\"x\",\"aliases\":[\"élan\"]}],\"plans\":[{\"id\":\"p1\",\"scene\":\"Niveau 1\",\"discover\":5,\"practice\":10,\"finish\":2}],\"interview\":\"  Questions  \",\"extra\":true}\n```\n",
+    {
+     "ok": {
+      "version": 1,
+      "groups": [
+       {
+        "id": "g1",
+        "name": "Classe",
+        "version": "0.3",
+        "code": "ABC234",
+        "used": "XYZ789",
+        "notes": ""
+       },
+       {
+        "id": "g2",
+        "name": "Club",
+        "version": "0.4",
+        "code": "XYZ789",
+        "used": "",
+        "notes": ""
+       }
+      ],
+      "reports": [
+       {
+        "id": "r1",
+        "type": "feedback",
+        "scene": "Niveau 2",
+        "moment": "Boss",
+        "minute": "",
+        "player": "Lina",
+        "group": "g1",
+        "version": "",
+        "expected": "",
+        "steps": "",
+        "body": "Trop dur",
+        "tags": [
+         "Difficulté",
+         "boss"
+        ],
+        "when": "2026-03-02T10:15:00.000Z"
+       },
+       {
+        "id": "r2",
+        "type": "feedback",
+        "scene": "Niveau 3",
+        "moment": "Boss",
+        "minute": "",
+        "player": "Hugo",
+        "group": "",
+        "version": "0.3",
+        "expected": "",
+        "steps": "",
+        "body": "Dur",
+        "tags": [
+         "difficulte",
+         "Caméra"
+        ],
+        "when": "2026-03-02T10:15:00.000Z"
+       },
+       {
+        "id": "r3",
+        "type": "feedback",
+        "scene": "Niveau 2",
+        "moment": "Fin",
+        "minute": "",
+        "player": "lina",
+        "group": "",
+        "version": "0.3",
+        "expected": "",
+        "steps": "",
+        "body": "Bien",
+        "tags": [
+         "élan"
+        ],
+        "when": "2026-03-02T10:15:00.000Z"
+       },
+       {
+        "id": "r4",
+        "type": "bug",
+        "scene": "Niveau 2",
+        "moment": "",
+        "minute": "",
+        "player": "",
+        "group": "",
+        "version": "0.4",
+        "expected": "b",
+        "steps": "a",
+        "body": "c",
+        "tags": [],
+        "when": "2026-03-02T10:15:00.000Z"
+       }
+      ],
+      "terms": [
+       {
+        "id": "t1",
+        "title": "Difficulté",
+        "definition": "Effort",
+        "aliases": [
+         "dur"
+        ]
+       },
+       {
+        "id": "t2",
+        "title": "Saut",
+        "definition": "x",
+        "aliases": [
+         "élan"
+        ]
+       }
+      ],
+      "plans": [
+       {
+        "id": "p1",
+        "scene": "Niveau 1",
+        "discover": 5,
+        "practice": 10,
+        "finish": 2,
+        "notes": ""
+       }
+      ],
+      "scenarios": [],
+      "activity": [],
+      "interview": "Questions"
+     }
+    }
+   ],
+   [
+    "# Essais du jeu\n\n```asterelle-game-tests\n{\"version\":1,\"groups\":[{\"id\":\"g1\",\"name\":\"Classe\",\"version\":\"0.3\",\"code\":\"ABC234\",\"used\":\"XYZ789\"},{\"id\":\"g2\",\"name\":\"Club\",\"version\":\"0.4\",\"code\":\"XYZ789\"}],\"reports\":[{\"id\":\"r1\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Boss\",\"player\":\"Lina\",\"group\":\"g1\",\"body\":\"Trop dur\",\"tags\":\"x\",\"when\":\"2026-03-02T10:15:00.000Z\"}],\"terms\":[{\"id\":\"t1\",\"title\":\"Difficulté\",\"definition\":\"Effort\",\"aliases\":[\"dur\"]},{\"id\":\"t2\",\"title\":\"Saut\",\"definition\":\"x\",\"aliases\":[\"élan\"]}],\"plans\":[{\"id\":\"p1\",\"scene\":\"Niveau 1\",\"discover\":5,\"practice\":10,\"finish\":2}],\"scenarios\":[{\"id\":\"s1\",\"name\":\"Départ\",\"place\":\"Obby\",\"steps\":[\"Lancer\",\"Sauter\"],\"expected\":\"Arriver\",\"result\":\"failed\",\"studio\":[{\"path\":[\"Décor\",\"Porte\"],\"absent\":false},{\"path\":[\"Mur\"],\"absent\":true}],\"replay\":{\"platform\":\"mobile\",\"players\":2,\"commands\":[{\"action\":\"walk\",\"player\":2,\"seconds\":2,\"path\":[\"Décor\",\"Porte\"]}]}}],\"activity\":[{\"id\":\"a1\",\"date\":\"2026-03-02\",\"version\":\"0.3\",\"scene\":\"niveau 2\",\"started\":40,\"continued\":31}],\"interview\":\"  Questions  \",\"extra\":true}\n```\n",
+    {
+     "err": "Le carnet de test est illisible. Ouvre la note Essais du jeu pour corriger son bloc."
+    }
+   ],
+   [
+    "# Essais du jeu\n\n```asterelle-game-tests\n{\"version\":1,\"groups\":[{\"id\":\"g1\",\"name\":\"Classe\",\"version\":\"0.3\",\"code\":\"ABC234\",\"used\":\"XYZ789\"},{\"id\":\"g2\",\"name\":\"Club\",\"version\":\"0.4\",\"code\":\"XYZ789\"}],\"reports\":[{\"id\":\"r1\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Boss\",\"player\":\"Lina\",\"group\":\"g1\",\"body\":\"Trop dur\",\"tags\":[\"Difficulté\",\"boss\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r2\",\"type\":\"feedback\",\"scene\":\"Niveau 3\",\"moment\":\"Boss\",\"player\":\"Hugo\",\"version\":\"0.3\",\"body\":\"Dur\",\"tags\":[\"difficulte\",\"Caméra\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r3\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Fin\",\"player\":\"lina\",\"version\":\"0.3\",\"body\":\"Bien\",\"tags\":[\"élan\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r4\",\"type\":\"bug\",\"scene\":\"Niveau 2\",\"version\":\"0.4\",\"steps\":\"a\",\"expected\":\"b\",\"body\":\"c\",\"when\":\"2026-03-02T10:15:00.000Z\"}],\"terms\":[{\"id\":\"\",\"title\":\"Difficulté\",\"definition\":\"Effort\",\"aliases\":[\"dur\"]}],\"plans\":[{\"id\":\"p1\",\"scene\":\"Niveau 1\",\"discover\":5,\"practice\":10,\"finish\":2}],\"scenarios\":[{\"id\":\"s1\",\"name\":\"Départ\",\"place\":\"Obby\",\"steps\":[\"Lancer\",\"Sauter\"],\"expected\":\"Arriver\",\"result\":\"failed\",\"studio\":[{\"path\":[\"Décor\",\"Porte\"],\"absent\":false},{\"path\":[\"Mur\"],\"absent\":true}],\"replay\":{\"platform\":\"mobile\",\"players\":2,\"commands\":[{\"action\":\"walk\",\"player\":2,\"seconds\":2,\"path\":[\"Décor\",\"Porte\"]}]}}],\"activity\":[{\"id\":\"a1\",\"date\":\"2026-03-02\",\"version\":\"0.3\",\"scene\":\"niveau 2\",\"started\":40,\"continued\":31}],\"interview\":\"  Questions  \",\"extra\":true}\n```\n",
+    {
+     "err": "Le carnet de test est illisible. Ouvre la note Essais du jeu pour corriger son bloc."
+    }
+   ]
+  ],
+  "write": [
+   [
+    "# Essais du jeu",
+    "# Essais du jeu\n\n```asterelle-game-tests\n{\"version\":1,\"groups\":[{\"id\":\"g1\",\"name\":\"Classe\",\"version\":\"0.3\",\"code\":\"ABC234\",\"used\":\"XYZ789\",\"notes\":\"\"},{\"id\":\"g2\",\"name\":\"Club\",\"version\":\"0.4\",\"code\":\"XYZ789\",\"used\":\"\",\"notes\":\"\"}],\"reports\":[{\"id\":\"r1\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Boss\",\"minute\":\"\",\"player\":\"Lina\",\"group\":\"g1\",\"version\":\"\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Trop dur\",\"tags\":[\"Difficulté\",\"boss\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r2\",\"type\":\"feedback\",\"scene\":\"Niveau 3\",\"moment\":\"Boss\",\"minute\":\"\",\"player\":\"Hugo\",\"group\":\"\",\"version\":\"0.3\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Dur\",\"tags\":[\"difficulte\",\"Caméra\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r3\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Fin\",\"minute\":\"\",\"player\":\"lina\",\"group\":\"\",\"version\":\"0.3\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Bien\",\"tags\":[\"élan\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r4\",\"type\":\"bug\",\"scene\":\"Niveau 2\",\"moment\":\"\",\"minute\":\"\",\"player\":\"\",\"group\":\"\",\"version\":\"0.4\",\"expected\":\"b\",\"steps\":\"a\",\"body\":\"c\",\"tags\":[],\"when\":\"2026-03-02T10:15:00.000Z\"}],\"terms\":[{\"id\":\"t1\",\"title\":\"Difficulté\",\"definition\":\"Effort\",\"aliases\":[\"dur\"]},{\"id\":\"t2\",\"title\":\"Saut\",\"definition\":\"x\",\"aliases\":[\"élan\"]}],\"plans\":[{\"id\":\"p1\",\"scene\":\"Niveau 1\",\"discover\":5,\"practice\":10,\"finish\":2,\"notes\":\"\"}],\"scenarios\":[{\"id\":\"s1\",\"name\":\"Départ\",\"place\":\"Obby\",\"version\":\"\",\"steps\":[\"Lancer\",\"Sauter\"],\"expected\":\"Arriver\",\"result\":\"failed\",\"observed\":\"\",\"studio\":[{\"path\":[\"Décor\",\"Porte\"],\"absent\":false},{\"path\":[\"Mur\"],\"absent\":true}],\"replay\":{\"platform\":\"mobile\",\"players\":2,\"commands\":[{\"action\":\"walk\",\"player\":2,\"seconds\":2,\"path\":[\"Décor\",\"Porte\"]}]}}],\"activity\":[{\"id\":\"a1\",\"date\":\"2026-03-02\",\"version\":\"0.3\",\"scene\":\"niveau 2\",\"started\":40,\"continued\":31,\"source\":\"\"}],\"interview\":\"Questions\"}\n```\n"
+   ],
+   [
+    "# Essais du jeu\n",
+    "# Essais du jeu\n\n```asterelle-game-tests\n{\"version\":1,\"groups\":[{\"id\":\"g1\",\"name\":\"Classe\",\"version\":\"0.3\",\"code\":\"ABC234\",\"used\":\"XYZ789\",\"notes\":\"\"},{\"id\":\"g2\",\"name\":\"Club\",\"version\":\"0.4\",\"code\":\"XYZ789\",\"used\":\"\",\"notes\":\"\"}],\"reports\":[{\"id\":\"r1\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Boss\",\"minute\":\"\",\"player\":\"Lina\",\"group\":\"g1\",\"version\":\"\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Trop dur\",\"tags\":[\"Difficulté\",\"boss\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r2\",\"type\":\"feedback\",\"scene\":\"Niveau 3\",\"moment\":\"Boss\",\"minute\":\"\",\"player\":\"Hugo\",\"group\":\"\",\"version\":\"0.3\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Dur\",\"tags\":[\"difficulte\",\"Caméra\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r3\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Fin\",\"minute\":\"\",\"player\":\"lina\",\"group\":\"\",\"version\":\"0.3\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Bien\",\"tags\":[\"élan\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r4\",\"type\":\"bug\",\"scene\":\"Niveau 2\",\"moment\":\"\",\"minute\":\"\",\"player\":\"\",\"group\":\"\",\"version\":\"0.4\",\"expected\":\"b\",\"steps\":\"a\",\"body\":\"c\",\"tags\":[],\"when\":\"2026-03-02T10:15:00.000Z\"}],\"terms\":[{\"id\":\"t1\",\"title\":\"Difficulté\",\"definition\":\"Effort\",\"aliases\":[\"dur\"]},{\"id\":\"t2\",\"title\":\"Saut\",\"definition\":\"x\",\"aliases\":[\"élan\"]}],\"plans\":[{\"id\":\"p1\",\"scene\":\"Niveau 1\",\"discover\":5,\"practice\":10,\"finish\":2,\"notes\":\"\"}],\"scenarios\":[{\"id\":\"s1\",\"name\":\"Départ\",\"place\":\"Obby\",\"version\":\"\",\"steps\":[\"Lancer\",\"Sauter\"],\"expected\":\"Arriver\",\"result\":\"failed\",\"observed\":\"\",\"studio\":[{\"path\":[\"Décor\",\"Porte\"],\"absent\":false},{\"path\":[\"Mur\"],\"absent\":true}],\"replay\":{\"platform\":\"mobile\",\"players\":2,\"commands\":[{\"action\":\"walk\",\"player\":2,\"seconds\":2,\"path\":[\"Décor\",\"Porte\"]}]}}],\"activity\":[{\"id\":\"a1\",\"date\":\"2026-03-02\",\"version\":\"0.3\",\"scene\":\"niveau 2\",\"started\":40,\"continued\":31,\"source\":\"\"}],\"interview\":\"Questions\"}\n```\n"
+   ],
+   [
+    "# Essais du jeu\n\n```asterelle-game-tests\n{}\n```\nSuite\n",
+    "# Essais du jeu\n\n```asterelle-game-tests\n{\"version\":1,\"groups\":[{\"id\":\"g1\",\"name\":\"Classe\",\"version\":\"0.3\",\"code\":\"ABC234\",\"used\":\"XYZ789\",\"notes\":\"\"},{\"id\":\"g2\",\"name\":\"Club\",\"version\":\"0.4\",\"code\":\"XYZ789\",\"used\":\"\",\"notes\":\"\"}],\"reports\":[{\"id\":\"r1\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Boss\",\"minute\":\"\",\"player\":\"Lina\",\"group\":\"g1\",\"version\":\"\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Trop dur\",\"tags\":[\"Difficulté\",\"boss\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r2\",\"type\":\"feedback\",\"scene\":\"Niveau 3\",\"moment\":\"Boss\",\"minute\":\"\",\"player\":\"Hugo\",\"group\":\"\",\"version\":\"0.3\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Dur\",\"tags\":[\"difficulte\",\"Caméra\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r3\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Fin\",\"minute\":\"\",\"player\":\"lina\",\"group\":\"\",\"version\":\"0.3\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Bien\",\"tags\":[\"élan\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r4\",\"type\":\"bug\",\"scene\":\"Niveau 2\",\"moment\":\"\",\"minute\":\"\",\"player\":\"\",\"group\":\"\",\"version\":\"0.4\",\"expected\":\"b\",\"steps\":\"a\",\"body\":\"c\",\"tags\":[],\"when\":\"2026-03-02T10:15:00.000Z\"}],\"terms\":[{\"id\":\"t1\",\"title\":\"Difficulté\",\"definition\":\"Effort\",\"aliases\":[\"dur\"]},{\"id\":\"t2\",\"title\":\"Saut\",\"definition\":\"x\",\"aliases\":[\"élan\"]}],\"plans\":[{\"id\":\"p1\",\"scene\":\"Niveau 1\",\"discover\":5,\"practice\":10,\"finish\":2,\"notes\":\"\"}],\"scenarios\":[{\"id\":\"s1\",\"name\":\"Départ\",\"place\":\"Obby\",\"version\":\"\",\"steps\":[\"Lancer\",\"Sauter\"],\"expected\":\"Arriver\",\"result\":\"failed\",\"observed\":\"\",\"studio\":[{\"path\":[\"Décor\",\"Porte\"],\"absent\":false},{\"path\":[\"Mur\"],\"absent\":true}],\"replay\":{\"platform\":\"mobile\",\"players\":2,\"commands\":[{\"action\":\"walk\",\"player\":2,\"seconds\":2,\"path\":[\"Décor\",\"Porte\"]}]}}],\"activity\":[{\"id\":\"a1\",\"date\":\"2026-03-02\",\"version\":\"0.3\",\"scene\":\"niveau 2\",\"started\":40,\"continued\":31,\"source\":\"\"}],\"interview\":\"Questions\"}\n```\nSuite\n"
+   ],
+   [
+    "# E\r\nLigne\r\n",
+    "# E\r\nLigne\r\n\r\n```asterelle-game-tests\r\n{\"version\":1,\"groups\":[{\"id\":\"g1\",\"name\":\"Classe\",\"version\":\"0.3\",\"code\":\"ABC234\",\"used\":\"XYZ789\",\"notes\":\"\"},{\"id\":\"g2\",\"name\":\"Club\",\"version\":\"0.4\",\"code\":\"XYZ789\",\"used\":\"\",\"notes\":\"\"}],\"reports\":[{\"id\":\"r1\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Boss\",\"minute\":\"\",\"player\":\"Lina\",\"group\":\"g1\",\"version\":\"\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Trop dur\",\"tags\":[\"Difficulté\",\"boss\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r2\",\"type\":\"feedback\",\"scene\":\"Niveau 3\",\"moment\":\"Boss\",\"minute\":\"\",\"player\":\"Hugo\",\"group\":\"\",\"version\":\"0.3\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Dur\",\"tags\":[\"difficulte\",\"Caméra\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r3\",\"type\":\"feedback\",\"scene\":\"Niveau 2\",\"moment\":\"Fin\",\"minute\":\"\",\"player\":\"lina\",\"group\":\"\",\"version\":\"0.3\",\"expected\":\"\",\"steps\":\"\",\"body\":\"Bien\",\"tags\":[\"élan\"],\"when\":\"2026-03-02T10:15:00.000Z\"},{\"id\":\"r4\",\"type\":\"bug\",\"scene\":\"Niveau 2\",\"moment\":\"\",\"minute\":\"\",\"player\":\"\",\"group\":\"\",\"version\":\"0.4\",\"expected\":\"b\",\"steps\":\"a\",\"body\":\"c\",\"tags\":[],\"when\":\"2026-03-02T10:15:00.000Z\"}],\"terms\":[{\"id\":\"t1\",\"title\":\"Difficulté\",\"definition\":\"Effort\",\"aliases\":[\"dur\"]},{\"id\":\"t2\",\"title\":\"Saut\",\"definition\":\"x\",\"aliases\":[\"élan\"]}],\"plans\":[{\"id\":\"p1\",\"scene\":\"Niveau 1\",\"discover\":5,\"practice\":10,\"finish\":2,\"notes\":\"\"}],\"scenarios\":[{\"id\":\"s1\",\"name\":\"Départ\",\"place\":\"Obby\",\"version\":\"\",\"steps\":[\"Lancer\",\"Sauter\"],\"expected\":\"Arriver\",\"result\":\"failed\",\"observed\":\"\",\"studio\":[{\"path\":[\"Décor\",\"Porte\"],\"absent\":false},{\"path\":[\"Mur\"],\"absent\":true}],\"replay\":{\"platform\":\"mobile\",\"players\":2,\"commands\":[{\"action\":\"walk\",\"player\":2,\"seconds\":2,\"path\":[\"Décor\",\"Porte\"]}]}}],\"activity\":[{\"id\":\"a1\",\"date\":\"2026-03-02\",\"version\":\"0.3\",\"scene\":\"niveau 2\",\"started\":40,\"continued\":31,\"source\":\"\"}],\"interview\":\"Questions\"}\r\n```\r\n"
+   ]
+  ],
+  "themes": [
+   {
+    "title": "Difficulté",
+    "players": 2,
+    "scenes": [
+     "Niveau 2",
+     "Niveau 3"
+    ]
+   },
+   {
+    "title": "boss",
+    "players": 1,
+    "scenes": [
+     "Niveau 2"
+    ]
+   },
+   {
+    "title": "Caméra",
+    "players": 1,
+    "scenes": [
+     "Niveau 3"
+    ]
+   },
+   {
+    "title": "Saut",
+    "players": 1,
+    "scenes": [
+     "Niveau 2"
+    ]
+   }
+  ],
+  "feedback": [
+   {
+    "id": "r1",
+    "type": "feedback",
+    "scene": "Niveau 2",
+    "moment": "Boss",
+    "minute": "",
+    "player": "Lina",
+    "group": "g1",
+    "version": "",
+    "expected": "",
+    "steps": "",
+    "body": "Trop dur",
+    "tags": [
+     "Difficulté",
+     "boss"
+    ],
+    "when": "2026-03-02T10:15:00.000Z"
+   },
+   {
+    "id": "r3",
+    "type": "feedback",
+    "scene": "Niveau 2",
+    "moment": "Fin",
+    "minute": "",
+    "player": "lina",
+    "group": "",
+    "version": "0.3",
+    "expected": "",
+    "steps": "",
+    "body": "Bien",
+    "tags": [
+     "élan"
+    ],
+    "when": "2026-03-02T10:15:00.000Z"
+   }
+  ],
+  "actual": [
+   "0.4",
+   ""
+  ]
+ }
+}

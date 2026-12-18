@@ -18,6 +18,10 @@ use serde_json::{Value, json};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Submit {
+    RobloxPlace {
+        label: String,
+        place: String,
+    },
     NewNote {
         folder: String,
         title: String,
@@ -139,6 +143,8 @@ pub enum FormEvent {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
+    /// « Ajouter une place de test » d’un projet Roblox.
+    RobloxPlace,
     NewNote,
     Rename {
         note: NoteId,
@@ -368,6 +374,10 @@ impl Form {
             Kind::Restore => {
                 vec![("Phrase secrète de la sauvegarde".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Phrase choisie à l’activation").secret()))]
             }
+            Kind::RobloxPlace => vec![
+                ("Nom affiché".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Ex. Monde 2"))),
+                ("Lien ou identifiant Roblox".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Lien vers la place de test"))),
+            ],
             Kind::Capture => vec![("Idée".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Note une idée, elle part dans Boîte de réception")))],
         };
         let picks = match &kind {
@@ -440,6 +450,16 @@ impl Form {
                     return Err("Écris la phrase secrète de cette sauvegarde".into());
                 }
                 Ok(Submit::Restore { passphrase })
+            }
+            Kind::RobloxPlace => {
+                let label = self.text(0, cx);
+                if label.is_empty() || label.encode_utf16().count() > 72 {
+                    return Err(asterelle_studios::roblox::BAD_LABEL.into());
+                }
+                match asterelle_studios::roblox::place_id(&self.text(1, cx)) {
+                    Some(place) if place != "0" => Ok(Submit::RobloxPlace { label, place }),
+                    _ => Err("Indique le lien ou l’identifiant d’une place Roblox existante.".into()),
+                }
             }
             Kind::Capture => {
                 let text = self.text(0, cx);
@@ -641,6 +661,7 @@ impl Form {
             Kind::Event { existing: Some(_), .. } => "Modifier le rendez-vous".into(),
             Kind::Event { .. } => "Nouveau rendez-vous".into(),
             Kind::Capture => "Capture rapide".into(),
+            Kind::RobloxPlace => "Ajouter une place de test".into(),
             Kind::Backup => "Activer les sauvegardes chiffrées".into(),
             Kind::Restore => "Restaurer une sauvegarde".into(),
             Kind::NewProject { .. } => "Nouveau projet".into(),
@@ -695,6 +716,7 @@ impl Form {
             Kind::Trash { .. } => "Mettre à la corbeille",
             Kind::Event { .. } => "Enregistrer",
             Kind::Capture => "Garder l’idée",
+            Kind::RobloxPlace => "Ajouter la place",
             Kind::Backup => "Choisir le dossier",
             Kind::Restore => "Choisir la sauvegarde",
             Kind::NewProject { .. } => "Créer mon projet",
@@ -1029,6 +1051,7 @@ pub fn size(kind: &Kind) -> (f32, f32) {
     match kind {
         Kind::Trash { .. } => (520., 280.),
         Kind::Capture => (560., 260.),
+        Kind::RobloxPlace => (560., 340.),
         Kind::Rename { .. } => (560., 320.),
         Kind::NewNote => (560., 340.),
         Kind::Event { .. } => (600., 640.),

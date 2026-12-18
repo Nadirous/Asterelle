@@ -27,6 +27,7 @@ pub mod montage;
 pub mod portefeuille;
 pub mod projets;
 pub mod revisions;
+pub mod studio;
 pub mod palette;
 mod reglages;
 pub use reglages::Secrets;
@@ -2472,6 +2473,132 @@ mod tests {
         );
         shell.update(cx, |s, cx| s.close_montage(cx));
         shell.read_with(cx, |s, _| assert!(s.projets.montage.is_none() && s.projets.open.as_deref() == Some(fiche.as_str())));
+    }
+    #[gpui::test]
+    fn the_roblox_studio_links_a_place_and_prepares_a_version_on_disk(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        use asterelle_studios::roblox;
+        use forms::Submit;
+        use std::io::{Read, Write};
+        use studio::StudioSave;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-studio")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        let notice = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Obby des lucioles".into(), template: Template::Roblox }, w, cx));
+        settle(cx);
+        let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md".to_owned();
+        shell.update_in(cx, |s, w, cx| s.open_studio(&fiche, w, cx));
+        settle(cx);
+        let folder = dir.path().join("Projets/Jeux Roblox/Obby des lucioles");
+        let note = folder.join("Studio Roblox.md");
+        assert!(!note.exists(), "aucune note Studio tant que rien n’est enregistré");
+        let set = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, module: &str, title: &str, source: &str| {
+            shell.update(cx, |s, cx| {
+                let st = s.projets.studio.as_ref().unwrap();
+                let (m, t, src) = (st.module.clone(), st.title.clone(), st.source.clone());
+                m.update(cx, |e, cx| e.set_text(module, cx));
+                t.update(cx, |e, cx| e.set_text(title, cx));
+                src.update(cx, |e, cx| e.set_text(source, cx));
+            });
+        };
+
+        // Les champs sont vérifiés comme dans la 0.8.2 avant toute écriture.
+        set(&shell, cx, "1abc", "", "return {}");
+        shell.update_in(cx, |s, w, cx| s.save_studio(StudioSave::Draft, w, cx));
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some(roblox::BAD_MODULE));
+        assert!(!note.exists());
+        set(&shell, cx, "Lucioles", "", "local Lucioles = {}\nreturn Lucioles\n");
+        shell.update_in(cx, |s, w, cx| s.save_studio(StudioSave::Draft, w, cx));
+        settle(cx);
+        let saved = roblox::read(&std::fs::read_to_string(&note).unwrap()).unwrap();
+        assert_eq!((saved.place.as_str(), saved.module.as_str()), ("0", "Lucioles"));
+
+        // Liaison : le faux plugin se relie, prend la version et rend son résultat.
+        shell.update_in(cx, |s, w, cx| s.save_studio(StudioSave::Start, w, cx));
+        settle(cx);
+        let snap = shell.update(cx, |s, cx| s.studio_snapshot(cx));
+        assert_eq!(snap["state"], "waiting");
+        let (port, secret) = snap["code"].as_str().unwrap().split_once('.').map(|(p, s)| (p.to_owned(), s.to_owned())).unwrap();
+        let send = |route: &str, extra: serde_json::Value| -> serde_json::Value {
+            let mut body = serde_json::json!({"client": "0f8fad5b-d9cb-469f-a165-70867728950e", "place": "0", "universe": "0", "name": "Obby", "audit": true, "scenario": true, "replay": true});
+            for (k, v) in extra.as_object().unwrap() {
+                body[k] = v.clone();
+            }
+            let text = body.to_string();
+            let mut stream = std::net::TcpStream::connect(("127.0.0.1", port.parse::<u16>().unwrap())).unwrap();
+            write!(stream, "POST /asterelle/v1/{route} HTTP/1.1\r\nX-Asterelle-Link: {secret}\r\nContent-Length: {}\r\n\r\n{text}", text.len()).unwrap();
+            let mut out = String::new();
+            stream.read_to_string(&mut out).unwrap();
+            serde_json::from_str(out.split_once("\r\n\r\n").unwrap().1).unwrap()
+        };
+        send("ping", serde_json::json!({}));
+        settle(cx);
+        assert_eq!(shell.update(cx, |s, cx| s.studio_snapshot(cx))["state"], "paired");
+        shell.update_in(cx, |s, w, cx| s.save_studio(StudioSave::Prepare, w, cx));
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Donne un nom à cette version de test."));
+        set(&shell, cx, "Lucioles", "Premier parcours", "local Lucioles = {}\nreturn Lucioles\n");
+        shell.update_in(cx, |s, w, cx| s.save_studio(StudioSave::Prepare, w, cx));
+        settle(cx);
+        let pending = shell.update(cx, |s, cx| s.studio_snapshot(cx))["pending"].clone();
+        assert_eq!(pending["title"], "Premier parcours");
+        let id = pending["id"].as_str().unwrap().to_owned();
+        let job = send("take", serde_json::json!({"id": id}));
+        assert_eq!(job["module"], "Lucioles");
+        assert_eq!(job["source"], "local Lucioles = {}\nreturn Lucioles\n");
+        assert_eq!(send("result", serde_json::json!({"id": id, "ok": true})), serde_json::json!({"ok": true}));
+        settle(cx);
+        assert_eq!(shell.update(cx, |s, cx| s.studio_snapshot(cx))["last"]["title"], "Premier parcours");
+
+        // Une autre place de test : sa propre note, choisie aussitôt ; pas de doublon.
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::RobloxPlace { label: "Monde 2".into(), place: "4242".into() }, w, cx));
+        settle(cx);
+        let second = folder.join("Studio Roblox - 4242.md");
+        assert_eq!(roblox::read(&std::fs::read_to_string(&second).unwrap()).unwrap().label, "Monde 2");
+        shell.read_with(cx, |s, _| assert_eq!(s.projets.studio.as_ref().unwrap().slot, "4242"));
+        assert_eq!(shell.read_with(cx, |s, _| s.studio_places().len()), 2);
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::RobloxPlace { label: "Encore".into(), place: "4242".into() }, w, cx));
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Cette place est déjà dans le projet."));
+
+        // Le parcours prêt ajoute son scénario au carnet d’essais une seule fois.
+        shell.update_in(cx, |s, w, cx| s.add_starter_scenario(w, cx));
+        settle(cx);
+        let tests_note = std::fs::read_to_string(folder.join("Essais du jeu.md")).unwrap();
+        assert!(tests_note.contains("\"id\":\"asterelle-parcours\""));
+        shell.update_in(cx, |s, w, cx| s.add_starter_scenario(w, cx));
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Le parcours figure déjà dans les essais du jeu."));
+        assert_eq!(shell.read_with(cx, |s, _| s.studio_scenarios().unwrap().len()), 1);
+
+        // Une note abîmée n’est jamais réécrite.
+        shell.update(cx, |s, cx| s.select_studio_place("", cx));
+        let broken = "# Studio\n\n```asterelle-roblox\n{abîmé\n```\n";
+        let path = "Projets/Jeux Roblox/Obby des lucioles/Studio Roblox.md";
+        let id = shell.read_with(cx, |s, _| s.note_at(path).unwrap());
+        let rev = shell.read_with(cx, |s, _| s.revs.get(id.0).cloned());
+        shell.update_in(cx, |s, w, cx| s.apply_op(actions::Op::Write { path: path.into(), text: broken.into(), expected: rev }, None, "", w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.save_studio(StudioSave::Draft, w, cx));
+        settle(cx);
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), broken);
+        assert_eq!(notice(&shell, cx).as_deref(), Some(roblox::UNREADABLE));
+        shell.update(cx, |s, cx| {
+            if let Some(b) = s.projets.bridge.clone() {
+                b.shutdown();
+            }
+            s.close_studio(cx);
+        });
     }
     #[gpui::test]
     fn the_business_book_tests_an_idea_on_disk(cx: &mut TestAppContext) {

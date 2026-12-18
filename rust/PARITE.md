@@ -104,7 +104,7 @@ Les 102 canaux de `desktop/bridge-contract.json` (0.8.2) deviennent des appels d
 | Assistant | `assistant:send`, `cancel`, `chunk`, `test` | agents | 4 | P1 | SSE simulé |
 | Claude Code | `claude:*` (19) | agents | 4 | P1 | CLI `claude` simulé, dossier temporaire vide, confirmation · fait sauf `claude:subfolders`/`claude:workspace` (lot 5) |
 | Agents | `agents:*` (6) | agents | 4 | P1 | état et arrêt testés |
-| Roblox Studio | `studio:*` (11) | studios | 5 | P2 | pont simulé, plugin Luau inchangé |
+| Roblox Studio | `studio:*` (11) | studios | 5 | P2 | fait (Rust) : pont local réel testé avec un faux plugin HTTP, plugin Luau inchangé ; reste le carnet « Essais du jeu » |
 | Sorties | `release:*` (5) | studios | 5 | P2 | Discord simulé |
 | Fichiers et fenêtre | `file:attachment`, `file:export`, `window:menu`, `window:visibility`, `capture:open`, `connector:read` | core, app | 3 | P1 | test d’intégration |
 
@@ -379,12 +379,12 @@ Générée par `node rust/outils/parite-exigences.mjs` depuis `docs/MATRICE.md`.
 
 | ID | Exigence | État 0.8.3 | Crate cible | Lot | Priorité | Preuve prévue |
 |---|---|---|---|---|---|---|
-| A16.01 | Modèle Roblox | testé | asterelle-studios | 5 | P2 | pont Roblox simulé + `asterelle-studio.luau` inchangé, vérifié par mlua |
-| A16.02 | Connexion à Studio | testé | asterelle-studios | 5 | P2 | pont Roblox simulé + `asterelle-studio.luau` inchangé, vérifié par mlua |
-| A16.03 | Pont local | testé | asterelle-studios | 5 | P2 | pont Roblox simulé + `asterelle-studio.luau` inchangé, vérifié par mlua |
+| A16.01 | Modèle Roblox | porté | asterelle-studios | 5 | P2 | `tests/roblox.rs` sur `roblox-0.8.2.json` (note de place, plugin et parcours octet pour octet) |
+| A16.02 | Connexion à Studio | porté | asterelle-studios | 5 | P2 | `tests/bridge.rs` (faux plugin HTTP) et `the_roblox_studio_links_a_place_and_prepares_a_version_on_disk` |
+| A16.03 | Pont local | porté | asterelle-studios | 5 | P2 | `tests/bridge.rs` : jeton, `Origin`, taille, expiration, résultat unique, suivi illisible |
 | A16.04 | Arborescence de place | à auditer | asterelle-studios | 5 | P2 | pont Roblox simulé + `asterelle-studio.luau` inchangé, vérifié par mlua |
-| A16.05 | Scripts Luau | à auditer | asterelle-studios | 5 | P2 | pont Roblox simulé + `asterelle-studio.luau` inchangé, vérifié par mlua |
-| A16.06 | Playtest Studio | à auditer | asterelle-studios | 5 | P2 | pont Roblox simulé + `asterelle-studio.luau` inchangé, vérifié par mlua |
+| A16.05 | Scripts Luau | porté | asterelle-studios | 5 | P2 | module Luau compilé par `mlua` avant envoi (erreur `Asterelle:2:` testée) |
+| A16.06 | Playtest Studio | porté | asterelle-studios | 5 | P2 | scénario rejoué et contrôle de carte via le pont (`tests/bridge.rs`) |
 | A16.07 | Émulation mobile | à auditer | asterelle-studios | 5 | P2 | pont Roblox simulé + `asterelle-studio.luau` inchangé, vérifié par mlua |
 | A16.08 | Qualité et sécurité Luau | à auditer | asterelle-studios | 5 | P2 | pont Roblox simulé + `asterelle-studio.luau` inchangé, vérifié par mlua |
 | A16.09 | Publication et monétisation | à auditer | asterelle-studios | 5 | P2 | pont Roblox simulé + `asterelle-studio.luau` inchangé, vérifié par mlua |

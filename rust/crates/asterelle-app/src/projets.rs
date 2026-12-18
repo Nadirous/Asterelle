@@ -14,8 +14,8 @@ use asterelle_ui::components::{ButtonKind, button, card_title, chip, icon, list_
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString, StatefulInteractiveElement, Styled, Window,
-    div, px, relative,
+    AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    relative,
 };
 
 use crate::actions::Op;
@@ -61,6 +61,10 @@ pub(crate) struct ProjetsState {
     pub business: Option<crate::cahier::BusinessState>,
     /// Portefeuille ouvert pour le projet Organisation.
     pub portfolio: Option<crate::portefeuille::PortfolioState>,
+    /// Atelier Roblox Studio ouvert pour le projet Roblox.
+    pub studio: Option<crate::studio::StudioState>,
+    /// Liaison locale avec Roblox Studio (créée à la première ouverture).
+    pub bridge: Option<asterelle_studios::bridge::Bridge>,
     cache: RefCell<Option<CardCache>>,
 }
 
@@ -158,7 +162,13 @@ impl Shell {
 
     pub fn toggle_project_task(&mut self, task: &Task, window: &mut Window, cx: &mut Context<Self>) {
         let line = task.line;
-        self.rewrite_note(&task.path.clone(), |t| projects::toggle(t, line).ok_or_else(|| "Cette tâche a changé, recharge le projet.".to_owned()), "Tâche mise à jour", window, cx);
+        self.rewrite_note(
+            &task.path.clone(),
+            |t| projects::toggle(t, line).ok_or_else(|| "Cette tâche a changé, recharge le projet.".to_owned()),
+            "Tâche mise à jour",
+            window,
+            cx,
+        );
     }
 
     pub fn add_project_task(&mut self, path: &str, title: &str, due: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
@@ -198,6 +208,9 @@ impl Shell {
         }
         if self.projets.business.is_some() {
             return self.render_business(window, cx);
+        }
+        if self.projets.studio.is_some() {
+            return self.render_studio(window, cx);
         }
         if self.projets.portfolio.is_some() {
             return self.render_portfolio(window, cx);
@@ -351,32 +364,19 @@ impl Shell {
                     .text_ellipsis()
                     .child(card.project.title.clone()),
             )
-            .child(
-                div()
-                    .text_size(px(13.))
-                    .text_color(t.text_secondary)
-                    .whitespace_nowrap()
-                    .overflow_hidden()
-                    .text_ellipsis()
-                    .child(match (&next, o.total()) {
-                        (Some(n), _) => format!("Ensuite : {n}"),
-                        (None, 0) => "Choisis la première action à faire.".to_owned(),
-                        (None, _) => "Toutes les tâches sont terminées.".to_owned(),
-                    }),
-            )
+            .child(div().text_size(px(13.)).text_color(t.text_secondary).whitespace_nowrap().overflow_hidden().text_ellipsis().child(
+                match (&next, o.total()) {
+                    (Some(n), _) => format!("Ensuite : {n}"),
+                    (None, 0) => "Choisis la première action à faire.".to_owned(),
+                    (None, _) => "Toutes les tâches sont terminées.".to_owned(),
+                },
+            ))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(space::S3)
-                    .child(
-                        div()
-                            .flex_1()
-                            .h(px(4.))
-                            .rounded(px(2.))
-                            .bg(t.raised)
-                            .child(div().h_full().w(relative(ratio)).rounded(px(2.)).bg(t.accent)),
-                    )
+                    .child(div().flex_1().h(px(4.)).rounded(px(2.)).bg(t.raised).child(div().h_full().w(relative(ratio)).rounded(px(2.)).bg(t.accent)))
                     .child(meta(o.progress(), cx)),
             )
             .on_click(cx.listener(move |this, _, w, cx| this.open_project(&path, w, cx)))
@@ -517,6 +517,15 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, w, cx| this.open_drawing(&fiche, w, cx))),
             );
         }
+        if project.template == Template::Roblox {
+            let fiche = fiche.clone();
+            resume_actions = resume_actions.child(
+                button("atelier-roblox", "Atelier Roblox Studio", ButtonKind::Secondary, cx)
+                    .child(icon(Icon::Play, 16., t.text_secondary))
+                    .flex_row_reverse()
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_studio(&fiche, w, cx))),
+            );
+        }
         if project.template == Template::Game {
             let fiche = fiche.clone();
             resume_actions = resume_actions.child(
@@ -537,10 +546,11 @@ impl Shell {
                     .flex()
                     .flex_wrap()
                     .gap(px(4.)),
-                None => div()
-                    .text_size(px(15.))
-                    .text_color(t.text_secondary)
-                    .child(if o.total() > 0 { "Toutes les tâches sont terminées." } else { "Choisis la première action à faire." }),
+                None => div().text_size(px(15.)).text_color(t.text_secondary).child(if o.total() > 0 {
+                    "Toutes les tâches sont terminées."
+                } else {
+                    "Choisis la première action à faire."
+                }),
             })
             .child(resume_actions);
 
@@ -608,12 +618,11 @@ impl Shell {
         let t = cx.theme().clone();
         let fiche = project.path.clone();
         let ratio = if o.total() == 0 { 0. } else { o.done.len() as f32 / o.total() as f32 };
-        let mut toolbar = div().flex().flex_wrap().gap(space::S2).child(
-            button("ajouter-tache", "Ajouter une tâche", ButtonKind::Secondary, cx).on_click(cx.listener({
+        let mut toolbar =
+            div().flex().flex_wrap().gap(space::S2).child(button("ajouter-tache", "Ajouter une tâche", ButtonKind::Secondary, cx).on_click(cx.listener({
                 let fiche = fiche.clone();
                 move |this, _, w, cx| this.open_form(Kind::AddTask { path: fiche.clone() }, w, cx)
-            })),
-        );
+            })));
         toolbar = toolbar
             .child(button("decouper-consigne", "Découper une consigne", ButtonKind::Ghost, cx).on_click(cx.listener({
                 let fiche = fiche.clone();
@@ -621,26 +630,22 @@ impl Shell {
             })))
             .when(o.open.len() > 1, |d| {
                 d.child(
-                    button("une-a-la-fois", if self.projets.one_at_a_time { "Voir toutes les tâches" } else { "Une tâche à la fois" }, ButtonKind::Ghost, cx).on_click(
-                        cx.listener(|this, _, _, cx| {
+                    button("une-a-la-fois", if self.projets.one_at_a_time { "Voir toutes les tâches" } else { "Une tâche à la fois" }, ButtonKind::Ghost, cx)
+                        .on_click(cx.listener(|this, _, _, cx| {
                             this.projets.one_at_a_time = !this.projets.one_at_a_time;
                             this.projets.focus = 0;
                             cx.notify();
-                        }),
-                    ),
+                        })),
                 )
             });
 
         let mut list = div().flex().flex_col();
         if o.open.is_empty() {
-            list = list.child(
-                div()
-                    .px(space::S3)
-                    .py(space::S2)
-                    .text_size(px(14.))
-                    .text_color(t.text_secondary)
-                    .child(if o.done.is_empty() { "Ajoute la première action à faire." } else { "Toutes les tâches sont terminées." }),
-            );
+            list = list.child(div().px(space::S3).py(space::S2).text_size(px(14.)).text_color(t.text_secondary).child(if o.done.is_empty() {
+                "Ajoute la première action à faire."
+            } else {
+                "Toutes les tâches sont terminées."
+            }));
         } else if self.projets.one_at_a_time && o.open.len() > 1 {
             let i = self.projets.focus.min(o.open.len() - 1);
             let n = o.open.len();
@@ -697,7 +702,8 @@ impl Shell {
         let fiche = project.path.clone();
         let folder = project.folder.clone();
         let mut rows = div().flex().flex_col().child(
-            list_row("note-fiche", Icon::File, "Fiche du projet", "Objectif et tâches", false, cx).on_click(cx.listener(move |this, _, w, cx| this.open_path(&fiche, w, cx))),
+            list_row("note-fiche", Icon::File, "Fiche du projet", "Objectif et tâches", false, cx)
+                .on_click(cx.listener(move |this, _, w, cx| this.open_path(&fiche, w, cx))),
         );
         for (i, path) in o.notes.iter().enumerate() {
             let Some(n) = notes.iter().find(|n| &n.path == path) else { continue };
@@ -707,31 +713,18 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, w, cx| this.open_path(&path, w, cx))),
             );
         }
-        section("notes-projet", cx)
-            .child(card_title(Icon::NotebookPen, "Notes du projet", cx))
-            .child(rows)
-            .child(
-                div().flex().child(
-                    button("ajouter-note-projet", "Ajouter une note", ButtonKind::Ghost, cx)
-                        .on_click(cx.listener(move |this, _, w, cx| this.new_note_in(folder.clone(), w, cx))),
-                ),
-            )
+        section("notes-projet", cx).child(card_title(Icon::NotebookPen, "Notes du projet", cx)).child(rows).child(
+            div().flex().child(
+                button("ajouter-note-projet", "Ajouter une note", ButtonKind::Ghost, cx)
+                    .on_click(cx.listener(move |this, _, w, cx| this.new_note_in(folder.clone(), w, cx))),
+            ),
+        )
     }
 }
 
 fn section(id: &'static str, cx: &Context<Shell>) -> gpui::Stateful<gpui::Div> {
     let t = cx.theme();
-    div()
-        .id(id)
-        .role(Role::Group)
-        .p(space::S5)
-        .rounded(radius::CARD)
-        .bg(t.card)
-        .border_1()
-        .border_color(t.hairline)
-        .flex()
-        .flex_col()
-        .gap(space::S3)
+    div().id(id).role(Role::Group).p(space::S5).rounded(radius::CARD).bg(t.card).border_1().border_color(t.hairline).flex().flex_col().gap(space::S3)
 }
 
 #[cfg(test)]

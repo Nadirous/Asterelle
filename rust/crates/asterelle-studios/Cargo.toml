@@ -7,6 +7,13 @@ publish.workspace = true
 [dependencies]
 asterelle-core.workspace = true
 regex = "1"
+url = "2"
+mlua = { version = "0.12", features = ["luau"] }
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+getrandom = "0.3"
+unicode-normalization.workspace = true
+chrono.workspace = true
 serde_json.workspace = true
 
 [lints]

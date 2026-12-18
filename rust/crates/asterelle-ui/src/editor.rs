@@ -8,11 +8,10 @@
 use std::ops::Range;
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity,
-    EntityInputHandler, EventEmitter, FocusHandle, Focusable, FontWeight, GlobalElementId, Hsla, InteractiveElement,
-    IntoElement, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement,
-    Pixels, Point, Render, SharedString, Style, Styled, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window,
-    WrappedLine, actions, div, fill, point, px, relative, size,
+    App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle,
+    Focusable, FontWeight, GlobalElementId, Hsla, InteractiveElement, IntoElement, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, Point, Render, SharedString, Style, Styled, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WrappedLine,
+    actions, div, fill, point, px, relative, size,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -20,7 +19,26 @@ use crate::theme::{ActiveTheme, font};
 
 actions!(
     editeur,
-    [Backspace, Delete, Left, Right, Up, Down, SelectLeft, SelectRight, SelectUp, SelectDown, SelectAll, Home, End, Newline, Copy, Cut, Paste, CharacterPalette]
+    [
+        Backspace,
+        Delete,
+        Left,
+        Right,
+        Up,
+        Down,
+        SelectLeft,
+        SelectRight,
+        SelectUp,
+        SelectDown,
+        SelectAll,
+        Home,
+        End,
+        Newline,
+        Copy,
+        Cut,
+        Paste,
+        CharacterPalette
+    ]
 );
 
 const CONTEXT: &str = "Editeur";
@@ -69,6 +87,8 @@ pub struct TextEditor {
     placeholder: SharedString,
     /// Champ secret (phrase de sauvegarde) : texte masqué, copie refusée.
     secret: bool,
+    /// Code source : police à chasse fixe, sans titres Markdown.
+    code: bool,
 }
 
 struct LaidLine {
@@ -99,6 +119,7 @@ impl TextEditor {
             single_line: false,
             placeholder: SharedString::default(),
             secret: false,
+            code: false,
         }
     }
 
@@ -115,10 +136,26 @@ impl TextEditor {
         self
     }
 
+    /// Code source (Luau, scripts) : JetBrains Mono, lignes toutes égales.
+    pub fn code(mut self) -> Self {
+        self.code = true;
+        self
+    }
+
     /// Masque le texte à l’écran et refuse la copie.
     pub fn secret(mut self) -> Self {
         self.secret = true;
         self
+    }
+
+    fn mode(&self) -> Mode {
+        if self.single_line {
+            Mode::Single
+        } else if self.code {
+            Mode::Code
+        } else {
+            Mode::Prose
+        }
     }
 
     /// Texte affiché : chaque caractère masqué garde sa longueur en octets,
@@ -127,12 +164,17 @@ impl TextEditor {
         if !self.secret {
             return std::borrow::Cow::Borrowed(&self.content);
         }
-        std::borrow::Cow::Owned(self.content.chars().map(|c| match c.len_utf8() {
-            1 => '*',
-            2 => '·',
-            3 => '∗',
-            _ => '𐄁',
-        }).collect())
+        std::borrow::Cow::Owned(
+            self.content
+                .chars()
+                .map(|c| match c.len_utf8() {
+                    1 => '*',
+                    2 => '·',
+                    3 => '∗',
+                    _ => '𐄁',
+                })
+                .collect(),
+        )
     }
 
     pub fn text(&self) -> &str {
@@ -177,7 +219,11 @@ impl TextEditor {
     }
 
     fn select_to(&mut self, offset: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if self.reversed { self.selected.start = offset } else { self.selected.end = offset }
+        if self.reversed {
+            self.selected.start = offset
+        } else {
+            self.selected.end = offset
+        }
         if self.selected.end < self.selected.start {
             self.reversed = !self.reversed;
             self.selected = self.selected.end..self.selected.start;
@@ -407,14 +453,7 @@ impl EntityInputHandler for TextEditor {
         cx.emit(Changed);
         cx.notify();
     }
-    fn replace_and_mark_text_in_range(
-        &mut self,
-        r: Option<Range<usize>>,
-        text: &str,
-        new_sel: Option<Range<usize>>,
-        w: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn replace_and_mark_text_in_range(&mut self, r: Option<Range<usize>>, text: &str, new_sel: Option<Range<usize>>, w: &mut Window, cx: &mut Context<Self>) {
         let r = r.as_ref().map(|r| self.range_from_utf16(r)).or(self.marked.clone()).unwrap_or(self.selected.clone());
         self.content.replace_range(r.clone(), text);
         self.marked = (!text.is_empty()).then(|| r.start..r.start + text.len());
@@ -479,9 +518,18 @@ impl Render for TextEditor {
 }
 
 /// Style typographique d’une ligne selon son préfixe Markdown.
-fn line_style(line: &str, single: bool) -> (Pixels, Pixels, FontWeight) {
-    if single {
-        return (px(15.), px(22.), FontWeight::NORMAL);
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Prose,
+    Single,
+    Code,
+}
+
+fn line_style(line: &str, mode: Mode) -> (Pixels, Pixels, FontWeight) {
+    match mode {
+        Mode::Single => return (px(15.), px(22.), FontWeight::NORMAL),
+        Mode::Code => return (px(14.), px(22.), FontWeight::NORMAL),
+        Mode::Prose => {}
     }
     if line.starts_with("# ") {
         (px(24.), px(34.), FontWeight::SEMIBOLD)
@@ -499,16 +547,24 @@ struct Colors {
     muted: Hsla,
 }
 
-fn lay_out(content: &str, marked: Option<&Range<usize>>, placeholder: &str, single: bool, width: Pixels, colors: &Colors, window: &mut Window) -> (Vec<LaidLine>, Pixels) {
+fn lay_out(
+    content: &str,
+    marked: Option<&Range<usize>>,
+    placeholder: &str,
+    mode: Mode,
+    width: Pixels,
+    colors: &Colors,
+    window: &mut Window,
+) -> (Vec<LaidLine>, Pixels) {
     let mut lines = Vec::new();
     let mut top = px(0.);
     let mut start = 0;
     let show_placeholder = content.is_empty() && !placeholder.is_empty();
     let source = if show_placeholder { placeholder } else { content };
     for line in source.split('\n') {
-        let (size, lh, weight) = line_style(line, single);
+        let (size, lh, weight) = line_style(line, mode);
         let mut font = window.text_style().font();
-        font.family = font::UI.into();
+        font.family = if mode == Mode::Code { font::MONO } else { font::UI }.into();
         font.weight = weight;
         let color = if show_placeholder { colors.muted } else { colors.text };
         let run = |len: usize, underline: bool| TextRun {
@@ -567,7 +623,7 @@ impl Element for EditorElement {
         let content = ed.shown().into_owned();
         let marked = ed.marked.clone();
         let placeholder = ed.placeholder.clone();
-        let single = ed.single_line;
+        let mode = ed.mode();
         let t = cx.theme();
         let colors = Colors { text: t.text, muted: t.text_muted };
         let mut style = Style::default();
@@ -577,24 +633,41 @@ impl Element for EditorElement {
                 gpui::AvailableSpace::Definite(w) => w,
                 _ => px(600.),
             });
-            let (_, h) = lay_out(&content, marked.as_ref(), &placeholder, single, width, &colors, window);
+            let (_, h) = lay_out(&content, marked.as_ref(), &placeholder, mode, width, &colors, window);
             size(width, h.max(px(22.)))
         });
         (id, ())
     }
 
-    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&gpui::InspectorElementId>, bounds: Bounds<Pixels>, _: &mut (), window: &mut Window, cx: &mut App) {
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let t = cx.theme();
         let colors = Colors { text: t.text, muted: t.text_muted };
         self.editor.update(cx, |ed, _| {
             let shown = ed.shown().into_owned();
-            let (lines, _) = lay_out(&shown, ed.marked.as_ref(), &ed.placeholder, ed.single_line, bounds.size.width, &colors, window);
+            let (lines, _) = lay_out(&shown, ed.marked.as_ref(), &ed.placeholder, ed.mode(), bounds.size.width, &colors, window);
             ed.layout = lines;
             ed.origin = bounds.origin;
         });
     }
 
-    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&gpui::InspectorElementId>, bounds: Bounds<Pixels>, _: &mut (), _: &mut (), window: &mut Window, cx: &mut App) {
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let focus = self.editor.read(cx).focus_handle.clone();
         window.handle_input(&focus, ElementInputHandler::new(bounds, self.editor.clone()), cx);
         let (selection_color, caret) = {

@@ -90,6 +90,7 @@ impl Shell {
                 let rev = self.revs.get(note.0).cloned().unwrap_or_default();
                 self.apply_op(Op::Trash { path, rev }, None, "Note mise à la corbeille", window, cx);
             }
+            Submit::RobloxPlace { label, place } => self.add_roblox_place(&label, &place, window, cx),
             Submit::Capture { text } => {
                 let stamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true).replace([':', '.'], "-");
                 let path = format!("Boîte de réception/Capture {stamp}.md");
