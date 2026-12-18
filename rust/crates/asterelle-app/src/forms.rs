@@ -160,10 +160,12 @@ pub enum Kind {
         collection: &'static str,
         id: Option<String>,
         title: String,
-        values: Vec<(&'static str, String)>,
+        values: Vec<(SharedString, String)>,
         choices: Vec<(&'static str, Choice)>,
         /// Valeurs fixes envoyées avec la fiche (scène d’un choix du récit).
         hidden: Vec<(&'static str, String)>,
+        /// Libellés des champs absents de la description du carnet (traductions).
+        labels: Vec<(SharedString, String)>,
         book: Box<Value>,
     },
     /// Fiche du carnet « Essais du jeu » : champs `(clé, valeur)`, listes de choix `(clé, choix)`.
@@ -283,7 +285,7 @@ impl Form {
         }
         let fields = match &kind {
             Kind::GameTest { sheet, values, .. } => game_editors(*sheet, values, cx),
-            Kind::Carnet { carnet, collection, values, .. } => carnet_editors(carnet.fields(collection), values, cx),
+            Kind::Carnet { carnet, collection, values, labels, .. } => carnet_editors(carnet.fields(collection), values, labels, cx),
             Kind::NewProject { .. } => vec![make("Nom du projet", "", "Mon projet")],
             Kind::AddTask { .. } => vec![make("Tâche", "", "Prochaine action"), make("Échéance", "", "AAAA-MM-JJ, facultatif")],
             Kind::Steps { .. } => vec![make("Consigne", "", "Colle la consigne : une étape par phrase")],
@@ -604,7 +606,7 @@ impl Form {
                 }
                 fields.insert("id".into(), Value::String(id.clone().unwrap_or_default()));
                 for (i, (key, _)) in values.iter().enumerate() {
-                    fields.insert((*key).to_owned(), Value::String(self.text(i, cx)));
+                    fields.insert(key.to_string(), Value::String(self.text(i, cx)));
                 }
                 for ((key, c), &i) in choices.iter().zip(&self.picks) {
                     fields.insert((*key).to_owned(), Value::String(c.options.get(i).map(|o| o.0.clone()).unwrap_or_default()));
@@ -822,12 +824,12 @@ impl Form {
 }
 
 /// Champs d’une fiche de carnet : libellé du modèle, aide selon la forme du champ.
-fn carnet_editors(spec: &[carnet::Field], values: &[(&'static str, String)], cx: &mut Context<Form>) -> Vec<(SharedString, Entity<TextEditor>)> {
+fn carnet_editors(spec: &[carnet::Field], values: &[(SharedString, String)], labels: &[(SharedString, String)], cx: &mut Context<Form>) -> Vec<(SharedString, Entity<TextEditor>)> {
     values
         .iter()
         .map(|(key, value)| {
-            let field = spec.iter().find(|f| f.key == *key);
-            let label = field.map_or(*key, |f| f.label);
+            let field = spec.iter().find(|f| f.key == key.as_ref());
+            let label = field.map_or_else(|| labels.iter().find(|(k, _)| k == key).map_or(key.to_string(), |(_, l)| l.clone()), |f| f.label.to_owned());
             let kind = field.map_or(carnet::FieldKind::Text(150), |f| f.kind);
             let hint: String = match kind {
                 carnet::FieldKind::Number => "0 à 9999".into(),

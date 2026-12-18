@@ -120,7 +120,17 @@ impl Shell {
             ("choices", Some(sc)) => vec![("_scene", sc.to_owned())],
             _ => Vec::new(),
         };
-        let kind = Kind::Carnet { carnet, collection: kind, id: id.map(str::to_owned), title, values, choices, hidden, book: Box::new(book) };
+        let kind = Kind::Carnet {
+            carnet,
+            collection: kind,
+            id: id.map(str::to_owned),
+            title,
+            values: values.into_iter().map(|(k, v)| (k.into(), v)).collect(),
+            choices,
+            hidden,
+            labels: Vec::new(),
+            book: Box::new(book),
+        };
         self.open_form(kind, window, cx);
     }
 

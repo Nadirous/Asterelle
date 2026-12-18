@@ -29,6 +29,7 @@ pub mod projets;
 pub mod revisions;
 pub mod carnets;
 pub mod recit;
+pub mod ressources;
 pub mod essais;
 pub mod studio;
 pub mod palette;
@@ -2672,6 +2673,88 @@ mod tests {
             shell.update_in(cx, |s, _, cx| s.set_carnet_tab(tab, cx));
             settle(cx);
         }
+    }
+    #[gpui::test]
+    fn the_assets_book_lists_project_files_and_keeps_credits(cx: &mut TestAppContext) {
+        use asterelle_studios::game_assets as ga;
+        use asterelle_studios::projects::Template;
+        use carnets::Carnet;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-ressources")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) =
+            cx.add_window_view(|_, cx| Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx));
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Phare".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let folder = dir.path().join("Projets/Jeux/Phare");
+        std::fs::create_dir_all(folder.join("sons")).unwrap();
+        std::fs::write(folder.join("titre.png"), b"x").unwrap();
+        std::fs::write(folder.join("sons/vague.ogg"), b"x").unwrap();
+        let note = folder.join("Ressources du jeu.md");
+        shell.update_in(cx, |s, w, cx| s.open_carnet("Projets/Jeux/Phare/Phare.md", Carnet::Assets, w, cx));
+        settle(cx);
+        let found = shell.read_with(cx, |s, _| s.projets.carnet.as_ref().unwrap().files.len());
+        assert_eq!(found, 2, "image et son du dossier du projet");
+        let book = || ga::read(&std::fs::read_to_string(&note).unwrap()).unwrap();
+        let submit = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, values: &[(usize, &str)], pick: &[(usize, usize)]| -> Option<String> {
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("fiche ouverte"));
+            form.update(cx, |f, cx| {
+                if let forms::Kind::Carnet { choices, .. } = &mut f.kind {
+                    for (i, n) in pick {
+                        choices[*i].1.selected = *n;
+                    }
+                }
+                f.reset_picks();
+                for (i, v) in values {
+                    f.set_field(*i, v, cx);
+                }
+                f.submit(cx);
+            });
+            settle(cx);
+            let error = form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+            if error.is_some() {
+                shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+            }
+            error
+        };
+        // « Renseigner » un fichier : nom, type et état « À relire » préremplis.
+        shell.update_in(cx, |s, w, cx| s.add_asset_file("Projets/Jeux/Phare/titre.png", w, cx));
+        assert_eq!(submit(&shell, cx, &[(3, "http://exemple.fr")], &[]).as_deref(), Some(ga::BAD_LINK));
+        shell.update_in(cx, |s, w, cx| s.add_asset_file("Projets/Jeux/Phare/titre.png", w, cx));
+        assert_eq!(submit(&shell, cx, &[(2, "Mira"), (4, "CC BY 4.0")], &[]), None);
+        let b = book();
+        let it = &b["items"][0];
+        assert_eq!(
+            (it["title"].as_str(), it["type"].as_str(), it["stage"].as_str(), it["path"].as_str(), it["kind"].as_str()),
+            (Some("titre.png"), Some("image"), Some("review"), Some("Projets/Jeux/Phare/titre.png"), Some("file"))
+        );
+        // Ressource à créer, puis convention « nom-avec-tirets ».
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("items", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[(0, "Cri du hibou"), (1, "Forêt"), (6, "À l’ouverture de la porte")], &[(0, 2)]), None);
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("convention", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[], &[(0, 2)]), None);
+        let b = book();
+        assert_eq!(b["scheme"], "kebab");
+        let conform: Vec<bool> = b["items"].as_array().unwrap().iter().map(|x| ga::conforms(x, &b)).collect();
+        assert_eq!(conform, vec![true, false]);
+        // Le filtre Voix garde les sons ; le fichier déjà renseigné quitte « Fichiers trouvés ».
+        shell.update_in(cx, |s, _, cx| s.set_asset_kind("voice", cx));
+        let filter = shell.read_with(cx, |s, cx| s.asset_filter(cx));
+        let kept: Vec<&str> = ga::groups(&b, &filter).iter().flat_map(|(_, l)| l.iter().map(|x| x["title"].as_str().unwrap())).collect();
+        assert_eq!(kept, vec!["Cri du hibou"]);
+        let files = shell.read_with(cx, |s, _| s.projets.carnet.as_ref().unwrap().files.clone());
+        assert_eq!(ga::loose(&b, &files, &ga::Filter::default()).len(), 1);
+        assert!(ga::credits(&b, "Phare").contains("## titre.png\n\nType et état · Image · À relire\n\nAttribution · Mira"));
+        settle(cx);
     }
     #[gpui::test]
     fn the_story_book_links_scenes_plays_choices_and_checks_the_timeline(cx: &mut TestAppContext) {

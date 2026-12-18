@@ -1125,6 +1125,58 @@ fn main() -> Result<()> {
                 }
                 h.with_shell(window, &shell, |s, _, cx| s.close_carnet(cx))?;
             }
+            // Ressources du jeu du même projet : bibliothèque par scène, droits et convention de noms.
+            {
+                use asterelle_app::carnets::Carnet;
+                use asterelle_app::forms::Kind as FormKind;
+                let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md";
+                h.with_shell(window, &shell, |s, w, cx| s.open_carnet(fiche, Carnet::Assets, w, cx))?;
+                type Entry<'a> = (&'static str, Vec<(usize, usize)>, Vec<(usize, &'a str)>);
+                let entries: Vec<Entry> = vec![
+                    (
+                        "items",
+                        vec![(0, 1), (1, 3)],
+                        vec![(0, "lanterne-des-lucioles"), (1, "Tour"), (2, "Mira Lenoir"), (3, "https://example.com/lanterne"), (4, "CC BY 4.0")],
+                    ),
+                    ("items", vec![(0, 2), (1, 0)], vec![(0, "Cri du hibou"), (1, "Forêt"), (6, "À l’ouverture de la porte")]),
+                    ("items", vec![(0, 0), (1, 1)], vec![(0, "ecran-titre"), (2, "Studio Écho"), (4, "Créé pour le projet")]),
+                    ("items", vec![(0, 3), (1, 2)], vec![(0, "voix-de-mira"), (1, "Forêt"), (2, "Mira Lenoir"), (4, "Enregistrée avec accord écrit")]),
+                    ("items", vec![(0, 4), (1, 4)], vec![(0, "saut-du-gardien"), (1, "Tour"), (4, "Créé pour le projet")]),
+                    ("convention", vec![(0, 2)], vec![]),
+                ];
+                for (collection, picks, fields) in entries {
+                    h.with_shell(window, &shell, |s, w, cx| {
+                        s.edit_carnet(collection, None, w, cx);
+                        if let Some(form) = s.form.clone() {
+                            form.update(cx, |f, cx| {
+                                if let FormKind::Carnet { choices, .. } = &mut f.kind {
+                                    for (i, n) in &picks {
+                                        if let Some((_, c)) = choices.get_mut(*i) {
+                                            c.selected = *n;
+                                        }
+                                    }
+                                }
+                                f.reset_picks();
+                                for (i, v) in &fields {
+                                    f.set_field(*i, v, cx);
+                                }
+                                f.submit(cx);
+                            });
+                        }
+                    })?;
+                }
+                h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
+                h.shot(window, &out.join(format!("ressources-{theme}-{tag}.jpg")))?;
+                let counts = h.cx.update(|cx| {
+                    shell.read(cx).carnet_book().and_then(|b| b.3.ok()).map(|b| (b["items"].as_array().map_or(0, Vec::len), b["scheme"].as_str().unwrap_or("").to_owned()))
+                });
+                if counts != Some((5, "kebab".to_owned())) {
+                    failures.push(format!("Ressources du jeu : {counts:?} au lieu de 5 fiches en kebab en {tag} ({theme})"));
+                }
+                h.with_shell(window, &shell, |s, _, cx| s.set_asset_kind("sound", cx))?;
+                h.shot(window, &out.join(format!("ressources-sons-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| s.close_carnet(cx))?;
+            }
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.

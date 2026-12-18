@@ -8,6 +8,7 @@ pub mod drawing;
 pub mod game_assets;
 pub mod game_design;
 pub mod game_progression;
+pub mod game_screens;
 pub mod game_story;
 pub mod game_tests;
 pub mod levels;

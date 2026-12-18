@@ -1,0 +1,1305 @@
+{
+ "text": "# Interfaces du jeu\n\n```asterelle-game-screens\n{\"version\":1,\"translations\":[\"de\",\"xx\",\"en\"],\"screens\":[{\"id\":\"title\",\"title\":\"  Écran titre  \",\"controls\":[{\"id\":\"hero\",\"label\":\"Les lucioles de la tour\",\"kind\":\"text\",\"anchor\":\"tc\",\"y\":42,\"width\":280,\"height\":60,\"size\":32,\"translation\":{\"en\":\"Fireflies\",\"de\":\"\",\"zz\":\"x\"}},{\"id\":\"play\",\"label\":\"Jouer\",\"target\":\"options\",\"anchor\":\"mc\",\"y\":-34,\"width\":\"200\",\"height\":40,\"size\":null},{\"id\":\"opt\",\"label\":\"Options\",\"target\":\"options\",\"anchor\":\"mc\",\"y\":-24,\"x\":3.5,\"width\":30,\"height\":2000,\"size\":80},{\"id\":\"away\",\"label\":\"Quitter\",\"kind\":\"link\",\"anchor\":\"zz\",\"x\":900,\"y\":\"\",\"width\":100}]},{\"id\":\"options\",\"title\":\"Options\",\"controls\":[{\"id\":\"back\",\"label\":\"Retour\",\"target\":\"title\",\"anchor\":\"bc\",\"translation\":{\"es\":\"Volver\"}}]}]}\n```\n",
+ "read": {
+  "version": 1,
+  "screens": [
+   {
+    "id": "title",
+    "title": "Écran titre",
+    "controls": [
+     {
+      "id": "hero",
+      "label": "Les lucioles de la tour",
+      "kind": "text",
+      "anchor": "tc",
+      "x": 0,
+      "y": 42,
+      "width": 280,
+      "height": 60,
+      "target": "",
+      "size": 32,
+      "translation": {
+       "en": "Fireflies"
+      }
+     },
+     {
+      "id": "play",
+      "label": "Jouer",
+      "kind": "button",
+      "anchor": "mc",
+      "x": 0,
+      "y": -34,
+      "width": 200,
+      "height": 40,
+      "target": "options",
+      "size": 10,
+      "translation": {}
+     },
+     {
+      "id": "opt",
+      "label": "Options",
+      "kind": "button",
+      "anchor": "mc",
+      "x": 0,
+      "y": -24,
+      "width": 30,
+      "height": 220,
+      "target": "options",
+      "size": 78,
+      "translation": {}
+     },
+     {
+      "id": "away",
+      "label": "Quitter",
+      "kind": "button",
+      "anchor": "mc",
+      "x": 900,
+      "y": 0,
+      "width": 100,
+      "height": 48,
+      "target": "",
+      "size": 18,
+      "translation": {}
+     }
+    ]
+   },
+   {
+    "id": "options",
+    "title": "Options",
+    "controls": [
+     {
+      "id": "back",
+      "label": "Retour",
+      "kind": "button",
+      "anchor": "bc",
+      "x": 0,
+      "y": 0,
+      "width": 180,
+      "height": 48,
+      "target": "title",
+      "size": 18,
+      "translation": {
+       "es": "Volver"
+      }
+     }
+    ]
+   }
+  ],
+  "translations": [
+   "en",
+   "de"
+  ]
+ },
+ "written": "# Interfaces du jeu\n\n```asterelle-game-screens\n{\"version\":1,\"screens\":[{\"id\":\"title\",\"title\":\"Écran titre\",\"controls\":[{\"id\":\"hero\",\"label\":\"Les lucioles de la tour\",\"kind\":\"text\",\"anchor\":\"tc\",\"x\":0,\"y\":42,\"width\":280,\"height\":60,\"target\":\"\",\"size\":32,\"translation\":{\"en\":\"Fireflies\"}},{\"id\":\"play\",\"label\":\"Jouer\",\"kind\":\"button\",\"anchor\":\"mc\",\"x\":0,\"y\":-34,\"width\":200,\"height\":40,\"target\":\"options\",\"size\":10,\"translation\":{}},{\"id\":\"opt\",\"label\":\"Options\",\"kind\":\"button\",\"anchor\":\"mc\",\"x\":0,\"y\":-24,\"width\":30,\"height\":220,\"target\":\"options\",\"size\":78,\"translation\":{}},{\"id\":\"away\",\"label\":\"Quitter\",\"kind\":\"button\",\"anchor\":\"mc\",\"x\":900,\"y\":0,\"width\":100,\"height\":48,\"target\":\"\",\"size\":18,\"translation\":{}}]},{\"id\":\"options\",\"title\":\"Options\",\"controls\":[{\"id\":\"back\",\"label\":\"Retour\",\"kind\":\"button\",\"anchor\":\"bc\",\"x\":0,\"y\":0,\"width\":180,\"height\":48,\"target\":\"title\",\"size\":18,\"translation\":{\"es\":\"Volver\"}}]}],\"translations\":[\"en\",\"de\"]}\n```\n",
+ "fresh": {
+  "version": 1,
+  "translations": [],
+  "screens": [
+   {
+    "id": "title",
+    "title": "Écran titre",
+    "controls": [
+     {
+      "id": "hero",
+      "label": "Mon jeu",
+      "kind": "text",
+      "anchor": "tc",
+      "x": 0,
+      "y": 42,
+      "width": 280,
+      "height": 60,
+      "target": "",
+      "size": 32,
+      "translation": {}
+     },
+     {
+      "id": "play",
+      "label": "Jouer",
+      "kind": "button",
+      "anchor": "mc",
+      "x": 0,
+      "y": -34,
+      "width": 180,
+      "height": 48,
+      "target": "play",
+      "size": 18,
+      "translation": {}
+     },
+     {
+      "id": "settings",
+      "label": "Options",
+      "kind": "button",
+      "anchor": "mc",
+      "x": 0,
+      "y": 33,
+      "width": 180,
+      "height": 48,
+      "target": "options",
+      "size": 18,
+      "translation": {}
+     }
+    ]
+   },
+   {
+    "id": "play",
+    "title": "Partie",
+    "controls": [
+     {
+      "id": "pause",
+      "label": "Pause",
+      "kind": "button",
+      "anchor": "tr",
+      "x": 0,
+      "y": 12,
+      "width": 180,
+      "height": 48,
+      "target": "pause",
+      "size": 18,
+      "translation": {}
+     }
+    ]
+   },
+   {
+    "id": "pause",
+    "title": "Pause",
+    "controls": [
+     {
+      "id": "resume",
+      "label": "Reprendre",
+      "kind": "button",
+      "anchor": "mc",
+      "x": 0,
+      "y": -34,
+      "width": 180,
+      "height": 48,
+      "target": "play",
+      "size": 18,
+      "translation": {}
+     },
+     {
+      "id": "stop",
+      "label": "Menu principal",
+      "kind": "button",
+      "anchor": "mc",
+      "x": 0,
+      "y": 33,
+      "width": 180,
+      "height": 48,
+      "target": "title",
+      "size": 18,
+      "translation": {}
+     }
+    ]
+   },
+   {
+    "id": "options",
+    "title": "Options",
+    "controls": [
+     {
+      "id": "back",
+      "label": "Retour",
+      "kind": "button",
+      "anchor": "bc",
+      "x": 0,
+      "y": 0,
+      "width": 180,
+      "height": 48,
+      "target": "title",
+      "size": 18,
+      "translation": {}
+     }
+    ]
+   }
+  ]
+ },
+ "freshWritten": "# Interfaces\n\n```asterelle-game-screens\n{\"version\":1,\"translations\":[],\"screens\":[{\"id\":\"title\",\"title\":\"Écran titre\",\"controls\":[{\"id\":\"hero\",\"label\":\"Mon jeu\",\"kind\":\"text\",\"anchor\":\"tc\",\"x\":0,\"y\":42,\"width\":280,\"height\":60,\"target\":\"\",\"size\":32,\"translation\":{}},{\"id\":\"play\",\"label\":\"Jouer\",\"kind\":\"button\",\"anchor\":\"mc\",\"x\":0,\"y\":-34,\"width\":180,\"height\":48,\"target\":\"play\",\"size\":18,\"translation\":{}},{\"id\":\"settings\",\"label\":\"Options\",\"kind\":\"button\",\"anchor\":\"mc\",\"x\":0,\"y\":33,\"width\":180,\"height\":48,\"target\":\"options\",\"size\":18,\"translation\":{}}]},{\"id\":\"play\",\"title\":\"Partie\",\"controls\":[{\"id\":\"pause\",\"label\":\"Pause\",\"kind\":\"button\",\"anchor\":\"tr\",\"x\":0,\"y\":12,\"width\":180,\"height\":48,\"target\":\"pause\",\"size\":18,\"translation\":{}}]},{\"id\":\"pause\",\"title\":\"Pause\",\"controls\":[{\"id\":\"resume\",\"label\":\"Reprendre\",\"kind\":\"button\",\"anchor\":\"mc\",\"x\":0,\"y\":-34,\"width\":180,\"height\":48,\"target\":\"play\",\"size\":18,\"translation\":{}},{\"id\":\"stop\",\"label\":\"Menu principal\",\"kind\":\"button\",\"anchor\":\"mc\",\"x\":0,\"y\":33,\"width\":180,\"height\":48,\"target\":\"title\",\"size\":18,\"translation\":{}}]},{\"id\":\"options\",\"title\":\"Options\",\"controls\":[{\"id\":\"back\",\"label\":\"Retour\",\"kind\":\"button\",\"anchor\":\"bc\",\"x\":0,\"y\":0,\"width\":180,\"height\":48,\"target\":\"title\",\"size\":18,\"translation\":{}}]}]}\n```\n",
+ "boxes": [
+  [
+   {
+    "left": 500,
+    "top": 54,
+    "width": 280,
+    "height": 60
+   },
+   {
+    "left": 540,
+    "top": 306,
+    "width": 200,
+    "height": 40
+   },
+   {
+    "left": 625,
+    "top": 226,
+    "width": 30,
+    "height": 220
+   },
+   {
+    "left": 1490,
+    "top": 336,
+    "width": 100,
+    "height": 48
+   }
+  ],
+  [
+   {
+    "left": 55,
+    "top": 54,
+    "width": 280,
+    "height": 60
+   },
+   {
+    "left": 95,
+    "top": 368,
+    "width": 200,
+    "height": 40
+   },
+   {
+    "left": 180,
+    "top": 288,
+    "width": 30,
+    "height": 220
+   },
+   {
+    "left": 1045,
+    "top": 398,
+    "width": 100,
+    "height": 48
+   }
+  ],
+  [
+   {
+    "left": 20,
+    "top": 54,
+    "width": 280,
+    "height": 60
+   },
+   {
+    "left": 60,
+    "top": 266,
+    "width": 200,
+    "height": 40
+   },
+   {
+    "left": 145,
+    "top": 186,
+    "width": 30,
+    "height": 220
+   },
+   {
+    "left": 1010,
+    "top": 296,
+    "width": 100,
+    "height": 48
+   }
+  ],
+  [
+   {
+    "left": 244,
+    "top": 54,
+    "width": 280,
+    "height": 60
+   },
+   {
+    "left": 284,
+    "top": 458,
+    "width": 200,
+    "height": 40
+   },
+   {
+    "left": 369,
+    "top": 378,
+    "width": 30,
+    "height": 220
+   },
+   {
+    "left": 1234,
+    "top": 488,
+    "width": 100,
+    "height": 48
+   }
+  ]
+ ],
+ "pseudo": [
+  "［Jöüér ~~］",
+  "［Méñü prïñçïpál ~~~~~］",
+  "［Éçráñ ÑÁÏF ~~~］"
+ ],
+ "shown": [
+  [
+   "Les lucioles de la tour",
+   "Jouer",
+   "Options",
+   "Quitter"
+  ],
+  [
+   "［Lés lüçïölés dé lá töür ~~~~~~~］",
+   "［Jöüér ~~］",
+   "［Öptïöñs ~~~］",
+   "［Qüïttér ~~~］"
+  ],
+  [
+   "Fireflies",
+   "Jouer",
+   "Options",
+   "Quitter"
+  ],
+  [
+   "Les lucioles de la tour",
+   "Jouer",
+   "Options",
+   "Quitter"
+  ],
+  [
+   "Les lucioles de la tour",
+   "Jouer",
+   "Options",
+   "Quitter"
+  ]
+ ],
+ "issues": [
+  [
+   "pc",
+   "fr",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ],
+  [
+   "pc",
+   "pseudo",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ],
+  [
+   "pc",
+   "de",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ],
+  [
+   "phone",
+   "fr",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "play",
+     "title": "Jouer",
+     "kind": "small"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "small"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ],
+  [
+   "phone",
+   "pseudo",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "play",
+     "title": "Jouer",
+     "kind": "small"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "small"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ],
+  [
+   "phone",
+   "de",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "play",
+     "title": "Jouer",
+     "kind": "small"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "small"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ],
+  [
+   "small",
+   "fr",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "play",
+     "title": "Jouer",
+     "kind": "small"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "small"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ],
+  [
+   "small",
+   "pseudo",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "play",
+     "title": "Jouer",
+     "kind": "small"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "small"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ],
+  [
+   "small",
+   "de",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "play",
+     "title": "Jouer",
+     "kind": "small"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "small"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ],
+  [
+   "tablet",
+   "fr",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "play",
+     "title": "Jouer",
+     "kind": "small"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "small"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ],
+  [
+   "tablet",
+   "pseudo",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "play",
+     "title": "Jouer",
+     "kind": "small"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "small"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ],
+  [
+   "tablet",
+   "de",
+   [
+    {
+     "id": "hero",
+     "title": "Les lucioles de la tour",
+     "kind": "clipped"
+    },
+    {
+     "id": "play",
+     "title": "Jouer",
+     "kind": "small"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "clipped"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "small"
+    },
+    {
+     "id": "away",
+     "title": "Quitter",
+     "kind": "offscreen"
+    },
+    {
+     "id": "opt",
+     "title": "Options",
+     "kind": "close"
+    }
+   ]
+  ]
+ ],
+ "freshIssues": [
+  [
+   [],
+   [],
+   [],
+   []
+  ],
+  [
+   [],
+   [
+    {
+     "id": "pause",
+     "title": "Pause",
+     "kind": "reach"
+    }
+   ],
+   [],
+   []
+  ],
+  [
+   [],
+   [
+    {
+     "id": "pause",
+     "title": "Pause",
+     "kind": "reach"
+    }
+   ],
+   [],
+   []
+  ],
+  [
+   [],
+   [
+    {
+     "id": "pause",
+     "title": "Pause",
+     "kind": "reach"
+    }
+   ],
+   [],
+   []
+  ]
+ ],
+ "errors": {
+  "no_screens": "Le bloc des interfaces du jeu est illisible. Ouvre la note du projet pour le corriger.",
+  "bad_target": "Le bloc des interfaces du jeu est illisible. Ouvre la note du projet pour le corriger.",
+  "dup_control": "Le bloc des interfaces du jeu est illisible. Ouvre la note du projet pour le corriger.",
+  "no_translations": "Le bloc des interfaces du jeu est illisible. Ouvre la note du projet pour le corriger.",
+  "empty_label": "Le bloc des interfaces du jeu est illisible. Ouvre la note du projet pour le corriger."
+ },
+ "saves": {
+  "rename": {
+   "version": 1,
+   "screens": [
+    {
+     "id": "title",
+     "title": "Écran titre",
+     "controls": [
+      {
+       "id": "hero",
+       "label": "Les lucioles de la tour",
+       "kind": "text",
+       "anchor": "tc",
+       "x": 0,
+       "y": 42,
+       "width": 280,
+       "height": 60,
+       "target": "",
+       "size": 32,
+       "translation": {
+        "en": "Fireflies"
+       }
+      },
+      {
+       "id": "play",
+       "label": "Jouer",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 0,
+       "y": -34,
+       "width": 200,
+       "height": 40,
+       "target": "options",
+       "size": 10,
+       "translation": {}
+      },
+      {
+       "id": "opt",
+       "label": "Options",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 0,
+       "y": -24,
+       "width": 30,
+       "height": 220,
+       "target": "options",
+       "size": 78,
+       "translation": {}
+      },
+      {
+       "id": "away",
+       "label": "Quitter",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 900,
+       "y": 0,
+       "width": 100,
+       "height": 48,
+       "target": "",
+       "size": 18,
+       "translation": {}
+      }
+     ]
+    },
+    {
+     "id": "options",
+     "title": "Réglages",
+     "controls": [
+      {
+       "id": "back",
+       "label": "Retour",
+       "kind": "button",
+       "anchor": "bc",
+       "x": 0,
+       "y": 0,
+       "width": 180,
+       "height": 48,
+       "target": "title",
+       "size": 18,
+       "translation": {
+        "es": "Volver"
+       }
+      }
+     ]
+    }
+   ],
+   "translations": [
+    "en",
+    "de"
+   ]
+  },
+  "taken": "Ce nom est déjà utilisé.",
+  "added": {
+   "version": 1,
+   "screens": [
+    {
+     "id": "title",
+     "title": "Écran titre",
+     "controls": [
+      {
+       "id": "hero",
+       "label": "Les lucioles de la tour",
+       "kind": "text",
+       "anchor": "tc",
+       "x": 0,
+       "y": 42,
+       "width": 280,
+       "height": 60,
+       "target": "",
+       "size": 32,
+       "translation": {
+        "en": "Fireflies"
+       }
+      },
+      {
+       "id": "play",
+       "label": "Jouer",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 0,
+       "y": -34,
+       "width": 200,
+       "height": 40,
+       "target": "options",
+       "size": 10,
+       "translation": {}
+      },
+      {
+       "id": "opt",
+       "label": "Options",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 0,
+       "y": -24,
+       "width": 30,
+       "height": 220,
+       "target": "options",
+       "size": 78,
+       "translation": {}
+      },
+      {
+       "id": "away",
+       "label": "Quitter",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 900,
+       "y": 0,
+       "width": 100,
+       "height": 48,
+       "target": "",
+       "size": 18,
+       "translation": {}
+      }
+     ]
+    },
+    {
+     "id": "options",
+     "title": "Options",
+     "controls": [
+      {
+       "id": "back",
+       "label": "Retour",
+       "kind": "button",
+       "anchor": "bc",
+       "x": 0,
+       "y": 0,
+       "width": 180,
+       "height": 48,
+       "target": "title",
+       "size": 18,
+       "translation": {
+        "es": "Volver"
+       }
+      }
+     ]
+    },
+    {
+     "id": "n1",
+     "title": "Boutique",
+     "controls": []
+    }
+   ],
+   "translations": [
+    "en",
+    "de"
+   ]
+  },
+  "control": {
+   "version": 1,
+   "screens": [
+    {
+     "id": "title",
+     "title": "Écran titre",
+     "controls": [
+      {
+       "id": "hero",
+       "label": "Titre",
+       "kind": "text",
+       "anchor": "tl",
+       "x": -5,
+       "y": 8,
+       "width": 300,
+       "height": 64,
+       "target": "",
+       "size": 30,
+       "translation": {
+        "en": "Fireflies"
+       }
+      },
+      {
+       "id": "play",
+       "label": "Jouer",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 0,
+       "y": -34,
+       "width": 200,
+       "height": 40,
+       "target": "options",
+       "size": 10,
+       "translation": {}
+      },
+      {
+       "id": "opt",
+       "label": "Options",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 0,
+       "y": -24,
+       "width": 30,
+       "height": 220,
+       "target": "options",
+       "size": 78,
+       "translation": {}
+      },
+      {
+       "id": "away",
+       "label": "Quitter",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 900,
+       "y": 0,
+       "width": 100,
+       "height": 48,
+       "target": "",
+       "size": 18,
+       "translation": {}
+      }
+     ]
+    },
+    {
+     "id": "options",
+     "title": "Options",
+     "controls": [
+      {
+       "id": "back",
+       "label": "Retour",
+       "kind": "button",
+       "anchor": "bc",
+       "x": 0,
+       "y": 0,
+       "width": 180,
+       "height": 48,
+       "target": "title",
+       "size": 18,
+       "translation": {
+        "es": "Volver"
+       }
+      }
+     ]
+    }
+   ],
+   "translations": [
+    "en",
+    "de"
+   ]
+  },
+  "newControl": {
+   "version": 1,
+   "screens": [
+    {
+     "id": "title",
+     "title": "Écran titre",
+     "controls": [
+      {
+       "id": "hero",
+       "label": "Les lucioles de la tour",
+       "kind": "text",
+       "anchor": "tc",
+       "x": 0,
+       "y": 42,
+       "width": 280,
+       "height": 60,
+       "target": "",
+       "size": 32,
+       "translation": {
+        "en": "Fireflies"
+       }
+      },
+      {
+       "id": "play",
+       "label": "Jouer",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 0,
+       "y": -34,
+       "width": 200,
+       "height": 40,
+       "target": "options",
+       "size": 10,
+       "translation": {}
+      },
+      {
+       "id": "opt",
+       "label": "Options",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 0,
+       "y": -24,
+       "width": 30,
+       "height": 220,
+       "target": "options",
+       "size": 78,
+       "translation": {}
+      },
+      {
+       "id": "away",
+       "label": "Quitter",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 900,
+       "y": 0,
+       "width": 100,
+       "height": 48,
+       "target": "",
+       "size": 18,
+       "translation": {}
+      }
+     ]
+    },
+    {
+     "id": "options",
+     "title": "Options",
+     "controls": [
+      {
+       "id": "back",
+       "label": "Retour",
+       "kind": "button",
+       "anchor": "bc",
+       "x": 0,
+       "y": 0,
+       "width": 180,
+       "height": 48,
+       "target": "title",
+       "size": 18,
+       "translation": {
+        "es": "Volver"
+       }
+      },
+      {
+       "id": "c9",
+       "label": "Son",
+       "kind": "button",
+       "anchor": "br",
+       "x": 0,
+       "y": 0,
+       "width": 120,
+       "height": 44,
+       "target": "title",
+       "size": 18,
+       "translation": {}
+      }
+     ]
+    }
+   ],
+   "translations": [
+    "en",
+    "de"
+   ]
+  },
+  "matrix": {
+   "version": 1,
+   "screens": [
+    {
+     "id": "title",
+     "title": "Écran titre",
+     "controls": [
+      {
+       "id": "hero",
+       "label": "Les lucioles de la tour",
+       "kind": "text",
+       "anchor": "tc",
+       "x": 0,
+       "y": 42,
+       "width": 280,
+       "height": 60,
+       "target": "",
+       "size": 32,
+       "translation": {
+        "en": "The fireflies"
+       }
+      },
+      {
+       "id": "play",
+       "label": "Jouer",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 0,
+       "y": -34,
+       "width": 200,
+       "height": 40,
+       "target": "options",
+       "size": 10,
+       "translation": {
+        "pt": "Jogar"
+       }
+      },
+      {
+       "id": "opt",
+       "label": "Options",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 0,
+       "y": -24,
+       "width": 30,
+       "height": 220,
+       "target": "options",
+       "size": 78,
+       "translation": {}
+      },
+      {
+       "id": "away",
+       "label": "Quitter",
+       "kind": "button",
+       "anchor": "mc",
+       "x": 900,
+       "y": 0,
+       "width": 100,
+       "height": 48,
+       "target": "",
+       "size": 18,
+       "translation": {}
+      }
+     ]
+    },
+    {
+     "id": "options",
+     "title": "Options",
+     "controls": [
+      {
+       "id": "back",
+       "label": "Retour",
+       "kind": "button",
+       "anchor": "bc",
+       "x": 0,
+       "y": 0,
+       "width": 180,
+       "height": 48,
+       "target": "title",
+       "size": 18,
+       "translation": {}
+      }
+     ]
+    }
+   ],
+   "translations": [
+    "en",
+    "pt"
+   ]
+  }
+ }
+}

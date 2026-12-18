@@ -19,11 +19,8 @@ fn reading_filters_credits_and_audit_match_the_082_code() {
     assert_eq!(json!(items.iter().map(|x| ga::conforms(x, &kebab)).collect::<Vec<_>>()), g["kebab"]);
     for case in g["filters"].as_array().unwrap() {
         let f = &case[0];
-        let filter = ga::Filter {
-            query: f["query"].as_str().unwrap().into(),
-            kind: f["type"].as_str().unwrap().into(),
-            scene: f["scene"].as_str().unwrap().into(),
-        };
+        let filter =
+            ga::Filter { query: f["query"].as_str().unwrap().into(), kind: f["type"].as_str().unwrap().into(), scene: f["scene"].as_str().unwrap().into() };
         let kept: Vec<&str> = items.iter().filter(|x| filter.keeps(x)).map(|x| x["id"].as_str().unwrap()).collect();
         assert_eq!(json!(kept), case[1], "{f}");
     }

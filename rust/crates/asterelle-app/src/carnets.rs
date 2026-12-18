@@ -2,6 +2,7 @@
 //! dans un bloc JSON d’une note du dossier du projet. Premier carnet : « Conception du jeu ».
 
 use asterelle_studios::carnet::{self, Field, FieldKind, Fields};
+use asterelle_studios::game_assets as ga;
 use asterelle_studios::game_design as gd;
 use asterelle_studios::game_progression as gp;
 use asterelle_studios::game_story as gs;
@@ -27,6 +28,7 @@ pub enum Carnet {
     Design,
     Progression,
     Story,
+    Assets,
 }
 
 impl Carnet {
@@ -35,6 +37,7 @@ impl Carnet {
             Carnet::Design => "Conception du jeu",
             Carnet::Progression => "Progression du jeu",
             Carnet::Story => "Récit du jeu",
+            Carnet::Assets => "Ressources du jeu",
         }
     }
 
@@ -43,6 +46,7 @@ impl Carnet {
             Carnet::Design => gd::book_path(folder),
             Carnet::Progression => gp::book_path(folder),
             Carnet::Story => gs::book_path(folder),
+            Carnet::Assets => ga::book_path(folder),
         }
     }
 
@@ -51,6 +55,7 @@ impl Carnet {
             Carnet::Design => "Conception enregistrée",
             Carnet::Progression => "Progression enregistrée",
             Carnet::Story => "Récit enregistré",
+            Carnet::Assets => "Bibliothèque enregistrée",
         }
     }
 
@@ -59,6 +64,7 @@ impl Carnet {
             Carnet::Design => gd::read(text),
             Carnet::Progression => gp::read(text),
             Carnet::Story => gs::read(text),
+            Carnet::Assets => ga::read(text),
         }
     }
 
@@ -67,6 +73,7 @@ impl Carnet {
             Carnet::Design => gd::write(text, book),
             Carnet::Progression => gp::write(text, book),
             Carnet::Story => gs::write(text, book),
+            Carnet::Assets => ga::write(text, book),
         }
     }
 
@@ -77,6 +84,8 @@ impl Carnet {
             (Carnet::Design, key) => gd::collection(key).map_or(&[], |c| c.fields),
             (Carnet::Progression, key) => gp::collection(key).map_or(&[], |c| c.fields),
             (Carnet::Story, key) => gs::fields(key),
+            (Carnet::Assets, "convention") => &ga::CONVENTION,
+            (Carnet::Assets, _) => &ga::FIELDS,
         }
     }
 
@@ -96,11 +105,16 @@ impl Carnet {
                 let scene = fields.remove("_scene").and_then(|v| v.as_str().map(str::to_owned));
                 gs::save(book, key, &fields, scene.as_deref(), carnet::fresh_id)
             }
+            (Carnet::Assets, "convention") => Ok(ga::save_convention(book, fields)),
+            (Carnet::Assets, _) => ga::save(book, fields, carnet::fresh_id),
         }
     }
 }
 
 /// Carnet ouvert : modèle, chemin, texte de la note, carnet lu, projet.
+/// Fiche préremplie et valeurs fixes d’un formulaire de carnet.
+pub type Preset = (Value, Vec<(&'static str, String)>);
+
 pub type OpenBook = (Carnet, String, String, Result<Value, &'static str>, Project);
 
 pub(crate) struct CarnetState {
@@ -116,6 +130,10 @@ pub(crate) struct CarnetState {
     /// Récit : rythme de lecture et partie d’essai en cours.
     pub wpm: u32,
     pub play: gs::Play,
+    /// Ressources : fichiers médias trouvés dans le dossier du projet et type filtré
+    /// (`sim` porte alors la recherche et la scène).
+    pub files: Vec<Value>,
+    pub kind: String,
     _subs: Vec<Subscription>,
 }
 
@@ -177,6 +195,17 @@ impl Shell {
                 sim.push(e);
             }
         }
+        let mut files = Vec::new();
+        if carnet == Carnet::Assets {
+            for hint in ["Nom, créateur ou mot-clé", "Toutes les scènes"] {
+                let e = cx.new(|cx| TextEditor::new(String::new(), cx).single_line(hint));
+                subs.push(cx.subscribe(&e, |_, _, _: &Changed, cx| cx.notify()));
+                sim.push(e);
+            }
+            if let (Some(store), Some(p)) = (self.store.as_ref(), Project::from_path(project)) {
+                files = ga::scan(store.root(), &p.folder);
+            }
+        }
         self.projets.carnet = Some(CarnetState {
             project: project.to_owned(),
             carnet,
@@ -187,6 +216,8 @@ impl Shell {
             signal: String::new(),
             wpm: 145,
             play: gs::Play::default(),
+            files,
+            kind: String::new(),
             _subs: subs,
         });
         self.go(crate::View::Projets, window, cx);
@@ -220,6 +251,18 @@ impl Shell {
 
     /// Ouvre une fiche (neuve si `id` est vide) ; `constraints` : ressources disponibles.
     pub fn edit_carnet(&mut self, collection: &'static str, id: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+        self.edit_carnet_preset(collection, id, None, window, cx);
+    }
+
+    /// Comme `edit_carnet`, avec une fiche neuve préremplie et des valeurs fixes.
+    pub(crate) fn edit_carnet_preset(
+        &mut self,
+        collection: &'static str,
+        id: Option<&str>,
+        preset: Option<Preset>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some((carnet, _, _, book, _)) = self.carnet_book() else { return };
         if carnet == Carnet::Story {
             return self.edit_story(collection, None, id, window, cx);
@@ -231,8 +274,11 @@ impl Shell {
         if carnet == Carnet::Design && !matches!(collection, "constraints" | "concepts") && gd::active(&book).is_none() {
             return self.carnet_problem("Choisis le concept à travailler.", cx);
         }
+        let (preset, hidden) = preset.unwrap_or_default();
         let row = match (collection, id) {
+            _ if !preset.is_null() => preset,
             ("constraints", _) => book["constraints"].clone(),
+            ("convention", _) => book.clone(),
             (_, Some(id)) => match book[collection].as_array().and_then(|a| a.iter().find(|r| r["id"] == id)) {
                 Some(r) => r.clone(),
                 None => return,
@@ -256,12 +302,24 @@ impl Shell {
         }
         let title = match (carnet, collection) {
             (Carnet::Design, "constraints") => "Ressources disponibles".to_owned(),
+            (Carnet::Assets, "convention") => "Convention de noms".to_owned(),
+            (Carnet::Assets, _) => if id.is_some() { "Modifier la ressource" } else { "Ajouter une ressource" }.to_owned(),
             (_, _) if !fresh => "Modifier la fiche".to_owned(),
             (Carnet::Design, key) => gd::collection(key).map_or("", |c| c.add).to_owned(),
             (Carnet::Progression, key) => gp::collection(key).map_or("", |c| c.add).to_owned(),
             (Carnet::Story, key) => gs::KINDS.iter().find(|(k, _)| *k == key).map_or("", |(_, t)| t).to_owned(),
         };
-        let kind = Kind::Carnet { carnet, collection, id: id.map(str::to_owned), title, values, choices, hidden: Vec::new(), book: Box::new(book) };
+        let kind = Kind::Carnet {
+            carnet,
+            collection,
+            id: id.map(str::to_owned),
+            title,
+            values: values.into_iter().map(|(k, v)| (k.into(), v)).collect(),
+            choices,
+            hidden,
+            labels: Vec::new(),
+            book: Box::new(book),
+        };
         self.open_form(kind, window, cx);
     }
 
@@ -333,6 +391,10 @@ impl Shell {
             }
         };
         match carnet {
+            Carnet::Assets => {
+                let (header, content) = self.render_assets(title, &book, &project, cx);
+                page.child(div().flex().child(back)).child(header).child(content).into_any_element()
+            }
             Carnet::Story => {
                 let (header, nav, content) = self.render_story(title, &book, &project, tab, cx);
                 page.child(div().flex().child(back)).child(header).child(nav).child(content).into_any_element()

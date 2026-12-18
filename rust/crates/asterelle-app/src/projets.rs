@@ -642,8 +642,14 @@ impl Shell {
             return None;
         }
         type Tools<'a> = Vec<(&'a str, Option<Carnet>)>;
-        let groups: [(&str, Tools); 2] =
-            [("Concevoir", vec![("Conception du jeu", Some(Carnet::Design)), ("Récit du jeu", Some(Carnet::Story)), ("Progression du jeu", Some(Carnet::Progression))]), ("Tester et partager", vec![("Essais du jeu", None)])];
+        let groups: [(&str, Tools); 3] = [
+            (
+                "Concevoir",
+                vec![("Conception du jeu", Some(Carnet::Design)), ("Récit du jeu", Some(Carnet::Story)), ("Progression du jeu", Some(Carnet::Progression))],
+            ),
+            ("Construire", vec![("Ressources du jeu", Some(Carnet::Assets))]),
+            ("Tester et partager", vec![("Essais du jeu", None)]),
+        ];
         let mut out = section("autres-outils", cx).child(card_title(Icon::Panels, "Autres outils du projet", cx));
         let mut n = 0usize;
         for (group, tools) in groups {
@@ -656,9 +662,8 @@ impl Shell {
                 })));
                 n += 1;
             }
-            out = out.child(
-                div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_muted).child(group.to_owned())).child(line),
-            );
+            out =
+                out.child(div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_muted).child(group.to_owned())).child(line));
         }
         Some(out)
     }
