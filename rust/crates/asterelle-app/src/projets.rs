@@ -59,6 +59,8 @@ pub(crate) struct ProjetsState {
     pub montage: Option<crate::montage::MontageState>,
     /// Cahier de tests ouvert pour le projet Business.
     pub business: Option<crate::cahier::BusinessState>,
+    /// Portefeuille ouvert pour le projet Organisation.
+    pub portfolio: Option<crate::portefeuille::PortfolioState>,
     cache: RefCell<Option<CardCache>>,
 }
 
@@ -196,6 +198,9 @@ impl Shell {
         }
         if self.projets.business.is_some() {
             return self.render_business(window, cx);
+        }
+        if self.projets.portfolio.is_some() {
+            return self.render_portfolio(window, cx);
         }
         match self.projets.open.clone() {
             Some(path) => self.render_project(&path, window, cx).into_any_element(),
@@ -483,6 +488,15 @@ impl Shell {
                     .child(icon(Icon::Play, 16., t.text_secondary))
                     .flex_row_reverse()
                     .on_click(cx.listener(move |this, _, w, cx| this.open_montage(&fiche, w, cx))),
+            );
+        }
+        if project.template == Template::Planning {
+            let fiche = fiche.clone();
+            resume_actions = resume_actions.child(
+                button("portefeuille", "Portefeuille de projets", ButtonKind::Secondary, cx)
+                    .child(icon(Icon::Spaces, 16., t.text_secondary))
+                    .flex_row_reverse()
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_portfolio(&fiche, w, cx))),
             );
         }
         if project.template == Template::Business {

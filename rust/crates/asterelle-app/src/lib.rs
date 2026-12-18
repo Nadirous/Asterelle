@@ -24,6 +24,7 @@ pub mod atelier2d;
 pub mod dessin;
 pub mod cahier;
 pub mod montage;
+pub mod portefeuille;
 pub mod projets;
 pub mod revisions;
 pub mod palette;
@@ -2585,5 +2586,118 @@ mod tests {
         );
         shell.update(cx, |s, cx| s.close_business(cx));
         shell.read_with(cx, |s, _| assert!(s.projets.business.is_none() && s.projets.open.as_deref() == Some(fiche.as_str())));
+    }
+    #[gpui::test]
+    fn the_portfolio_follows_projects_load_links_and_roles_on_disk(cx: &mut TestAppContext) {
+        use asterelle_studios::portfolio::{self, Book};
+        use asterelle_studios::projects::Template;
+        use forms::{PortfolioOp, Submit};
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-portefeuille")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        for (title, template) in [("Année", Template::Planning), ("Lucioles", Template::Game), ("Bac", Template::Study)] {
+            shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: title.into(), template }, w, cx));
+            settle(cx);
+        }
+        let (annee, lucioles, bac) = ("Projets/Organisation/Année/Année.md", "Projets/Jeux/Lucioles/Lucioles.md", "Projets/Révisions/Bac/Bac.md");
+        shell.update_in(cx, |s, w, cx| s.open_portfolio(annee, w, cx));
+        settle(cx);
+        let file = dir.path().join("Projets/Organisation/Année/Portefeuille.md");
+        assert!(!file.exists(), "aucun portefeuille tant que rien n’est noté");
+        // Choix triés par titre : Année, Bac, Lucioles.
+        assert_eq!(shell.read_with(cx, |s, _| s.project_choices().into_iter().map(|c| c.1).collect::<Vec<_>>()), ["Année", "Bac", "Lucioles"]);
+
+        let pick = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, op: PortfolioOp, id: Option<&str>, picks: &[&str], fields: &[&str]| {
+            shell.update_in(cx, |s, w, cx| s.edit_portfolio(op, id, w, cx));
+            shell.update(cx, |s, cx| {
+                let form = s.form.clone().unwrap();
+                // Le formulaire reçoit les clés comme si l’on avait cliqué l’option voulue.
+                form.update(cx, |f, cx| {
+                    if let forms::Kind::Portfolio { choices, .. } = &mut f.kind {
+                        for (c, key) in choices.iter_mut().zip(picks) {
+                            c.selected = c.options.iter().position(|o| o.0 == *key).unwrap();
+                        }
+                    }
+                    f.reset_picks();
+                    for (i, v) in fields.iter().enumerate() {
+                        f.set_field(i, v, cx);
+                    }
+                });
+                form.read(cx).build(cx)
+            })
+        };
+        let run = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, op: PortfolioOp, id: Option<&str>, picks: &[&str], fields: &[&str]| {
+            let submit = pick(shell, cx, op, id, picks, fields).unwrap();
+            shell.update_in(cx, |s, w, cx| {
+                s.close_form(w, cx);
+                s.run_submit(submit, w, cx);
+            });
+            settle(cx);
+        };
+        let close = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+        let read = || Book::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+
+        // Les refus de la 0.8.2 restent dans le formulaire.
+        assert_eq!(pick(&shell, cx, PortfolioOp::Item, None, &[lucioles, "active"], &["Démo", "2026-03-30", "2026-03-02", "4"]), Err(portfolio::BAD_ITEM.to_owned()));
+        close(&shell, cx);
+        run(&shell, cx, PortfolioOp::Item, None, &[lucioles, "active"], &["Finir l’année", "2026-03-02", "2026-03-22", "6"]);
+        run(&shell, cx, PortfolioOp::Item, None, &[bac, "planned"], &["Finir l’année", "2026-03-10", "2026-04-30", "5,5"]);
+        assert_eq!(pick(&shell, cx, PortfolioOp::Item, None, &[bac, "planned"], &["Autre", "2026-03-10", "2026-04-30", "2"]), Err(portfolio::TAKEN.to_owned()));
+        close(&shell, cx);
+        run(&shell, cx, PortfolioOp::Capacity, None, &[], &["10"]);
+        run(&shell, cx, PortfolioOp::Edge, None, &[lucioles, bac], &["Réviser après la démo"]);
+        assert_eq!(pick(&shell, cx, PortfolioOp::Edge, None, &[bac, lucioles], &[""]), Err(portfolio::LOOP.to_owned()));
+        close(&shell, cx);
+        assert_eq!(pick(&shell, cx, PortfolioOp::Template, None, &[], &["Club", "Cadrage | Lina\nSon"]), Err(portfolio::BAD_ROLES.to_owned()));
+        close(&shell, cx);
+        run(&shell, cx, PortfolioOp::Template, None, &[], &["Club vidéo", "Cadrage | Lina | Caméra A\nSon | Hugo"]);
+
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.starts_with("# Portefeuille de projets\n\n```asterelle-portfolio\n{\"version\":1,\"items\":[{\"path\":\"Projets/Jeux/Lucioles/Lucioles.md\""), "{text}");
+        let book = read();
+        assert_eq!(book.items.iter().map(|i| (i.path.as_str(), i.effort, i.state.as_str())).collect::<Vec<_>>(), [(lucioles, 6., "active"), (bac, 5.5, "planned")]);
+        assert_eq!((book.capacity, book.edges.len(), book.roles[0].roles.len()), (10., 1, 2));
+        let weeks = portfolio::weeks(&book, "2026-03-11", 2);
+        assert_eq!((weeks[0].sum, weeks[0].extra, weeks[1].sum), (11.5, 1.5, 11.5));
+
+        // Modifier garde la place ; retirer enlève ; la fiche de rôles est créée une seule fois.
+        run(&shell, cx, PortfolioOp::Item, Some(lucioles), &[lucioles, "done"], &["Finir l’année", "2026-03-02", "2026-03-22", "6"]);
+        assert_eq!(read().items.iter().find(|i| i.path == lucioles).unwrap().state, "done");
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::Portfolio { op: PortfolioOp::Item, id: Some(bac.into()), values: vec![], picks: vec![], remove: true }, w, cx));
+        settle(cx);
+        assert_eq!(read().items.len(), 1);
+        shell.update_in(cx, |s, w, cx| s.remove_portfolio_edge(0, w, cx));
+        settle(cx);
+        assert!(read().edges.is_empty());
+        let model = read().roles[0].id.clone();
+        run(&shell, cx, PortfolioOp::Apply, Some(&model), &[lucioles], &[]);
+        let sheet = dir.path().join("Projets/Jeux/Lucioles/Rôles du projet - Club vidéo.md");
+        assert_eq!(std::fs::read_to_string(&sheet).unwrap(), "# Rôles du projet\n\nModèle · Club vidéo\n\n- **Cadrage** · Lina · Caméra A\n- **Son** · Hugo\n");
+        run(&shell, cx, PortfolioOp::Apply, Some(&model), &[lucioles], &[]);
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(portfolio::SHEET_TAKEN));
+
+        // Un portefeuille illisible n’est jamais réécrit.
+        let broken = "# Portefeuille de projets\n\n```asterelle-portfolio\n{abîmé\n```\n";
+        let id = shell.read_with(cx, |s, _| s.note_at("Projets/Organisation/Année/Portefeuille.md").unwrap());
+        let rev = shell.read_with(cx, |s, _| s.revs.get(id.0).cloned());
+        shell.update_in(cx, |s, w, cx| s.apply_op(actions::Op::Write { path: "Projets/Organisation/Année/Portefeuille.md".into(), text: broken.into(), expected: rev }, None, "", w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::Portfolio { op: PortfolioOp::Capacity, id: None, values: vec!["20".into()], picks: vec![], remove: false }, w, cx));
+        settle(cx);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(portfolio::UNREADABLE));
+        shell.update(cx, |s, cx| s.close_portfolio(cx));
+        shell.read_with(cx, |s, _| assert!(s.projets.portfolio.is_none() && s.projets.open.as_deref() == Some(annee)));
     }
 }

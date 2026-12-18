@@ -5,7 +5,7 @@
 use asterelle_core::NoteId;
 use asterelle_core::agenda::{self, Event, Repeat};
 use asterelle_studios::projects::{self, TEMPLATES, Template};
-use asterelle_studios::{business, drawing, levels, montage, study};
+use asterelle_studios::{business, drawing, levels, montage, portfolio, study};
 use asterelle_ui::components::{ButtonKind, button, field, icon, sheet_layout};
 use asterelle_ui::editor::{Newline, TextEditor};
 use asterelle_ui::theme::{ActiveTheme, space};
@@ -92,6 +92,35 @@ pub enum Submit {
         limits: String,
         questions: String,
     },
+    /// Formulaire du portefeuille, déjà vérifié sur le portefeuille ouvert : textes saisis et clés choisies.
+    Portfolio {
+        op: PortfolioOp,
+        id: Option<String>,
+        values: Vec<String>,
+        picks: Vec<String>,
+        remove: bool,
+    },
+}
+
+/// Formulaires du portefeuille de projets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PortfolioOp {
+    /// Projet suivi (`id` : chemin du projet modifié).
+    Item,
+    Capacity,
+    Edge,
+    /// Modèle de rôles (`id` : identifiant du modèle modifié).
+    Template,
+    /// Fiche de rôles créée dans un projet (`id` : modèle utilisé).
+    Apply,
+}
+
+/// Liste de choix d’un formulaire : titre, options (clé, libellé), option choisie.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice {
+    pub title: String,
+    pub options: Vec<(String, String)>,
+    pub selected: usize,
 }
 
 /// Piste du carnet de montage modifiée par un formulaire.
@@ -160,6 +189,14 @@ pub enum Kind {
         chapters: bool,
         duration: String,
     },
+    /// Formulaire du portefeuille de projets.
+    Portfolio {
+        op: PortfolioOp,
+        id: Option<String>,
+        values: Vec<String>,
+        choices: Vec<Choice>,
+        book: Box<portfolio::Book>,
+    },
     /// Hypothèse, élément observé, essai, mesure ou décision du cahier de tests (`op` vide : bilan).
     Business {
         op: Option<business::Operation>,
@@ -177,6 +214,8 @@ pub struct Form {
     fields: Vec<(SharedString, Entity<TextEditor>)>,
     /// Répétition choisie pour un rendez-vous : aucune, chaque jour, semaine, mois.
     repeat: usize,
+    /// Option choisie dans chaque liste de choix (`Kind::Portfolio`).
+    picks: Vec<usize>,
     pub error: Option<SharedString>,
     focus: FocusHandle,
     focused_once: bool,
@@ -225,6 +264,25 @@ impl Form {
                     Track::Subtitles => {
                         vec![make("Texte à lire", &v(0), "Ce qui est dit à l’écran"), make("Début (s)", &v(1), "0"), make("Fin (s)", &v(2), "3")]
                     }
+                }
+            }
+            Kind::Portfolio { op, values, .. } => {
+                let v = |i: usize| values.get(i).cloned().unwrap_or_default();
+                match op {
+                    PortfolioOp::Item => vec![
+                        make("Objectif commun", &v(0), "Finir le prototype avant juin"),
+                        make("Début prévu", &v(1), "AAAA-MM-JJ"),
+                        make("Fin prévue", &v(2), "AAAA-MM-JJ"),
+                        make("Heures par semaine", &v(3), "5"),
+                    ],
+                    PortfolioOp::Capacity => vec![make("Heures disponibles par semaine", &v(0), "35")],
+                    PortfolioOp::Edge => vec![make("Raison du lien", "", "Pourquoi l’un attend l’autre, facultatif")],
+                    PortfolioOp::Template => {
+                        let name = make("Nom du modèle", &v(0), "Club vidéo");
+                        let lines = cx.new(|cx| TextEditor::new(v(1), cx).placeholder("Cadrage | Lina | Caméra A"));
+                        vec![name, ("Rôle | Personne | Mission".into(), lines)]
+                    }
+                    PortfolioOp::Apply => Vec::new(),
                 }
             }
             Kind::Business { op, values, choice, note, .. } => {
@@ -312,7 +370,11 @@ impl Form {
             }
             Kind::Capture => vec![("Idée".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Note une idée, elle part dans Boîte de réception")))],
         };
-        Self { kind, fields, repeat, error: None, focus: cx.focus_handle(), focused_once: false }
+        let picks = match &kind {
+            Kind::Portfolio { choices, .. } => choices.iter().map(|c| c.selected).collect(),
+            _ => Vec::new(),
+        };
+        Self { kind, fields, repeat, picks, error: None, focus: cx.focus_handle(), focused_once: false }
     }
 
     fn text(&self, i: usize, cx: &App) -> String {
@@ -451,6 +513,36 @@ impl Form {
                 };
                 Ok(Submit::Montage { track: *track, id: id.clone(), item, remove: false })
             }
+            Kind::Portfolio { op, id, choices, book, .. } => {
+                let picks: Vec<String> = choices.iter().zip(&self.picks).map(|(c, &i)| c.options.get(i).map(|o| o.0.clone()).unwrap_or_default()).collect();
+                let values: Vec<String> =
+                    (0..self.fields.len()).map(|i| if *op == PortfolioOp::Template && i == 1 { self.raw(i, cx) } else { self.text(i, cx) }).collect();
+                let pick = |i: usize| picks.get(i).cloned().unwrap_or_default();
+                let value = |i: usize| values.get(i).cloned().unwrap_or_default();
+                let mut check = (**book).clone();
+                match op {
+                    PortfolioOp::Item => {
+                        let item = portfolio::item(&pick(0), &value(0), &value(1), &value(2), &value(3).replace(',', "."), &pick(1))?;
+                        check.save_item(id.as_deref(), item)?;
+                    }
+                    PortfolioOp::Capacity => {
+                        let typed = value(0).replace(',', ".");
+                        if typed.is_empty() || !typed.parse::<f64>().is_ok_and(|n| (0. ..=280.).contains(&n)) {
+                            return Err("Indique un nombre d’heures entre 0 et 280.".into());
+                        }
+                    }
+                    PortfolioOp::Edge => check.add_edge(&pick(0), &pick(1), &value(0))?,
+                    PortfolioOp::Template => {
+                        portfolio::template(&value(0), &value(1), "verification")?;
+                    }
+                    PortfolioOp::Apply => {
+                        if pick(0).is_empty() {
+                            return Err("Choisis le projet destinataire.".into());
+                        }
+                    }
+                }
+                Ok(Submit::Portfolio { op: *op, id: id.clone(), values, picks, remove: false })
+            }
             Kind::Business { op: None, .. } => Ok(Submit::BusinessReport { limits: self.text(0, cx), questions: self.text(1, cx) }),
             Kind::Business { op: Some(op), id, hypothesis, book, .. } => {
                 use business::Operation as O;
@@ -518,6 +610,13 @@ impl Form {
         }
     }
 
+    /// Reprend les choix de `Kind::Portfolio` (après un changement fait depuis le code).
+    pub fn reset_picks(&mut self) {
+        if let Kind::Portfolio { choices, .. } = &self.kind {
+            self.picks = choices.iter().map(|c| c.selected).collect();
+        }
+    }
+
     pub fn set_field(&mut self, i: usize, text: &str, cx: &mut Context<Self>) {
         if let Some((_, e)) = self.fields.get(i) {
             e.update(cx, |e, cx| e.set_text(text, cx));
@@ -559,6 +658,16 @@ impl Form {
                 (Track::Subtitles, _) => "Sous-titre",
             }
             .into(),
+            Kind::Portfolio { op, id, .. } => match (op, id.is_some()) {
+                (PortfolioOp::Item, true) => "Modifier un projet suivi",
+                (PortfolioOp::Item, false) => "Ajouter un projet",
+                (PortfolioOp::Capacity, _) => "Capacité de la semaine",
+                (PortfolioOp::Edge, _) => "Dépendance entre projets",
+                (PortfolioOp::Template, true) => "Modifier le modèle",
+                (PortfolioOp::Template, false) => "Créer un modèle de rôles",
+                (PortfolioOp::Apply, _) => "Utiliser le modèle de rôles",
+            }
+            .into(),
             Kind::Business { op, id, .. } => {
                 use business::Operation as O;
                 match (op, id.is_some()) {
@@ -596,6 +705,11 @@ impl Form {
             Kind::NewDrawing => "Créer la toile",
             Kind::Montage { .. } => "Enregistrer",
             Kind::MontageExport { .. } => "Choisir le fichier",
+            Kind::Portfolio { op: PortfolioOp::Item, .. } => "Enregistrer le projet",
+            Kind::Portfolio { op: PortfolioOp::Capacity, .. } => "Enregistrer la capacité",
+            Kind::Portfolio { op: PortfolioOp::Edge, .. } => "Enregistrer la dépendance",
+            Kind::Portfolio { op: PortfolioOp::Template, .. } => "Enregistrer le modèle",
+            Kind::Portfolio { op: PortfolioOp::Apply, .. } => "Créer la fiche de rôles",
             Kind::Business { op: None, .. } => "Exporter le bilan",
             Kind::Business { .. } => "Enregistrer",
         }
@@ -741,6 +855,26 @@ impl Render for Form {
                 );
             }
         }
+        if let Kind::Portfolio { choices, .. } = &self.kind {
+            for (ci, c) in choices.iter().enumerate() {
+                let mut row = div().flex().flex_wrap().gap(space::S2);
+                for (i, (_, label)) in c.options.iter().enumerate() {
+                    let chosen = self.picks.get(ci) == Some(&i);
+                    let kind = if chosen { ButtonKind::Secondary } else { ButtonKind::Ghost };
+                    row = row.child(button(("choix", ci * 1000 + i), label.clone(), kind, cx).aria_selected(chosen).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            if let Some(p) = this.picks.get_mut(ci) {
+                                *p = i;
+                            }
+                            cx.notify();
+                        },
+                    )));
+                }
+                body = body.child(
+                    div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child(c.title.clone())).child(row),
+                );
+            }
+        }
         for (label, editor) in &self.fields {
             body = body.child(field(label.clone(), editor.clone(), cx));
         }
@@ -850,6 +984,17 @@ impl Render for Form {
                     .into_any_element(),
             );
         }
+        if let Kind::Portfolio { op: op @ (PortfolioOp::Item | PortfolioOp::Template), id: Some(id), .. } = &self.kind {
+            let (op, id) = (*op, id.clone());
+            actions.insert(
+                0,
+                button("retirer", "Retirer", ButtonKind::Ghost, cx)
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(FormEvent::Submit(Submit::Portfolio { op, id: Some(id.clone()), values: Vec::new(), picks: Vec::new(), remove: true }))
+                    }))
+                    .into_any_element(),
+            );
+        }
         if let Kind::Montage { track, id: Some(id), .. } = &self.kind {
             let (track, id) = (*track, id.clone());
             actions.insert(
@@ -899,6 +1044,11 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::Montage { track: Track::Cuts, .. } => (560., 460.),
         Kind::Montage { .. } => (560., 380.),
         Kind::MontageExport { .. } => (560., 280.),
+        Kind::Portfolio { op: PortfolioOp::Item, .. } => (640., 720.),
+        Kind::Portfolio { op: PortfolioOp::Edge, .. } => (640., 560.),
+        Kind::Portfolio { op: PortfolioOp::Template, .. } => (600., 520.),
+        Kind::Portfolio { op: PortfolioOp::Capacity, .. } => (520., 280.),
+        Kind::Portfolio { op: PortfolioOp::Apply, .. } => (600., 400.),
         Kind::Business { op: Some(business::Operation::Trial), .. } => (600., 700.),
         Kind::Business { op: Some(business::Operation::Proof), .. } => (600., 620.),
         Kind::Business { .. } => (600., 520.),

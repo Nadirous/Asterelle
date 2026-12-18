@@ -124,7 +124,7 @@ Ordre proposé pour le Lot 5, à confirmer par Nadir. Chaque atelier n’emploie
 
 | Ordre | Atelier | Modules d’origine | Proposition Rust |
 |---|---|---|---|
-| 1 | Projets et modèles | `projects.mjs`, `workshop.mjs`, `portfolio*.mjs` | core + ui |
+| 1 | Projets et modèles | `projects.mjs`, `workshop.mjs`, `portfolio*.mjs` | core + ui · fait (Rust) : fiches, tâches, modèles ; `asterelle-studios::portfolio` (portefeuille comparé au vrai bundle, `portfolio-0.8.2.json`) et écran Portefeuille de projets (objectifs, charge, dépendances, modèles de rôles) |
 | 2 | Jeu | `level*.mjs`, `game-*.mjs`, `scene-*.mjs`, `roblox-studio.mjs`, `engine-project.mjs`, `engines/*` | studios ; niveaux et scènes en GPUI, `mlua` (Luau) pour l’atelier Roblox |
 | 3 | Cours et révisions | `study*.mjs`, `course-cards.mjs`, `homework*.mjs`, `oral-preparation.mjs`, `reading-plan.mjs` | core + ui · cœur des cartes porté dans `asterelle-studios::study` (bloc `asterelle-study`, intervalles, évaluation, file, trous) et comparé au vrai bundle (`study-0.8.2.json`) |
 | 4 | Dessin | `drawing*.mjs` | studios ; tracés en chemins GPUI, export PNG (`image`) · fait (Rust) : `asterelle-studios::drawing` (journal de gestes `asterelle-drawing` comparé au vrai bundle, `drawing-0.8.2.json`) et Atelier de dessin (pinceau, gomme, calques, annuler/rétablir) ; reste brosses, formes, sélection, export PNG |

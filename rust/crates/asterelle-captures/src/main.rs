@@ -594,6 +594,70 @@ fn main() -> Result<()> {
                     s.close_business(cx);
                 })?;
             }
+            // Portefeuille d’un projet Organisation : cinq projets suivis, une capacité, un lien et un modèle de rôles.
+            {
+                use asterelle_app::forms::{Kind as FormKind, PortfolioOp as Po};
+                let fiche = "Projets/Organisation/Année de terminale/Année de terminale.md";
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.create_project("Année de terminale", asterelle_studios::projects::Template::Planning, w, cx);
+                    s.open_portfolio(fiche, w, cx);
+                    s.set_portfolio_week("2026-03-04", cx);
+                })?;
+                let (lucioles, clip, optique, croquis, velo) = (
+                    "Projets/Jeux/Lucioles/Lucioles.md",
+                    "Projets/Montage vidéo/Clip de fin d’année/Clip de fin d’année.md",
+                    "Projets/Révisions/Partiel d’optique/Partiel d’optique.md",
+                    "Projets/Dessin/Carnet de croquis/Carnet de croquis.md",
+                    "Projets/Business/Atelier vélo solidaire/Atelier vélo solidaire.md",
+                );
+                let steps: [(Po, Vec<&str>, Vec<&str>); 8] = [
+                    (Po::Item, vec![lucioles, "active"], vec!["Rendre un prototype jouable", "2026-03-02", "2026-04-12", "6"]),
+                    (Po::Item, vec![croquis, "planned"], vec!["Rendre un prototype jouable", "2026-03-09", "2026-05-31", "3"]),
+                    (Po::Item, vec![optique, "active"], vec!["Réussir le bac", "2026-03-02", "2026-03-29", "5,5"]),
+                    (Po::Item, vec![clip, "planned"], vec!["Réussir le bac", "2026-03-16", "2026-06-20", "4"]),
+                    (Po::Item, vec![velo, "done"], vec!["Gagner un peu d’argent", "2026-02-02", "2026-03-01", "2"]),
+                    (Po::Capacity, vec![], vec!["15"]),
+                    (Po::Edge, vec![optique, clip], vec!["Tourner après le partiel"]),
+                    (Po::Template, vec![], vec!["Tournage du clip", "Réalisation | Lina | Découpage et plans\nSon | Hugo | Perche et micros\nMontage | Inès"]),
+                ];
+                for (op, picks, fields) in steps {
+                    h.with_shell(window, &shell, |s, w, cx| {
+                        s.edit_portfolio(op, None, w, cx);
+                        if let Some(form) = s.form.clone() {
+                            form.update(cx, |f, cx| {
+                                if let FormKind::Portfolio { choices, .. } = &mut f.kind {
+                                    for (c, key) in choices.iter_mut().zip(&picks) {
+                                        c.selected = c.options.iter().position(|o| o.0 == *key).unwrap_or(0);
+                                    }
+                                }
+                                f.reset_picks();
+                                for (i, v) in fields.iter().enumerate() {
+                                    f.set_field(i, v, cx);
+                                }
+                                f.submit(cx);
+                            });
+                        }
+                    })?;
+                }
+                h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
+                h.shot(window, &out.join(format!("portefeuille-{theme}-{tag}.jpg")))?;
+                let counted = h.cx.update(|cx| {
+                    shell.read(cx).portfolio_book().and_then(|b| b.2.ok()).map_or(0, |b| b.items.len() + b.edges.len() + b.roles.len() + usize::from(b.capacity == 15.))
+                });
+                if counted != 8 {
+                    failures.push(format!("Portefeuille : {counted} éléments au lieu de 8 en {tag} ({theme})"));
+                }
+                h.with_shell(window, &shell, |s, _, cx| s.set_portfolio_tab(1, cx))?;
+                h.shot(window, &out.join(format!("portefeuille-charge-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| s.set_portfolio_tab(2, cx))?;
+                h.shot(window, &out.join(format!("portefeuille-liens-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, w, cx| s.edit_portfolio(Po::Item, Some(lucioles), w, cx))?;
+                h.shot(window, &out.join(format!("portefeuille-projet-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.close_form_public(w, cx);
+                    s.close_portfolio(cx);
+                })?;
+            }
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.

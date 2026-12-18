@@ -1,0 +1,332 @@
+{
+ "path": "Projets/Organisation/Année/Portefeuille.md",
+ "empty": {
+  "version": 1,
+  "items": [],
+  "edges": [],
+  "roles": [],
+  "capacity": 35
+ },
+ "broken": {
+  "err": "Le contenu du portefeuille est illisible."
+ },
+ "normalized": {
+  "version": 1,
+  "items": [
+   {
+    "path": "Projets/Jeux/Lucioles/Lucioles.md",
+    "goal": "Finir le prototype",
+    "start": "2026-03-02",
+    "end": "2026-04-30",
+    "effort": 7.3,
+    "state": "active"
+   },
+   {
+    "path": "Projets/Révisions/Bac/Bac.md",
+    "goal": "Réussir le bac",
+    "start": "",
+    "end": "",
+    "effort": 140,
+    "state": "planned"
+   },
+   {
+    "path": "Projets/Dessin/Croquis/Croquis.md",
+    "goal": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "start": "2026-03-09",
+    "end": "2026-03-20",
+    "effort": 0,
+    "state": "done"
+   }
+  ],
+  "edges": [
+   {
+    "before": "Projets/Jeux/Lucioles/Lucioles.md",
+    "after": "Projets/Révisions/Bac/Bac.md",
+    "reason": "Réviser après la démo"
+   }
+  ],
+  "roles": [
+   {
+    "id": "r1",
+    "name": "Club vidéo",
+    "roles": [
+     {
+      "role": "Cadrage",
+      "person": "Lina",
+      "detail": "Caméra A"
+     },
+     {
+      "role": "Son",
+      "person": "Hugo",
+      "detail": ""
+     }
+    ]
+   }
+  ],
+  "capacity": 0
+ },
+ "defaultCapacity": 35,
+ "stringCapacity": 0,
+ "written": "# Portefeuille de projets\n\n```asterelle-portfolio\n{\"version\":1,\"items\":[{\"path\":\"Projets/Jeux/Lucioles/Lucioles.md\",\"goal\":\"Finir le prototype\",\"start\":\"2026-03-02\",\"end\":\"2026-04-30\",\"effort\":7.3,\"state\":\"active\"},{\"path\":\"Projets/Révisions/Bac/Bac.md\",\"goal\":\"Réussir le bac\",\"start\":\"\",\"end\":\"\",\"effort\":140,\"state\":\"planned\"},{\"path\":\"Projets/Dessin/Croquis/Croquis.md\",\"goal\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"start\":\"2026-03-09\",\"end\":\"2026-03-20\",\"effort\":0,\"state\":\"done\"}],\"edges\":[{\"before\":\"Projets/Jeux/Lucioles/Lucioles.md\",\"after\":\"Projets/Révisions/Bac/Bac.md\",\"reason\":\"Réviser après la démo\"}],\"roles\":[{\"id\":\"r1\",\"name\":\"Club vidéo\",\"roles\":[{\"role\":\"Cadrage\",\"person\":\"Lina\",\"detail\":\"Caméra A\"},{\"role\":\"Son\",\"person\":\"Hugo\",\"detail\":\"\"}]}],\"capacity\":0}\n```\n",
+ "rewritten": "# Portefeuille de projets\n\n```asterelle-portfolio\n{\"version\":1,\"items\":[{\"path\":\"Projets/Jeux/Lucioles/Lucioles.md\",\"goal\":\"Finir le prototype\",\"start\":\"2026-03-02\",\"end\":\"2026-04-30\",\"effort\":7.3,\"state\":\"active\"},{\"path\":\"Projets/Révisions/Bac/Bac.md\",\"goal\":\"Réussir le bac\",\"start\":\"\",\"end\":\"\",\"effort\":140,\"state\":\"planned\"},{\"path\":\"Projets/Dessin/Croquis/Croquis.md\",\"goal\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"start\":\"2026-03-09\",\"end\":\"2026-03-20\",\"effort\":0,\"state\":\"done\"}],\"edges\":[{\"before\":\"Projets/Jeux/Lucioles/Lucioles.md\",\"after\":\"Projets/Révisions/Bac/Bac.md\",\"reason\":\"Réviser après la démo\"}],\"roles\":[{\"id\":\"r1\",\"name\":\"Club vidéo\",\"roles\":[{\"role\":\"Cadrage\",\"person\":\"Lina\",\"detail\":\"Caméra A\"},{\"role\":\"Son\",\"person\":\"Hugo\",\"detail\":\"\"}]}],\"capacity\":20}\n```\n\nSuite de la note\n",
+ "reread": {
+  "version": 1,
+  "items": [
+   {
+    "path": "Projets/Jeux/Lucioles/Lucioles.md",
+    "goal": "Finir le prototype",
+    "start": "2026-03-02",
+    "end": "2026-04-30",
+    "effort": 7.3,
+    "state": "active"
+   },
+   {
+    "path": "Projets/Révisions/Bac/Bac.md",
+    "goal": "Réussir le bac",
+    "start": "",
+    "end": "",
+    "effort": 140,
+    "state": "planned"
+   },
+   {
+    "path": "Projets/Dessin/Croquis/Croquis.md",
+    "goal": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "start": "2026-03-09",
+    "end": "2026-03-20",
+    "effort": 0,
+    "state": "done"
+   }
+  ],
+  "edges": [
+   {
+    "before": "Projets/Jeux/Lucioles/Lucioles.md",
+    "after": "Projets/Révisions/Bac/Bac.md",
+    "reason": "Réviser après la démo"
+   }
+  ],
+  "roles": [
+   {
+    "id": "r1",
+    "name": "Club vidéo",
+    "roles": [
+     {
+      "role": "Cadrage",
+      "person": "Lina",
+      "detail": "Caméra A"
+     },
+     {
+      "role": "Son",
+      "person": "Hugo",
+      "detail": ""
+     }
+    ]
+   }
+  ],
+  "capacity": 20
+ },
+ "items": [
+  {
+   "ok": {
+    "path": "Projets/Jeux/Lucioles/Lucioles.md",
+    "goal": "Démo",
+    "start": "2026-03-02",
+    "end": "2026-03-30",
+    "effort": 2.6,
+    "state": "planned"
+   }
+  },
+  {
+   "err": "Choisis un projet, un objectif, une période et des heures par semaine."
+  },
+  {
+   "err": "Choisis un projet, un objectif, une période et des heures par semaine."
+  },
+  {
+   "err": "Choisis un projet, un objectif, une période et des heures par semaine."
+  },
+  {
+   "ok": {
+    "path": "Projets/Jeux/Lucioles/Lucioles.md",
+    "goal": "Démo",
+    "start": "2026-03-02",
+    "end": "2026-03-30",
+    "effort": 140,
+    "state": "done"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "ok": 1
+  },
+  {
+   "ok": 2
+  },
+  {
+   "err": "Cette dépendance existe déjà."
+  },
+  {
+   "err": "Ce lien créerait une boucle entre les projets."
+  },
+  {
+   "err": "Choisis deux projets distincts."
+  },
+  {
+   "err": "Choisis deux projets distincts."
+  },
+  {
+   "ok": 3
+  }
+ ],
+ "edgeBook": [
+  {
+   "before": "Projets/A/A.md",
+   "after": "Projets/B/B.md",
+   "reason": "B attend A"
+  },
+  {
+   "before": "Projets/B/B.md",
+   "after": "Projets/C/C.md",
+   "reason": ""
+  },
+  {
+   "before": "Projets/A/A.md",
+   "after": "Projets/C/C.md",
+   "reason": "raccourci"
+  }
+ ],
+ "monday": [
+  "2026-03-02",
+  "2026-03-02",
+  "2026-03-02",
+  "2025-12-29",
+  "2024-02-26"
+ ],
+ "weeks": [
+  {
+   "day": "2026-03-02",
+   "last": "2026-03-08",
+   "active": [
+    {
+     "path": "Projets/A/A.md",
+     "goal": "g",
+     "start": "2026-03-02",
+     "end": "2026-03-15",
+     "effort": 6,
+     "state": "active"
+    }
+   ],
+   "sum": 6,
+   "extra": 0
+  },
+  {
+   "day": "2026-03-09",
+   "last": "2026-03-15",
+   "active": [
+    {
+     "path": "Projets/A/A.md",
+     "goal": "g",
+     "start": "2026-03-02",
+     "end": "2026-03-15",
+     "effort": 6,
+     "state": "active"
+    },
+    {
+     "path": "Projets/B/B.md",
+     "goal": "g",
+     "start": "2026-03-10",
+     "end": "2026-04-05",
+     "effort": 5.5,
+     "state": "planned"
+    }
+   ],
+   "sum": 11.5,
+   "extra": 1.5
+  },
+  {
+   "day": "2026-03-16",
+   "last": "2026-03-22",
+   "active": [
+    {
+     "path": "Projets/B/B.md",
+     "goal": "g",
+     "start": "2026-03-10",
+     "end": "2026-04-05",
+     "effort": 5.5,
+     "state": "planned"
+    }
+   ],
+   "sum": 5.5,
+   "extra": 0
+  },
+  {
+   "day": "2026-03-23",
+   "last": "2026-03-29",
+   "active": [
+    {
+     "path": "Projets/B/B.md",
+     "goal": "g",
+     "start": "2026-03-10",
+     "end": "2026-04-05",
+     "effort": 5.5,
+     "state": "planned"
+    }
+   ],
+   "sum": 5.5,
+   "extra": 0
+  },
+  {
+   "day": "2026-03-30",
+   "last": "2026-04-05",
+   "active": [
+    {
+     "path": "Projets/B/B.md",
+     "goal": "g",
+     "start": "2026-03-10",
+     "end": "2026-04-05",
+     "effort": 5.5,
+     "state": "planned"
+    }
+   ],
+   "sum": 5.5,
+   "extra": 0
+  },
+  {
+   "day": "2026-04-06",
+   "last": "2026-04-12",
+   "active": [],
+   "sum": 0,
+   "extra": 0
+  }
+ ],
+ "templates": [
+  {
+   "ok": {
+    "id": "t1",
+    "name": "Club vidéo",
+    "roles": [
+     {
+      "role": "Cadrage",
+      "person": "Lina",
+      "detail": "Caméra A | B"
+     },
+     {
+      "role": "Son",
+      "person": "Hugo",
+      "detail": ""
+     }
+    ]
+   }
+  },
+  {
+   "err": "Écris un rôle et une personne par ligne, séparés par |."
+  },
+  {
+   "err": "Écris un rôle et une personne par ligne, séparés par |."
+  },
+  {
+   "err": "Écris un rôle et une personne par ligne, séparés par |."
+  }
+ ],
+ "sheet": "# Rôles du projet\n\nModèle · Club vidéo b\n\n- **Cadrage** · Lina x\n- **Son** · Hugo · Perche  micro\n"
+}

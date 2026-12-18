@@ -107,6 +107,7 @@ impl Shell {
             Submit::MontageExport { chapters, duration } => self.run_montage_export(chapters, duration, cx),
             Submit::Business { op, fields } => self.save_business(op, fields, window, cx),
             Submit::BusinessReport { limits, questions } => self.run_business_report(limits, questions, cx),
+            Submit::Portfolio { op, id, values, picks, remove } => self.save_portfolio(op, id, (values, picks), remove, window, cx),
             Submit::NewProject { title, template } => self.create_project(&title, template, window, cx),
             Submit::AddTask { path, title, due } => self.add_project_task(&path, &title, due.as_deref(), window, cx),
             Submit::Steps { path, steps } => self.add_project_steps(&path, &steps, window, cx),
