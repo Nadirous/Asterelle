@@ -1714,6 +1714,75 @@ fn main() -> Result<()> {
         }
     }
 
+    // Devoirs d’un projet d’études : liste, charge par semaine, fiche, étapes datées, grille et remises.
+    for (w, hgt, tag) in [(1440., 900., "1440x900"), (1920., 1080., "1920x1080"), (1024., 700., "1024x700")] {
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let (handle, shell) = h.open(w, hgt, demo::vault())?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.run_submit(
+                    asterelle_app::forms::Submit::NewProject { title: "Terminale".into(), template: asterelle_studios::projects::Template::Study },
+                    w,
+                    cx,
+                )
+            })?;
+            h.settle(window)?;
+            let fiche = "Projets/Révisions/Terminale/Terminale.md";
+            let book = json!({"version": 1, "works": [
+                {"id": "philo", "title": "Dissertation de philosophie", "subject": "Philosophie", "topic": "La liberté", "format": "Copie double", "channel": "class", "due": "2026-12-18", "minutes": 300,
+                 "statement": "La liberté est-elle une illusion ?\n\nConsignes :\n- Rédigez une dissertation de quatre pages.\n- Citez au moins deux auteurs du programme.", "method": "essay",
+                 "steps": [
+                    {"id": "s1", "title": "Lire le sujet et rechercher les arguments", "days": 7, "done": true},
+                    {"id": "s2", "title": "Construire le plan", "days": 5, "done": true},
+                    {"id": "s3", "title": "Rédiger les parties", "days": 3, "done": false},
+                    {"id": "s4", "title": "Relire et vérifier les citations", "days": 1, "done": false}],
+                 "parts": [{"id": "p1", "title": "Copie rédigée", "done": false}],
+                 "instructions": [
+                    {"title": "Rédigez une dissertation de quatre pages.", "id": "i1", "done": true},
+                    {"title": "Citez au moins deux auteurs du programme.", "id": "i2", "done": false}],
+                 "criteria": [
+                    {"title": "Problématique claire", "points": 4, "source": "Grille du professeur", "id": "c1", "done": false},
+                    {"title": "Arguments illustrés", "points": 6.5, "source": "Grille du professeur", "id": "c2", "done": false}],
+                 "questions": [{"id": "q1", "title": "Peut-on citer Spinoza en introduction ?", "done": false}],
+                 "receipts": [], "feedback": [], "correction": ""},
+                {"id": "histoire", "title": "Exposé sur la Révolution", "subject": "Histoire", "topic": "1789", "format": "Diaporama", "channel": "platform", "due": "2026-12-16", "minutes": 90,
+                 "statement": "Préparer un exposé de dix minutes.", "method": "oral",
+                 "steps": [{"id": "o1", "title": "Rechercher les exemples", "days": 7, "done": true}], "parts": [{"id": "o2", "title": "Support de présentation", "done": true}],
+                 "instructions": [], "criteria": [], "questions": [], "receipts": [{"id": "r1", "on": "2026-12-15", "edition": "ENT du lycée", "proof": "Accusé de dépôt n° 42"}], "feedback": [], "correction": ""},
+                {"id": "maths", "title": "Suites numériques", "subject": "Maths", "topic": "Suites", "format": "Feuille", "channel": "email", "due": "2026-12-21", "minutes": 45,
+                 "statement": "Exercices 3 à 7 page 112.", "method": "calculation",
+                 "steps": [{"id": "m1", "title": "Relever les données et les unités", "days": 3, "done": false}], "parts": [], "instructions": [], "criteria": [], "questions": [], "receipts": [], "feedback": [], "correction": ""}
+            ]});
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.open_homework(fiche, w, cx);
+                s.save_homework_public(book.clone(), w, cx);
+            })?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.notice = None;
+                s.select_homework("philo", cx);
+                s.toggle_homework_panel("workload", cx);
+            })?;
+            h.shot(window, &out.join(format!("devoirs-{theme}-{tag}.jpg")))?;
+            let shown = h.cx.update(|cx| shell.read(cx).homework_works().len());
+            if shown != 3 {
+                failures.push(format!("Devoirs : {shown} devoirs au lieu de 3 en {tag} ({theme})"));
+            }
+            if tag == "1440x900" {
+                h.with_shell(window, &shell, |s, _, cx| {
+                    for p in ["statement", "preparation", "rubric", "receipt"] {
+                        s.toggle_homework_panel(p, cx);
+                    }
+                    s.select_homework("histoire", cx);
+                })?;
+                h.shot(window, &out.join(format!("devoirs-remise-{theme}-{tag}.jpg")))?;
+            }
+            h.close(window)?;
+        }
+    }
+
     // 2. Échelles Windows 125 à 200 % : le Bureau tient toujours.
     h.set_theme(Matter::Nuit);
     let mut scales = Vec::new();

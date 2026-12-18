@@ -36,6 +36,7 @@ pub mod sortie;
 pub mod versions;
 pub mod tableau;
 pub mod budget;
+pub mod devoirs;
 pub mod stocks;
 pub mod prevision;
 pub mod essais;
@@ -2962,6 +2963,108 @@ mod tests {
         let text = std::fs::read_to_string(coffre.join("Projets/Business/Stand/Budget.md")).unwrap();
         assert!(text.starts_with("# Budget\n\n```asterelle-budget\n{\"version\":1,\"currency\":\"EUR\""), "{text}");
         assert_eq!(asterelle_studios::budget::read(&text).unwrap().entries.len(), 2);
+    }
+    #[gpui::test]
+    fn homework_tracks_works_steps_rubrics_and_receipts_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_studios::{homework, projects::Template};
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Accueil.md"), "# Accueil\n").unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Bac".into(), template: Template::Study }, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.open_homework("Projets/Révisions/Bac/Bac.md", w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.homework_book()), Some(Some(homework::empty())));
+        let error = |form: &Entity<forms::Form>, cx: &mut gpui::VisualTestContext| form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+        let fill = |shell: &Entity<Shell>, op: &'static str, kind: &str, id: &str, values: &[&str], picks: &[usize], cx: &mut gpui::VisualTestContext| {
+            shell.update_in(cx, |s, w, cx| s.ask_homework(op, kind, id, w, cx));
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+            form.update(cx, |f, cx| {
+                for (i, v) in values.iter().enumerate() {
+                    f.set_field(i, v, cx);
+                }
+                if let forms::Kind::Homework { choices, .. } = &mut f.kind {
+                    for (c, p) in choices.iter_mut().zip(picks) {
+                        c.1.selected = *p;
+                    }
+                }
+                f.reset_picks();
+                f.submit(cx);
+            });
+            form
+        };
+        let statement = "Consignes :\n- Rédigez une dissertation de quatre pages.\n- Citez deux auteurs.";
+        // Une charge non entière reste dans le formulaire, avec le message de la 0.8.2.
+        let form = fill(&shell, "work", "", "", &["Dissertation", "Philosophie", "La liberté", statement, "2026-12-18", "4,5", "Copie double"], &[0, 1], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some(homework::INVALID));
+        form.update(cx, |f, cx| {
+            f.set_field(5, "240", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        let work = shell.read_with(cx, |s, _| s.homework_selected().expect("devoir choisi"));
+        assert_eq!(work["method"], "essay");
+        assert_eq!(work["steps"].as_array().unwrap().len(), 4);
+        assert_eq!(work["parts"][0]["title"], "Copie rédigée");
+        let id = work["id"].as_str().unwrap().to_owned();
+        // Consignes repérées : les deux, cochées d’office.
+        shell.update_in(cx, |s, w, cx| s.ask_homework("extract", "", "", w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        let picked = form.read_with(cx, |f, _| match &f.kind {
+            forms::Kind::Homework { toggles, .. } => toggles.iter().map(|t| t.1.clone()).collect::<Vec<_>>(),
+            _ => vec![],
+        });
+        assert_eq!(picked, ["Rédigez une dissertation de quatre pages.", "Citez deux auteurs."]);
+        form.update(cx, |f, cx| f.submit(cx));
+        settle(cx);
+        // Une grille collée, puis une case cochée et une remise.
+        fill(&shell, "rubric", "", "", &["Problématique\t4\nOrthographe\t2,5", ""], &[], cx);
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some("Grille importée."));
+        let step = shell.read_with(cx, |s, _| s.homework_selected().unwrap()["steps"][0]["id"].as_str().unwrap().to_owned());
+        shell.update_in(cx, |s, w, cx| s.toggle_homework_line("steps", &step, w, cx));
+        settle(cx);
+        fill(&shell, "receipt", "", "", &["2026-12-17", "Version finale", "Remise en classe"], &[], cx);
+        settle(cx);
+        let work = shell.read_with(cx, |s, _| s.homework_selected().unwrap());
+        assert_eq!(work["id"], id.as_str());
+        assert_eq!(work["instructions"].as_array().unwrap().len(), 2);
+        assert_eq!(work["criteria"][1]["points"], 2.5);
+        assert_eq!(work["criteria"][0]["source"], "Grille collée");
+        assert_eq!(work["steps"][0]["done"], true);
+        assert!(homework::handed_in(&work));
+        // Le filtre « À faire » n’affiche plus le devoir rendu ; la charge par semaine est vide.
+        shell.update(cx, |s, cx| s.set_homework_filter(devoirs::Filter::Todo, cx));
+        assert!(shell.read_with(cx, |s, _| s.homework_works()).is_empty());
+        let text = std::fs::read_to_string(coffre.join("Projets/Révisions/Bac/Devoirs.md")).unwrap();
+        assert!(text.starts_with("# Devoirs\n\n```asterelle-homework\n"));
+        assert!(homework::weeks(&homework::read(&text).unwrap()).is_empty());
+        // Un cahier changé ailleurs bloque l’enregistrement du formulaire ouvert.
+        shell.update(cx, |s, cx| s.set_homework_filter(devoirs::Filter::All, cx));
+        shell.update_in(cx, |s, w, cx| s.ask_homework("correction", "", "", w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        let other = homework::write(&text, &homework::empty()).unwrap();
+        shell.update_in(cx, |s, w, cx| {
+            let path = "Projets/Révisions/Bac/Devoirs.md".to_owned();
+            let expected = s.vault.notes().iter().position(|n| n.path == path).and_then(|i| s.revs.get(i).cloned());
+            s.apply_op(actions::Op::Write { path, text: other, expected }, None, "", w, cx)
+        });
+        settle(cx);
+        form.update(cx, |f, cx| {
+            f.set_field(0, "Corrigé", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(devoirs::CHANGED));
     }
     #[gpui::test]
     fn stocks_track_items_places_and_moves_without_going_negative(cx: &mut TestAppContext) {

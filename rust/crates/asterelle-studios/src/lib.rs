@@ -8,6 +8,7 @@ pub mod portfolio;
 pub mod drawing;
 pub mod budget;
 pub mod forecast;
+pub mod homework;
 pub mod inventory;
 pub mod game_assets;
 pub mod game_design;

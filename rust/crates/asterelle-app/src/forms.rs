@@ -53,6 +53,13 @@ pub enum Submit {
         base: Box<asterelle_studios::inventory::Book>,
         book: Box<asterelle_studios::inventory::Book>,
     },
+    /// Cahier de devoirs mis à jour (`base` : cahier à l’ouverture du formulaire).
+    Homework {
+        base: Box<serde_json::Value>,
+        book: Box<serde_json::Value>,
+        op: &'static str,
+        id: String,
+    },
     /// Achat simulé dans les enveloppes du mois.
     BudgetSimulation {
         movements: Vec<asterelle_studios::budget::Movement>,
@@ -239,6 +246,23 @@ pub enum Kind {
         today: String,
     },
     /// Article, emplacement ou mouvement de l’inventaire (`op` : item, place, move).
+    /// Commande du cahier de devoirs (`openForm` de la 0.8.2).
+    Homework {
+        op: &'static str,
+        work: String,
+        kind: String,
+        id: String,
+        title: String,
+        /// Clé, libellé, valeur, plusieurs lignes.
+        values: Vec<(String, String, String, bool)>,
+        choices: Vec<(String, Choice)>,
+        /// Consignes repérées : index, texte, cochée.
+        toggles: Vec<(String, String, bool)>,
+        notes: Vec<String>,
+        confirm: &'static str,
+        book: Box<serde_json::Value>,
+        today: String,
+    },
     Stock {
         op: &'static str,
         item: Option<String>,
@@ -504,6 +528,19 @@ impl Form {
                 .collect(),
             Kind::Budget { inputs, .. } => inputs.iter().map(|(_, label, value, hint)| make(label, value, hint)).collect(),
             Kind::Stock { inputs, .. } => inputs.iter().map(|(_, label, value)| make(label, value, "")).collect(),
+            Kind::Homework { values, .. } => values
+                .iter()
+                .map(|(_, label, value, long)| {
+                    let editor = cx.new(|cx| {
+                        if *long {
+                            TextEditor::new(value.clone(), cx).placeholder(String::new())
+                        } else {
+                            TextEditor::new(value.clone(), cx).single_line(String::new())
+                        }
+                    });
+                    (label.clone().into(), editor)
+                })
+                .collect(),
             Kind::Routines { values } => {
                 vec![make("Commencer la journée", &values[0], "Une étape ; une autre"), make("Clôturer la journée", &values[1], "Une étape ; une autre")]
             }
@@ -518,7 +555,7 @@ impl Form {
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
             Kind::Version { kind } => vec![kind.selected],
             Kind::Forecast { choices, .. } => choices.iter().map(|c| c.selected).collect(),
-            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
+            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } | Kind::Homework { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
             _ => Vec::new(),
         };
         Self { kind, fields, repeat, picks, error: None, focus: cx.focus_handle(), focused_once: false }
@@ -724,6 +761,16 @@ impl Form {
                 }
                 inv::validate(&b.to_json())?;
                 Ok(Submit::Stock { base: book.clone(), book: Box::new(b) })
+            }
+            Kind::Homework { op, work, kind, id, values, choices, toggles, book, today, .. } => {
+                let mut f: Vec<(String, String)> = values.iter().enumerate().map(|(i, (k, ..))| (k.clone(), self.raw(i, cx))).collect();
+                for ((k, c), &p) in choices.iter().zip(&self.picks) {
+                    f.push((k.clone(), c.options.get(p).map(|o| o.0.clone()).unwrap_or_default()));
+                }
+                f.extend(toggles.iter().filter(|t| t.2).map(|t| ("candidate".to_owned(), t.0.clone())));
+                let fields = crate::devoirs::fields(work, kind, id, f);
+                let (next, id) = asterelle_studios::homework::apply(book, op, &fields, today, &mut uuid_like)?;
+                Ok(Submit::Homework { base: book.clone(), book: Box::new(next), op, id })
             }
             Kind::RobloxPlace => {
                 let label = self.text(0, cx);
@@ -954,7 +1001,9 @@ impl Form {
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => self.picks = choices.iter().map(|(_, c)| c.selected).collect(),
             Kind::Version { kind } => self.picks = vec![kind.selected],
             Kind::Forecast { choices, .. } => self.picks = choices.iter().map(|c| c.selected).collect(),
-            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } => self.picks = choices.iter().map(|(_, c)| c.selected).collect(),
+            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } | Kind::Homework { choices, .. } => {
+                self.picks = choices.iter().map(|(_, c)| c.selected).collect()
+            }
             _ => {}
         }
     }
@@ -989,7 +1038,7 @@ impl Form {
             Kind::Version { .. } => "Enregistrer un point de retour".into(),
             Kind::VersionRestore { .. } => "Restaurer les fichiers sélectionnés".into(),
             Kind::Routines { .. } => "Routines du jour".into(),
-            Kind::Budget { title, .. } | Kind::Stock { title, .. } => title.clone().into(),
+            Kind::Budget { title, .. } | Kind::Stock { title, .. } | Kind::Homework { title, .. } => title.clone().into(),
             Kind::Forecast { tab: "projection", .. } => "Relier les hypothèses".into(),
             Kind::Forecast { tab, id, .. } => format!(
                 "{} · {}",
@@ -1065,6 +1114,7 @@ impl Form {
             Kind::Forecast { .. } => "Enregistrer",
             Kind::Budget { confirm, .. } => confirm,
             Kind::Stock { .. } => "Enregistrer",
+            Kind::Homework { confirm, .. } => confirm,
             Kind::RobloxPlace => "Ajouter la place",
             Kind::Backup => "Choisir le dossier",
             Kind::Restore => "Choisir la sauvegarde",
@@ -1187,7 +1237,7 @@ pub fn clock(input: &str) -> Option<String> {
     (h < 24 && m < 60).then(|| format!("{h:02}:{m:02}"))
 }
 
-fn uuid_like() -> String {
+pub(crate) fn uuid_like() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
     let n = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     format!("rv-{n:x}")
@@ -1330,7 +1380,7 @@ impl Render for Form {
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
             Kind::Version { kind } => vec![kind],
             Kind::Forecast { choices, .. } => choices.iter().collect(),
-            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
+            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } | Kind::Homework { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
             _ => Vec::new(),
         };
         // Mouvement de stock : le départ n’existe pas pour une entrée, l’arrivée pas pour une sortie.
@@ -1339,7 +1389,7 @@ impl Render for Form {
             (Kind::Stock { op: "move", .. }, Some(1)) => Some(2),
             _ => None,
         };
-        if let Kind::Budget { notes, .. } = &self.kind {
+        if let Kind::Budget { notes, .. } | Kind::Homework { notes, .. } = &self.kind {
             for n in notes {
                 body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child(n.clone()));
             }
@@ -1415,6 +1465,35 @@ impl Render for Form {
                         .child(deps),
                 )
                 .children(done);
+        }
+        if let Kind::Homework { toggles, .. } = &self.kind {
+            let mut checks = div().flex().flex_col().gap(space::S1);
+            for (i, (_, label, on)) in toggles.iter().enumerate() {
+                checks = checks.child(
+                    div()
+                        .id(("case-consigne", i))
+                        .role(gpui::Role::CheckBox)
+                        .aria_label(label.clone())
+                        .aria_selected(*on)
+                        .tab_index(0)
+                        .min_h(px(32.))
+                        .flex()
+                        .items_center()
+                        .gap(space::S2)
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if let Kind::Homework { toggles, .. } = &mut this.kind
+                                && let Some(t) = toggles.get_mut(i)
+                            {
+                                t.2 = !t.2;
+                            }
+                            cx.notify();
+                        }))
+                        .child(icon(if *on { Icon::SquareCheck } else { Icon::Square }, 16., if *on { t.accent } else { t.text_muted }))
+                        .child(div().flex_1().text_size(px(14.)).text_color(t.text).child(label.clone())),
+                );
+            }
+            body = body.child(checks);
         }
         if matches!(self.kind, Kind::Event { .. }) {
             let mut row = div().flex().gap(space::S2);
@@ -1570,6 +1649,13 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::RobloxPlace => (560., 340.),
         Kind::Routines { .. } => (600., 400.),
         Kind::Stock { inputs, choices, .. } => (600., (200. + 74. * inputs.len() as f32 + 70. * choices.len() as f32).min(820.)),
+        Kind::Homework { values, choices, toggles, notes, .. } => {
+            let long = values.iter().filter(|v| v.3).count() as f32;
+            (
+                640.,
+                (200. + 74. * values.len() as f32 + 90. * long + 70. * choices.len() as f32 + 32. * toggles.len() as f32 + 22. * notes.len() as f32).min(860.),
+            )
+        }
         Kind::Budget { inputs, choices, notes, .. } => {
             (600., (200. + 74. * inputs.len() as f32 + 70. * choices.len() as f32 + 22. * notes.len() as f32).min(820.))
         }

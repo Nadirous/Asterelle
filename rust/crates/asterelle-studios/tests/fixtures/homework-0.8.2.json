@@ -1,0 +1,999 @@
+{
+ "today": "2026-12-02",
+ "statement": "# Sujet\nLa liberté est-elle une illusion ?\n\nConsignes :\n- Rédigez une dissertation de quatre pages.\n- Citez au moins deux auteurs du programme.\n* Le plan doit comporter trois parties. Il faut une conclusion.\n1. Joindre la bibliographie\n\n## Contexte\nLe texte proposé vient d’un manuel. Vous expliquerez les notions; justifiez vos choix ! Lire attentivement.\n- note libre sans verbe\n",
+ "steps": [
+  {
+   "op": "work",
+   "fields": {
+    "title": "Dissertation de philo",
+    "subject": "Philosophie",
+    "topic": "La liberté",
+    "format": "Copie double",
+    "channel": "class",
+    "due": "2026-12-18",
+    "minutes": "240",
+    "statement": "# Sujet\nLa liberté est-elle une illusion ?\n\nConsignes :\n- Rédigez une dissertation de quatre pages.\n- Citez au moins deux auteurs du programme.\n* Le plan doit comporter trois parties. Il faut une conclusion.\n1. Joindre la bibliographie\n\n## Contexte\nLe texte proposé vient d’un manuel. Vous expliquerez les notions; justifiez vos choix ! Lire attentivement.\n- note libre sans verbe\n",
+    "method": "essay"
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "work",
+   "fields": {
+    "title": "Exposé",
+    "subject": "Histoire",
+    "topic": "La Révolution",
+    "format": "Diaporama",
+    "channel": "platform",
+    "due": "2026-12-16",
+    "minutes": "90",
+    "statement": "Préparer un exposé.",
+    "method": "oral"
+   },
+   "result": {
+    "id": "h7"
+   }
+  },
+  {
+   "op": "work",
+   "fields": {
+    "title": "Libre",
+    "subject": "Maths",
+    "topic": "Suites",
+    "format": "Feuille",
+    "channel": "email",
+    "due": "2026-12-21",
+    "minutes": "45",
+    "statement": "Exercices 3 à 7.",
+    "method": "blank"
+   },
+   "result": {
+    "id": "h13"
+   }
+  },
+  {
+   "op": "work",
+   "fields": {
+    "title": "Mauvais",
+    "subject": "X",
+    "topic": "Y",
+    "format": "Z",
+    "channel": "class",
+    "due": "2026-12-21",
+    "minutes": "4.5",
+    "statement": "x",
+    "method": "blank"
+   },
+   "result": {
+    "error": "Vérifie le sujet, les dates et les champs saisis."
+   }
+  },
+  {
+   "op": "work",
+   "fields": {
+    "title": "Méthode",
+    "subject": "X",
+    "topic": "Y",
+    "format": "Z",
+    "channel": "class",
+    "due": "2026-12-21",
+    "minutes": "45",
+    "statement": "x",
+    "method": "poem"
+   },
+   "result": {
+    "error": "Choisis une structure de devoir."
+   }
+  },
+  {
+   "op": "work",
+   "fields": {
+    "work": "h1",
+    "title": "Dissertation de philosophie",
+    "subject": "Philosophie",
+    "topic": "La liberté",
+    "format": "Copie double",
+    "channel": "class",
+    "due": "2026-12-18",
+    "minutes": "300",
+    "statement": "# Sujet\nLa liberté est-elle une illusion ?\n\nConsignes :\n- Rédigez une dissertation de quatre pages.\n- Citez au moins deux auteurs du programme.\n* Le plan doit comporter trois parties. Il faut une conclusion.\n1. Joindre la bibliographie\n\n## Contexte\nLe texte proposé vient d’un manuel. Vous expliquerez les notions; justifiez vos choix ! Lire attentivement.\n- note libre sans verbe\n",
+    "method": "blank"
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "line",
+   "fields": {
+    "work": "h1",
+    "kind": "steps",
+    "title": "Faire relire par un proche",
+    "days": "2"
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "line",
+   "fields": {
+    "work": "h1",
+    "kind": "steps",
+    "id": "h2",
+    "title": "Lire le sujet",
+    "days": "8"
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "line",
+   "fields": {
+    "work": "h1",
+    "kind": "steps",
+    "id": "zz",
+    "title": "x",
+    "days": "1"
+   },
+   "result": {
+    "error": "Cette ligne a changé."
+   }
+  },
+  {
+   "op": "line",
+   "fields": {
+    "work": "h1",
+    "kind": "feedback",
+    "title": "x"
+   },
+   "result": {
+    "error": "Cette liste n’est plus disponible."
+   }
+  },
+  {
+   "op": "line",
+   "fields": {
+    "work": "h1",
+    "kind": "questions",
+    "title": "Faut-il citer Spinoza ?"
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "line",
+   "fields": {
+    "work": "h1",
+    "kind": "parts",
+    "title": "   "
+   },
+   "result": {
+    "error": "Vérifie le sujet, les dates et les champs saisis."
+   }
+  },
+  {
+   "op": "toggle",
+   "fields": {
+    "work": "h1",
+    "kind": "steps",
+    "id": "h2"
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "toggle",
+   "fields": {
+    "work": "h1",
+    "kind": "steps",
+    "id": "nope"
+   },
+   "result": {
+    "error": "Cette ligne a changé."
+   }
+  },
+  {
+   "op": "extract",
+   "fields": {
+    "work": "h1",
+    "candidate": [
+     "0",
+     "2",
+     "5"
+    ]
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "extract",
+   "fields": {
+    "work": "h1",
+    "candidate": [
+     "0",
+     "99"
+    ]
+   },
+   "result": {
+    "error": "Sélectionne les consignes à garder."
+   }
+  },
+  {
+   "op": "extract",
+   "fields": {
+    "work": "h1",
+    "candidate": [
+     "0",
+     "1"
+    ]
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "rubric",
+   "fields": {
+    "work": "h1",
+    "source": "Grille du professeur",
+    "content": "Critères\tPoints\n- Problématique claire\t4\nArguments illustrés\t6,5\n## Forme\nOrthographe\n"
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "rubric",
+   "fields": {
+    "work": "h1",
+    "content": "problématique   CLAIRE\t2\nNouveau critère\t1.25"
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "rubric",
+   "fields": {
+    "work": "h1",
+    "content": "A\t1\tB"
+   },
+   "result": {
+    "error": "Vérifie le critère à la ligne 1."
+   }
+  },
+  {
+   "op": "rubric",
+   "fields": {
+    "work": "h1",
+    "content": "A\tbeaucoup"
+   },
+   "result": {
+    "error": "Vérifie les points à la ligne 1."
+   }
+  },
+  {
+   "op": "rubric",
+   "fields": {
+    "work": "h1",
+    "content": "A\t1001"
+   },
+   "result": {
+    "error": "Les points dépassent la limite à la ligne 1."
+   }
+  },
+  {
+   "op": "rubric",
+   "fields": {
+    "work": "h1",
+    "content": "Critères\n"
+   },
+   "result": {
+    "error": "La grille doit contenir de 1 à 60 critères."
+   }
+  },
+  {
+   "op": "toggle",
+   "fields": {
+    "work": "h1",
+    "kind": "criteria",
+    "id": "h22"
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "receipt",
+   "fields": {
+    "work": "h7",
+    "on": "2026-12-15",
+    "edition": "ENT du lycée",
+    "proof": "Accusé n°42"
+   },
+   "result": {
+    "id": "h7"
+   }
+  },
+  {
+   "op": "receipt",
+   "fields": {
+    "work": "h1",
+    "on": "2026-12-17",
+    "edition": "Remis en main propre",
+    "proof": "Signature"
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "correction",
+   "fields": {
+    "work": "h1",
+    "correction": "Bonne copie, plan à resserrer."
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "feedback",
+   "fields": {
+    "work": "h1",
+    "title": "Resserrer le plan",
+    "quote": "La deuxième partie répète la première."
+   },
+   "result": {
+    "id": "h1"
+   }
+  },
+  {
+   "op": "feedback",
+   "fields": {
+    "work": "h1",
+    "title": "",
+    "quote": "x"
+   },
+   "result": {
+    "error": "Vérifie le sujet, les dates et les champs saisis."
+   }
+  },
+  {
+   "op": "bogus",
+   "fields": {
+    "work": "h1"
+   },
+   "result": {
+    "error": "Cette commande du cahier est inconnue."
+   }
+  },
+  {
+   "op": "line",
+   "fields": {
+    "work": "nope",
+    "kind": "steps",
+    "title": "x"
+   },
+   "result": {
+    "error": "Ce devoir n’est plus disponible."
+   }
+  }
+ ],
+ "book": {
+  "version": 1,
+  "works": [
+   {
+    "id": "h1",
+    "title": "Dissertation de philosophie",
+    "subject": "Philosophie",
+    "topic": "La liberté",
+    "format": "Copie double",
+    "channel": "class",
+    "due": "2026-12-18",
+    "minutes": 300,
+    "statement": "# Sujet\nLa liberté est-elle une illusion ?\n\nConsignes :\n- Rédigez une dissertation de quatre pages.\n- Citez au moins deux auteurs du programme.\n* Le plan doit comporter trois parties. Il faut une conclusion.\n1. Joindre la bibliographie\n\n## Contexte\nLe texte proposé vient d’un manuel. Vous expliquerez les notions; justifiez vos choix ! Lire attentivement.\n- note libre sans verbe",
+    "method": "essay",
+    "steps": [
+     {
+      "id": "h2",
+      "title": "Lire le sujet",
+      "done": true,
+      "days": 8
+     },
+     {
+      "id": "h3",
+      "title": "Construire le plan",
+      "days": 5,
+      "done": false
+     },
+     {
+      "id": "h4",
+      "title": "Rédiger les parties",
+      "days": 3,
+      "done": false
+     },
+     {
+      "id": "h5",
+      "title": "Relire et vérifier les citations",
+      "days": 1,
+      "done": false
+     },
+     {
+      "id": "h15",
+      "title": "Faire relire par un proche",
+      "done": false,
+      "days": 2
+     }
+    ],
+    "parts": [
+     {
+      "id": "h6",
+      "title": "Copie rédigée",
+      "done": false
+     }
+    ],
+    "instructions": [
+     {
+      "title": "Rédigez une dissertation de quatre pages.",
+      "id": "h18",
+      "done": false
+     },
+     {
+      "title": "Le plan doit comporter trois parties.",
+      "id": "h19",
+      "done": false
+     },
+     {
+      "title": "Vous expliquerez les notions;",
+      "id": "h20",
+      "done": false
+     },
+     {
+      "title": "Citez au moins deux auteurs du programme.",
+      "id": "h21",
+      "done": false
+     }
+    ],
+    "criteria": [
+     {
+      "title": "Problématique claire",
+      "points": 4,
+      "source": "Grille du professeur",
+      "id": "h22",
+      "done": true
+     },
+     {
+      "title": "Arguments illustrés",
+      "points": 6.5,
+      "source": "Grille du professeur",
+      "id": "h23",
+      "done": false
+     },
+     {
+      "title": "Orthographe",
+      "points": null,
+      "source": "Grille du professeur",
+      "id": "h24",
+      "done": false
+     },
+     {
+      "title": "Nouveau critère",
+      "points": 1.25,
+      "source": "Grille collée",
+      "id": "h25",
+      "done": false
+     }
+    ],
+    "questions": [
+     {
+      "id": "h16",
+      "title": "Faut-il citer Spinoza ?",
+      "done": false
+     }
+    ],
+    "receipts": [
+     {
+      "id": "h27",
+      "on": "2026-12-17",
+      "edition": "Remis en main propre",
+      "proof": "Signature"
+     }
+    ],
+    "feedback": [
+     {
+      "id": "h28",
+      "on": "2026-12-02",
+      "title": "Resserrer le plan",
+      "quote": "La deuxième partie répète la première.",
+      "done": false
+     }
+    ],
+    "correction": "Bonne copie, plan à resserrer."
+   },
+   {
+    "id": "h7",
+    "title": "Exposé",
+    "subject": "Histoire",
+    "topic": "La Révolution",
+    "format": "Diaporama",
+    "channel": "platform",
+    "due": "2026-12-16",
+    "minutes": 90,
+    "statement": "Préparer un exposé.",
+    "method": "oral",
+    "steps": [
+     {
+      "id": "h8",
+      "title": "Rechercher les exemples",
+      "days": 7,
+      "done": false
+     },
+     {
+      "id": "h9",
+      "title": "Structurer la présentation",
+      "days": 5,
+      "done": false
+     },
+     {
+      "id": "h10",
+      "title": "Préparer le support",
+      "days": 3,
+      "done": false
+     },
+     {
+      "id": "h11",
+      "title": "Répéter à voix haute",
+      "days": 1,
+      "done": false
+     }
+    ],
+    "parts": [
+     {
+      "id": "h12",
+      "title": "Support de présentation",
+      "done": false
+     }
+    ],
+    "instructions": [],
+    "criteria": [],
+    "questions": [],
+    "receipts": [
+     {
+      "id": "h26",
+      "on": "2026-12-15",
+      "edition": "ENT du lycée",
+      "proof": "Accusé n°42"
+     }
+    ],
+    "feedback": [],
+    "correction": ""
+   },
+   {
+    "id": "h13",
+    "title": "Libre",
+    "subject": "Maths",
+    "topic": "Suites",
+    "format": "Feuille",
+    "channel": "email",
+    "due": "2026-12-21",
+    "minutes": 45,
+    "statement": "Exercices 3 à 7.",
+    "method": "blank",
+    "steps": [],
+    "parts": [],
+    "instructions": [],
+    "criteria": [],
+    "questions": [],
+    "receipts": [],
+    "feedback": [],
+    "correction": ""
+   }
+  ]
+ },
+ "written": "# Devoirs\n\nNotes.\n\n```asterelle-homework\n{\"version\":1,\"works\":[{\"id\":\"h1\",\"title\":\"Dissertation de philosophie\",\"subject\":\"Philosophie\",\"topic\":\"La liberté\",\"format\":\"Copie double\",\"channel\":\"class\",\"due\":\"2026-12-18\",\"minutes\":300,\"statement\":\"# Sujet\\nLa liberté est-elle une illusion ?\\n\\nConsignes :\\n- Rédigez une dissertation de quatre pages.\\n- Citez au moins deux auteurs du programme.\\n* Le plan doit comporter trois parties. Il faut une conclusion.\\n1. Joindre la bibliographie\\n\\n## Contexte\\nLe texte proposé vient d’un manuel. Vous expliquerez les notions; justifiez vos choix ! Lire attentivement.\\n- note libre sans verbe\",\"method\":\"essay\",\"steps\":[{\"id\":\"h2\",\"title\":\"Lire le sujet\",\"done\":true,\"days\":8},{\"id\":\"h3\",\"title\":\"Construire le plan\",\"days\":5,\"done\":false},{\"id\":\"h4\",\"title\":\"Rédiger les parties\",\"days\":3,\"done\":false},{\"id\":\"h5\",\"title\":\"Relire et vérifier les citations\",\"days\":1,\"done\":false},{\"id\":\"h15\",\"title\":\"Faire relire par un proche\",\"done\":false,\"days\":2}],\"parts\":[{\"id\":\"h6\",\"title\":\"Copie rédigée\",\"done\":false}],\"instructions\":[{\"title\":\"Rédigez une dissertation de quatre pages.\",\"id\":\"h18\",\"done\":false},{\"title\":\"Le plan doit comporter trois parties.\",\"id\":\"h19\",\"done\":false},{\"title\":\"Vous expliquerez les notions;\",\"id\":\"h20\",\"done\":false},{\"title\":\"Citez au moins deux auteurs du programme.\",\"id\":\"h21\",\"done\":false}],\"criteria\":[{\"title\":\"Problématique claire\",\"points\":4,\"source\":\"Grille du professeur\",\"id\":\"h22\",\"done\":true},{\"title\":\"Arguments illustrés\",\"points\":6.5,\"source\":\"Grille du professeur\",\"id\":\"h23\",\"done\":false},{\"title\":\"Orthographe\",\"points\":null,\"source\":\"Grille du professeur\",\"id\":\"h24\",\"done\":false},{\"title\":\"Nouveau critère\",\"points\":1.25,\"source\":\"Grille collée\",\"id\":\"h25\",\"done\":false}],\"questions\":[{\"id\":\"h16\",\"title\":\"Faut-il citer Spinoza ?\",\"done\":false}],\"receipts\":[{\"id\":\"h27\",\"on\":\"2026-12-17\",\"edition\":\"Remis en main propre\",\"proof\":\"Signature\"}],\"feedback\":[{\"id\":\"h28\",\"on\":\"2026-12-02\",\"title\":\"Resserrer le plan\",\"quote\":\"La deuxième partie répète la première.\",\"done\":false}],\"correction\":\"Bonne copie, plan à resserrer.\",\"practice\":{\"hints\":[{\"id\":\"a\",\"title\":\"Indice 1\",\"body\":\"Pense au déterminisme.\"}],\"reasons\":[],\"examples\":[{\"id\":\"e\",\"title\":\"Esclave\",\"body\":\"Contre-exemple\",\"type\":\"example\"}],\"arguments\":[{\"id\":\"g\",\"title\":\"Partie 1\",\"evidence\":\"Spinoza\",\"source\":\"Éthique\",\"draft\":\"Brouillon\"}],\"rephrase\":{\"points\":[\"liberté et déterminisme\",\"choix conscient\"],\"answer\":\"La liberté suppose un choix conscient face au déterminisme.\"},\"lab\":{\"question\":\"Q\",\"hypothesis\":\"\",\"equipment\":\"\",\"observations\":\"\",\"conclusion\":\"\"},\"drafts\":{\"original\":\"A\",\"alternative\":\"\"}}},{\"id\":\"h7\",\"title\":\"Exposé\",\"subject\":\"Histoire\",\"topic\":\"La Révolution\",\"format\":\"Diaporama\",\"channel\":\"platform\",\"due\":\"2026-12-16\",\"minutes\":90,\"statement\":\"Préparer un exposé.\",\"method\":\"oral\",\"steps\":[{\"id\":\"h8\",\"title\":\"Rechercher les exemples\",\"days\":7,\"done\":false},{\"id\":\"h9\",\"title\":\"Structurer la présentation\",\"days\":5,\"done\":false},{\"id\":\"h10\",\"title\":\"Préparer le support\",\"days\":3,\"done\":false},{\"id\":\"h11\",\"title\":\"Répéter à voix haute\",\"days\":1,\"done\":false}],\"parts\":[{\"id\":\"h12\",\"title\":\"Support de présentation\",\"done\":false}],\"instructions\":[],\"criteria\":[],\"questions\":[],\"receipts\":[{\"id\":\"h26\",\"on\":\"2026-12-15\",\"edition\":\"ENT du lycée\",\"proof\":\"Accusé n°42\"}],\"feedback\":[],\"correction\":\"\"},{\"id\":\"h13\",\"title\":\"Libre\",\"subject\":\"Maths\",\"topic\":\"Suites\",\"format\":\"Feuille\",\"channel\":\"email\",\"due\":\"2026-12-21\",\"minutes\":45,\"statement\":\"Exercices 3 à 7.\",\"method\":\"blank\",\"steps\":[],\"parts\":[],\"instructions\":[],\"criteria\":[],\"questions\":[],\"receipts\":[],\"feedback\":[],\"correction\":\"\"}]}\n```\n",
+ "reread": {
+  "version": 1,
+  "works": [
+   {
+    "id": "h1",
+    "title": "Dissertation de philosophie",
+    "subject": "Philosophie",
+    "topic": "La liberté",
+    "format": "Copie double",
+    "channel": "class",
+    "due": "2026-12-18",
+    "minutes": 300,
+    "statement": "# Sujet\nLa liberté est-elle une illusion ?\n\nConsignes :\n- Rédigez une dissertation de quatre pages.\n- Citez au moins deux auteurs du programme.\n* Le plan doit comporter trois parties. Il faut une conclusion.\n1. Joindre la bibliographie\n\n## Contexte\nLe texte proposé vient d’un manuel. Vous expliquerez les notions; justifiez vos choix ! Lire attentivement.\n- note libre sans verbe",
+    "method": "essay",
+    "steps": [
+     {
+      "id": "h2",
+      "title": "Lire le sujet",
+      "done": true,
+      "days": 8
+     },
+     {
+      "id": "h3",
+      "title": "Construire le plan",
+      "days": 5,
+      "done": false
+     },
+     {
+      "id": "h4",
+      "title": "Rédiger les parties",
+      "days": 3,
+      "done": false
+     },
+     {
+      "id": "h5",
+      "title": "Relire et vérifier les citations",
+      "days": 1,
+      "done": false
+     },
+     {
+      "id": "h15",
+      "title": "Faire relire par un proche",
+      "done": false,
+      "days": 2
+     }
+    ],
+    "parts": [
+     {
+      "id": "h6",
+      "title": "Copie rédigée",
+      "done": false
+     }
+    ],
+    "instructions": [
+     {
+      "title": "Rédigez une dissertation de quatre pages.",
+      "id": "h18",
+      "done": false
+     },
+     {
+      "title": "Le plan doit comporter trois parties.",
+      "id": "h19",
+      "done": false
+     },
+     {
+      "title": "Vous expliquerez les notions;",
+      "id": "h20",
+      "done": false
+     },
+     {
+      "title": "Citez au moins deux auteurs du programme.",
+      "id": "h21",
+      "done": false
+     }
+    ],
+    "criteria": [
+     {
+      "title": "Problématique claire",
+      "points": 4,
+      "source": "Grille du professeur",
+      "id": "h22",
+      "done": true
+     },
+     {
+      "title": "Arguments illustrés",
+      "points": 6.5,
+      "source": "Grille du professeur",
+      "id": "h23",
+      "done": false
+     },
+     {
+      "title": "Orthographe",
+      "points": null,
+      "source": "Grille du professeur",
+      "id": "h24",
+      "done": false
+     },
+     {
+      "title": "Nouveau critère",
+      "points": 1.25,
+      "source": "Grille collée",
+      "id": "h25",
+      "done": false
+     }
+    ],
+    "questions": [
+     {
+      "id": "h16",
+      "title": "Faut-il citer Spinoza ?",
+      "done": false
+     }
+    ],
+    "receipts": [
+     {
+      "id": "h27",
+      "on": "2026-12-17",
+      "edition": "Remis en main propre",
+      "proof": "Signature"
+     }
+    ],
+    "feedback": [
+     {
+      "id": "h28",
+      "on": "2026-12-02",
+      "title": "Resserrer le plan",
+      "quote": "La deuxième partie répète la première.",
+      "done": false
+     }
+    ],
+    "correction": "Bonne copie, plan à resserrer.",
+    "practice": {
+     "hints": [
+      {
+       "id": "a",
+       "title": "Indice 1",
+       "body": "Pense au déterminisme."
+      }
+     ],
+     "reasons": [],
+     "examples": [
+      {
+       "id": "e",
+       "title": "Esclave",
+       "body": "Contre-exemple",
+       "type": "example"
+      }
+     ],
+     "arguments": [
+      {
+       "id": "g",
+       "title": "Partie 1",
+       "evidence": "Spinoza",
+       "source": "Éthique",
+       "draft": "Brouillon"
+      }
+     ],
+     "rephrase": {
+      "points": [
+       "liberté et déterminisme",
+       "choix conscient"
+      ],
+      "answer": "La liberté suppose un choix conscient face au déterminisme."
+     },
+     "lab": {
+      "question": "Q",
+      "hypothesis": "",
+      "equipment": "",
+      "observations": "",
+      "conclusion": ""
+     },
+     "drafts": {
+      "original": "A",
+      "alternative": ""
+     }
+    }
+   },
+   {
+    "id": "h7",
+    "title": "Exposé",
+    "subject": "Histoire",
+    "topic": "La Révolution",
+    "format": "Diaporama",
+    "channel": "platform",
+    "due": "2026-12-16",
+    "minutes": 90,
+    "statement": "Préparer un exposé.",
+    "method": "oral",
+    "steps": [
+     {
+      "id": "h8",
+      "title": "Rechercher les exemples",
+      "days": 7,
+      "done": false
+     },
+     {
+      "id": "h9",
+      "title": "Structurer la présentation",
+      "days": 5,
+      "done": false
+     },
+     {
+      "id": "h10",
+      "title": "Préparer le support",
+      "days": 3,
+      "done": false
+     },
+     {
+      "id": "h11",
+      "title": "Répéter à voix haute",
+      "days": 1,
+      "done": false
+     }
+    ],
+    "parts": [
+     {
+      "id": "h12",
+      "title": "Support de présentation",
+      "done": false
+     }
+    ],
+    "instructions": [],
+    "criteria": [],
+    "questions": [],
+    "receipts": [
+     {
+      "id": "h26",
+      "on": "2026-12-15",
+      "edition": "ENT du lycée",
+      "proof": "Accusé n°42"
+     }
+    ],
+    "feedback": [],
+    "correction": ""
+   },
+   {
+    "id": "h13",
+    "title": "Libre",
+    "subject": "Maths",
+    "topic": "Suites",
+    "format": "Feuille",
+    "channel": "email",
+    "due": "2026-12-21",
+    "minutes": 45,
+    "statement": "Exercices 3 à 7.",
+    "method": "blank",
+    "steps": [],
+    "parts": [],
+    "instructions": [],
+    "criteria": [],
+    "questions": [],
+    "receipts": [],
+    "feedback": [],
+    "correction": ""
+   }
+  ]
+ },
+ "crlf": "# Devoirs\r\n\r\nNotes.\r\n\r\n```asterelle-homework\r\n{\"version\":1,\"works\":[{\"id\":\"h1\",\"title\":\"Dissertation de philosophie\",\"subject\":\"Philosophie\",\"topic\":\"La liberté\",\"format\":\"Copie double\",\"channel\":\"class\",\"due\":\"2026-12-18\",\"minutes\":300,\"statement\":\"# Sujet\\nLa liberté est-elle une illusion ?\\n\\nConsignes :\\n- Rédigez une dissertation de quatre pages.\\n- Citez au moins deux auteurs du programme.\\n* Le plan doit comporter trois parties. Il faut une conclusion.\\n1. Joindre la bibliographie\\n\\n## Contexte\\nLe texte proposé vient d’un manuel. Vous expliquerez les notions; justifiez vos choix ! Lire attentivement.\\n- note libre sans verbe\",\"method\":\"essay\",\"steps\":[{\"id\":\"h2\",\"title\":\"Lire le sujet\",\"done\":true,\"days\":8},{\"id\":\"h3\",\"title\":\"Construire le plan\",\"days\":5,\"done\":false},{\"id\":\"h4\",\"title\":\"Rédiger les parties\",\"days\":3,\"done\":false},{\"id\":\"h5\",\"title\":\"Relire et vérifier les citations\",\"days\":1,\"done\":false},{\"id\":\"h15\",\"title\":\"Faire relire par un proche\",\"done\":false,\"days\":2}],\"parts\":[{\"id\":\"h6\",\"title\":\"Copie rédigée\",\"done\":false}],\"instructions\":[{\"title\":\"Rédigez une dissertation de quatre pages.\",\"id\":\"h18\",\"done\":false},{\"title\":\"Le plan doit comporter trois parties.\",\"id\":\"h19\",\"done\":false},{\"title\":\"Vous expliquerez les notions;\",\"id\":\"h20\",\"done\":false},{\"title\":\"Citez au moins deux auteurs du programme.\",\"id\":\"h21\",\"done\":false}],\"criteria\":[{\"title\":\"Problématique claire\",\"points\":4,\"source\":\"Grille du professeur\",\"id\":\"h22\",\"done\":true},{\"title\":\"Arguments illustrés\",\"points\":6.5,\"source\":\"Grille du professeur\",\"id\":\"h23\",\"done\":false},{\"title\":\"Orthographe\",\"points\":null,\"source\":\"Grille du professeur\",\"id\":\"h24\",\"done\":false},{\"title\":\"Nouveau critère\",\"points\":1.25,\"source\":\"Grille collée\",\"id\":\"h25\",\"done\":false}],\"questions\":[{\"id\":\"h16\",\"title\":\"Faut-il citer Spinoza ?\",\"done\":false}],\"receipts\":[{\"id\":\"h27\",\"on\":\"2026-12-17\",\"edition\":\"Remis en main propre\",\"proof\":\"Signature\"}],\"feedback\":[{\"id\":\"h28\",\"on\":\"2026-12-02\",\"title\":\"Resserrer le plan\",\"quote\":\"La deuxième partie répète la première.\",\"done\":false}],\"correction\":\"Bonne copie, plan à resserrer.\",\"practice\":{\"hints\":[{\"id\":\"a\",\"title\":\"Indice 1\",\"body\":\"Pense au déterminisme.\"}],\"reasons\":[],\"examples\":[{\"id\":\"e\",\"title\":\"Esclave\",\"body\":\"Contre-exemple\",\"type\":\"example\"}],\"arguments\":[{\"id\":\"g\",\"title\":\"Partie 1\",\"evidence\":\"Spinoza\",\"source\":\"Éthique\",\"draft\":\"Brouillon\"}],\"rephrase\":{\"points\":[\"liberté et déterminisme\",\"choix conscient\"],\"answer\":\"La liberté suppose un choix conscient face au déterminisme.\"},\"lab\":{\"question\":\"Q\",\"hypothesis\":\"\",\"equipment\":\"\",\"observations\":\"\",\"conclusion\":\"\"},\"drafts\":{\"original\":\"A\",\"alternative\":\"\"}}},{\"id\":\"h7\",\"title\":\"Exposé\",\"subject\":\"Histoire\",\"topic\":\"La Révolution\",\"format\":\"Diaporama\",\"channel\":\"platform\",\"due\":\"2026-12-16\",\"minutes\":90,\"statement\":\"Préparer un exposé.\",\"method\":\"oral\",\"steps\":[{\"id\":\"h8\",\"title\":\"Rechercher les exemples\",\"days\":7,\"done\":false},{\"id\":\"h9\",\"title\":\"Structurer la présentation\",\"days\":5,\"done\":false},{\"id\":\"h10\",\"title\":\"Préparer le support\",\"days\":3,\"done\":false},{\"id\":\"h11\",\"title\":\"Répéter à voix haute\",\"days\":1,\"done\":false}],\"parts\":[{\"id\":\"h12\",\"title\":\"Support de présentation\",\"done\":false}],\"instructions\":[],\"criteria\":[],\"questions\":[],\"receipts\":[{\"id\":\"h26\",\"on\":\"2026-12-15\",\"edition\":\"ENT du lycée\",\"proof\":\"Accusé n°42\"}],\"feedback\":[],\"correction\":\"\"},{\"id\":\"h13\",\"title\":\"Libre\",\"subject\":\"Maths\",\"topic\":\"Suites\",\"format\":\"Feuille\",\"channel\":\"email\",\"due\":\"2026-12-21\",\"minutes\":45,\"statement\":\"Exercices 3 à 7.\",\"method\":\"blank\",\"steps\":[],\"parts\":[],\"instructions\":[],\"criteria\":[],\"questions\":[],\"receipts\":[],\"feedback\":[],\"correction\":\"\"}]}\r\n```\r\n",
+ "reads": [
+  null,
+  null
+ ],
+ "practiceErrors": [
+  {
+   "error": "Écris le texte de l’indice."
+  },
+  {
+   "error": "Une entrée est en double."
+  },
+  {
+   "error": "Relie l’étape à sa règle et explique pourquoi elle s’applique."
+  },
+  {
+   "error": "Donne un nom à cet élément."
+  }
+ ],
+ "plan": [
+  [
+   {
+    "id": "h2",
+    "title": "Lire le sujet",
+    "done": true,
+    "days": 8,
+    "on": "2026-12-10"
+   },
+   {
+    "id": "h3",
+    "title": "Construire le plan",
+    "days": 5,
+    "done": false,
+    "on": "2026-12-13"
+   },
+   {
+    "id": "h4",
+    "title": "Rédiger les parties",
+    "days": 3,
+    "done": false,
+    "on": "2026-12-15"
+   },
+   {
+    "id": "h15",
+    "title": "Faire relire par un proche",
+    "done": false,
+    "days": 2,
+    "on": "2026-12-16"
+   },
+   {
+    "id": "h5",
+    "title": "Relire et vérifier les citations",
+    "days": 1,
+    "done": false,
+    "on": "2026-12-17"
+   }
+  ],
+  [
+   {
+    "id": "h8",
+    "title": "Rechercher les exemples",
+    "days": 7,
+    "done": false,
+    "on": "2026-12-09"
+   },
+   {
+    "id": "h9",
+    "title": "Structurer la présentation",
+    "days": 5,
+    "done": false,
+    "on": "2026-12-11"
+   },
+   {
+    "id": "h10",
+    "title": "Préparer le support",
+    "days": 3,
+    "done": false,
+    "on": "2026-12-13"
+   },
+   {
+    "id": "h11",
+    "title": "Répéter à voix haute",
+    "days": 1,
+    "done": false,
+    "on": "2026-12-15"
+   }
+  ],
+  []
+ ],
+ "weeks": [
+  {
+   "monday": "2026-12-21",
+   "minutes": 45,
+   "works": [
+    "h13"
+   ]
+  }
+ ],
+ "durations": [
+  "",
+  "5 min",
+  "1 h",
+  "1 h 1 min",
+  "2 h 5 min",
+  "10 h"
+ ],
+ "candidates": [
+  "Rédigez une dissertation de quatre pages.",
+  "Citez au moins deux auteurs du programme.",
+  "Le plan doit comporter trois parties.",
+  "Il faut une conclusion.",
+  "Joindre la bibliographie",
+  "Vous expliquerez les notions;",
+  "justifiez vos choix !",
+  "Lire attentivement."
+ ],
+ "rubricErrors": [
+  {
+   "error": "La grille doit contenir de 1 à 60 critères."
+  },
+  {
+   "error": "Vérifie le critère à la ligne 1."
+  },
+  {
+   "error": "La grille doit contenir de 1 à 60 critères."
+  }
+ ],
+ "rephrase": [
+  {
+   "point": "liberté et déterminisme",
+   "present": 2,
+   "total": 2,
+   "found": true
+  },
+  {
+   "point": "choix conscient des actes",
+   "present": 2,
+   "total": 4,
+   "found": false
+  }
+ ]
+}

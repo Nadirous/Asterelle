@@ -79,6 +79,8 @@ pub(crate) struct ProjetsState {
     pub budget: Option<crate::budget::BudgetState>,
     /// « Gérer les stocks » (projets d’entreprise).
     pub stocks: Option<crate::stocks::StockState>,
+    /// « Suivre les devoirs » (projets d’études).
+    pub homework: Option<crate::devoirs::HomeworkState>,
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
     pub bridge: Option<asterelle_studios::bridge::Bridge>,
     cache: RefCell<Option<CardCache>>,
@@ -245,6 +247,9 @@ impl Shell {
         }
         if self.projets.stocks.is_some() {
             return self.render_stocks(window, cx);
+        }
+        if self.projets.homework.is_some() {
+            return self.render_homework(window, cx);
         }
         if self.projets.studio.is_some() {
             return self.render_studio(window, cx);
@@ -680,12 +685,16 @@ impl Shell {
             Forecast,
             Budget,
             Stock,
+            Homework,
         }
         let t = cx.theme().clone();
         let mut groups: Vec<(&str, Vec<(&str, Tool)>)> = Vec::new();
         // Comme `Em` de la 0.8.2 : l’atelier propre au type de projet vient en premier.
         if project.template == Template::Business {
             groups.push(("Atelier", vec![("Gérer les stocks", Tool::Stock)]));
+        }
+        if project.template == Template::Study {
+            groups.push(("Atelier", vec![("Suivre les devoirs", Tool::Homework)]));
         }
         if matches!(project.template, Template::Game | Template::Roblox) {
             groups.push((
@@ -732,6 +741,7 @@ impl Shell {
                     Tool::Forecast => this.open_forecast(&fiche, w, cx),
                     Tool::Budget => this.open_budget(&fiche, w, cx),
                     Tool::Stock => this.open_stocks(&fiche, w, cx),
+                    Tool::Homework => this.open_homework(&fiche, w, cx),
                 })));
                 n += 1;
             }

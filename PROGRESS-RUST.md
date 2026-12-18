@@ -20,7 +20,7 @@ Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aper�
 
 ```sh
 cd rust
-cargo test --workspace                                   # 278 tests
+cargo test --workspace                                   # 282 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
 xvfb-run -a cargo run -p asterelle-app --example raccourci_x11   # raccourci global réel
@@ -132,6 +132,7 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 | Prévisions du projet | `forecast` : carnet ```` ```asterelle-forecast ```` de `Prévisions.md` validé comme la 0.8.2 (hypothèses à trois valeurs, risques, jalons PERT, critères et options, identifiants uniques, boucles refusées), réécrit en gardant les fins de ligne ; scénarios (recettes, coûts, marge), note pondérée, chemin critique et retard simulé ; témoins `tests/fixtures/forecast-0.8.2.json` ; écran `prevision.rs` à cinq onglets, formulaires d’édition avec erreurs de la 0.8.2, chronologie des jalons ; test d’app ; captures `previsions-*`, `previsions-jalons-*` |
 | Budget du projet | `budget` : carnet ```` ```asterelle-budget ```` de `Budget.md` validé comme la 0.8.2 (solde de départ, enveloppes révisées par mois, mouvements prévus ou réglés, dépenses récurrentes mensuelles, trimestrielles ou annuelles, réserve), réécrit en gardant les fins de ligne ; échéances, trésorerie au jour près, plus bas solde, alerte de réserve, simulation d’achat sans écriture, montants `fr-FR` (espaces fines, `$CA`, `CHF`) ; témoins `tests/fixtures/budget-0.8.2.json` (31 commandes) ; écran `budget.rs` (mois, trésorerie, solde par date, enveloppes, mouvements, récurrences, sorties par semaine), formulaires avec les erreurs de la 0.8.2 et refus si le fichier a changé ; test d’app ; captures `budget-*` |
 | Gérer les stocks | `inventory` : carnet de `Stocks.md` validé comme la 0.8.2 (articles, emplacements, mouvements entrée, sortie, transfert, stock jamais négatif) ; niveaux par emplacement, stock bas, recherche nom ou référence ; témoins `tests/fixtures/inventory-0.8.2.json` ; écran `stocks.rs` (pastilles d’emplacement, articles, journal des 150 derniers mouvements), formulaire de mouvement qui masque le départ ou l’arrivée selon le sens ; groupe « Atelier » des projets Business ; test d’app ; captures `stocks-*` |
+| Suivre les devoirs | `homework` : cahier ```` ```asterelle-homework ```` de `Devoirs.md` validé comme la 0.8.2 (350 devoirs, structures Dissertation, Commentaire, Rapport, Calcul, Compte rendu, Exposé et leurs étapes datées, pièces, consignes, questions, grille, remises, corrigé, retours, données d’entraînement normalisées) ; commandes `work`, `line`, `toggle`, `extract`, `rubric`, `receipt`, `correction`, `feedback` avec les erreurs de la 0.8.2 ; consignes repérées dans l’énoncé, grille collée (TSV, points à virgule), charge par semaine, reformulation à 55 % ; témoins `tests/fixtures/homework-0.8.2.json` (31 commandes) ; écran `devoirs.rs` (filtre, liste, charge par semaine, fiche, quatre panneaux repliables, fiches méthode), formulaires refusés si le cahier a changé ; groupe « Atelier » des projets d’études ; test d’app ; captures `devoirs-*` |
 | Interface | vue « Mon atelier » (dock, Ctrl+7, palette « Mon atelier » et « Nouveau projet »), page projet (Reprendre, Tâches avec « Une tâche à la fois », Terminées, Notes du projet), feuilles Nouveau projet, Ajouter une tâche, Découper une consigne ; captures `atelier-*`, `projet-*`, `nouveau-projet-*` |
 
 ## Limites connues
@@ -154,7 +155,8 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 - Versions du projet : la comparaison d’un fichier et la vérification d’un transfert s’affichent sous la comparaison au lieu d’une fenêtre ; un texte comparé montre 400 lignes au plus de chaque côté.
 - Tableau des tâches : le changement de colonne se fait par quatre pastilles au lieu d’une liste déroulante ; les limites et la pause se règlent avec − et + ; les listes de routines se séparent par « ; » dans le formulaire.
 - Prévisions : les tableaux s’affichent en lignes souples sans défilement horizontal ; le jalon retardé se choisit par pastilles.
-- Autres outils du projet : « Banque et administration » du budget, Suivre les devoirs, Mise en page, Unity et Unreal, scène 3D, conversation, équipe et partage ne sont pas encore portés.
+- Autres outils du projet : « Banque et administration » du budget, Mise en page, Unity et Unreal, scène 3D, conversation, équipe et partage ne sont pas encore portés.
+- Devoirs : « S’entraîner sur le devoir », « Construire et relire le texte », le Cahier de suivi, les Pages de manuel et l’import d’une grille depuis un fichier ne sont pas encore à l’écran (les données d’entraînement sont lues, normalisées et gardées).
 - Captures : `ASTERELLE_CAPTURES=budget-,stocks-` ne refait que les images qui commencent ainsi, sans réécrire `mesures.json`.
 - Progression du jeu : le nombre d’essais se lit en entier (la 0.8.2 accepte une décimale tapée à la main).
 - Essais du jeu : les vérifications Studio et les commandes rejouées se saisissent en lignes de texte (une par ligne) au lieu de lignes de formulaire ; les cases des étapes d’un scénario ne sont pas proposées (la 0.8.2 ne les enregistrait pas).
