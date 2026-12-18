@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
+use asterelle_app::forms::Track;
 use asterelle_app::duo::Stage;
 use asterelle_app::memoire::Tab;
 use asterelle_atlas::model::Projection;
@@ -495,6 +496,48 @@ fn main() -> Result<()> {
                 failures.push(format!("Dessin : {gestures} gestes au lieu de {} en {tag} ({theme})", sketch().len() + 2));
             }
             h.with_shell(window, &shell, |s, _, cx| s.close_drawing(cx))?;
+            // Montage du clip : repères, plans, extraits et sous-titres saisis par les formulaires.
+            h.with_shell(window, &shell, |s, w, cx| s.open_montage("Projets/Montage vidéo/Clip de fin d’année/Clip de fin d’année.md", w, cx))?;
+            let items: [(Track, &[&str]); 11] = [
+                (Track::Markers, &["Ouverture sur la ville", "0"]),
+                (Track::Markers, &["Interview de Lina", "42"]),
+                (Track::Markers, &["Remise des diplômes", "95,5"]),
+                (Track::Shots, &["Plan large du toit au lever du jour", "8", "Toit du lycée", "aube, drone"]),
+                (Track::Shots, &["Mains sur le piano", "4", "Salle de musique", "gros plan"]),
+                (Track::Shots, &["Rires dans le couloir", "6", "", "caméra à l’épaule"]),
+                (Track::Cuts, &["Ouverture", "0", "12"]),
+                (Track::Cuts, &["Interview", "42", "71"]),
+                (Track::Cuts, &["Final", "95,5", "118"]),
+                (Track::Subtitles, &["On a tout donné cette année", "44", "47,5"]),
+                (Track::Subtitles, &["Merci à tous les profs", "60", "62"]),
+            ];
+            for (track, fields) in items {
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.edit_montage_item(track, None, w, cx);
+                    if let Some(form) = s.form.clone() {
+                        form.update(cx, |f, cx| {
+                            for (i, v) in fields.iter().enumerate() {
+                                f.set_field(i, v, cx);
+                            }
+                            f.submit(cx);
+                        });
+                    }
+                })?;
+            }
+            h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
+            h.shot(window, &out.join(format!("montage-{theme}-{tag}.jpg")))?;
+            let counted = h.cx.update(|cx| {
+                shell.read(cx).montage_book().and_then(|b| b.2.ok()).map_or(0, |b| b.markers.len() + b.shots.len() + b.list(asterelle_studios::montage::Kind::Cuts).len() + b.list(asterelle_studios::montage::Kind::Subtitles).len())
+            });
+            if counted != 11 {
+                failures.push(format!("Montage : {counted} éléments au lieu de 11 en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, w, cx| s.edit_montage_item(Track::Cuts, None, w, cx))?;
+            h.shot(window, &out.join(format!("montage-extrait-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.close_form_public(w, cx);
+                s.close_montage(cx);
+            })?;
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.

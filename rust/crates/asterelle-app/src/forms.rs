@@ -4,7 +4,8 @@
 
 use asterelle_core::NoteId;
 use asterelle_core::agenda::{self, Event, Repeat};
-use asterelle_studios::{drawing, levels, study};
+use asterelle_studios::{drawing, levels, montage, study};
+use serde_json::{Value, json};
 use asterelle_studios::projects::{self, TEMPLATES, Template};
 use asterelle_ui::components::{ButtonKind, button, field, icon, sheet_layout};
 use asterelle_ui::editor::{Newline, TextEditor};
@@ -31,6 +32,19 @@ pub enum Submit {
     NewLevel { title: String, width: usize, height: usize, starter: bool },
     StudyCard { id: Option<String>, card: Box<study::CardForm> },
     NewDrawing { title: String, width: i64, height: i64, dpi: i64 },
+    /// Élément du carnet de montage, validé comme la 0.8.2 (`remove` : « Retirer »).
+    Montage { track: Track, id: Option<String>, item: Value, remove: bool },
+    /// Export des chapitres (`chapters`) ou des sous-titres, pour une vidéo de `duration` ms.
+    MontageExport { chapters: bool, duration: i64 },
+}
+
+/// Piste du carnet de montage modifiée par un formulaire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Track {
+    Markers,
+    Shots,
+    Cuts,
+    Subtitles,
 }
 
 pub enum FormEvent {
@@ -60,6 +74,10 @@ pub enum Kind {
     StudyCard { id: Option<String>, card: Box<study::CardForm> },
     /// Nouvelle toile de l’atelier de dessin : nom, taille, résolution.
     NewDrawing,
+    /// Repère, plan, extrait ou sous-titre : `values` remplit les champs, `variant_b` la version.
+    Montage { track: Track, id: Option<String>, values: Vec<String>, variant_b: bool },
+    /// Durée de la vidéo pour exporter chapitres ou sous-titres.
+    MontageExport { chapters: bool, duration: String },
 }
 
 pub struct Form {
@@ -100,6 +118,22 @@ impl Form {
             Kind::AddTask { .. } => vec![make("Tâche", "", "Prochaine action"), make("Échéance", "", "AAAA-MM-JJ, facultatif")],
             Kind::Steps { .. } => vec![make("Consigne", "", "Colle la consigne : une étape par phrase")],
             Kind::NewLevel => vec![make("Nom du niveau", "", "Mon niveau"), make("Largeur", "18", "6 à 40"), make("Hauteur", "12", "6 à 40")],
+            Kind::Montage { track, values, variant_b, .. } => {
+                repeat = usize::from(*variant_b);
+                let v = |i: usize| values.get(i).cloned().unwrap_or_default();
+                match track {
+                    Track::Markers => vec![make("Titre", &v(0), "Refrain, interview…"), make("Position (secondes)", &v(1), "0 à 86 400")],
+                    Track::Shots => vec![
+                        make("Titre", &v(0), "Plan large du toit"),
+                        make("Durée cible (secondes)", &v(1), "5"),
+                        make("Lieu de tournage", &v(2), "Facultatif"),
+                        make("Mots-clés ou annotation", &v(3), "Facultatif"),
+                    ],
+                    Track::Cuts => vec![make("Titre", &v(0), "Ouverture"), make("Début (s)", &v(1), "0"), make("Fin (s)", &v(2), "5")],
+                    Track::Subtitles => vec![make("Texte à lire", &v(0), "Ce qui est dit à l’écran"), make("Début (s)", &v(1), "0"), make("Fin (s)", &v(2), "3")],
+                }
+            }
+            Kind::MontageExport { duration, .. } => vec![make("Durée de la vidéo (secondes)", duration, "Durée totale de la vidéo source")],
             Kind::NewDrawing => vec![
                 make("Nom de la toile", "", "Ma toile"),
                 make("Largeur (px)", "900", "16 à 2048"),
@@ -263,6 +297,41 @@ impl Form {
                 }
                 Ok(Submit::NewLevel { title, width, height, starter: self.repeat == 0 })
             }
+            Kind::Montage { track, id, .. } => {
+                let fresh = || id.clone().unwrap_or_else(asterelle_studios::levels::fresh_id);
+                let secs = |i: usize| montage::seconds(&self.text(i, cx)).map_err(str::to_owned);
+                let item = match track {
+                    Track::Markers => {
+                        let item = json!({ "id": fresh(), "title": self.text(0, cx), "at": secs(1)? });
+                        montage::marker(&item)?;
+                        item
+                    }
+                    Track::Shots => {
+                        let item = json!({ "id": fresh(), "title": self.text(0, cx), "length": secs(1)?, "place": self.text(2, cx), "keywords": self.text(3, cx) });
+                        montage::shot(&item)?;
+                        item
+                    }
+                    Track::Cuts | Track::Subtitles => {
+                        let mut item = json!({ "id": fresh(), "title": self.text(0, cx), "start": secs(1)?, "end": secs(2)? });
+                        let kind = if *track == Track::Cuts {
+                            item["variant"] = if self.repeat == 1 { "B" } else { "A" }.into();
+                            montage::Kind::Cuts
+                        } else {
+                            montage::Kind::Subtitles
+                        };
+                        montage::span(&item, kind)?;
+                        item
+                    }
+                };
+                Ok(Submit::Montage { track: *track, id: id.clone(), item, remove: false })
+            }
+            Kind::MontageExport { chapters, .. } => {
+                let duration = montage::seconds(&self.text(0, cx))?;
+                if duration == 0 {
+                    return Err(montage::BAD_SECONDS.into());
+                }
+                Ok(Submit::MontageExport { chapters: *chapters, duration })
+            }
             Kind::NewDrawing => {
                 let title = self.text(0, cx);
                 let int = |i: usize| self.text(i, cx).trim().parse::<i64>().ok();
@@ -309,6 +378,17 @@ impl Form {
             Kind::NewLevel => "Nouveau niveau".into(),
             Kind::StudyCard { id, .. } => if id.is_some() { "Modifier la carte" } else { "Nouvelle carte" }.into(),
             Kind::NewDrawing => "Nouvelle toile".into(),
+            Kind::Montage { track, id, .. } => match (track, id.is_some()) {
+                (Track::Markers, false) => "Nouveau repère",
+                (Track::Markers, true) => "Modifier le repère",
+                (Track::Shots, false) => "Nouveau plan",
+                (Track::Shots, true) => "Modifier le plan",
+                (Track::Cuts, _) => "Extrait",
+                (Track::Subtitles, _) => "Sous-titre",
+            }
+            .into(),
+            Kind::MontageExport { chapters: true, .. } => "Exporter les chapitres".into(),
+            Kind::MontageExport { .. } => "Exporter les sous-titres VTT".into(),
         }
     }
 
@@ -327,6 +407,8 @@ impl Form {
             Kind::NewLevel => "Créer le niveau",
             Kind::StudyCard { .. } => "Enregistrer la carte",
             Kind::NewDrawing => "Créer la toile",
+            Kind::Montage { .. } => "Enregistrer",
+            Kind::MontageExport { .. } => "Choisir le fichier",
         }
     }
 }
@@ -481,6 +563,17 @@ impl Render for Form {
             }
             body = body.child(row);
         }
+        if matches!(self.kind, Kind::Montage { track: Track::Cuts, .. }) {
+            let mut row = div().flex().items_center().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Version du montage"));
+            for (i, label) in ["Version A", "Version B"].into_iter().enumerate() {
+                let kind = if i == self.repeat { ButtonKind::Secondary } else { ButtonKind::Ghost };
+                row = row.child(button(("version-extrait", i), label, kind, cx).aria_selected(i == self.repeat).on_click(cx.listener(move |this, _, _, cx| {
+                    this.repeat = i;
+                    cx.notify();
+                })));
+            }
+            body = body.child(row);
+        }
         if let Some(error) = &self.error {
             body = body.child(div().text_size(px(13.)).text_color(t.negative).child(error.clone()));
         }
@@ -491,6 +584,17 @@ impl Render for Form {
                 0,
                 button("supprimer", "Supprimer", ButtonKind::Ghost, cx)
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(FormEvent::Submit(Submit::DeleteEvent(id.clone())))))
+                    .into_any_element(),
+            );
+        }
+        if let Kind::Montage { track, id: Some(id), .. } = &self.kind {
+            let (track, id) = (*track, id.clone());
+            actions.insert(
+                0,
+                button("retirer", "Retirer", ButtonKind::Ghost, cx)
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(FormEvent::Submit(Submit::Montage { track, id: Some(id.clone()), item: Value::Null, remove: true }))
+                    }))
                     .into_any_element(),
             );
         }
@@ -525,6 +629,10 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::NewLevel => (560., 480.),
         Kind::StudyCard { .. } => (620., 720.),
         Kind::NewDrawing => (560., 460.),
+        Kind::Montage { track: Track::Shots, .. } => (560., 520.),
+        Kind::Montage { track: Track::Cuts, .. } => (560., 460.),
+        Kind::Montage { .. } => (560., 380.),
+        Kind::MontageExport { .. } => (560., 280.),
     }
 }
 

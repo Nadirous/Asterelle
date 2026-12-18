@@ -22,6 +22,7 @@ mod music;
 mod notes;
 pub mod atelier2d;
 pub mod dessin;
+pub mod montage;
 pub mod projets;
 pub mod revisions;
 pub mod palette;
@@ -2350,5 +2351,124 @@ mod tests {
         );
         shell.update(cx, |s, cx| s.close_drawing(cx));
         shell.read_with(cx, |s, _| assert!(s.projets.drawing.is_none() && s.projets.open.as_deref() == Some(fiche.as_str())));
+    }
+
+    #[gpui::test]
+    fn the_montage_book_keeps_markers_shots_cuts_and_subtitles_on_disk(cx: &mut TestAppContext) {
+        use asterelle_studios::montage::{Book, Kind as Lane};
+        use asterelle_studios::projects::Template;
+        use forms::{Kind, Submit, Track};
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-montage")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Clip".into(), template: Template::Video }, w, cx));
+        settle(cx);
+        let fiche = "Projets/Montage vidéo/Clip/Clip.md".to_owned();
+        shell.update_in(cx, |s, w, cx| s.open_montage(&fiche, w, cx));
+        settle(cx);
+        let file = dir.path().join("Projets/Montage vidéo/Clip/Montage.md");
+        assert!(!file.exists(), "aucun carnet tant que rien n’est noté");
+
+        // Formulaire du repère : la position est vérifiée comme dans la 0.8.2.
+        shell.update_in(cx, |s, w, cx| s.edit_montage_item(Track::Markers, None, w, cx));
+        let refused = shell.update(cx, |s, cx| {
+            let form = s.form.clone().unwrap();
+            form.update(cx, |f, cx| {
+                f.set_field(0, "Intro", cx);
+                f.set_field(1, "90000", cx);
+            });
+            form.read(cx).build(cx)
+        });
+        assert_eq!(refused, Err("Indique un temps en secondes entre 0 et 86 400.".to_owned()));
+        let submit = |s: &mut Shell, fields: &[&str], cx: &mut gpui::Context<Shell>| {
+            let form = s.form.clone().unwrap();
+            form.update(cx, |f, cx| {
+                for (i, v) in fields.iter().enumerate() {
+                    f.set_field(i, v, cx);
+                }
+            });
+            form.read(cx).build(cx).unwrap()
+        };
+        let run = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, track: Track, id: Option<&str>, fields: &[&str]| {
+            shell.update_in(cx, |s, w, cx| s.edit_montage_item(track, id, w, cx));
+            let submit = shell.update(cx, |s, cx| submit(s, fields, cx));
+            shell.update_in(cx, |s, w, cx| {
+                s.close_form(w, cx);
+                s.run_submit(submit, w, cx);
+            });
+            settle(cx);
+        };
+        run(&shell, cx, Track::Markers, None, &["Refrain", "45"]);
+        run(&shell, cx, Track::Markers, None, &["Intro <début>", "0"]);
+        run(&shell, cx, Track::Markers, None, &["Doublon", "45"]);
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some("Un repère existe déjà à ce moment."));
+        run(&shell, cx, Track::Shots, None, &["Plan large du toit", "5,5", "Toit", "aube"]);
+        run(&shell, cx, Track::Cuts, None, &["Ouverture", "0", "10"]);
+        run(&shell, cx, Track::Cuts, None, &["Final", "20", "30"]);
+        run(&shell, cx, Track::Subtitles, None, &["Bonjour", "1", "4"]);
+        run(&shell, cx, Track::Subtitles, None, &["Au revoir", "21", "25"]);
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.starts_with("# Montage\n\n```asterelle-montage\n{\"version\":1,\"shots\":[{\"id\":"), "{text}");
+        let book = Book::parse(&text).unwrap();
+        assert_eq!(book.markers.iter().map(|m| (m.title.as_str(), m.at)).collect::<Vec<_>>(), [("Refrain", 45000), ("Intro <début>", 0)]);
+        assert_eq!((book.shots[0].length, book.shots[0].place.as_str()), (5500, "Toit"));
+        assert_eq!(book.list(Lane::Cuts).iter().map(|c| (c.title.as_str(), c.variant.as_str())).collect::<Vec<_>>(), [("Ouverture", "A"), ("Final", "A")]);
+
+        // Modifier garde l’identifiant ; « Reculer » change l’ordre ; « Retirer » enlève.
+        let refrain = book.markers[0].id.clone();
+        run(&shell, cx, Track::Markers, Some(&refrain), &["Refrain final", "50"]);
+        let first = book.list(Lane::Cuts)[0].id.clone();
+        shell.update_in(cx, |s, w, cx| s.move_montage_cut(&first, false, w, cx));
+        settle(cx);
+        let shot = book.shots[0].id.clone();
+        shell.update_in(cx, |s, w, cx| s.edit_montage_item(Track::Shots, Some(&shot), w, cx));
+        shell.update_in(cx, |s, w, cx| {
+            s.close_form(w, cx);
+            s.run_submit(Submit::Montage { track: Track::Shots, id: Some(shot.clone()), item: serde_json::Value::Null, remove: true }, w, cx);
+        });
+        settle(cx);
+        let book = Book::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!((book.markers[0].id.as_str(), book.markers[0].title.as_str(), book.markers[0].at), (refrain.as_str(), "Refrain final", 50000));
+        assert_eq!(book.list(Lane::Cuts).iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["Final", "Ouverture"]);
+        assert!(book.shots.is_empty());
+
+        // Exports WebVTT : chapitres et sous-titres recalés sur la coupe A.
+        let chapters = shell.read_with(cx, |s, _| s.montage_export(true, 60000)).unwrap();
+        assert_eq!(chapters, "WEBVTT\n\n00:00:00.000 --> 00:00:50.000\nIntro &lt;début&gt;\n\n00:00:50.000 --> 00:01:00.000\nRefrain final\n");
+        let subtitles = shell.read_with(cx, |s, _| s.montage_export(false, 60000)).unwrap();
+        assert_eq!(subtitles, "WEBVTT\n\n00:00:01.000 --> 00:00:05.000\nAu revoir\n\n00:00:11.000 --> 00:00:14.000\nBonjour\n");
+        assert_eq!(shell.read_with(cx, |s, _| s.montage_export(true, 40000)), Err("Chaque repère doit être placé à un moment distinct, avant la fin de la vidéo.".to_owned()));
+        shell.update_in(cx, |s, w, cx| s.open_form(Kind::MontageExport { chapters: true, duration: "0".into() }, w, cx));
+        assert_eq!(shell.update(cx, |s, cx| s.form.clone().unwrap().read(cx).build(cx)), Err("Indique un temps en secondes entre 0 et 86 400.".to_owned()));
+        shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+
+        // Un carnet abîmé n’est jamais réécrit.
+        let broken = "# Montage\n\n```asterelle-montage\n{abîmé\n```\n";
+        let id = shell.read_with(cx, |s, _| s.note_at("Projets/Montage vidéo/Clip/Montage.md").unwrap());
+        let rev = shell.read_with(cx, |s, _| s.revs.get(id.0).cloned());
+        shell.update_in(cx, |s, w, cx| {
+            s.apply_op(actions::Op::Write { path: "Projets/Montage vidéo/Clip/Montage.md".into(), text: broken.into(), expected: rev }, None, "", w, cx)
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::Montage { track: Track::Markers, id: None, item: serde_json::json!({ "id": "x", "title": "Neuf", "at": 1 }), remove: false }, w, cx));
+        settle(cx);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+        assert_eq!(
+            shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(),
+            Some("Le carnet de montage est illisible. Ouvre la note Montage pour vérifier son contenu.")
+        );
+        shell.update(cx, |s, cx| s.close_montage(cx));
+        shell.read_with(cx, |s, _| assert!(s.projets.montage.is_none() && s.projets.open.as_deref() == Some(fiche.as_str())));
     }
 }

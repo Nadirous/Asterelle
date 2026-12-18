@@ -1,0 +1,173 @@
+{
+ "path": "Projets/Montage vidéo/Clip/Montage.md",
+ "seconds": [
+  {
+   "ok": 12500
+  },
+  {
+   "ok": 3000
+  },
+  {
+   "ok": 0
+  },
+  {
+   "ok": 86400000
+  },
+  {
+   "err": "Indique un temps en secondes entre 0 et 86 400."
+  },
+  {
+   "err": "Indique un temps en secondes entre 0 et 86 400."
+  },
+  {
+   "err": "Indique un temps en secondes entre 0 et 86 400."
+  },
+  {
+   "err": "Indique un temps en secondes entre 0 et 86 400."
+  },
+  {
+   "ok": 1000
+  }
+ ],
+ "times": [
+  "00:00:00.000",
+  "00:00:00.999",
+  "00:01:01.001",
+  "01:02:03.004",
+  "24:00:00.000"
+ ],
+ "empty": {
+  "version": 1,
+  "shots": [],
+  "markers": []
+ },
+ "parsed": "{\"version\":1,\"shots\":[{\"id\":\"p1\",\"title\":\"Plan large de la scène\",\"length\":5000,\"place\":\"Toit\",\"keywords\":\"aube, ville\"},{\"id\":\"p2\",\"title\":\"Gros plan\",\"length\":2000}],\"markers\":[{\"id\":\"m2\",\"title\":\"Refrain\",\"at\":45000},{\"id\":\"m1\",\"title\":\"Intro <début> & co\",\"at\":0}],\"cuts\":[{\"id\":\"c1\",\"title\":\"Début\",\"start\":0,\"end\":10000,\"variant\":\"A\"},{\"id\":\"c2\",\"title\":\"Fin\",\"start\":20000,\"end\":30000,\"variant\":\"A\"}],\"subtitles\":[{\"id\":\"s1\",\"title\":\"Bonjour\",\"start\":1000,\"end\":4000},{\"id\":\"s2\",\"title\":\"Au revoir\",\"start\":21000,\"end\":25000},{\"id\":\"s3\",\"title\":\"Hors coupe\",\"start\":15000,\"end\":16000}]}",
+ "written": "# Montage\r\n\r\n```asterelle-montage\r\n{\"version\":1,\"shots\":[{\"id\":\"p1\",\"title\":\"Plan large de la scène\",\"length\":5000,\"place\":\"Toit\",\"keywords\":\"aube, ville\"},{\"id\":\"p2\",\"title\":\"Gros plan\",\"length\":2000}],\"markers\":[{\"id\":\"m2\",\"title\":\"Refrain\",\"at\":45000},{\"id\":\"m1\",\"title\":\"Intro <début> & co\",\"at\":0},{\"id\":\"m3\",\"title\":\"Pont\",\"at\":60000}],\"cuts\":[{\"id\":\"c1\",\"title\":\"Début\",\"start\":0,\"end\":10000,\"variant\":\"A\"},{\"id\":\"c2\",\"title\":\"Fin\",\"start\":20000,\"end\":30000,\"variant\":\"A\"}],\"subtitles\":[{\"id\":\"s1\",\"title\":\"Bonjour\",\"start\":1000,\"end\":4000},{\"id\":\"s2\",\"title\":\"Au revoir\",\"start\":21000,\"end\":25000},{\"id\":\"s3\",\"title\":\"Hors coupe\",\"start\":15000,\"end\":16000}]}\r\n```\r\n",
+ "appended": "# Montage\n\n```asterelle-montage\n{\"version\":1,\"shots\":[{\"id\":\"p1\",\"title\":\"Plan large de la scène\",\"length\":5000,\"place\":\"Toit\",\"keywords\":\"aube, ville\"},{\"id\":\"p2\",\"title\":\"Gros plan\",\"length\":2000}],\"markers\":[{\"id\":\"m2\",\"title\":\"Refrain\",\"at\":45000},{\"id\":\"m1\",\"title\":\"Intro <début> & co\",\"at\":0},{\"id\":\"m3\",\"title\":\"Pont\",\"at\":60000}],\"cuts\":[{\"id\":\"c1\",\"title\":\"Début\",\"start\":0,\"end\":10000,\"variant\":\"A\"},{\"id\":\"c2\",\"title\":\"Fin\",\"start\":20000,\"end\":30000,\"variant\":\"A\"}],\"subtitles\":[{\"id\":\"s1\",\"title\":\"Bonjour\",\"start\":1000,\"end\":4000},{\"id\":\"s2\",\"title\":\"Au revoir\",\"start\":21000,\"end\":25000},{\"id\":\"s3\",\"title\":\"Hors coupe\",\"start\":15000,\"end\":16000}]}\n```\n",
+ "chapters": "WEBVTT\n\n00:00:00.000 --> 00:00:45.000\nIntro &lt;début&gt; &amp; co\n\n00:00:45.000 --> 00:01:00.000\nRefrain\n\n00:01:00.000 --> 00:01:30.000\nPont\n",
+ "chapterErrors": [
+  {
+   "err": "Ajoute un repère pour créer tes chapitres."
+  },
+  {
+   "err": "Chaque repère doit être placé à un moment distinct, avant la fin de la vidéo."
+  }
+ ],
+ "cutsA": [
+  {
+   "id": "c1",
+   "title": "Début",
+   "start": 0,
+   "end": 10000,
+   "variant": "A"
+  },
+  {
+   "id": "c2",
+   "title": "Fin",
+   "start": 20000,
+   "end": 30000,
+   "variant": "A"
+  }
+ ],
+ "cutsNone": [
+  {
+   "start": 0,
+   "end": 60000,
+   "title": "Vidéo source"
+  }
+ ],
+ "cutErrors": [
+  {
+   "err": "Ajoute un extrait à la version B."
+  },
+  {
+   "err": "Un extrait dépasse la fin de la vidéo choisie."
+  }
+ ],
+ "total": 20000,
+ "subtitles": "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nBonjour\n\n00:00:11.000 --> 00:00:15.000\nAu revoir\n",
+ "subtitleErrors": [
+  {
+   "err": "Ajoute des sous-titres avant l’export."
+  },
+  {
+   "err": "Aucun sous-titre ne tombe dans cette coupe."
+  }
+ ],
+ "bad": [
+  {
+   "err": "Le carnet de montage est illisible. Ouvre la note Montage pour vérifier son contenu."
+  },
+  {
+   "err": "Le carnet de montage est illisible. Ouvre la note Montage pour vérifier son contenu."
+  },
+  {
+   "err": "Le carnet de montage est illisible. Ouvre la note Montage pour vérifier son contenu."
+  },
+  {
+   "err": "Le carnet de montage est illisible. Ouvre la note Montage pour vérifier son contenu."
+  },
+  {
+   "err": "Le carnet de montage est illisible. Ouvre la note Montage pour vérifier son contenu."
+  }
+ ],
+ "shotErrors": [
+  {
+   "err": "Donne un titre à cet élément."
+  },
+  {
+   "err": "Le temps du plan est invalide."
+  },
+  {
+   "err": "Place la fin après le début."
+  }
+ ],
+ "transcript": [
+  {
+   "id": "ligne-1",
+   "start": 1000,
+   "end": 2500,
+   "title": "Bonjour à tous"
+  },
+  {
+   "id": "ligne-2",
+   "start": 3000,
+   "end": 4000,
+   "title": "Deuxième ligne"
+  }
+ ],
+ "transcriptError": {
+  "err": "Choisis une transcription horodatée avec 1 à 1 500 passages lisibles."
+ },
+ "removed": [
+  {
+   "id": "x1",
+   "title": "Début · 1",
+   "start": 0,
+   "end": 2000,
+   "variant": "A"
+  },
+  {
+   "id": "x2",
+   "title": "Début · 2",
+   "start": 4000,
+   "end": 9000,
+   "variant": "A"
+  },
+  {
+   "id": "x3",
+   "title": "Fin · 1",
+   "start": 20000,
+   "end": 30000,
+   "variant": "A"
+  }
+ ],
+ "removeErrors": [
+  {
+   "err": "Sélectionne les paroles à retirer."
+  },
+  {
+   "err": "Les paroles choisies se trouvent en dehors de cette coupe."
+  }
+ ]
+}

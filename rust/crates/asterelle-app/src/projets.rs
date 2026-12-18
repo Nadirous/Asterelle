@@ -55,6 +55,8 @@ pub(crate) struct ProjetsState {
     pub study: Option<crate::revisions::StudyState>,
     /// Atelier de dessin ouvert pour le projet de dessin.
     pub drawing: Option<crate::dessin::DrawingState>,
+    /// Carnet de montage ouvert pour le projet vidéo.
+    pub montage: Option<crate::montage::MontageState>,
     cache: RefCell<Option<CardCache>>,
 }
 
@@ -186,6 +188,9 @@ impl Shell {
         }
         if self.projets.drawing.is_some() {
             return self.render_drawing(window, cx);
+        }
+        if self.projets.montage.is_some() {
+            return self.render_montage(window, cx);
         }
         match self.projets.open.clone() {
             Some(path) => self.render_project(&path, window, cx).into_any_element(),
@@ -464,6 +469,15 @@ impl Shell {
                     .child(icon(Icon::GraduationCap, 16., t.text_secondary))
                     .flex_row_reverse()
                     .on_click(cx.listener(move |this, _, w, cx| this.open_study(&fiche, w, cx))),
+            );
+        }
+        if project.template == Template::Video {
+            let fiche = fiche.clone();
+            resume_actions = resume_actions.child(
+                button("ouvrir-montage", "Ouvrir le montage", ButtonKind::Secondary, cx)
+                    .child(icon(Icon::Play, 16., t.text_secondary))
+                    .flex_row_reverse()
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_montage(&fiche, w, cx))),
             );
         }
         if project.template == Template::Art {

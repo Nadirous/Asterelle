@@ -2,5 +2,6 @@
 
 pub mod drawing;
 pub mod levels;
+pub mod montage;
 pub mod projects;
 pub mod study;
