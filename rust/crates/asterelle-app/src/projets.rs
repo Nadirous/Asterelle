@@ -53,6 +53,8 @@ pub(crate) struct ProjetsState {
     pub levels: Option<crate::atelier2d::LevelsState>,
     /// Cartes de révision ouvertes pour le projet de cours.
     pub study: Option<crate::revisions::StudyState>,
+    /// Atelier de dessin ouvert pour le projet de dessin.
+    pub drawing: Option<crate::dessin::DrawingState>,
     cache: RefCell<Option<CardCache>>,
 }
 
@@ -181,6 +183,9 @@ impl Shell {
         }
         if self.projets.study.is_some() {
             return self.render_study(window, cx);
+        }
+        if self.projets.drawing.is_some() {
+            return self.render_drawing(window, cx);
         }
         match self.projets.open.clone() {
             Some(path) => self.render_project(&path, window, cx).into_any_element(),
@@ -381,6 +386,9 @@ impl Shell {
             let deck = asterelle_studios::study::deck_path(&project.folder);
             o.notes.retain(|p| *p != deck);
         }
+        if project.template == Template::Art {
+            o.notes.retain(|p| !notes.iter().any(|n| n.path == *p && asterelle_studios::drawing::is_drawing_note(&project.folder, &n.path, &n.text)));
+        }
         if project.template == Template::Game {
             o.notes.retain(|p| !notes.iter().any(|n| n.path == *p && asterelle_studios::levels::is_level_note(&project.folder, &n.path, &n.text)));
         }
@@ -456,6 +464,15 @@ impl Shell {
                     .child(icon(Icon::GraduationCap, 16., t.text_secondary))
                     .flex_row_reverse()
                     .on_click(cx.listener(move |this, _, w, cx| this.open_study(&fiche, w, cx))),
+            );
+        }
+        if project.template == Template::Art {
+            let fiche = fiche.clone();
+            resume_actions = resume_actions.child(
+                button("atelier-dessin", "Atelier de dessin", ButtonKind::Secondary, cx)
+                    .child(icon(Icon::Brush, 16., t.text_secondary))
+                    .flex_row_reverse()
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_drawing(&fiche, w, cx))),
             );
         }
         if project.template == Template::Game {

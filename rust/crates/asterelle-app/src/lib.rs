@@ -21,6 +21,7 @@ pub mod memoire;
 mod music;
 mod notes;
 pub mod atelier2d;
+pub mod dessin;
 pub mod projets;
 pub mod revisions;
 pub mod palette;
@@ -2242,5 +2243,112 @@ mod tests {
         });
         settle(cx);
         shell.read_with(cx, |s, _| assert!(s.projets.levels.is_none() && s.projets.open.as_deref() == Some(fiche.as_str())));
+    }
+
+    #[gpui::test]
+    fn the_drawing_workshop_draws_undoes_and_redoes_on_disk(cx: &mut TestAppContext) {
+        use asterelle_studios::drawing::Drawing;
+        use asterelle_studios::projects::Template;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-dessin")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewProject { title: "Carnet".into(), template: Template::Art }, w, cx));
+        settle(cx);
+        let fiche = "Projets/Dessin/Carnet/Carnet.md".to_owned();
+        shell.update_in(cx, |s, w, cx| s.open_drawing(&fiche, w, cx));
+        settle(cx);
+        shell.read_with(cx, |s, _| assert!(s.current_drawing().is_none(), "aucune toile au départ"));
+
+        // Formulaire : une taille hors limites est refusée avec le message de la 0.8.2.
+        shell.update_in(cx, |s, w, cx| s.open_form(forms::Kind::NewDrawing, w, cx));
+        let refused = shell.update(cx, |s, cx| {
+            let form = s.form.clone().unwrap();
+            form.update(cx, |f, cx| {
+                f.set_field(0, "Lune", cx);
+                f.set_field(1, "4000", cx);
+            });
+            form.read(cx).build(cx)
+        });
+        assert_eq!(refused, Err("Choisis des dimensions entre 16 et 2048 pixels.".to_owned()));
+        shell.update_in(cx, |s, w, cx| {
+            s.close_form(w, cx);
+            s.run_submit(forms::Submit::NewDrawing { title: "Lune".into(), width: 400, height: 300, dpi: 96 }, w, cx);
+        });
+        settle(cx);
+        let file = dir.path().join("Projets/Dessin/Carnet/Toiles/Lune.md");
+        let blank = Drawing::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!((blank.width, blank.height, blank.dpi, blank.cursor), (400, 300, 96, 0));
+
+        // Deux traits, puis annuler et rétablir : chaque geste est écrit dans la note.
+        shell.update_in(cx, |s, w, cx| s.draw_stroke(&[(10., 10.), (120.456, 80.), (500., -3.)], w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| {
+            s.projets.drawing.as_mut().unwrap().brush.erase = true;
+            s.draw_stroke(&[(60., 40.)], w, cx);
+        });
+        settle(cx);
+        let two = Drawing::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!((two.cursor, two.edits.len()), (2, 2));
+        assert_eq!(two.edits[0]["points"], serde_json::json!([[10, 10, 1], [120.46, 80, 1], [400, 0, 1]]), "points arrondis et gardés dans la toile");
+        assert_eq!(two.edits[1]["tool"], "erase");
+        assert_eq!(two.scene(2).layers[0].strokes.len(), 2);
+        shell.update_in(cx, |s, w, cx| s.undo_drawing(w, cx));
+        settle(cx);
+        let undone = Drawing::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!((undone.cursor, undone.edits.len()), (1, 2), "annuler garde le geste pour le rétablir");
+        shell.update_in(cx, |s, w, cx| s.redo_drawing(w, cx));
+        settle(cx);
+        assert_eq!(Drawing::parse(&std::fs::read_to_string(&file).unwrap()).unwrap().cursor, 2);
+
+        // Un nouveau calque reçoit les traits suivants ; caché, il les refuse.
+        shell.update_in(cx, |s, w, cx| s.add_drawing_layer(w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| {
+            s.projets.drawing.as_mut().unwrap().brush.erase = false;
+            s.draw_stroke(&[(5., 5.), (9., 9.)], w, cx);
+        });
+        settle(cx);
+        let layered = Drawing::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let scene = layered.scene(layered.cursor);
+        assert_eq!(scene.layers.len(), 2);
+        assert_eq!(scene.layers[1].name, "Calque 2");
+        assert_eq!(scene.layers[1].strokes.len(), 1);
+        let hidden = layered.edits.len();
+        let id = scene.layers[1].id.clone();
+        shell.update_in(cx, |s, w, cx| s.toggle_drawing_layer(&id, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.draw_stroke(&[(5., 5.)], w, cx));
+        settle(cx);
+        assert_eq!(Drawing::parse(&std::fs::read_to_string(&file).unwrap()).unwrap().edits.len(), hidden + 1, "seule la visibilité est écrite");
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some("Choisis un calque visible et disponible."));
+
+        // Une toile abîmée n’est jamais réécrite.
+        let broken = "# Lune\n\n```asterelle-drawing\n{abîmé\n```\n";
+        let id = shell.read_with(cx, |s, _| s.note_at("Projets/Dessin/Carnet/Toiles/Lune.md").unwrap());
+        let rev = shell.read_with(cx, |s, _| s.revs.get(id.0).cloned());
+        shell.update_in(cx, |s, w, cx| {
+            s.apply_op(actions::Op::Write { path: "Projets/Dessin/Carnet/Toiles/Lune.md".into(), text: broken.into(), expected: rev }, None, "", w, cx)
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.draw_stroke(&[(1., 1.)], w, cx));
+        settle(cx);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+        assert_eq!(
+            shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(),
+            Some("Cette toile ne peut pas être lue. Le fichier du coffre est conservé.")
+        );
+        shell.update(cx, |s, cx| s.close_drawing(cx));
+        shell.read_with(cx, |s, _| assert!(s.projets.drawing.is_none() && s.projets.open.as_deref() == Some(fiche.as_str())));
     }
 }

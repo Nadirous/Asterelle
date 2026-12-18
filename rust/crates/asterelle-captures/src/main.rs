@@ -462,6 +462,39 @@ fn main() -> Result<()> {
                 s.end_study(cx);
                 s.close_study(cx);
             })?;
+            // Atelier de dessin : une toile de la 0.8.2, quelques traits sur deux calques.
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.create_project("Carnet de croquis", asterelle_studios::projects::Template::Art, w, cx);
+                s.open_drawing("Projets/Dessin/Carnet de croquis/Carnet de croquis.md", w, cx);
+                s.open_form(asterelle_app::forms::Kind::NewDrawing, w, cx);
+            })?;
+            h.shot(window, &out.join(format!("nouvelle-toile-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.close_form_public(w, cx);
+                s.create_drawing("Nuit sur la colline", 900, 600, 96, w, cx);
+            })?;
+            for (color, size, points) in sketch() {
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.set_drawing_brush(color, size, cx);
+                    s.draw_stroke(&points, w, cx);
+                })?;
+            }
+            h.with_shell(window, &shell, |s, w, cx| s.add_drawing_layer(w, cx))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.set_drawing_brush(asterelle_studios::drawing::PALETTE[1], 14., cx);
+                let moon: Vec<(f64, f64)> = (0..=40).map(|i| {
+                    let a = -1.9 + 3.8 * f64::from(i) / 40.;
+                    (690. + 70. * a.cos(), 150. + 70. * a.sin())
+                }).collect();
+                s.draw_stroke(&moon, w, cx);
+                s.notice = None;
+            })?;
+            h.shot(window, &out.join(format!("dessin-{theme}-{tag}.jpg")))?;
+            let gestures = h.cx.update(|cx| shell.read(cx).current_drawing().and_then(|d| d.2).map_or(0, |d| d.edits.len()));
+            if gestures != sketch().len() + 2 {
+                failures.push(format!("Dessin : {gestures} gestes au lieu de {} en {tag} ({theme})", sketch().len() + 2));
+            }
+            h.with_shell(window, &shell, |s, _, cx| s.close_drawing(cx))?;
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.
@@ -651,4 +684,30 @@ fn main() -> Result<()> {
         bail!("{} vérification(s) de mise en page en échec", failures.len());
     }
     Ok(())
+}
+
+/// Couleur, taille et points d’un trait du croquis.
+type Stroke = (u32, f64, Vec<(f64, f64)>);
+
+/// Croquis de démonstration : collines, étoiles et un sentier, en pixels de la toile.
+fn sketch() -> Vec<Stroke> {
+    use asterelle_studios::drawing::PALETTE;
+    let wave = |base: f64, amp: f64, phase: f64| (0..=45).map(move |i| {
+        let x = f64::from(i) * 20.;
+        (x, base + amp * (x / 140. + phase).sin())
+    }).collect::<Vec<_>>();
+    let mut out = vec![
+        (PALETTE[5], 36., wave(430., 26., 0.4)),
+        (PALETTE[3], 36., wave(500., 20., 2.1)),
+        (PALETTE[0], 14., wave(560., 12., 4.0)),
+        (PALETTE[1], 4., (0..=30).map(|i| {
+            let t = f64::from(i) / 30.;
+            (300. + 260. * t, 590. - 150. * t + 30. * (t * 9.).sin())
+        }).collect()),
+    ];
+    for (x, y) in [(120., 90.), (240., 160.), (380., 70.), (470., 200.), (820., 290.), (560., 110.)] {
+        out.push((PALETTE[4], 4., vec![(x - 9., y), (x + 9., y)]));
+        out.push((PALETTE[4], 4., vec![(x, y - 9.), (x, y + 9.)]));
+    }
+    out
 }

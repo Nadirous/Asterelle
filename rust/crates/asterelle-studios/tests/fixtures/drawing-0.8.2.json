@@ -1,0 +1,28 @@
+{
+ "errors": [
+  "Choisis des dimensions entre 16 et 2048 pixels.",
+  "Choisis une résolution entre 1 et 1 200 ppp.",
+  "Choisis des dimensions entre 16 et 2048 pixels."
+ ],
+ "created": "# Ciel\n\n```asterelle-drawing\n{\"version\":1,\"width\":900,\"height\":600,\"dpi\":96,\"cursor\":0,\"edits\":[]}\n```\n",
+ "three": "# Ciel\r\n\r\n```asterelle-drawing\r\n{\"version\":1,\"width\":900,\"height\":600,\"dpi\":96,\"cursor\":3,\"edits\":[{\"type\":\"stroke\",\"id\":\"first-layer\",\"tool\":\"brush\",\"brush\":\"round\",\"color\":\"#f0b495\",\"size\":14,\"opacity\":1,\"alphaLock\":false,\"symmetry\":\"none\",\"axis\":0.5,\"points\":[[10,20,1],[30.5,40.25,1]]},{\"type\":\"layer\",\"id\":\"calque-2\",\"name\":\"Calque 2\",\"group\":\"illustration\",\"visible\":true,\"opacity\":1,\"blend\":\"source-over\",\"alphaLock\":false,\"clip\":\"\"},{\"type\":\"stroke\",\"id\":\"calque-2\",\"tool\":\"erase\",\"brush\":\"round\",\"color\":\"#25243a\",\"size\":14,\"opacity\":1,\"alphaLock\":false,\"symmetry\":\"none\",\"axis\":0.5,\"points\":[[100,100,0.5]]}]}\r\n```\r\n",
+ "branched": "{\"version\":1,\"width\":900,\"height\":600,\"dpi\":96,\"cursor\":2,\"edits\":[{\"type\":\"stroke\",\"id\":\"first-layer\",\"tool\":\"brush\",\"brush\":\"round\",\"color\":\"#f0b495\",\"size\":14,\"opacity\":1,\"alphaLock\":false,\"symmetry\":\"none\",\"axis\":0.5,\"points\":[[10,20,1],[30.5,40.25,1]]},{\"type\":\"stroke\",\"id\":\"first-layer\",\"tool\":\"brush\",\"brush\":\"round\",\"color\":\"#83a99b\",\"size\":14,\"opacity\":1,\"alphaLock\":false,\"symmetry\":\"none\",\"axis\":0.5,\"points\":[[10,20,1],[30.5,40.25,1]]}]}",
+ "scene": "{\"width\":900,\"height\":600,\"groups\":[{\"id\":\"illustration\",\"name\":\"Illustration\",\"visible\":true}],\"layers\":[{\"id\":\"first-layer\",\"name\":\"Dessin\",\"group\":\"illustration\",\"visible\":true,\"opacity\":1,\"blend\":\"source-over\",\"alphaLock\":false,\"strokes\":[{\"type\":\"stroke\",\"id\":\"first-layer\",\"tool\":\"brush\",\"brush\":\"round\",\"color\":\"#f0b495\",\"size\":14,\"opacity\":1,\"alphaLock\":false,\"symmetry\":\"none\",\"axis\":0.5,\"points\":[[10,20,1],[30.5,40.25,1]]}]},{\"id\":\"calque-2\",\"name\":\"Calque 2\",\"group\":\"illustration\",\"visible\":true,\"opacity\":1,\"blend\":\"source-over\",\"alphaLock\":false,\"strokes\":[{\"type\":\"stroke\",\"id\":\"calque-2\",\"tool\":\"erase\",\"brush\":\"round\",\"color\":\"#25243a\",\"size\":14,\"opacity\":1,\"alphaLock\":false,\"symmetry\":\"none\",\"axis\":0.5,\"points\":[[100,100,0.5]]}]}]}",
+ "sceneAt1": "{\"width\":900,\"height\":600,\"groups\":[{\"id\":\"illustration\",\"name\":\"Illustration\",\"visible\":true}],\"layers\":[{\"id\":\"first-layer\",\"name\":\"Dessin\",\"group\":\"illustration\",\"visible\":true,\"opacity\":1,\"blend\":\"source-over\",\"alphaLock\":false,\"strokes\":[{\"type\":\"stroke\",\"id\":\"first-layer\",\"tool\":\"brush\",\"brush\":\"round\",\"color\":\"#f0b495\",\"size\":14,\"opacity\":1,\"alphaLock\":false,\"symmetry\":\"none\",\"axis\":0.5,\"points\":[[10,20,1],[30.5,40.25,1]]}]}]}",
+ "labels": [
+  "Trait",
+  "Calque · Calque 2",
+  "Gomme"
+ ],
+ "parsed": "{\"version\":1,\"width\":900,\"height\":600,\"dpi\":96,\"cursor\":3,\"edits\":[{\"type\":\"stroke\",\"id\":\"first-layer\",\"tool\":\"brush\",\"brush\":\"round\",\"color\":\"#f0b495\",\"size\":14,\"opacity\":1,\"alphaLock\":false,\"symmetry\":\"none\",\"axis\":0.5,\"points\":[[10,20,1],[30.5,40.25,1]]},{\"type\":\"layer\",\"id\":\"calque-2\",\"name\":\"Calque 2\",\"group\":\"illustration\",\"visible\":true,\"opacity\":1,\"blend\":\"source-over\",\"alphaLock\":false,\"clip\":\"\"},{\"type\":\"stroke\",\"id\":\"calque-2\",\"tool\":\"erase\",\"brush\":\"round\",\"color\":\"#25243a\",\"size\":14,\"opacity\":1,\"alphaLock\":false,\"symmetry\":\"none\",\"axis\":0.5,\"points\":[[100,100,0.5]]}]}",
+ "bad": [
+  null,
+  null,
+  null
+ ],
+ "isNote": [
+  true,
+  false,
+  false
+ ]
+}

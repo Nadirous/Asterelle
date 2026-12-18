@@ -102,6 +102,7 @@ impl Shell {
             Submit::Restore { passphrase } => self.restore_backup(passphrase, window, cx),
             Submit::StudyCard { id, card } => self.save_study_card(id, &card, window, cx),
             Submit::NewLevel { title, width, height, starter } => self.create_level(&title, width, height, starter, window, cx),
+            Submit::NewDrawing { title, width, height, dpi } => self.create_drawing(&title, width, height, dpi, window, cx),
             Submit::NewProject { title, template } => self.create_project(&title, template, window, cx),
             Submit::AddTask { path, title, due } => self.add_project_task(&path, &title, due.as_deref(), window, cx),
             Submit::Steps { path, steps } => self.add_project_steps(&path, &steps, window, cx),

@@ -127,7 +127,7 @@ Ordre proposé pour le Lot 5, à confirmer par Nadir. Chaque atelier n’emploie
 | 1 | Projets et modèles | `projects.mjs`, `workshop.mjs`, `portfolio*.mjs` | core + ui |
 | 2 | Jeu | `level*.mjs`, `game-*.mjs`, `scene-*.mjs`, `roblox-studio.mjs`, `engine-project.mjs`, `engines/*` | studios ; niveaux et scènes en GPUI, `mlua` (Luau) pour l’atelier Roblox |
 | 3 | Cours et révisions | `study*.mjs`, `course-cards.mjs`, `homework*.mjs`, `oral-preparation.mjs`, `reading-plan.mjs` | core + ui · cœur des cartes porté dans `asterelle-studios::study` (bloc `asterelle-study`, intervalles, évaluation, file, trous) et comparé au vrai bundle (`study-0.8.2.json`) |
-| 4 | Dessin | `drawing*.mjs` | studios ; tracés en chemins GPUI, export PNG (`image`) |
+| 4 | Dessin | `drawing*.mjs` | studios ; tracés en chemins GPUI, export PNG (`image`) · fait (Rust) : `asterelle-studios::drawing` (journal de gestes `asterelle-drawing` comparé au vrai bundle, `drawing-0.8.2.json`) et Atelier de dessin (pinceau, gomme, calques, annuler/rétablir) ; reste brosses, formes, sélection, export PNG |
 | 5 | Montage | `montage*.mjs`, `video.mjs`, `wave.mjs` | studios ; `symphonia`, `cpal`, muxeur WebM |
 | 6 | Budget et business | `budget*.mjs`, `business*.mjs`, `finance*.mjs`, `forecast*.mjs`, `stock-studio.mjs`, `venture*.mjs` | core + ui |
 | 7 | Autres | `manuscript*.mjs`, `layout*.mjs`, `reference-*.mjs`, `vault-tables*.mjs`, `language-packs.mjs`, `inbox-rules.mjs`, `inventory.mjs` | selon le domaine |

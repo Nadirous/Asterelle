@@ -4,7 +4,7 @@
 
 use asterelle_core::NoteId;
 use asterelle_core::agenda::{self, Event, Repeat};
-use asterelle_studios::{levels, study};
+use asterelle_studios::{drawing, levels, study};
 use asterelle_studios::projects::{self, TEMPLATES, Template};
 use asterelle_ui::components::{ButtonKind, button, field, icon, sheet_layout};
 use asterelle_ui::editor::{Newline, TextEditor};
@@ -30,6 +30,7 @@ pub enum Submit {
     Steps { path: String, steps: Vec<String> },
     NewLevel { title: String, width: usize, height: usize, starter: bool },
     StudyCard { id: Option<String>, card: Box<study::CardForm> },
+    NewDrawing { title: String, width: i64, height: i64, dpi: i64 },
 }
 
 pub enum FormEvent {
@@ -57,6 +58,8 @@ pub enum Kind {
     NewLevel,
     /// Carte de révision, neuve (`id` vide) ou à modifier.
     StudyCard { id: Option<String>, card: Box<study::CardForm> },
+    /// Nouvelle toile de l’atelier de dessin : nom, taille, résolution.
+    NewDrawing,
 }
 
 pub struct Form {
@@ -97,6 +100,12 @@ impl Form {
             Kind::AddTask { .. } => vec![make("Tâche", "", "Prochaine action"), make("Échéance", "", "AAAA-MM-JJ, facultatif")],
             Kind::Steps { .. } => vec![make("Consigne", "", "Colle la consigne : une étape par phrase")],
             Kind::NewLevel => vec![make("Nom du niveau", "", "Mon niveau"), make("Largeur", "18", "6 à 40"), make("Hauteur", "12", "6 à 40")],
+            Kind::NewDrawing => vec![
+                make("Nom de la toile", "", "Ma toile"),
+                make("Largeur (px)", "900", "16 à 2048"),
+                make("Hauteur (px)", "600", "16 à 2048"),
+                make("Résolution (ppp)", "96", "1 à 1 200"),
+            ],
             Kind::StudyCard { card, .. } => {
                 repeat = usize::from(card.cloze);
                 let lines = |t: &str| t.split('\n').map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ; ");
@@ -254,6 +263,17 @@ impl Form {
                 }
                 Ok(Submit::NewLevel { title, width, height, starter: self.repeat == 0 })
             }
+            Kind::NewDrawing => {
+                let title = self.text(0, cx);
+                let int = |i: usize| self.text(i, cx).trim().parse::<i64>().ok();
+                let size = |i: usize| int(i).filter(|n| (16..=2048).contains(n)).ok_or(drawing::BAD_SIZE);
+                let (width, height) = (size(1)?, size(2)?);
+                let dpi = int(3).filter(|n| (1..=1200).contains(n)).ok_or(drawing::BAD_DPI)?;
+                if title.trim().is_empty() || title.contains(['/', '\\']) {
+                    return Err(drawing::BAD_NAME.into());
+                }
+                Ok(Submit::NewDrawing { title, width, height, dpi })
+            }
         }
     }
 
@@ -288,6 +308,7 @@ impl Form {
             Kind::Steps { .. } => "Découper une consigne".into(),
             Kind::NewLevel => "Nouveau niveau".into(),
             Kind::StudyCard { id, .. } => if id.is_some() { "Modifier la carte" } else { "Nouvelle carte" }.into(),
+            Kind::NewDrawing => "Nouvelle toile".into(),
         }
     }
 
@@ -305,6 +326,7 @@ impl Form {
             Kind::Steps { .. } => "Ajouter les étapes",
             Kind::NewLevel => "Créer le niveau",
             Kind::StudyCard { .. } => "Enregistrer la carte",
+            Kind::NewDrawing => "Créer la toile",
         }
     }
 }
@@ -502,6 +524,7 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::Steps { .. } => (600., 320.),
         Kind::NewLevel => (560., 480.),
         Kind::StudyCard { .. } => (620., 720.),
+        Kind::NewDrawing => (560., 460.),
     }
 }
 
