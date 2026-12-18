@@ -1268,6 +1268,84 @@ fn main() -> Result<()> {
                 if !draft.starts_with("# Guide de Obby des lucioles\n\nUn parcours") || !draft.contains("## Conseils") {
                     failures.push(format!("Guide du jeu : brouillon inattendu en {tag} ({theme}) : {draft:?}"));
                 }
+            // Sortie du jeu du même projet : présentation, plateformes, mises à jour, accessibilité.
+            {
+                use asterelle_app::carnets::Carnet;
+                use asterelle_app::forms::Kind as FormKind;
+                let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md";
+                h.with_shell(window, &shell, |s, w, cx| s.open_carnet(fiche, Carnet::Release, w, cx))?;
+                type Entry<'a> = (&'static str, Vec<(usize, usize)>, Vec<(usize, &'a str)>);
+                let entries: Vec<Entry> = vec![
+                    (
+                        "kit",
+                        vec![],
+                        vec![
+                            (1, "Un parcours d’obstacles de nuit où les lucioles éclairent le chemin."),
+                            (2, "1.0 · Première lueur"),
+                            (3, "https://www.roblox.com/games/1234567890"),
+                            (4, "Suis les lucioles jusqu’à la tour et rallume les trois lanternes."),
+                            (5, "Espace pour sauter, Maj pour courir"),
+                            (6, "Première version publique avec trois niveaux."),
+                        ],
+                    ),
+                    ("platforms", vec![(0, 1)], vec![(0, "PC"), (1, "Clavier et souris"), (2, "1920 × 1080"), (3, "Roblox")]),
+                    ("platforms", vec![], vec![(0, "Téléphone"), (1, "Tactile"), (2, "390 × 844"), (3, "Roblox")]),
+                    ("updates", vec![], vec![(0, "1.1"), (1, "2027-01-15"), (2, "Correctifs de saut sur mobile et nouveau checkpoint.")]),
+                    ("updates", vec![], vec![(0, "1.2"), (1, "2027-02-20"), (2, "Niveau de la forêt."), (3, "La forêt des lucioles ouvre ce soir.")]),
+                    ("access", vec![(0, 3), (1, 1)], vec![(0, "Boutons assez grands pour le pouce"), (1, "Jouer un niveau sur un téléphone de 320 px")]),
+                ];
+                for (collection, picks, fields) in entries {
+                    h.with_shell(window, &shell, |s, w, cx| {
+                        s.edit_carnet(collection, None, w, cx);
+                        if let Some(form) = s.form.clone() {
+                            form.update(cx, |f, cx| {
+                                if let FormKind::Carnet { choices, .. } = &mut f.kind {
+                                    for (i, n) in &picks {
+                                        if let Some((_, c)) = choices.get_mut(*i) {
+                                            c.selected = *n;
+                                        }
+                                    }
+                                }
+                                f.reset_picks();
+                                for (i, v) in &fields {
+                                    f.set_field(*i, v, cx);
+                                }
+                                f.submit(cx);
+                            });
+                        }
+                    })?;
+                }
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.notice = None;
+                    s.set_release_report("audit", cx);
+                })?;
+                h.shot(window, &out.join(format!("sortie-{theme}-{tag}.jpg")))?;
+                let counts = h.cx.update(|cx| {
+                    shell.read(cx).carnet_book().and_then(|b| b.3.ok()).map(|b| {
+                        ["platforms", "updates", "access"].map(|k| b[k].as_array().map_or(0, Vec::len))
+                    })
+                });
+                if counts != Some([2, 2, 1]) {
+                    failures.push(format!("Sortie du jeu : {counts:?} au lieu de 2 plateformes, 2 mises à jour, 1 contrôle en {tag} ({theme})"));
+                }
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.set_carnet_tab(1, cx);
+                    s.toggle_steam_step("app", cx);
+                    s.toggle_steam_step("store", cx);
+                })?;
+                h.shot(window, &out.join(format!("sortie-steam-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| s.set_carnet_tab(2, cx))?;
+                h.shot(window, &out.join(format!("sortie-plateformes-{theme}-{tag}.jpg")))?;
+                let first = h.cx.update(|cx| {
+                    shell.read(cx).carnet_book().and_then(|b| b.3.ok()).and_then(|b| b["updates"][0]["id"].as_str().map(str::to_owned)).unwrap_or_default()
+                });
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.set_carnet_tab(3, cx);
+                    s.set_release_report(&format!("announce:{first}"), cx);
+                })?;
+                h.shot(window, &out.join(format!("sortie-annonce-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| s.close_carnet(cx))?;
+            }
                 h.with_shell(window, &shell, |s, _, cx| s.close_carnet(cx))?;
             }
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;

@@ -6,6 +6,7 @@ use asterelle_studios::game_assets as ga;
 use asterelle_studios::game_design as gd;
 use asterelle_studios::game_guide as gg;
 use asterelle_studios::game_progression as gp;
+use asterelle_studios::game_release as gr;
 use asterelle_studios::game_screens as gsc;
 use asterelle_studios::game_story as gs;
 use asterelle_studios::projects::Project;
@@ -33,6 +34,7 @@ pub enum Carnet {
     Assets,
     Screens,
     Guide,
+    Release,
 }
 
 impl Carnet {
@@ -44,6 +46,7 @@ impl Carnet {
             Carnet::Assets => "Ressources du jeu",
             Carnet::Screens => "Interfaces du jeu",
             Carnet::Guide => "Guide du jeu",
+            Carnet::Release => "Sortie du jeu",
         }
     }
 
@@ -55,6 +58,7 @@ impl Carnet {
             Carnet::Assets => ga::book_path(folder),
             Carnet::Screens => gsc::book_path(folder),
             Carnet::Guide => gg::book_path(folder),
+            Carnet::Release => gr::book_path(folder),
         }
     }
 
@@ -66,6 +70,7 @@ impl Carnet {
             Carnet::Assets => "Bibliothèque enregistrée",
             Carnet::Screens => "Interfaces enregistrées",
             Carnet::Guide => "Guide enregistré dans le projet.",
+            Carnet::Release => "Fiche de sortie enregistrée.",
         }
     }
 
@@ -78,6 +83,7 @@ impl Carnet {
             Carnet::Screens => gsc::read(text),
             // Le guide est une note libre : son texte est le carnet.
             Carnet::Guide => Ok(Value::String(text.to_owned())),
+            Carnet::Release => gr::read(text),
         }
     }
 
@@ -89,6 +95,7 @@ impl Carnet {
             Carnet::Assets => ga::write(text, book),
             Carnet::Screens => gsc::write(text, book),
             Carnet::Guide => book.as_str().unwrap_or(text).to_owned(),
+            Carnet::Release => gr::write(text, book),
         }
     }
 
@@ -105,6 +112,10 @@ impl Carnet {
             (Carnet::Screens, "controls") => &gsc::CONTROL_FIELDS,
             (Carnet::Screens, _) => &[],
             (Carnet::Guide, _) => &gg::FIELDS,
+            (Carnet::Release, "kit") => &gr::KIT_FIELDS,
+            (Carnet::Release, "platforms") => &gr::PLATFORM_FIELDS,
+            (Carnet::Release, "updates") => &gr::UPDATE_FIELDS,
+            (Carnet::Release, _) => &gr::ACCESS_FIELDS,
         }
     }
 
@@ -127,6 +138,8 @@ impl Carnet {
             (Carnet::Assets, "convention") => Ok(ga::save_convention(book, fields)),
             (Carnet::Assets, _) => ga::save(book, fields, carnet::fresh_id),
             (Carnet::Guide, _) => Ok(book.clone()),
+            (Carnet::Release, "kit") => gr::save_kit(book, fields),
+            (Carnet::Release, kind) => gr::save(book, kind, fields, carnet::fresh_id),
             (Carnet::Screens, key) => {
                 let text = |k: &str| fields.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
                 match key {
@@ -182,6 +195,9 @@ pub(crate) struct CarnetState {
     /// et notes choisies dans « Composer le guide ».
     pub base: String,
     pub memo: Fields,
+    /// Sortie : étapes Steam cochées et contrôle affiché (`audit`, `files`, `announce:<id>`).
+    pub steam: Vec<String>,
+    pub report: String,
     _subs: Vec<Subscription>,
 }
 
@@ -254,6 +270,16 @@ impl Shell {
             sim.push(e);
         }
         let mut files = Vec::new();
+        let mut steam = Vec::new();
+        if carnet == Carnet::Release {
+            let e = cx.new(|cx| TextEditor::new(String::new(), cx).placeholder("Message de l’annonce"));
+            subs.push(cx.subscribe(&e, |_, _, _: &Changed, cx| cx.notify()));
+            sim.push(e);
+            steam = self.steam_steps(project);
+            if let (Some(store), Some(p)) = (self.store.as_ref(), Project::from_path(project)) {
+                files = ga::scan_builds(store.root(), &p.folder);
+            }
+        }
         if carnet == Carnet::Assets {
             for hint in ["Nom, créateur ou mot-clé", "Toutes les scènes"] {
                 let e = cx.new(|cx| TextEditor::new(String::new(), cx).single_line(hint));
@@ -283,6 +309,8 @@ impl Shell {
             zones: false,
             base,
             memo: Fields::new(),
+            steam,
+            report: String::new(),
             _subs: subs,
         });
         self.go(crate::View::Projets, window, cx);
@@ -328,7 +356,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((carnet, _, _, book, _)) = self.carnet_book() else { return };
+        let Some((carnet, _, _, book, project)) = self.carnet_book() else { return };
         if carnet == Carnet::Story {
             return self.edit_story(collection, None, id, window, cx);
         }
@@ -350,6 +378,13 @@ impl Shell {
             _ if !preset.is_null() => preset,
             ("constraints", _) => book["constraints"].clone(),
             ("convention", _) => book.clone(),
+            ("kit", _) if carnet == Carnet::Release => {
+                let mut kit = book["kit"].clone();
+                if kit["title"] == "" {
+                    kit["title"] = Value::String(project.title.clone());
+                }
+                kit
+            }
             (_, Some(id)) => match book[collection].as_array().and_then(|a| a.iter().find(|r| r["id"] == id)) {
                 Some(r) => r.clone(),
                 None => return,
@@ -375,12 +410,16 @@ impl Shell {
             (Carnet::Design, "constraints") => "Ressources disponibles".to_owned(),
             (Carnet::Screens | Carnet::Guide, _) => String::new(),
             (Carnet::Assets, "convention") => "Convention de noms".to_owned(),
+            (Carnet::Release, key) => gr::form_title(key).to_owned(),
             (Carnet::Assets, _) => if id.is_some() { "Modifier la ressource" } else { "Ajouter une ressource" }.to_owned(),
             (_, _) if !fresh => "Modifier la fiche".to_owned(),
             (Carnet::Design, key) => gd::collection(key).map_or("", |c| c.add).to_owned(),
             (Carnet::Progression, key) => gp::collection(key).map_or("", |c| c.add).to_owned(),
             (Carnet::Story, key) => gs::KINDS.iter().find(|(k, _)| *k == key).map_or("", |(_, t)| t).to_owned(),
         };
+        if carnet == Carnet::Release && collection == "kit" {
+            choices.extend(self.release_kit_choices(&row, &project));
+        }
         let kind = Kind::Carnet {
             carnet,
             collection,
@@ -472,6 +511,10 @@ impl Shell {
             }
         };
         match carnet {
+            Carnet::Release => {
+                let (header, nav, content) = self.render_release(title, &book, &project, tab, cx);
+                page.child(div().flex().child(back)).child(header).child(nav).child(content).into_any_element()
+            }
             Carnet::Guide => {
                 let (header, content) = self.render_game_guide(title, &path, &project, cx);
                 page.child(div().flex().child(back)).child(header).child(content).into_any_element()

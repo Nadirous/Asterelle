@@ -86,6 +86,16 @@ pub const ACCESS_FIELDS: [Field; 4] = [
     f("state", "Résultat du contrôle", K::Choice(&STATES), false),
 ];
 
+/// Titre du formulaire d’une collection.
+pub fn form_title(kind: &str) -> &'static str {
+    match kind {
+        "kit" => "Présentation du jeu",
+        "platforms" => "Plateforme",
+        "updates" => "Mise à jour",
+        _ => "Contrôle d’accessibilité",
+    }
+}
+
 pub fn book_path(folder: &str) -> String {
     format!("{folder}/Sortie du jeu.md")
 }
@@ -388,7 +398,10 @@ pub fn audit(kit: &Value, platforms: &[Value], images: &[String]) -> Vec<(&'stat
             "Description de la miniature",
             if has("thumbnail") && !s(kit, "alternative").is_empty() { "Renseignée" } else { "À renseigner pour la miniature choisie." }.to_owned(),
         ),
-        ("Description de l’icône", if has("icon") && !s(kit, "iconAlternative").is_empty() { "Renseignée" } else { "À renseigner pour l’image choisie." }.to_owned()),
+        (
+            "Description de l’icône",
+            if has("icon") && !s(kit, "iconAlternative").is_empty() { "Renseignée" } else { "À renseigner pour l’image choisie." }.to_owned(),
+        ),
         (
             "Ordre de lecture",
             if reading_order(&availability(kit, platforms)) {
@@ -418,10 +431,8 @@ fn fr_one(n: f64) -> String {
 
 /// « Exporter la checklist » : préparation Steam en Markdown.
 pub fn steam_checklist(done: &[String]) -> String {
-    let lines: Vec<String> = STEAM
-        .iter()
-        .map(|(k, title, detail)| format!("- [{}] {title}\n  {detail}", if done.iter().any(|d| d == k) { "x" } else { " " }))
-        .collect();
+    let lines: Vec<String> =
+        STEAM.iter().map(|(k, title, detail)| format!("- [{}] {title}\n  {detail}", if done.iter().any(|d| d == k) { "x" } else { " " })).collect();
     format!("# Préparer la sortie Steam\n\n{}", lines.join("\n"))
 }
 

@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 asterelle-core.workspace = true
+anyhow.workspace = true
 regex = "1"
 url = "2"
 mlua = { version = "0.12", features = ["luau"] }

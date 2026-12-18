@@ -17,3 +17,4 @@ pub mod tags;
 mod vault;
 
 pub use vault::{Note, NoteId, Task, Vault, wiki_links};
+pub mod zip;

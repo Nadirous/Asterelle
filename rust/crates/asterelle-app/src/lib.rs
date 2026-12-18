@@ -32,6 +32,7 @@ pub mod ecrans;
 pub mod guide_jeu;
 pub mod recit;
 pub mod ressources;
+pub mod sortie;
 pub mod essais;
 pub mod studio;
 pub mod palette;
@@ -2757,6 +2758,125 @@ mod tests {
         assert_eq!(ga::loose(&b, &files, &ga::Filter::default()).len(), 1);
         assert!(ga::credits(&b, "Phare").contains("## titre.png\n\nType et état · Image · À relire\n\nAttribution · Mira"));
         settle(cx);
+    }
+    #[gpui::test]
+    fn the_release_book_prepares_the_kit_platforms_updates_and_steam(cx: &mut TestAppContext) {
+        use asterelle_studios::game_assets as ga;
+        use asterelle_studios::game_release as gr;
+        use asterelle_studios::projects::Template;
+        use carnets::Carnet;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-sortie")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) =
+            cx.add_window_view(|_, cx| Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx));
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Phare".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let folder = dir.path().join("Projets/Jeux/Phare");
+        std::fs::write(folder.join("jeu.html"), "<p>jeu</p>").unwrap();
+        std::fs::write(folder.join("titre.png"), b"x").unwrap();
+        let assets = serde_json::json!({"version": 1, "scheme": "none", "items": [
+            {"id": "img1", "title": "Écran titre", "type": "image", "stage": "approved", "path": "Projets/Jeux/Phare/titre.png", "author": "Mira", "rights": "CC BY 4.0"}
+        ]});
+        shell.update_in(cx, |s, w, cx| {
+            let text = ga::write("# Ressources du jeu\n", &assets);
+            s.apply_op(actions::Op::Write { path: "Projets/Jeux/Phare/Ressources du jeu.md".into(), text, expected: None }, None, "", w, cx)
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.open_carnet("Projets/Jeux/Phare/Phare.md", Carnet::Release, w, cx));
+        settle(cx);
+        let note = folder.join("Sortie du jeu.md");
+        let book = || gr::read(&std::fs::read_to_string(&note).unwrap()).unwrap();
+        let submit = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, values: &[(usize, &str)], pick: &[(usize, usize)]| -> Option<String> {
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("fiche ouverte"));
+            form.update(cx, |f, cx| {
+                if let forms::Kind::Carnet { choices, .. } = &mut f.kind {
+                    for (i, n) in pick {
+                        choices[*i].1.selected = *n;
+                    }
+                }
+                f.reset_picks();
+                for (i, v) in values {
+                    f.set_field(*i, v, cx);
+                }
+                f.submit(cx);
+            });
+            settle(cx);
+            let error = form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+            if error.is_some() {
+                shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+            }
+            error
+        };
+        // Présentation : le titre du projet est proposé, la version jouable du dossier et
+        // l’image renseignée dans Ressources du jeu sont dans les listes.
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("kit", None, w, cx));
+        let (title, builds, pictures) = shell.read_with(cx, |s, cx| match s.form.as_ref().map(|f| &f.read(cx).kind) {
+            Some(forms::Kind::Carnet { values, choices, .. }) => (values[0].1.clone(), choices[0].1.options.len(), choices[1].1.options.clone()),
+            _ => panic!("fiche de présentation"),
+        });
+        assert_eq!((title.as_str(), builds), ("Phare", 2));
+        assert_eq!(pictures[1], ("img1".to_owned(), "Écran titre".to_owned()));
+        shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("kit", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[(3, "http://exemple.fr")], &[]).as_deref(), Some(gr::BAD_URL));
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("kit", None, w, cx));
+        let fields = [(1, "Un phare à rallumer."), (2, "1.0"), (5, "Espace pour sauter"), (6, "Première sortie"), (7, "Phare de nuit")];
+        assert_eq!(submit(&shell, cx, &fields, &[(0, 1), (1, 1)]), None);
+        let b = book();
+        assert_eq!((b["kit"]["title"].as_str(), b["kit"]["build"].as_str(), b["kit"]["thumbnail"].as_str()), (Some("Phare"), Some("Projets/Jeux/Phare/jeu.html"), Some("img1")));
+        let ready: Vec<bool> = gr::checklist(&b["kit"], &["img1".to_owned()]).iter().map(|(r, _)| *r).collect();
+        assert_eq!(ready, vec![true, true, true, false, true]);
+        // Plateforme incomplète refusée, puis enregistrée.
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("platforms", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[], &[]).as_deref(), Some("Indique la plateforme."));
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("platforms", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[(0, "PC"), (1, "Clavier"), (2, "1920 × 1080"), (3, "itch.io")], &[(0, 1)]), None);
+        // Mise à jour : date impossible refusée ; l’annonce reprend le titre et les changements.
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("updates", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[(0, "1.1"), (1, "2026-02-30"), (2, "Correctifs")], &[]).as_deref(), Some("Choisis une date de livraison valide."));
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("updates", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[(0, "1.1"), (1, "2026-03-02"), (2, "Correctifs")], &[]), None);
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("access", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[(0, "Lire les dialogues"), (1, "Activer les sous-titres")], &[(0, 1)]), None);
+        let b = book();
+        assert_eq!((b["platforms"][0]["state"].as_str(), b["access"][0]["area"].as_str()), (Some("yes"), Some("subtitles")));
+        let id = b["updates"][0]["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, _, cx| {
+            s.set_carnet_tab(3, cx);
+            s.set_release_report(&format!("announce:{id}"), cx);
+        });
+        settle(cx);
+        let text = shell.read_with(cx, |s, cx| s.projets.carnet.as_ref().unwrap().sim[0].read(cx).text().to_owned());
+        assert_eq!(text, "**Phare · 1.1**\n\nCorrectifs");
+        // Steam, variante de miniature, contrôles affichés.
+        shell.update_in(cx, |s, _, cx| {
+            s.toggle_steam_step("app", cx);
+            s.toggle_steam_step("store", cx);
+            s.toggle_steam_step("app", cx);
+        });
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.carnet.as_ref().unwrap().steam.clone()), vec!["store".to_owned()]);
+        shell.update_in(cx, |s, w, cx| s.choose_release_mode("side", w, cx));
+        settle(cx);
+        assert_eq!(book()["kit"]["mode"], "side");
+        for (tab, report) in [(0, "audit"), (0, "files"), (1, ""), (2, ""), (4, "")] {
+            shell.update_in(cx, |s, _, cx| {
+                s.set_carnet_tab(tab, cx);
+                if !report.is_empty() {
+                    s.set_release_report(report, cx);
+                }
+            });
+            settle(cx);
+        }
     }
     #[gpui::test]
     fn the_game_guide_composes_from_project_notes_and_saves(cx: &mut TestAppContext) {

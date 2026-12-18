@@ -1,5 +1,6 @@
 //! asterelle-studios : ateliers d’Asterelle (projets, modèles et outils par type).
 
+pub mod snapshots;
 pub mod bridge;
 pub mod business;
 pub mod carnet;
