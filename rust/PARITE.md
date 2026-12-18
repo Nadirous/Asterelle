@@ -95,7 +95,7 @@ Les 102 canaux de `desktop/bridge-contract.json` (0.8.2) deviennent des appels d
 |---|---|---|---|---|---|
 | Coffre | `vault:read`, `save`, `search`, `choose`, `demo`, `courses`, `import-project`, `return-courses`, `note-support`, `separate`, `move`, `trash`, `folder`, `changed` | core | 2 | P0 | écriture atomique, révisions, BOM et CRLF, chemins réservés, surveillance `notify` |
 | Récupération et sauvegardes | `recovery:status`, `backups:*` (5) | core | 2 | P0 | sauvegardes chiffrées relues, restauration sur coffre temporaire |
-| Instantanés de projet | `snapshot:*` (8) | core | 2 | P1 | comparaison, vérification, transfert |
+| Instantanés de projet | `snapshot:*` (8) | studios | 2 | P1 | fait (Rust) : liste, création, comparaison, texte, vérification, archive, restauration avec point de retour, transfert |
 | Réglages et secrets | `settings:read`, `settings:secret`, `settings:shortcut` | core | 2 | P0 | lecture du profil existant, DPAPI |
 | Agenda Google | `calendar-oauth:*` (4) | core | 3 | P2 | OAuth simulé |
 | Projets et moteurs | `project:*`, `engine:open-project`, `assets:*` (6) | studios | 5 | P2 | projet temporaire, Blender simulé |
@@ -104,7 +104,7 @@ Les 102 canaux de `desktop/bridge-contract.json` (0.8.2) deviennent des appels d
 | Assistant | `assistant:send`, `cancel`, `chunk`, `test` | agents | 4 | P1 | SSE simulé |
 | Claude Code | `claude:*` (19) | agents | 4 | P1 | CLI `claude` simulé, dossier temporaire vide, confirmation · fait sauf `claude:subfolders`/`claude:workspace` (lot 5) |
 | Agents | `agents:*` (6) | agents | 4 | P1 | état et arrêt testés |
-| Roblox Studio | `studio:*` (11) | studios | 5 | P2 | fait (Rust) : pont local réel testé avec un faux plugin HTTP, plugin Luau inchangé ; carnet « Essais du jeu » (six onglets, fiches enregistrées comme la 0.8.2) ; « Conception du jeu », « Récit du jeu », « Progression du jeu », « Ressources du jeu », « Interfaces du jeu », « Guide du jeu » et « Sortie du jeu » (témoins du bundle) |
+| Roblox Studio | `studio:*` (11) | studios | 5 | P2 | fait (Rust) : pont local réel testé avec un faux plugin HTTP, plugin Luau inchangé ; carnet « Essais du jeu » (six onglets, fiches enregistrées comme la 0.8.2) ; « Conception du jeu », « Récit du jeu », « Progression du jeu », « Ressources du jeu », « Interfaces du jeu », « Guide du jeu », « Versions du projet » et « Sortie du jeu » avec son kit ZIP (témoins du bundle) |
 | Sorties | `release:*` (5) | studios | 5 | P2 | fiche, plateformes, mises à jour, accessibilité et Steam faits (Rust) ; envoi Discord non porté (réseau et secrets) |
 | Fichiers et fenêtre | `file:attachment`, `file:export`, `window:menu`, `window:visibility`, `capture:open`, `connector:read` | core, app | 3 | P1 | test d’intégration |
 

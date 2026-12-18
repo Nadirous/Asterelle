@@ -1407,6 +1407,72 @@ fn main() -> Result<()> {
     report.insert("premier_dessin_ms".into(), json!({ "mediane": median(first_frames.clone()), "valeurs": first_frames }));
     report.insert("changement_de_vue_ms".into(), json!({ "mediane": median(switches.clone()), "max": switches.iter().cloned().fold(0., f32::max) }));
 
+    // Versions du projet : coffre sur le disque, deux points de retour et des fichiers changés.
+    for (w, hgt, tag) in [(1440., 900., "1440x900"), (1920., 1080., "1920x1080"), (1024., 700., "1024x700")] {
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let base = std::env::temp_dir().join(format!("asterelle-captures-versions-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&base);
+            let root = base.join("Coffre");
+            std::fs::create_dir_all(&root)?;
+            std::fs::write(root.join("Accueil.md"), "# Accueil\n")?;
+            let (store, loaded) = asterelle_core::store::Store::open(&root, &base.join("Récupération"))?;
+            let options = Options { store: Some((store, loaded.revs)), ..options(loaded.vault) };
+            let handle = h.cx.open_window(size(px(w), px(hgt)), |_, cx| cx.new(|cx| Shell::new(options, cx)))?;
+            let shell = handle.entity(&h.cx).context("fenêtre sans vue")?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.run_submit(
+                    asterelle_app::forms::Submit::NewProject { title: "Obby des lucioles".into(), template: asterelle_studios::projects::Template::Roblox },
+                    w,
+                    cx,
+                )
+            })?;
+            h.settle(window)?;
+            let folder = std::fs::canonicalize(&root)?.join("Projets/Jeux Roblox/Obby des lucioles");
+            std::fs::create_dir_all(folder.join("Scripts"))?;
+            std::fs::write(folder.join("Scripts/Saut.luau"), "local hauteur = 7\nlocal vitesse = 16\n\nreturn { hauteur = hauteur, vitesse = vitesse }\n")?;
+            std::fs::write(folder.join("Scripts/Lanternes.luau"), "local lanternes = 3\nreturn lanternes\n")?;
+            std::fs::write(folder.join("Miniature.png"), [137u8, 80, 78, 71, 13, 10, 26, 10])?;
+            let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md";
+            h.with_shell(window, &shell, |s, w, cx| s.open_versions(fiche, w, cx))?;
+            h.settle(window)?;
+            for (name, kind) in [("Démo du jeudi", "test"), ("Première lueur 1.0", "published")] {
+                h.with_shell(window, &shell, |s, _, cx| s.create_version(name, kind, cx))?;
+                h.settle(window)?;
+                if name == "Démo du jeudi" {
+                    std::fs::write(folder.join("Scripts/Lucioles.luau"), "return { nombre = 24 }\n")?;
+                }
+            }
+            std::fs::write(folder.join("Scripts/Saut.luau"), "local hauteur = 9\nlocal vitesse = 18\n\nreturn { hauteur = hauteur, vitesse = vitesse }\n")?;
+            std::fs::remove_file(folder.join("Miniature.png"))?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.notice = None;
+                s.load_versions(cx);
+            })?;
+            h.settle(window)?;
+            let saut = "Projets/Jeux Roblox/Obby des lucioles/Scripts/Saut.luau";
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.toggle_restore_file(saut, cx);
+                s.show_version_diff(saut, cx);
+            })?;
+            h.shot(window, &out.join(format!("versions-{theme}-{tag}.jpg")))?;
+            let rows = h.cx.update(|cx| shell.read(cx).versions_summary());
+            if rows != Some((2, 2)) {
+                failures.push(format!("Versions du projet : {rows:?} au lieu de 2 versions et 2 fichiers différents en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.toggle_restore_file("Projets/Jeux Roblox/Obby des lucioles/Miniature.png", cx);
+                s.ask_restore(w, cx);
+            })?;
+            h.shot(window, &out.join(format!("versions-restaurer-{theme}-{tag}.jpg")))?;
+            h.close(window)?;
+            let _ = std::fs::remove_dir_all(&base);
+            let _ = std::fs::remove_dir_all(std::env::temp_dir().join(format!("asterelle-versions-{}", std::process::id())));
+        }
+    }
+
     // 2. Échelles Windows 125 à 200 % : le Bureau tient toujours.
     h.set_theme(Matter::Nuit);
     let mut scales = Vec::new();

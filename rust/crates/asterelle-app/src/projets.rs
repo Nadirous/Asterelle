@@ -65,6 +65,8 @@ pub(crate) struct ProjetsState {
     pub essais: Option<crate::essais::EssaisState>,
     /// Carnet d’outil ouvert (« Autres outils du projet »).
     pub carnet: Option<crate::carnets::CarnetState>,
+    /// « Versions du projet » ouvert pour un projet Jeu ou Roblox.
+    pub versions: Option<crate::versions::VersionsState>,
     /// Atelier Roblox Studio ouvert pour le projet Roblox.
     pub studio: Option<crate::studio::StudioState>,
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
@@ -218,6 +220,9 @@ impl Shell {
         }
         if self.projets.essais.is_some() {
             return self.render_essais(window, cx);
+        }
+        if self.projets.versions.is_some() {
+            return self.render_versions(window, cx);
         }
         if self.projets.studio.is_some() {
             return self.render_studio(window, cx);
@@ -648,7 +653,10 @@ impl Shell {
                 vec![("Conception du jeu", Some(Carnet::Design)), ("Récit du jeu", Some(Carnet::Story)), ("Progression du jeu", Some(Carnet::Progression))],
             ),
             ("Construire", vec![("Ressources du jeu", Some(Carnet::Assets)), ("Interfaces du jeu", Some(Carnet::Screens))]),
-            ("Tester et partager", vec![("Essais du jeu", None), ("Guide du jeu", Some(Carnet::Guide)), ("Sortie du jeu", Some(Carnet::Release))]),
+            (
+                "Tester et partager",
+                vec![("Essais du jeu", None), ("Guide du jeu", Some(Carnet::Guide)), ("Versions du projet", None), ("Sortie du jeu", Some(Carnet::Release))],
+            ),
         ];
         let mut out = section("autres-outils", cx).child(card_title(Icon::Panels, "Autres outils du projet", cx));
         let mut n = 0usize;
@@ -658,6 +666,7 @@ impl Shell {
                 let fiche = project.path.clone();
                 line = line.child(button(("outil-projet", n), label, ButtonKind::Secondary, cx).on_click(cx.listener(move |this, _, w, cx| match carnet {
                     Some(c) => this.open_carnet(&fiche, c, w, cx),
+                    None if label == "Versions du projet" => this.open_versions(&fiche, w, cx),
                     None => this.open_essais(&fiche, w, cx),
                 })));
                 n += 1;

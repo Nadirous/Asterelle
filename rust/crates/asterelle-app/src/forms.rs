@@ -33,6 +33,11 @@ pub enum Submit {
         label: String,
         place: String,
     },
+    Version {
+        name: String,
+        kind: String,
+    },
+    VersionRestore,
     NewNote {
         folder: String,
         title: String,
@@ -178,6 +183,14 @@ pub enum Kind {
     },
     /// « Ajouter une place de test » d’un projet Roblox.
     RobloxPlace,
+    /// « Enregistrer un point de retour » : nom et type de version.
+    Version {
+        kind: Choice,
+    },
+    /// Confirmation de la restauration des fichiers choisis (chemins dans le projet).
+    VersionRestore {
+        files: Vec<String>,
+    },
     NewNote,
     Rename {
         note: NoteId,
@@ -409,6 +422,8 @@ impl Form {
             Kind::Restore => {
                 vec![("Phrase secrète de la sauvegarde".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Phrase choisie à l’activation").secret()))]
             }
+            Kind::Version { .. } => vec![("Nom de la version".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Ex. Démo du jeudi")))],
+            Kind::VersionRestore { .. } => Vec::new(),
             Kind::RobloxPlace => vec![
                 ("Nom affiché".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Ex. Monde 2"))),
                 ("Lien ou identifiant Roblox".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Lien vers la place de test"))),
@@ -418,6 +433,7 @@ impl Form {
         let picks = match &kind {
             Kind::Portfolio { choices, .. } => choices.iter().map(|c| c.selected).collect(),
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
+            Kind::Version { kind } => vec![kind.selected],
             _ => Vec::new(),
         };
         Self { kind, fields, repeat, picks, error: None, focus: cx.focus_handle(), focused_once: false }
@@ -487,6 +503,18 @@ impl Form {
                 }
                 Ok(Submit::Restore { passphrase })
             }
+            Kind::Version { kind } => {
+                let name = self.text(0, cx);
+                if name.trim().is_empty() {
+                    return Err("Nomme la version de test ou la version publiée.".into());
+                }
+                if name.trim().encode_utf16().count() > 100 {
+                    return Err("Le nom de la version dépasse 100 caractères.".into());
+                }
+                let pick = self.picks.first().copied().unwrap_or(kind.selected);
+                Ok(Submit::Version { name, kind: kind.options.get(pick).map(|o| o.0.clone()).unwrap_or_default() })
+            }
+            Kind::VersionRestore { .. } => Ok(Submit::VersionRestore),
             Kind::RobloxPlace => {
                 let label = self.text(0, cx);
                 if label.is_empty() || label.encode_utf16().count() > 72 {
@@ -714,6 +742,7 @@ impl Form {
         match &self.kind {
             Kind::Portfolio { choices, .. } => self.picks = choices.iter().map(|c| c.selected).collect(),
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => self.picks = choices.iter().map(|(_, c)| c.selected).collect(),
+            Kind::Version { kind } => self.picks = vec![kind.selected],
             _ => {}
         }
     }
@@ -745,6 +774,8 @@ impl Form {
             Kind::Event { existing: Some(_), .. } => "Modifier le rendez-vous".into(),
             Kind::Event { .. } => "Nouveau rendez-vous".into(),
             Kind::Capture => "Capture rapide".into(),
+            Kind::Version { .. } => "Enregistrer un point de retour".into(),
+            Kind::VersionRestore { .. } => "Restaurer les fichiers sélectionnés".into(),
             Kind::RobloxPlace => "Ajouter une place de test".into(),
             Kind::Backup => "Activer les sauvegardes chiffrées".into(),
             Kind::Restore => "Restaurer une sauvegarde".into(),
@@ -801,6 +832,8 @@ impl Form {
             Kind::Trash { .. } => "Mettre à la corbeille",
             Kind::Event { .. } => "Enregistrer",
             Kind::Capture => "Garder l’idée",
+            Kind::Version { .. } => "Enregistrer la version",
+            Kind::VersionRestore { .. } => "Confirmer la restauration",
             Kind::RobloxPlace => "Ajouter la place",
             Kind::Backup => "Choisir le dossier",
             Kind::Restore => "Choisir la sauvegarde",
@@ -824,7 +857,12 @@ impl Form {
 }
 
 /// Champs d’une fiche de carnet : libellé du modèle, aide selon la forme du champ.
-fn carnet_editors(spec: &[carnet::Field], values: &[(SharedString, String)], labels: &[(SharedString, String)], cx: &mut Context<Form>) -> Vec<(SharedString, Entity<TextEditor>)> {
+fn carnet_editors(
+    spec: &[carnet::Field],
+    values: &[(SharedString, String)],
+    labels: &[(SharedString, String)],
+    cx: &mut Context<Form>,
+) -> Vec<(SharedString, Entity<TextEditor>)> {
     values
         .iter()
         .map(|(key, value)| {
@@ -944,6 +982,17 @@ impl Render for Form {
                         .child("Une copie est gardée dans le dossier Recupérations. Tu pourras aussi la retrouver dans la corbeille Windows."),
                 );
             }
+            Kind::VersionRestore { files } => {
+                body =
+                    body.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Asterelle crée un point de retour juste avant le remplacement."));
+                let shown = files.len().min(12);
+                for f in &files[..shown] {
+                    body = body.child(div().text_size(px(14.)).text_color(t.text).child(f.clone()));
+                }
+                if files.len() > shown {
+                    body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child(format!("et {} autres fichiers", files.len() - shown)));
+                }
+            }
             Kind::Backup => {
                 body =
                     body.child(div().text_size(px(14.)).text_color(t.text_secondary).child(
@@ -1048,6 +1097,7 @@ impl Render for Form {
         let lists: Vec<&Choice> = match &self.kind {
             Kind::Portfolio { choices, .. } => choices.iter().collect(),
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
+            Kind::Version { kind } => vec![kind],
             _ => Vec::new(),
         };
         {
@@ -1225,6 +1275,8 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::Trash { .. } => (520., 280.),
         Kind::Capture => (560., 260.),
         Kind::RobloxPlace => (560., 340.),
+        Kind::Version { .. } => (560., 360.),
+        Kind::VersionRestore { files } => (560., (260. + 30. * files.len().min(12) as f32).min(640.)),
         Kind::GameTest { sheet: Some(Sheet::Report | Sheet::Scenario), .. } => (660., 780.),
         Kind::GameTest { sheet: Some(Sheet::Group | Sheet::Activity | Sheet::Plan), .. } => (580., 600.),
         Kind::GameTest { .. } => (620., 520.),

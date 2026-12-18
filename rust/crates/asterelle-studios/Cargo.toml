@@ -7,6 +7,8 @@ publish.workspace = true
 [dependencies]
 asterelle-core.workspace = true
 anyhow.workspace = true
+ab_glyph = "0.2"
+image = { workspace = true, features = ["webp", "gif"] }
 regex = "1"
 url = "2"
 mlua = { version = "0.12", features = ["luau"] }

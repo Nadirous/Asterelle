@@ -12,22 +12,94 @@ macro_rules! embed {
 }
 
 const FILES: &[(&str, &[u8])] = embed![
-    "icons/book-heart.svg", "icons/layout-grid.svg", "icons/folder-open.svg", "icons/download.svg", "icons/upload.svg", "icons/refresh-cw.svg", "icons/archive.svg", "icons/music.svg", "icons/circle-alert.svg", "icons/shield-check.svg", "icons/key-round.svg", "icons/keyboard.svg", "icons/palette.svg", "icons/inbox.svg", "icons/file-plus.svg", "icons/folder-input.svg", "icons/hard-drive.svg", "icons/history.svg", "icons/lightbulb.svg", "icons/gamepad-2.svg", "icons/graduation-cap.svg", "icons/brush.svg", "icons/clapperboard.svg", "icons/wallet.svg", "icons/briefcase.svg", "icons/bot.svg", "icons/terminal.svg", "icons/send.svg", "icons/square.svg", "icons/globe.svg", "icons/brain.svg", "icons/share-2.svg", "icons/arrow-left.svg", "icons/info.svg", "icons/external-link.svg", "icons/rotate-ccw.svg", "icons/sliders-horizontal.svg", "icons/smile.svg", "icons/chevron-down.svg", "icons/chevron-up.svg", "icons/log-out.svg", "icons/hammer.svg", "icons/square-check-big.svg", "icons/archive-restore.svg",
-    "icons/arrow-up-right.svg", "icons/book-open.svg", "icons/calendar-days.svg", "icons/check.svg",
-    "icons/chevron-left.svg", "icons/chevron-right.svg", "icons/circle-check.svg", "icons/clock.svg",
-    "icons/command.svg", "icons/copy.svg", "icons/corner-down-left.svg", "icons/ellipsis.svg",
-    "icons/eye.svg", "icons/file-text.svg", "icons/folder.svg", "icons/git-compare-arrows.svg",
-    "icons/house.svg", "icons/link-2.svg", "icons/list-checks.svg", "icons/messages-square.svg",
-    "icons/moon.svg", "icons/network.svg", "icons/notebook-pen.svg", "icons/orbit.svg",
-    "icons/panels-top-left.svg", "icons/pause.svg", "icons/pencil.svg", "icons/play.svg",
-    "icons/plus.svg", "icons/search.svg", "icons/settings-2.svg", "icons/sun.svg",
-    "icons/trash-2.svg", "icons/users-round.svg", "icons/x.svg",
+    "icons/book-heart.svg",
+    "icons/layout-grid.svg",
+    "icons/folder-open.svg",
+    "icons/download.svg",
+    "icons/upload.svg",
+    "icons/refresh-cw.svg",
+    "icons/archive.svg",
+    "icons/music.svg",
+    "icons/circle-alert.svg",
+    "icons/shield-check.svg",
+    "icons/key-round.svg",
+    "icons/keyboard.svg",
+    "icons/palette.svg",
+    "icons/inbox.svg",
+    "icons/file-plus.svg",
+    "icons/folder-input.svg",
+    "icons/hard-drive.svg",
+    "icons/history.svg",
+    "icons/lightbulb.svg",
+    "icons/gamepad-2.svg",
+    "icons/graduation-cap.svg",
+    "icons/brush.svg",
+    "icons/clapperboard.svg",
+    "icons/wallet.svg",
+    "icons/briefcase.svg",
+    "icons/bot.svg",
+    "icons/terminal.svg",
+    "icons/send.svg",
+    "icons/square.svg",
+    "icons/globe.svg",
+    "icons/brain.svg",
+    "icons/share-2.svg",
+    "icons/arrow-left.svg",
+    "icons/info.svg",
+    "icons/external-link.svg",
+    "icons/rotate-ccw.svg",
+    "icons/sliders-horizontal.svg",
+    "icons/smile.svg",
+    "icons/chevron-down.svg",
+    "icons/chevron-up.svg",
+    "icons/log-out.svg",
+    "icons/hammer.svg",
+    "icons/square-check-big.svg",
+    "icons/archive-restore.svg",
+    "icons/arrow-up-right.svg",
+    "icons/book-open.svg",
+    "icons/calendar-days.svg",
+    "icons/check.svg",
+    "icons/chevron-left.svg",
+    "icons/chevron-right.svg",
+    "icons/circle-check.svg",
+    "icons/clock.svg",
+    "icons/command.svg",
+    "icons/copy.svg",
+    "icons/corner-down-left.svg",
+    "icons/ellipsis.svg",
+    "icons/eye.svg",
+    "icons/file-text.svg",
+    "icons/folder.svg",
+    "icons/git-compare-arrows.svg",
+    "icons/house.svg",
+    "icons/link-2.svg",
+    "icons/list-checks.svg",
+    "icons/messages-square.svg",
+    "icons/moon.svg",
+    "icons/network.svg",
+    "icons/notebook-pen.svg",
+    "icons/orbit.svg",
+    "icons/panels-top-left.svg",
+    "icons/pause.svg",
+    "icons/pencil.svg",
+    "icons/play.svg",
+    "icons/plus.svg",
+    "icons/search.svg",
+    "icons/settings-2.svg",
+    "icons/sun.svg",
+    "icons/trash-2.svg",
+    "icons/users-round.svg",
+    "icons/x.svg",
 ];
+
+/// Police des titres posés sur les miniatures du kit de sortie.
+pub const TITLE_FONT: &[u8] = include_bytes!("../assets/fonts/Manrope-SemiBold.ttf");
 
 const FONTS: &[&[u8]] = &[
     include_bytes!("../assets/fonts/Manrope-Regular.ttf"),
     include_bytes!("../assets/fonts/Manrope-Medium.ttf"),
-    include_bytes!("../assets/fonts/Manrope-SemiBold.ttf"),
+    TITLE_FONT,
     include_bytes!("../assets/fonts/Fraunces-Regular.ttf"),
     include_bytes!("../assets/fonts/Fraunces-Italic.ttf"),
     include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
@@ -43,11 +115,7 @@ impl AssetSource for Assets {
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        Ok(FILES
-            .iter()
-            .filter(|(p, _)| p.starts_with(path))
-            .map(|(p, _)| SharedString::from(*p))
-            .collect())
+        Ok(FILES.iter().filter(|(p, _)| p.starts_with(path)).map(|(p, _)| SharedString::from(*p)).collect())
     }
 }
 

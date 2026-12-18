@@ -5,13 +5,14 @@
 use asterelle_studios::game_assets as ga;
 use asterelle_studios::game_release as gr;
 use asterelle_studios::projects::Project;
+use asterelle_studios::release_kit as rk;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::markdown;
 use asterelle_ui::theme::{ActiveTheme, radius, space};
 use gpui::{
-    AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ObjectFit, ParentElement, Stateful, StatefulInteractiveElement, Styled, StyledImage,
-    div, img, px, rgb, rgba,
+    AnyElement, AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, ObjectFit, ParentElement, Stateful, StatefulInteractiveElement, Styled,
+    StyledImage, div, img, px, rgb, rgba,
 };
 use serde_json::Value;
 
@@ -25,6 +26,38 @@ fn s<'a>(v: &'a Value, k: &str) -> &'a str {
 
 fn rows<'a>(book: &'a Value, k: &str) -> &'a [Value] {
     book[k].as_array().map_or(&[], Vec::as_slice)
+}
+
+/// Données du kit de sortie, lues hors du fil de l’interface.
+struct KitInput {
+    kit: Value,
+    platforms: Vec<Value>,
+    assets: Value,
+    root: std::path::PathBuf,
+    thumbnail: String,
+    icon: String,
+    build: Option<String>,
+}
+
+impl KitInput {
+    fn read(&self, path: &str) -> anyhow::Result<Vec<u8>> {
+        let path = asterelle_core::disk::validate_path(path, false)?;
+        Ok(std::fs::read(path.split('/').fold(self.root.clone(), |p, part| p.join(part)))?)
+    }
+
+    fn archive(self) -> anyhow::Result<Vec<u8>> {
+        let picture = |p: &str| self.read(p).map_err(|_| anyhow::anyhow!(rk::NO_PICTURE));
+        let (thumbnail, icon) = (picture(&self.thumbnail)?, picture(&self.icon)?);
+        let build = match &self.build {
+            Some(b) => {
+                let data = self.read(b).map_err(|_| anyhow::anyhow!("La version jouable choisie est introuvable dans le dossier du projet."))?;
+                Some((b.rsplit('/').next().unwrap_or(b).to_owned(), data))
+            }
+            None => None,
+        };
+        let kit = rk::Kit { kit: &self.kit, platforms: &self.platforms, assets: &self.assets, thumbnail: Some(thumbnail), icon: Some(icon), build };
+        asterelle_core::zip::stored(&rk::files(kit, asterelle_ui::assets::TITLE_FONT)?)
+    }
 }
 
 fn steam_key(project: &str) -> String {
@@ -150,6 +183,62 @@ impl Shell {
         .detach();
     }
 
+    /// Ce qu’il faut pour le kit : fiche, plateformes, ressources, racine du coffre et chemins
+    /// de la miniature, de l’icône et de la version jouable.
+    fn release_kit_input(&self) -> Result<KitInput, String> {
+        let Some((_, _, _, Ok(book), project)) = self.carnet_book() else { return Err("Rouvre la sortie du jeu.".into()) };
+        let kit = book["kit"].clone();
+        rk::ready(&kit).map_err(|e| e.to_string())?;
+        let Some(root) = self.store.as_ref().map(|s| s.root().to_path_buf()) else {
+            return Err("Le kit ZIP avec les visuels du projet se prépare pour un coffre ouvert sur le disque.".into());
+        };
+        let assets = self.release_assets(&project).map_err(str::to_owned)?;
+        let images = gr::images(&assets, &project.folder);
+        let pick = |key: &str| images.iter().find(|i| !s(&kit, key).is_empty() && s(i, "id") == s(&kit, key)).map(|i| s(i, "path").to_owned());
+        let (Some(thumbnail), Some(icon)) = (pick("thumbnail"), pick("icon")) else { return Err(rk::NO_PICTURE.into()) };
+        let build = Some(s(&kit, "build").to_owned()).filter(|b| !b.is_empty());
+        Ok(KitInput { platforms: rows(&book, "platforms").to_vec(), kit, assets, root, thumbnail, icon, build })
+    }
+
+    /// « Exporter le kit de sortie ZIP ».
+    pub fn export_release_kit(&mut self, cx: &mut Context<Self>) {
+        if let Err(e) = self.release_kit_input() {
+            return self.release_notice(e, true, cx);
+        }
+        let answer = cx.prompt_for_new_path(&crate::montage::dirs_home(), Some(rk::FILE_NAME));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = answer.await else { return };
+            let _ = this.update(cx, |this, cx| this.export_release_kit_to(path, cx));
+        })
+        .detach();
+    }
+
+    pub fn export_release_kit_to(&mut self, path: std::path::PathBuf, cx: &mut Context<Self>) {
+        let input = match self.release_kit_input() {
+            Ok(i) => i,
+            Err(e) => return self.release_notice(e, true, cx),
+        };
+        if self.projets.carnet.as_ref().is_some_and(|st| st.busy) {
+            return self.release_notice("Attends la fin de l’export en cours.", true, cx);
+        }
+        if let Some(st) = self.projets.carnet.as_mut() {
+            st.busy = true;
+        }
+        cx.spawn(async move |this, cx| {
+            let result = cx.background_spawn(async move { input.archive().and_then(|zip| Ok(std::fs::write(&path, zip)?)) }).await;
+            let _ = this.update(cx, |this, cx| {
+                if let Some(st) = this.projets.carnet.as_mut() {
+                    st.busy = false;
+                }
+                match result {
+                    Ok(()) => this.release_notice("Kit de sortie exporté.", false, cx),
+                    Err(e) => this.release_notice(e.to_string(), true, cx),
+                }
+            });
+        })
+        .detach();
+    }
+
     pub(crate) fn render_release(
         &mut self,
         title: Div,
@@ -241,6 +330,12 @@ impl Shell {
                     .child(icon(Icon::Download, 16., t.text_secondary))
                     .flex_row_reverse()
                     .on_click(cx.listener(|this, _, _, cx| this.export_release("availability", cx))),
+            )
+            .child(
+                button("exporter-kit", "Exporter le kit de sortie ZIP", ButtonKind::Primary, cx)
+                    .child(icon(Icon::Download, 16., t.on_accent))
+                    .flex_row_reverse()
+                    .on_click(cx.listener(|this, _, _, cx| this.export_release_kit(cx))),
             );
         let mut deliver = sheet("a-livrer", "Éléments à livrer", cx).child(list).child(actions);
         match report.as_str() {

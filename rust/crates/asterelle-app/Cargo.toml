@@ -30,6 +30,7 @@ asterelle-studios.workspace = true
 
 [dev-dependencies]
 tempfile = "3"
+image.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]

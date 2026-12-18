@@ -73,7 +73,7 @@ impl Shell {
         }
     }
 
-    pub(crate) fn run_submit(&mut self, submit: Submit, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn run_submit(&mut self, submit: Submit, window: &mut Window, cx: &mut Context<Self>) {
         match submit {
             Submit::NewNote { folder, title } => {
                 let path = asterelle_core::store::free_path(&self.vault, &folder, &title);
@@ -91,6 +91,8 @@ impl Shell {
                 self.apply_op(Op::Trash { path, rev }, None, "Note mise à la corbeille", window, cx);
             }
             Submit::RobloxPlace { label, place } => self.add_roblox_place(&label, &place, window, cx),
+            Submit::Version { name, kind } => self.create_version(&name, &kind, cx),
+            Submit::VersionRestore => self.restore_versions(cx),
             Submit::Capture { text } => {
                 let stamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true).replace([':', '.'], "-");
                 let path = format!("Boîte de réception/Capture {stamp}.md");

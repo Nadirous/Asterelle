@@ -17,5 +17,6 @@ pub mod game_tests;
 pub mod levels;
 pub mod montage;
 pub mod projects;
+pub mod release_kit;
 pub mod roblox;
 pub mod study;

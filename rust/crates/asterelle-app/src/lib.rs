@@ -33,6 +33,7 @@ pub mod guide_jeu;
 pub mod recit;
 pub mod ressources;
 pub mod sortie;
+pub mod versions;
 pub mod essais;
 pub mod studio;
 pub mod palette;
@@ -2760,6 +2761,109 @@ mod tests {
         settle(cx);
     }
     #[gpui::test]
+    fn the_versions_screen_keeps_compares_exports_and_restores_project_files(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Accueil.md"), "# Accueil\n").unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Phare".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let folder = std::fs::canonicalize(&coffre).unwrap().join("Projets/Jeux/Phare");
+        std::fs::create_dir_all(folder.join("scripts")).unwrap();
+        std::fs::write(folder.join("scripts/saut.lua"), "local h = 7\n").unwrap();
+        std::fs::write(folder.join("titre.png"), [1u8, 2, 3]).unwrap();
+        shell.update_in(cx, |s, w, cx| s.open_versions("Projets/Jeux/Phare/Phare.md", w, cx));
+        settle(cx);
+        shell.read_with(cx, |s, _| {
+            let st = s.projets.versions.as_ref().unwrap();
+            assert!(st.versions.is_empty());
+            assert_eq!(st.rows.as_ref().map(Vec::len), Some(0));
+        });
+        let notice = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        // Un point de retour sans nom est refusé, puis une version publiée est gardée.
+        shell.update_in(cx, |s, w, cx| s.ask_version(w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+        form.update(cx, |f, cx| f.submit(cx));
+        assert_eq!(form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string())).as_deref(), Some("Nomme la version de test ou la version publiée."));
+        form.update(cx, |f, cx| {
+            if let forms::Kind::Version { kind } = &mut f.kind {
+                kind.selected = 1;
+            }
+            f.reset_picks();
+            f.set_field(0, "Démo du jeudi", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Point de retour enregistré."));
+        let first = shell.read_with(cx, |s, _| {
+            let st = s.projets.versions.as_ref().unwrap();
+            assert_eq!(st.versions.len(), 1);
+            assert_eq!((st.versions[0].name.as_str(), st.versions[0].kind.as_str()), ("Démo du jeudi", "published"));
+            assert!(st.versions[0].files.contains_key("Projets/Jeux/Phare/scripts/saut.lua"));
+            assert!(st.rows.as_ref().unwrap().iter().all(|r| r.state == "same"), "rien n’a changé depuis le point");
+            st.versions[0].id.clone()
+        });
+        let store = std::fs::read_dir(dir.path().join("profils/Asterelle Rust Aperçu/Versions de projets")).unwrap().next().unwrap().unwrap().path();
+        assert!(store.join("versions.json").is_file(), "versions gardées dans le profil, hors du coffre");
+        assert!(!folder.join("versions.json").exists());
+        // Le projet change : comparaison, textes côte à côte, vérification et archive.
+        std::fs::write(folder.join("scripts/saut.lua"), "local h = 9\n").unwrap();
+        std::fs::remove_file(folder.join("titre.png")).unwrap();
+        shell.update_in(cx, |s, _, cx| s.load_versions(cx));
+        settle(cx);
+        let states = shell.read_with(cx, |s, _| {
+            s.projets.versions.as_ref().unwrap().rows.as_ref().unwrap().iter().map(|r| (r.file.clone(), r.state)).collect::<Vec<_>>()
+        });
+        assert!(states.contains(&("Projets/Jeux/Phare/scripts/saut.lua".into(), "changed")));
+        assert!(states.contains(&("Projets/Jeux/Phare/titre.png".into(), "missing")));
+        shell.update_in(cx, |s, _, cx| s.show_version_diff("Projets/Jeux/Phare/scripts/saut.lua", cx));
+        settle(cx);
+        shell.read_with(cx, |s, _| match &s.projets.versions.as_ref().unwrap().report {
+            Some(versions::Report::Diff { text: Some((a, b)), state, .. }) => assert_eq!((a.as_str(), b.as_str(), *state), ("local h = 7\n", "local h = 9\n", "changed")),
+            _ => panic!("textes comparés attendus"),
+        });
+        shell.update_in(cx, |s, _, cx| s.verify_version(cx));
+        settle(cx);
+        shell.read_with(cx, |s, _| match &s.projets.versions.as_ref().unwrap().report {
+            Some(versions::Report::Verified(n, problems)) => assert!(*n >= 3 && problems.is_empty()),
+            _ => panic!("vérification attendue"),
+        });
+        let zip = dir.path().join("Projet Asterelle.zip");
+        shell.update_in(cx, |s, _, cx| s.export_version_archive_to(zip.clone(), cx));
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Archive du projet exportée."));
+        assert_eq!(&std::fs::read(&zip).unwrap()[..2], b"PK");
+        // Restauration des deux fichiers choisis, précédée d’un point « Avant de restaurer ».
+        shell.update_in(cx, |s, w, cx| {
+            s.toggle_restore_file("Projets/Jeux/Phare/scripts/saut.lua", cx);
+            s.toggle_restore_file("Projets/Jeux/Phare/titre.png", cx);
+            s.ask_restore(w, cx);
+        });
+        let form = shell.read_with(cx, |s, _| s.form.clone().expect("confirmation ouverte"));
+        assert!(matches!(form.read_with(cx, |f, _| f.kind.clone()), forms::Kind::VersionRestore { files } if files == ["scripts/saut.lua", "titre.png"]));
+        form.update(cx, |f, cx| f.submit(cx));
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("2 fichiers restaurés."));
+        assert_eq!(std::fs::read_to_string(folder.join("scripts/saut.lua")).unwrap(), "local h = 7\n");
+        assert_eq!(std::fs::read(folder.join("titre.png")).unwrap(), vec![1, 2, 3]);
+        shell.read_with(cx, |s, _| {
+            let st = s.projets.versions.as_ref().unwrap();
+            assert_eq!(st.versions.len(), 2);
+            assert_eq!(st.versions[0].name, "Avant de restaurer Démo du jeudi");
+            assert_eq!(st.versions[1].id, first);
+        });
+    }
+
+    #[gpui::test]
     fn the_release_book_prepares_the_kit_platforms_updates_and_steam(cx: &mut TestAppContext) {
         use asterelle_studios::game_assets as ga;
         use asterelle_studios::game_release as gr;
@@ -2877,6 +2981,33 @@ mod tests {
             });
             settle(cx);
         }
+        // Kit de sortie ZIP : refusé sans icône, puis avec une image illisible, puis exporté.
+        let zip = dir.path().join("..").join(format!("kit-{}.zip", std::process::id()));
+        let notice = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        shell.update_in(cx, |s, _, cx| s.set_carnet_tab(0, cx));
+        shell.update_in(cx, |s, _, cx| s.export_release_kit_to(zip.clone(), cx));
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some(asterelle_studios::release_kit::NO_PICTURE));
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("kit", None, w, cx));
+        assert_eq!(submit(&shell, cx, &[], &[(2, 1)]), None);
+        assert_eq!(book()["kit"]["icon"], "img1");
+        shell.update_in(cx, |s, _, cx| s.export_release_kit_to(zip.clone(), cx));
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("L’image choisie n’a pas pu être lue."));
+        assert!(!zip.exists());
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(40, 30, image::Rgb([20, 60, 120])).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        std::fs::write(folder.join("titre.png"), png.into_inner()).unwrap();
+        shell.update_in(cx, |s, _, cx| s.export_release_kit_to(zip.clone(), cx));
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Kit de sortie exporté."));
+        let data = std::fs::read(&zip).unwrap();
+        std::fs::remove_file(&zip).unwrap();
+        let has = |name: &str| data.windows(name.len()).any(|w| w == name.as_bytes());
+        for name in ["Présentation.md", "Miniature.png", "Icône.png", "Crédits.md", "Note de version.md", "Version jouable/jeu.html"] {
+            assert!(has(name), "{name} dans le kit");
+        }
+        assert!(has("Mira") && has("<p>jeu</p>"), "crédits et version jouable copiés");
     }
     #[gpui::test]
     fn the_game_guide_composes_from_project_notes_and_saves(cx: &mut TestAppContext) {
