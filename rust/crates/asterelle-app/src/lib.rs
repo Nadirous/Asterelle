@@ -34,6 +34,8 @@ pub mod recit;
 pub mod ressources;
 pub mod sortie;
 pub mod versions;
+pub mod tableau;
+pub mod prevision;
 pub mod essais;
 pub mod studio;
 pub mod palette;
@@ -453,6 +455,9 @@ impl Shell {
     }
 
     pub fn go(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        if view != View::Agenda {
+            self.agenda.project = None;
+        }
         self.view = view;
         self.more_open = false;
         if view == View::Atlas {
@@ -915,6 +920,11 @@ impl Shell {
     }
 
     /// Recharge le coffre tout de suite (après un conflit).
+    /// Relit le coffre depuis le disque (outils de capture).
+    pub fn reload_vault(&mut self, cx: &mut Context<Self>) {
+        self.reload(cx);
+    }
+
     fn reload(&mut self, cx: &mut Context<Self>) {
         let Some(store) = self.store.clone() else { return };
         cx.spawn(async move |this, cx| {
@@ -2758,6 +2768,203 @@ mod tests {
         let files = shell.read_with(cx, |s, _| s.projets.carnet.as_ref().unwrap().files.clone());
         assert_eq!(ga::loose(&b, &files, &ga::Filter::default()).len(), 1);
         assert!(ga::credits(&b, "Phare").contains("## titre.png\n\nType et état · Image · À relire\n\nAttribution · Mira"));
+        settle(cx);
+    }
+    #[gpui::test]
+    fn the_task_board_moves_times_and_keeps_routines_for_any_project(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Accueil.md"), "# Accueil\n").unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        // Un projet de cours, pas un jeu : le tableau vaut pour tous les projets.
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Bac".into(), template: Template::Study }, w, cx));
+        settle(cx);
+        let main = "Projets/Révisions/Bac/Bac.md";
+        let file = std::fs::canonicalize(&coffre).unwrap().join(main);
+        assert!(file.exists(), "{file:?}");
+        std::fs::write(&file, "# Bac\n- [ ] Réviser la chimie @2026-12-20\n- [ ] Fiche histoire\n- [x] Inscription\n").unwrap();
+        shell.update(cx, |s, cx| s.reload(cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.open_task_board(main, w, cx));
+        settle(cx);
+        let notice = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        assert_eq!(shell.read_with(cx, |s, _| s.board_counts()), [2, 0, 0, 1]);
+        // Limite d’une tâche en cours : la seconde est refusée.
+        shell.update(cx, |s, cx| s.set_board_limit(1, 1, cx));
+        shell.update_in(cx, |s, w, cx| s.move_board_card(main, 1, "doing", w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.board_counts()), [1, 1, 0, 1]);
+        shell.update_in(cx, |s, w, cx| s.move_board_card(main, 2, "doing", w, cx));
+        assert_eq!(notice(&shell, cx).as_deref(), Some("La colonne « En cours » a atteint sa limite."));
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("- [ ] Réviser la chimie @2026-12-20 <!-- asterelle-task %7B%22column%22%3A%22doing%22%7D -->"), "{text}");
+        // Chrono : identifiant ajouté, pause, reprise, séance enregistrée dans la ligne.
+        shell.update_in(cx, |s, w, cx| s.start_board_timer(main, 1, w, cx));
+        settle(cx);
+        assert!(std::fs::read_to_string(&file).unwrap().contains("%22id%22"));
+        shell.update_in(cx, |s, w, cx| s.start_board_timer(main, 2, w, cx));
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Enregistre la séance en cours avant de lancer un autre chrono."));
+        shell.update(cx, |s, cx| s.pause_board_timer(cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.board_session()), Some(("Réviser la chimie".into(), false)));
+        shell.update(cx, |s, cx| s.resume_board_timer(cx));
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        shell.update_in(cx, |s, w, cx| s.finish_board_timer(w, cx));
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Temps de travail enregistré."));
+        assert!(shell.read_with(cx, |s, _| s.board_session()).is_none());
+        let cards = shell.read_with(cx, |s, _| s.board_cards());
+        assert!(cards[0].worked >= 1 && cards[0].meta.id.is_some() && cards[0].column == "doing", "{:?}", cards[0]);
+        // Terminé coche la case et retire la colonne.
+        shell.update_in(cx, |s, w, cx| s.move_board_card(main, 1, "done", w, cx));
+        settle(cx);
+        assert!(std::fs::read_to_string(&file).unwrap().contains("- [x] Réviser la chimie"));
+        // Routines : cochées pour le jour, listes personnalisées et gardées dans le profil.
+        shell.update(cx, |s, cx| s.toggle_routine(0, "Choisir la priorité du jour", cx));
+        shell.update_in(cx, |s, w, cx| s.ask_routines(w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+        form.update(cx, |f, cx| {
+            f.set_field(0, " Relire l’agenda ; Boire un verre d’eau ; Relire l’agenda ", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Routines enregistrées."));
+        shell.update(cx, |s, cx| s.close_task_board(cx));
+        shell.update_in(cx, |s, w, cx| s.open_task_board(main, w, cx));
+        settle(cx);
+        shell.read_with(cx, |s, _| {
+            let b = s.projets.board.as_ref().unwrap();
+            assert_eq!(b.routines[0], ["Relire l’agenda", "Boire un verre d’eau"]);
+            assert_eq!(b.limits, [0, 1, 0, 0]);
+            assert_eq!(b.checked.len(), 1);
+        });
+        // « Voir dans l’agenda » : seules les tâches datées du projet, filtre retiré en quittant l’agenda.
+        std::fs::write(coffre.join("Ailleurs.md"), "- [ ] Payer le loyer @2026-12-22\n").unwrap();
+        std::fs::write(&file, "# Bac\n- [ ] Réviser la chimie @2026-12-20\n- [ ] Oral blanc @2026-12-22\n").unwrap();
+        shell.update(cx, |s, cx| s.reload(cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.open_project_agenda(main, w, cx));
+        settle(cx);
+        shell.read_with(cx, |s, _| {
+            assert_eq!(s.view, View::Agenda);
+            let due: Vec<String> = s.due_tasks("2026-12-01", "2026-12-31").into_iter().map(|t| t.label).collect();
+            assert_eq!(due, ["Réviser la chimie", "Oral blanc"]);
+        });
+        shell.update_in(cx, |s, w, cx| s.go(View::Bureau, w, cx));
+        shell.read_with(cx, |s, _| assert_eq!(s.due_tasks("2026-12-22", "2026-12-22").len(), 2));
+    }
+    #[gpui::test]
+    fn the_forecast_keeps_assumptions_scenarios_milestones_and_decisions(cx: &mut TestAppContext) {
+        use asterelle_studios::{forecast, projects::Template};
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Accueil.md"), "# Accueil\n").unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Stand".into(), template: Template::Business }, w, cx));
+        settle(cx);
+        let main = "Projets/Business/Stand/Stand.md";
+        shell.update_in(cx, |s, w, cx| s.open_forecast(main, w, cx));
+        settle(cx);
+        let notice = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        let fill = |shell: &Entity<Shell>, tab: &'static str, id: Option<&str>, values: &[&str], cx: &mut gpui::VisualTestContext| {
+            shell.update_in(cx, |s, w, cx| s.ask_forecast(tab, id, w, cx));
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+            form.update(cx, |f, cx| {
+                for (i, v) in values.iter().enumerate() {
+                    f.set_field(i, v, cx);
+                }
+            });
+            form
+        };
+        // Une hypothèse sans source est refusée dans le formulaire.
+        let form = fill(&shell, "assumptions", None, &["Ventes", "2026-12-01", "", "1200", "900", "600"], cx);
+        form.update(cx, |f, cx| f.submit(cx));
+        assert_eq!(form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string())).as_deref(), Some("Renseigne la source ou le raisonnement."));
+        form.update(cx, |f, cx| {
+            f.set_field(2, "Étude du marché de Noël", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Prévisions enregistrées."));
+        for (name, values) in [("Prix", ["12", "10", "9"]), ("Coût", ["3", "4", "5"]), ("Fixe", ["2000", "2500", "3000"]), ("Délai", ["30", "45", "70"])] {
+            let form = fill(&shell, "assumptions", None, &[name, "2026-11-15", "Devis", values[0], values[1], values[2]], cx);
+            form.update(cx, |f, cx| f.submit(cx));
+            settle(cx);
+        }
+        let book = shell.read_with(cx, |s, _| s.forecast_book().unwrap().unwrap());
+        assert_eq!(book.assumptions.len(), 5);
+        // Relier les hypothèses : trois scénarios.
+        shell.update_in(cx, |s, w, cx| s.ask_forecast("projection", None, w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        form.update(cx, |f, cx| f.submit(cx));
+        assert_eq!(form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string())).as_deref(), Some("Choisis une hypothèse pour chaque paramètre."));
+        form.update(cx, |f, cx| {
+            if let forms::Kind::Forecast { choices, .. } = &mut f.kind {
+                for (i, c) in choices.iter_mut().enumerate() {
+                    c.selected = i + 1;
+                }
+            }
+            f.reset_picks();
+            f.submit(cx);
+        });
+        settle(cx);
+        let book = shell.read_with(cx, |s, _| s.forecast_book().unwrap().unwrap());
+        let margins: Vec<f64> = forecast::scenarios(&book).iter().map(|o| o.margin).collect();
+        assert_eq!(margins, [8800., 2900., -600.]);
+        // Jalons : dépendance cochée, boucle refusée.
+        fill(&shell, "tasks", None, &["Maquette", "2", "4", "9"], cx).update(cx, |f, cx| f.submit(cx));
+        settle(cx);
+        let form = fill(&shell, "tasks", None, &["Prototype", "3", "5", "10"], cx);
+        form.update(cx, |f, cx| {
+            if let forms::Kind::Forecast { toggles, .. } = &mut f.kind {
+                toggles[0].2 = true;
+            }
+            f.submit(cx);
+        });
+        settle(cx);
+        let book = shell.read_with(cx, |s, _| s.forecast_book().unwrap().unwrap());
+        let (end, rows) = forecast::schedule(&book.tasks, None).unwrap();
+        assert_eq!((end, rows.iter().filter(|r| r.critical).count()), (10., 2));
+        let first = book.tasks[0].id.clone();
+        let form = fill(&shell, "tasks", Some(&first), &[], cx);
+        form.update(cx, |f, cx| {
+            if let forms::Kind::Forecast { toggles, .. } = &mut f.kind {
+                toggles[0].2 = true;
+            }
+            f.submit(cx);
+        });
+        assert_eq!(
+            form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string())).as_deref(),
+            Some("Ces dépendances forment une boucle. Choisis des étapes antérieures.")
+        );
+        shell.update_in(cx, |s, w, cx| s.close_form_public(w, cx));
+        // Décision : critères pondérés et note d’une option.
+        fill(&shell, "criteria", None, &["Coût", "3"], cx).update(cx, |f, cx| f.submit(cx));
+        settle(cx);
+        fill(&shell, "options", None, &["Location", "8"], cx).update(cx, |f, cx| f.submit(cx));
+        settle(cx);
+        let book = shell.read_with(cx, |s, _| s.forecast_book().unwrap().unwrap());
+        assert_eq!(forecast::ratings(&book)[0].1, Some(8.));
+        // Le carnet est gardé dans Prévisions.md et n’apparaît pas parmi les notes du projet.
+        let file = std::fs::read_to_string(std::fs::canonicalize(&coffre).unwrap().join("Projets/Business/Stand/Prévisions.md")).unwrap();
+        assert!(file.starts_with("# Prévisions\n\n```asterelle-forecast\n{\"version\":1,"), "{file}");
+        shell.update(cx, |s, cx| s.set_forecast_delay(Some(first.clone()), 3, cx));
         settle(cx);
     }
     #[gpui::test]

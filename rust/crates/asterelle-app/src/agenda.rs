@@ -2,6 +2,7 @@
 //! Les rendez-vous restent au format de la 0.8.3 (clé `events:<coffre>`).
 
 use asterelle_core::agenda::{self as core, Event};
+use asterelle_studios::projects::{Task, tasks};
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, icon_button, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -21,6 +22,8 @@ pub struct AgendaState {
     pub day: String,
     /// Premier jour du mois affiché.
     pub month: NaiveDate,
+    /// Projet suivi (« Voir dans l’agenda ») : seules ses tâches datées sont montrées.
+    pub project: Option<(String, String)>,
 }
 
 impl AgendaState {
@@ -29,7 +32,7 @@ impl AgendaState {
     }
 
     pub fn at(date: NaiveDate) -> Self {
-        Self { day: core::day_key(date), month: date.with_day(1).unwrap_or(date) }
+        Self { day: core::day_key(date), month: date.with_day(1).unwrap_or(date), project: None }
     }
 
     pub fn shift_month(&mut self, by: i32) {
@@ -56,6 +59,29 @@ impl Shell {
         core::events_between(&self.events(), from, to, &core::local_zone())
     }
 
+    /// Tâches ouvertes datées du coffre (ou du projet suivi), entre deux jours inclus.
+    pub fn due_tasks(&self, from: &str, to: &str) -> Vec<Task> {
+        let folder = self.agenda.project.as_ref().map(|(f, _)| format!("{f}/"));
+        let mut out: Vec<Task> = self
+            .vault
+            .notes()
+            .iter()
+            .filter(|n| folder.as_ref().is_none_or(|f| n.path.starts_with(f.as_str())))
+            .filter(|n| n.text.contains("[ ]") && (n.text.contains('@') || n.text.contains('📅')))
+            .flat_map(|n| tasks(&n.path, &n.text))
+            .filter(|t| !t.done && t.due.as_deref().is_some_and(|d| d >= from && d <= to))
+            .collect();
+        out.sort_by(|a, b| a.due.cmp(&b.due).then_with(|| a.label.cmp(&b.label)));
+        out
+    }
+
+    /// « Voir dans l’agenda » d’un projet : l’agenda ne montre plus que ses tâches.
+    pub fn open_project_agenda(&mut self, project: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(p) = asterelle_studios::projects::Project::from_path(project) else { return };
+        self.agenda.project = Some((p.folder, p.title));
+        self.go(crate::View::Agenda, window, cx);
+    }
+
     pub(crate) fn render_agenda(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         let state = self.agenda.clone();
@@ -66,21 +92,30 @@ impl Shell {
         let start = first - Duration::days(first.weekday().num_days_from_monday() as i64);
         let end = start + Duration::days(41);
         let occurrences = self.occurrences(&core::day_key(start), &core::day_key(end));
+        let month_tasks = self.due_tasks(&core::day_key(start), &core::day_key(end));
         let mut grid = div().flex().flex_col().gap(space::S1);
-        grid = grid.child(div().flex().children(WEEKDAYS.iter().map(|d| {
-            div().flex_1().h(px(28.)).flex().items_center().justify_center().text_size(px(12.)).text_color(t.text_muted).child(*d)
-        })));
+        grid = grid.child(div().flex().children(
+            WEEKDAYS.iter().map(|d| div().flex_1().h(px(28.)).flex().items_center().justify_center().text_size(px(12.)).text_color(t.text_muted).child(*d)),
+        ));
         for week in 0..6 {
             let mut row = div().flex().gap(space::S1);
             for wd in 0..7 {
                 let date = start + Duration::days(week * 7 + wd);
                 let key = core::day_key(date);
                 let count = occurrences.iter().filter(|e| e.occurrence.as_deref().unwrap_or(&e.day) == key).count();
+                let due = month_tasks.iter().filter(|t| t.due.as_deref() == Some(key.as_str())).count();
                 let selected = key == state.day;
                 let in_month = date.month() == first.month();
                 let is_today = key == today;
                 let hover = t.raised;
-                let label: SharedString = format!("{} {}{}", day_title(&key), if count > 0 { format!(", {count} rendez-vous") } else { String::new() }, if is_today { ", aujourd’hui" } else { "" }).into();
+                let label: SharedString = format!(
+                    "{} {}{}{}",
+                    day_title(&key),
+                    if count > 0 { format!(", {count} rendez-vous") } else { String::new() },
+                    if due > 0 { format!(", {due} tâche{}", if due == 1 { "" } else { "s" }) } else { String::new() },
+                    if is_today { ", aujourd’hui" } else { "" }
+                )
+                .into();
                 let k = key.clone();
                 row = row.child(
                     div()
@@ -107,12 +142,22 @@ impl Shell {
                             div()
                                 .text_size(px(13.))
                                 .font_family(font::MONO)
-                                .text_color(if is_today { t.accent_ink } else if in_month { t.text } else { t.text_muted })
+                                .text_color(if is_today {
+                                    t.accent_ink
+                                } else if in_month {
+                                    t.text
+                                } else {
+                                    t.text_muted
+                                })
                                 .when(is_today, |d| d.font_weight(FontWeight::SEMIBOLD))
                                 .child(date.day().to_string()),
                         )
-                        .when(count > 0, |d| {
-                            d.child(div().flex().gap(px(3.)).children((0..count.min(4)).map(|_| div().size(px(5.)).rounded_full().bg(t.text_secondary))))
+                        .when(count + due > 0, |d| {
+                            d.child(
+                                div().flex().gap(px(3.)).children((0..count.min(4)).map(|_| div().size(px(5.)).rounded_full().bg(t.text_secondary))).children(
+                                    (0..due.min(4 - count.min(4))).map(|_| div().size(px(5.)).rounded_full().border_1().border_color(t.text_secondary)),
+                                ),
+                            )
                         }),
                 );
             }
@@ -147,7 +192,7 @@ impl Shell {
                                 cx.notify();
                             })))
                             .child(button("aujourdhui", "Aujourd’hui", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, _, cx| {
-                                this.agenda = AgendaState::today();
+                                this.agenda = AgendaState { project: this.agenda.project.take(), ..AgendaState::today() };
                                 cx.notify();
                             })))
                             .child(icon_button("mois-suivant", Icon::ChevronRight, "Mois suivant", cx).on_click(cx.listener(|this, _, _, cx| {
@@ -176,6 +221,41 @@ impl Shell {
                 this.open_form(Kind::Event { existing: original.clone(), day: day.clone() }, w, cx)
             });
         }
+        let day_tasks = self.due_tasks(&state.day, &state.day);
+        let mut task_list = div().flex().flex_col().gap(space::S1);
+        if day_tasks.is_empty() {
+            task_list = task_list.child(div().py(space::S2).text_size(px(14.)).text_color(t.text_muted).child("Aucune tâche à faire ce jour."));
+        }
+        for (i, task) in day_tasks.iter().enumerate() {
+            let path = task.path.clone();
+            let hover = t.raised;
+            task_list = task_list.child(
+                div()
+                    .id(("tache-du-jour", i))
+                    .role(Role::Button)
+                    .aria_label(task.label.clone())
+                    .tab_index(0)
+                    .h(px(36.))
+                    .px(space::S3)
+                    .flex()
+                    .items_center()
+                    .gap(space::S2)
+                    .rounded(radius::ROW)
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(hover))
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_path(&path, w, cx)))
+                    .child(icon(Icon::Square, 16., t.text_muted))
+                    .child(div().flex_1().min_w(px(0.)).truncate().text_size(px(14.)).text_color(t.text).child(task.label.clone())),
+            );
+        }
+        let filter = state.project.clone().map(|(_, title)| {
+            div().flex().items_center().gap(space::S2).child(meta(format!("Projet : {title}"), cx)).child(
+                icon_button("quitter-filtre-projet", Icon::X, "Voir tout l’agenda", cx).on_click(cx.listener(|this, _, _, cx| {
+                    this.agenda.project = None;
+                    cx.notify();
+                })),
+            )
+        });
         let day_for_new = state.day.clone();
         let day_pane = div()
             .id("agenda-jour")
@@ -202,25 +282,30 @@ impl Shell {
                             .flex_col()
                             .gap(space::S1)
                             .child(div().font_family(font::DISPLAY).text_size(px(24.)).text_color(t.text).child(day_title(&state.day)))
-                            .child(meta(format!("{} rendez-vous", day_events.len()), cx)),
+                            .child(meta(format!("{} rendez-vous", day_events.len()), cx))
+                            .children(filter),
                     )
-                    .child(button("nouveau-rdv", "Nouveau rendez-vous", ButtonKind::Primary, cx).on_click(cx.listener(move |this, _, w, cx| {
-                        this.open_form(Kind::Event { existing: None, day: day_for_new.clone() }, w, cx)
-                    }))),
+                    .child(
+                        button("nouveau-rdv", "Nouveau rendez-vous", ButtonKind::Primary, cx)
+                            .on_click(cx.listener(move |this, _, w, cx| this.open_form(Kind::Event { existing: None, day: day_for_new.clone() }, w, cx))),
+                    ),
             )
             .child(section_label("Au programme", cx))
-            .child(div().id("agenda-liste").flex_1().min_h(px(0.)).overflow_y_scroll().child(list));
+            .child(
+                div()
+                    .id("agenda-liste")
+                    .flex_1()
+                    .min_h(px(0.))
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col()
+                    .gap(space::S4)
+                    .child(list)
+                    .child(section_label("Tâches du jour", cx))
+                    .child(task_list),
+            );
 
-        div()
-            .id("agenda")
-            .size_full()
-            .pt(px(TOP_BAR + 16.))
-            .pb(px(DOCK_ZONE))
-            .px(space::S6)
-            .flex()
-            .gap(space::S4)
-            .child(month_pane)
-            .child(day_pane)
+        div().id("agenda").size_full().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().gap(space::S4).child(month_pane).child(day_pane)
     }
 }
 

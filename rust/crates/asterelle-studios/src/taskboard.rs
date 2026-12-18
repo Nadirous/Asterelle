@@ -45,9 +45,8 @@ pub struct Card {
 }
 
 static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9_-]{1,80}$").unwrap());
-static VAGUE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^(?:à voir|à traiter|à faire|penser à|gérer|se renseigner|idée|en attente|préparer|organiser|faire)[.?! ]*$").unwrap()
-});
+static VAGUE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^(?:à voir|à traiter|à faire|penser à|gérer|se renseigner|idée|en attente|préparer|organiser|faire)[.?! ]*$").unwrap());
 
 /// `encodeURIComponent`.
 fn encode_component(s: &str) -> String {
@@ -205,7 +204,8 @@ pub fn add_worked(text: &str, index: usize, seconds: u64) -> Result<String, Stri
     }
     rewrite(text, index, |_, line| {
         let m = meta(line);
-        let worked = m.worked.unwrap_or(0).checked_add(seconds).filter(|n| *n <= 9_007_199_254_740_991).ok_or("La durée cumulée de cette tâche est trop grande.")?;
+        let worked =
+            m.worked.unwrap_or(0).checked_add(seconds).filter(|n| *n <= 9_007_199_254_740_991).ok_or("La durée cumulée de cette tâche est trop grande.")?;
         Ok(format!("{}{}", without_meta(line), encode(&Meta { worked: Some(worked), ..m })))
     })
 }

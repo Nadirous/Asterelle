@@ -69,6 +69,12 @@ pub(crate) struct ProjetsState {
     pub versions: Option<crate::versions::VersionsState>,
     /// Atelier Roblox Studio ouvert pour le projet Roblox.
     pub studio: Option<crate::studio::StudioState>,
+    /// « Tableau des tâches » ouvert pour le projet.
+    pub board: Option<crate::tableau::BoardState>,
+    /// Séance chronométrée en cours, quel que soit le projet affiché.
+    pub session: Option<crate::tableau::Session>,
+    /// « Prévisions du projet » ouvert.
+    pub forecast: Option<crate::prevision::ForecastState>,
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
     pub bridge: Option<asterelle_studios::bridge::Bridge>,
     cache: RefCell<Option<CardCache>>,
@@ -223,6 +229,12 @@ impl Shell {
         }
         if self.projets.versions.is_some() {
             return self.render_versions(window, cx);
+        }
+        if self.projets.board.is_some() {
+            return self.render_task_board(window, cx);
+        }
+        if self.projets.forecast.is_some() {
+            return self.render_forecast(window, cx);
         }
         if self.projets.studio.is_some() {
             return self.render_studio(window, cx);
@@ -412,6 +424,9 @@ impl Shell {
         let notes = self.vault.notes();
         let mut o = Overview::of(&project, notes.iter().filter(|n| project.contains(&n.path)).map(|n| (n.path.as_str(), n.text.as_str(), n.modified)));
         // Comme la 0.8.2 : les niveaux restent dans l’Atelier 2D, pas dans les notes du projet.
+        // Comme la 0.8.2 : les carnets d’outils ne figurent pas parmi les notes du projet.
+        let forecast = asterelle_studios::forecast::path(&project.folder);
+        o.notes.retain(|p| *p != forecast);
         if project.template == Template::Study {
             let deck = asterelle_studios::study::deck_path(&project.folder);
             o.notes.retain(|p| *p != deck);
@@ -642,32 +657,53 @@ impl Shell {
     /// « Autres outils du projet » : carnets rangés par étape, comme la 0.8.2.
     fn tools_section(&self, project: &Project, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
         use crate::carnets::Carnet;
-        let t = cx.theme().clone();
-        if !matches!(project.template, Template::Game | Template::Roblox) {
-            return None;
+        /// Outil de la section : carnet de projet ou écran dédié.
+        #[derive(Clone, Copy)]
+        enum Tool {
+            Carnet(Carnet),
+            Essais,
+            Versions,
+            Board,
+            Agenda,
+            Forecast,
         }
-        type Tools<'a> = Vec<(&'a str, Option<Carnet>)>;
-        let groups: [(&str, Tools); 3] = [
-            (
+        let t = cx.theme().clone();
+        let mut groups: Vec<(&str, Vec<(&str, Tool)>)> = Vec::new();
+        if matches!(project.template, Template::Game | Template::Roblox) {
+            groups.push((
                 "Concevoir",
-                vec![("Conception du jeu", Some(Carnet::Design)), ("Récit du jeu", Some(Carnet::Story)), ("Progression du jeu", Some(Carnet::Progression))],
-            ),
-            ("Construire", vec![("Ressources du jeu", Some(Carnet::Assets)), ("Interfaces du jeu", Some(Carnet::Screens))]),
-            (
+                vec![
+                    ("Conception du jeu", Tool::Carnet(Carnet::Design)),
+                    ("Récit du jeu", Tool::Carnet(Carnet::Story)),
+                    ("Progression du jeu", Tool::Carnet(Carnet::Progression)),
+                ],
+            ));
+            groups.push(("Construire", vec![("Ressources du jeu", Tool::Carnet(Carnet::Assets)), ("Interfaces du jeu", Tool::Carnet(Carnet::Screens))]));
+            groups.push((
                 "Tester et partager",
-                vec![("Essais du jeu", None), ("Guide du jeu", Some(Carnet::Guide)), ("Versions du projet", None), ("Sortie du jeu", Some(Carnet::Release))],
-            ),
-        ];
+                vec![
+                    ("Essais du jeu", Tool::Essais),
+                    ("Guide du jeu", Tool::Carnet(Carnet::Guide)),
+                    ("Versions du projet", Tool::Versions),
+                    ("Sortie du jeu", Tool::Carnet(Carnet::Release)),
+                ],
+            ));
+        }
+        // Comme `Tm` de la 0.8.2 : les outils d’organisation valent pour tous les projets.
+        groups.push(("Organiser", vec![("Tableau des tâches", Tool::Board), ("Voir dans l’agenda", Tool::Agenda), ("Prévoir le projet", Tool::Forecast)]));
         let mut out = section("autres-outils", cx).child(card_title(Icon::Panels, "Autres outils du projet", cx));
         let mut n = 0usize;
         for (group, tools) in groups {
             let mut line = div().flex().flex_wrap().gap(space::S2);
-            for (label, carnet) in tools {
+            for (label, tool) in tools {
                 let fiche = project.path.clone();
-                line = line.child(button(("outil-projet", n), label, ButtonKind::Secondary, cx).on_click(cx.listener(move |this, _, w, cx| match carnet {
-                    Some(c) => this.open_carnet(&fiche, c, w, cx),
-                    None if label == "Versions du projet" => this.open_versions(&fiche, w, cx),
-                    None => this.open_essais(&fiche, w, cx),
+                line = line.child(button(("outil-projet", n), label, ButtonKind::Secondary, cx).on_click(cx.listener(move |this, _, w, cx| match tool {
+                    Tool::Carnet(c) => this.open_carnet(&fiche, c, w, cx),
+                    Tool::Versions => this.open_versions(&fiche, w, cx),
+                    Tool::Essais => this.open_essais(&fiche, w, cx),
+                    Tool::Board => this.open_task_board(&fiche, w, cx),
+                    Tool::Agenda => this.open_project_agenda(&fiche, w, cx),
+                    Tool::Forecast => this.open_forecast(&fiche, w, cx),
                 })));
                 n += 1;
             }

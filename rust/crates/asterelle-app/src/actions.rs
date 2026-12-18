@@ -91,6 +91,8 @@ impl Shell {
                 self.apply_op(Op::Trash { path, rev }, None, "Note mise à la corbeille", window, cx);
             }
             Submit::RobloxPlace { label, place } => self.add_roblox_place(&label, &place, window, cx),
+            Submit::Routines { lists } => self.save_routines(lists, cx),
+            Submit::Forecast { book } => self.save_forecast(*book, window, cx),
             Submit::Version { name, kind } => self.create_version(&name, &kind, cx),
             Submit::VersionRestore => self.restore_versions(cx),
             Submit::Capture { text } => {

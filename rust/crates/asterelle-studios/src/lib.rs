@@ -6,6 +6,7 @@ pub mod business;
 pub mod carnet;
 pub mod portfolio;
 pub mod drawing;
+pub mod forecast;
 pub mod game_assets;
 pub mod game_design;
 pub mod game_guide;

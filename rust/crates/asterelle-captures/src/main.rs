@@ -1473,6 +1473,129 @@ fn main() -> Result<()> {
         }
     }
 
+    // Tableau des tâches : projet d’organisation, colonnes, chrono en pause et routines.
+    for (w, hgt, tag) in [(1440., 900., "1440x900"), (1920., 1080., "1920x1080"), (1024., 700., "1024x700")] {
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let base = std::env::temp_dir().join(format!("asterelle-captures-tableau-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&base);
+            let root = base.join("Coffre");
+            std::fs::create_dir_all(&root)?;
+            std::fs::write(root.join("Accueil.md"), "# Accueil\n")?;
+            let (store, loaded) = asterelle_core::store::Store::open(&root, &base.join("Récupération"))?;
+            let options = Options { store: Some((store, loaded.revs)), ..options(loaded.vault) };
+            let handle = h.cx.open_window(size(px(w), px(hgt)), |_, cx| cx.new(|cx| Shell::new(options, cx)))?;
+            let shell = handle.entity(&h.cx).context("fenêtre sans vue")?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.run_submit(
+                    asterelle_app::forms::Submit::NewProject { title: "Déménagement".into(), template: asterelle_studios::projects::Template::Planning },
+                    w,
+                    cx,
+                )
+            })?;
+            h.settle(window)?;
+            let fiche = "Projets/Organisation/Déménagement/Déménagement.md";
+            let enc = |json: &str| {
+                json.bytes()
+                    .map(|b| if b.is_ascii_alphanumeric() || b"_.!~*'()".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+                    .collect::<String>()
+            };
+            let text = format!(
+                "# Déménagement\n\n- [ ] Réserver le camion @2026-12-22 <!-- asterelle-task {} -->\n- [ ] Trier les livres <!-- asterelle-task {} -->\n- [ ] Résilier la box internet @2027-01-05\n- [ ] Demander les cartons au voisin\n- [ ] Faire suivre le courrier <!-- asterelle-task {} -->\n- [x] Prévenir le propriétaire\n- [x] Choisir la date\n",
+                enc(r#"{"column":"doing","worked":1520}"#),
+                enc(r#"{"column":"doing"}"#),
+                enc(r#"{"column":"review","worked":340}"#)
+            );
+            std::fs::write(std::fs::canonicalize(&root)?.join(fiche), text)?;
+            h.with_shell(window, &shell, |s, _, cx| s.reload_vault(cx))?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.notice = None;
+                s.open_task_board(fiche, w, cx);
+                s.set_board_limit(1, 3, cx);
+                s.toggle_routine(0, "Lire les rendez-vous de la journée", cx);
+            })?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.start_board_timer(fiche, 2, w, cx);
+            })?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.pause_board_timer(cx);
+                s.notice = None;
+            })?;
+            h.shot(window, &out.join(format!("tableau-{theme}-{tag}.jpg")))?;
+            let counts = h.cx.update(|cx| shell.read(cx).board_counts());
+            if counts != [2, 2, 1, 2] {
+                failures.push(format!("Tableau des tâches : {counts:?} au lieu de [2, 2, 1, 2] en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, _, cx| s.drop_board_session(cx))?;
+            h.close(window)?;
+            let _ = std::fs::remove_dir_all(&base);
+        }
+    }
+
+    // Prévisions du projet : scénarios, puis jalons avec un retard simulé.
+    for (w, hgt, tag) in [(1440., 900., "1440x900"), (1920., 1080., "1920x1080"), (1024., 700., "1024x700")] {
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let (handle, shell) = h.open(w, hgt, demo::vault())?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.run_submit(
+                    asterelle_app::forms::Submit::NewProject { title: "Stand du marché de Noël".into(), template: asterelle_studios::projects::Template::Business },
+                    w,
+                    cx,
+                )
+            })?;
+            h.settle(window)?;
+            let fiche = "Projets/Business/Stand du marché de Noël/Stand du marché de Noël.md";
+            let book = asterelle_studios::forecast::validate(&json!({
+                "version": 1,
+                "assumptions": [
+                    {"id": "q", "name": "Bougies vendues", "date": "2026-12-01", "source": "Ventes de l’an dernier", "confidence": "high", "values": {"optimistic": 420, "base": 320, "cautious": 210}},
+                    {"id": "p", "name": "Prix de vente", "date": "2026-11-20", "source": "Stands voisins", "confidence": "medium", "values": {"optimistic": 14, "base": 12, "cautious": 11}},
+                    {"id": "c", "name": "Cire et mèches", "date": "2026-11-20", "source": "Devis du fournisseur", "confidence": "high", "values": {"optimistic": 3.2, "base": 3.6, "cautious": 4.1}},
+                    {"id": "f", "name": "Emplacement", "date": "2026-11-02", "source": "Contrat de la mairie", "confidence": "high", "values": {"optimistic": 650, "base": 650, "cautious": 650}},
+                    {"id": "d", "name": "Préparation", "date": "2026-11-02", "source": "Rythme d’une soirée par lot", "confidence": "low", "values": {"optimistic": 12, "base": 16, "cautious": 22}}
+                ],
+                "risks": [{"id": "r1", "name": "Pluie le samedi", "probability": 3, "impact": 4, "consequence": "Moins de passage", "response": "Bâche et vente en ligne"}],
+                "tasks": [
+                    {"id": "a", "name": "Commander la cire", "best": 2, "usual": 3, "worst": 6, "done": true, "deps": []},
+                    {"id": "b", "name": "Couler les bougies", "best": 6, "usual": 8, "worst": 12, "deps": ["a"]},
+                    {"id": "e", "name": "Imprimer les étiquettes", "best": 1, "usual": 2, "worst": 4, "deps": []},
+                    {"id": "g", "name": "Monter le stand", "best": 1, "usual": 1, "worst": 2, "deps": ["b", "e"]}
+                ],
+                "criteria": [], "options": [],
+                "projection": {"quantity": "q", "price": "p", "unitCost": "c", "fixed": "f", "days": "d"}
+            }))
+            .map_err(anyhow::Error::msg)?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.open_forecast(fiche, w, cx);
+                s.save_forecast_public(book.clone(), w, cx);
+            })?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.notice = None;
+                s.set_forecast_tab("projection", cx);
+            })?;
+            h.shot(window, &out.join(format!("previsions-{theme}-{tag}.jpg")))?;
+            let ok = h.cx.update(|cx| shell.read(cx).forecast_book().and_then(Result::ok).map(|b| asterelle_studios::forecast::scenarios(&b).len()));
+            if ok != Some(3) {
+                failures.push(format!("Prévisions du projet : {ok:?} au lieu de 3 scénarios en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.set_forecast_tab("tasks", cx);
+                s.set_forecast_delay(Some("e".into()), 9, cx);
+            })?;
+            h.shot(window, &out.join(format!("previsions-jalons-{theme}-{tag}.jpg")))?;
+            h.close(window)?;
+        }
+    }
+
     // 2. Échelles Windows 125 à 200 % : le Bureau tient toujours.
     h.set_theme(Matter::Nuit);
     let mut scales = Vec::new();

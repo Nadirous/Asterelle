@@ -1,0 +1,780 @@
+{
+ "raw": {
+  "version": 1,
+  "assumptions": [
+   {
+    "id": "q",
+    "name": "  Ventes  ",
+    "date": "2026-12-01",
+    "source": "Étude locale",
+    "confidence": "high",
+    "values": {
+     "optimistic": 1200,
+     "base": "900",
+     "cautious": 600
+    }
+   },
+   {
+    "id": "p",
+    "name": "Prix",
+    "date": "2026-11-15",
+    "source": "Concurrence",
+    "confidence": "zzz",
+    "values": {
+     "optimistic": 12.5,
+     "base": 10,
+     "cautious": 9.99
+    }
+   },
+   {
+    "id": "c",
+    "name": "Coût",
+    "date": "2026-11-15",
+    "source": "Devis",
+    "values": {
+     "optimistic": 3,
+     "base": 4,
+     "cautious": 5.25
+    }
+   },
+   {
+    "id": "fx",
+    "name": "Fixe",
+    "date": "2026-11-15",
+    "source": "Loyer",
+    "confidence": "medium",
+    "values": {
+     "optimistic": 2000,
+     "base": 2500,
+     "cautious": 3100
+    }
+   },
+   {
+    "id": "d",
+    "name": "Délai",
+    "date": "2026-11-15",
+    "source": "Planning",
+    "values": {
+     "optimistic": 30,
+     "base": 45,
+     "cautious": 70
+    }
+   }
+  ],
+  "risks": [
+   {
+    "id": "r1",
+    "name": "Retard fournisseur",
+    "probability": 3,
+    "impact": 4,
+    "consequence": "Stock vide",
+    "response": "Second fournisseur"
+   },
+   {
+    "id": "r2",
+    "name": "Pluie",
+    "probability": "5",
+    "impact": 1,
+    "consequence": "Moins de visites",
+    "response": "Tente"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "a",
+    "name": "Maquette",
+    "best": 2,
+    "usual": 4,
+    "worst": 9,
+    "done": true,
+    "deps": []
+   },
+   {
+    "id": "b",
+    "name": "Prototype",
+    "best": 3,
+    "usual": 5,
+    "worst": 10,
+    "deps": [
+     "a",
+     "a"
+    ]
+   },
+   {
+    "id": "c",
+    "name": "Affiches",
+    "best": 1,
+    "usual": 1,
+    "worst": 2,
+    "done": "on",
+    "deps": [
+     "a"
+    ]
+   },
+   {
+    "id": "e",
+    "name": "Lancement",
+    "best": 1,
+    "usual": 2,
+    "worst": 3,
+    "deps": [
+     "b",
+     "c"
+    ]
+   }
+  ],
+  "criteria": [
+   {
+    "id": "k1",
+    "name": "Coût",
+    "weight": 3
+   },
+   {
+    "id": "k2",
+    "name": "Délai",
+    "weight": "1"
+   }
+  ],
+  "options": [
+   {
+    "id": "o1",
+    "name": "Atelier",
+    "scores": {
+     "k1": 8,
+     "k2": 5
+    }
+   },
+   {
+    "id": "o2",
+    "name": "Usine",
+    "scores": {
+     "k1": "6.5",
+     "k2": 9,
+     "zz": 4
+    }
+   },
+   {
+    "id": "o3",
+    "name": "Ami",
+    "scores": {
+     "k1": 7
+    }
+   }
+  ],
+  "projection": {
+   "quantity": "q",
+   "price": "p",
+   "unitCost": "c",
+   "fixed": "fx",
+   "days": "d",
+   "bogus": "x"
+  }
+ },
+ "book": {
+  "version": 1,
+  "assumptions": [
+   {
+    "id": "q",
+    "name": "Ventes",
+    "date": "2026-12-01",
+    "source": "Étude locale",
+    "confidence": "high",
+    "values": {
+     "optimistic": 1200,
+     "base": 900,
+     "cautious": 600
+    }
+   },
+   {
+    "id": "p",
+    "name": "Prix",
+    "date": "2026-11-15",
+    "source": "Concurrence",
+    "confidence": "low",
+    "values": {
+     "optimistic": 12.5,
+     "base": 10,
+     "cautious": 9.99
+    }
+   },
+   {
+    "id": "c",
+    "name": "Coût",
+    "date": "2026-11-15",
+    "source": "Devis",
+    "confidence": "low",
+    "values": {
+     "optimistic": 3,
+     "base": 4,
+     "cautious": 5.25
+    }
+   },
+   {
+    "id": "fx",
+    "name": "Fixe",
+    "date": "2026-11-15",
+    "source": "Loyer",
+    "confidence": "medium",
+    "values": {
+     "optimistic": 2000,
+     "base": 2500,
+     "cautious": 3100
+    }
+   },
+   {
+    "id": "d",
+    "name": "Délai",
+    "date": "2026-11-15",
+    "source": "Planning",
+    "confidence": "low",
+    "values": {
+     "optimistic": 30,
+     "base": 45,
+     "cautious": 70
+    }
+   }
+  ],
+  "risks": [
+   {
+    "id": "r1",
+    "name": "Retard fournisseur",
+    "probability": 3,
+    "impact": 4,
+    "consequence": "Stock vide",
+    "response": "Second fournisseur"
+   },
+   {
+    "id": "r2",
+    "name": "Pluie",
+    "probability": 5,
+    "impact": 1,
+    "consequence": "Moins de visites",
+    "response": "Tente"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "a",
+    "name": "Maquette",
+    "best": 2,
+    "usual": 4,
+    "worst": 9,
+    "done": true,
+    "deps": []
+   },
+   {
+    "id": "b",
+    "name": "Prototype",
+    "best": 3,
+    "usual": 5,
+    "worst": 10,
+    "done": false,
+    "deps": [
+     "a"
+    ]
+   },
+   {
+    "id": "c",
+    "name": "Affiches",
+    "best": 1,
+    "usual": 1,
+    "worst": 2,
+    "done": true,
+    "deps": [
+     "a"
+    ]
+   },
+   {
+    "id": "e",
+    "name": "Lancement",
+    "best": 1,
+    "usual": 2,
+    "worst": 3,
+    "done": false,
+    "deps": [
+     "b",
+     "c"
+    ]
+   }
+  ],
+  "criteria": [
+   {
+    "id": "k1",
+    "name": "Coût",
+    "weight": 3
+   },
+   {
+    "id": "k2",
+    "name": "Délai",
+    "weight": 1
+   }
+  ],
+  "options": [
+   {
+    "id": "o1",
+    "name": "Atelier",
+    "scores": {
+     "k1": 8,
+     "k2": 5
+    }
+   },
+   {
+    "id": "o2",
+    "name": "Usine",
+    "scores": {
+     "k1": 6.5,
+     "k2": 9
+    }
+   },
+   {
+    "id": "o3",
+    "name": "Ami",
+    "scores": {
+     "k1": 7
+    }
+   }
+  ],
+  "projection": {
+   "quantity": "q",
+   "price": "p",
+   "unitCost": "c",
+   "fixed": "fx",
+   "days": "d"
+  }
+ },
+ "text": "# Prévisions\n\nNotes.\n",
+ "written": "# Prévisions\n\nNotes.\n\n```asterelle-forecast\n{\"version\":1,\"assumptions\":[{\"id\":\"q\",\"name\":\"Ventes\",\"date\":\"2026-12-01\",\"source\":\"Étude locale\",\"confidence\":\"high\",\"values\":{\"optimistic\":1200,\"base\":900,\"cautious\":600}},{\"id\":\"p\",\"name\":\"Prix\",\"date\":\"2026-11-15\",\"source\":\"Concurrence\",\"confidence\":\"low\",\"values\":{\"optimistic\":12.5,\"base\":10,\"cautious\":9.99}},{\"id\":\"c\",\"name\":\"Coût\",\"date\":\"2026-11-15\",\"source\":\"Devis\",\"confidence\":\"low\",\"values\":{\"optimistic\":3,\"base\":4,\"cautious\":5.25}},{\"id\":\"fx\",\"name\":\"Fixe\",\"date\":\"2026-11-15\",\"source\":\"Loyer\",\"confidence\":\"medium\",\"values\":{\"optimistic\":2000,\"base\":2500,\"cautious\":3100}},{\"id\":\"d\",\"name\":\"Délai\",\"date\":\"2026-11-15\",\"source\":\"Planning\",\"confidence\":\"low\",\"values\":{\"optimistic\":30,\"base\":45,\"cautious\":70}}],\"risks\":[{\"id\":\"r1\",\"name\":\"Retard fournisseur\",\"probability\":3,\"impact\":4,\"consequence\":\"Stock vide\",\"response\":\"Second fournisseur\"},{\"id\":\"r2\",\"name\":\"Pluie\",\"probability\":5,\"impact\":1,\"consequence\":\"Moins de visites\",\"response\":\"Tente\"}],\"tasks\":[{\"id\":\"a\",\"name\":\"Maquette\",\"best\":2,\"usual\":4,\"worst\":9,\"done\":true,\"deps\":[]},{\"id\":\"b\",\"name\":\"Prototype\",\"best\":3,\"usual\":5,\"worst\":10,\"done\":false,\"deps\":[\"a\"]},{\"id\":\"c\",\"name\":\"Affiches\",\"best\":1,\"usual\":1,\"worst\":2,\"done\":true,\"deps\":[\"a\"]},{\"id\":\"e\",\"name\":\"Lancement\",\"best\":1,\"usual\":2,\"worst\":3,\"done\":false,\"deps\":[\"b\",\"c\"]}],\"criteria\":[{\"id\":\"k1\",\"name\":\"Coût\",\"weight\":3},{\"id\":\"k2\",\"name\":\"Délai\",\"weight\":1}],\"options\":[{\"id\":\"o1\",\"name\":\"Atelier\",\"scores\":{\"k1\":8,\"k2\":5}},{\"id\":\"o2\",\"name\":\"Usine\",\"scores\":{\"k1\":6.5,\"k2\":9}},{\"id\":\"o3\",\"name\":\"Ami\",\"scores\":{\"k1\":7}}],\"projection\":{\"quantity\":\"q\",\"price\":\"p\",\"unitCost\":\"c\",\"fixed\":\"fx\",\"days\":\"d\"}}\n```\n",
+ "rewritten": "# Prévisions\r\n\r\nNotes.\r\n\r\n```asterelle-forecast\r\n{\"version\":1,\"assumptions\":[{\"id\":\"q\",\"name\":\"Ventes\",\"date\":\"2026-12-01\",\"source\":\"Étude locale\",\"confidence\":\"high\",\"values\":{\"optimistic\":1200,\"base\":900,\"cautious\":600}},{\"id\":\"p\",\"name\":\"Prix\",\"date\":\"2026-11-15\",\"source\":\"Concurrence\",\"confidence\":\"low\",\"values\":{\"optimistic\":12.5,\"base\":10,\"cautious\":9.99}},{\"id\":\"c\",\"name\":\"Coût\",\"date\":\"2026-11-15\",\"source\":\"Devis\",\"confidence\":\"low\",\"values\":{\"optimistic\":3,\"base\":4,\"cautious\":5.25}},{\"id\":\"fx\",\"name\":\"Fixe\",\"date\":\"2026-11-15\",\"source\":\"Loyer\",\"confidence\":\"medium\",\"values\":{\"optimistic\":2000,\"base\":2500,\"cautious\":3100}},{\"id\":\"d\",\"name\":\"Délai\",\"date\":\"2026-11-15\",\"source\":\"Planning\",\"confidence\":\"low\",\"values\":{\"optimistic\":30,\"base\":45,\"cautious\":70}}],\"risks\":[],\"tasks\":[{\"id\":\"a\",\"name\":\"Maquette\",\"best\":2,\"usual\":4,\"worst\":9,\"done\":true,\"deps\":[]},{\"id\":\"b\",\"name\":\"Prototype\",\"best\":3,\"usual\":5,\"worst\":10,\"done\":false,\"deps\":[\"a\"]},{\"id\":\"c\",\"name\":\"Affiches\",\"best\":1,\"usual\":1,\"worst\":2,\"done\":true,\"deps\":[\"a\"]},{\"id\":\"e\",\"name\":\"Lancement\",\"best\":1,\"usual\":2,\"worst\":3,\"done\":false,\"deps\":[\"b\",\"c\"]}],\"criteria\":[{\"id\":\"k1\",\"name\":\"Coût\",\"weight\":3},{\"id\":\"k2\",\"name\":\"Délai\",\"weight\":1}],\"options\":[{\"id\":\"o1\",\"name\":\"Atelier\",\"scores\":{\"k1\":8,\"k2\":5}},{\"id\":\"o2\",\"name\":\"Usine\",\"scores\":{\"k1\":6.5,\"k2\":9}},{\"id\":\"o3\",\"name\":\"Ami\",\"scores\":{\"k1\":7}}],\"projection\":{\"quantity\":\"q\",\"price\":\"p\",\"unitCost\":\"c\",\"fixed\":\"fx\",\"days\":\"d\"}}\r\n```\r\n",
+ "empty": {
+  "version": 1,
+  "assumptions": [],
+  "risks": [],
+  "tasks": [],
+  "criteria": [],
+  "options": [],
+  "projection": {}
+ },
+ "read": {
+  "version": 1,
+  "assumptions": [
+   {
+    "id": "q",
+    "name": "Ventes",
+    "date": "2026-12-01",
+    "source": "Étude locale",
+    "confidence": "high",
+    "values": {
+     "optimistic": 1200,
+     "base": 900,
+     "cautious": 600
+    }
+   },
+   {
+    "id": "p",
+    "name": "Prix",
+    "date": "2026-11-15",
+    "source": "Concurrence",
+    "confidence": "low",
+    "values": {
+     "optimistic": 12.5,
+     "base": 10,
+     "cautious": 9.99
+    }
+   },
+   {
+    "id": "c",
+    "name": "Coût",
+    "date": "2026-11-15",
+    "source": "Devis",
+    "confidence": "low",
+    "values": {
+     "optimistic": 3,
+     "base": 4,
+     "cautious": 5.25
+    }
+   },
+   {
+    "id": "fx",
+    "name": "Fixe",
+    "date": "2026-11-15",
+    "source": "Loyer",
+    "confidence": "medium",
+    "values": {
+     "optimistic": 2000,
+     "base": 2500,
+     "cautious": 3100
+    }
+   },
+   {
+    "id": "d",
+    "name": "Délai",
+    "date": "2026-11-15",
+    "source": "Planning",
+    "confidence": "low",
+    "values": {
+     "optimistic": 30,
+     "base": 45,
+     "cautious": 70
+    }
+   }
+  ],
+  "risks": [
+   {
+    "id": "r1",
+    "name": "Retard fournisseur",
+    "probability": 3,
+    "impact": 4,
+    "consequence": "Stock vide",
+    "response": "Second fournisseur"
+   },
+   {
+    "id": "r2",
+    "name": "Pluie",
+    "probability": 5,
+    "impact": 1,
+    "consequence": "Moins de visites",
+    "response": "Tente"
+   }
+  ],
+  "tasks": [
+   {
+    "id": "a",
+    "name": "Maquette",
+    "best": 2,
+    "usual": 4,
+    "worst": 9,
+    "done": true,
+    "deps": []
+   },
+   {
+    "id": "b",
+    "name": "Prototype",
+    "best": 3,
+    "usual": 5,
+    "worst": 10,
+    "done": false,
+    "deps": [
+     "a"
+    ]
+   },
+   {
+    "id": "c",
+    "name": "Affiches",
+    "best": 1,
+    "usual": 1,
+    "worst": 2,
+    "done": true,
+    "deps": [
+     "a"
+    ]
+   },
+   {
+    "id": "e",
+    "name": "Lancement",
+    "best": 1,
+    "usual": 2,
+    "worst": 3,
+    "done": false,
+    "deps": [
+     "b",
+     "c"
+    ]
+   }
+  ],
+  "criteria": [
+   {
+    "id": "k1",
+    "name": "Coût",
+    "weight": 3
+   },
+   {
+    "id": "k2",
+    "name": "Délai",
+    "weight": 1
+   }
+  ],
+  "options": [
+   {
+    "id": "o1",
+    "name": "Atelier",
+    "scores": {
+     "k1": 8,
+     "k2": 5
+    }
+   },
+   {
+    "id": "o2",
+    "name": "Usine",
+    "scores": {
+     "k1": 6.5,
+     "k2": 9
+    }
+   },
+   {
+    "id": "o3",
+    "name": "Ami",
+    "scores": {
+     "k1": 7
+    }
+   }
+  ],
+  "projection": {
+   "quantity": "q",
+   "price": "p",
+   "unitCost": "c",
+   "fixed": "fx",
+   "days": "d"
+  }
+ },
+ "scenarios": [
+  {
+   "id": "optimistic",
+   "label": "Optimiste",
+   "quantity": 1200,
+   "days": 30,
+   "revenue": 15000,
+   "expense": 5600,
+   "margin": 9400
+  },
+  {
+   "id": "base",
+   "label": "Central",
+   "quantity": 900,
+   "days": 45,
+   "revenue": 9000,
+   "expense": 6100,
+   "margin": 2900
+  },
+  {
+   "id": "cautious",
+   "label": "Prudent",
+   "quantity": 600,
+   "days": 70,
+   "revenue": 5994,
+   "expense": 6250,
+   "margin": -256
+  }
+ ],
+ "ratings": [
+  [
+   "o1",
+   7.25
+  ],
+  [
+   "o2",
+   7.125
+  ],
+  [
+   "o3",
+   null
+  ]
+ ],
+ "schedule": {
+  "end": 12,
+  "rows": [
+   {
+    "id": "a",
+    "name": "Maquette",
+    "best": 2,
+    "usual": 4,
+    "worst": 9,
+    "done": true,
+    "deps": [],
+    "length": 4.5,
+    "start": 0,
+    "end": 4.5,
+    "critical": true
+   },
+   {
+    "id": "b",
+    "name": "Prototype",
+    "best": 3,
+    "usual": 5,
+    "worst": 10,
+    "done": false,
+    "deps": [
+     "a"
+    ],
+    "length": 5.5,
+    "start": 4.5,
+    "end": 10,
+    "critical": true
+   },
+   {
+    "id": "c",
+    "name": "Affiches",
+    "best": 1,
+    "usual": 1,
+    "worst": 2,
+    "done": true,
+    "deps": [
+     "a"
+    ],
+    "length": 1.1666666666666667,
+    "start": 4.5,
+    "end": 5.666666666666667,
+    "critical": false
+   },
+   {
+    "id": "e",
+    "name": "Lancement",
+    "best": 1,
+    "usual": 2,
+    "worst": 3,
+    "done": false,
+    "deps": [
+     "b",
+     "c"
+    ],
+    "length": 2,
+    "start": 10,
+    "end": 12,
+    "critical": true
+   }
+  ]
+ },
+ "delayed": {
+  "end": 15.5,
+  "rows": [
+   {
+    "id": "a",
+    "name": "Maquette",
+    "best": 2,
+    "usual": 4,
+    "worst": 9,
+    "done": true,
+    "deps": [],
+    "length": 8,
+    "start": 0,
+    "end": 8,
+    "critical": true
+   },
+   {
+    "id": "b",
+    "name": "Prototype",
+    "best": 3,
+    "usual": 5,
+    "worst": 10,
+    "done": false,
+    "deps": [
+     "a"
+    ],
+    "length": 5.5,
+    "start": 8,
+    "end": 13.5,
+    "critical": true
+   },
+   {
+    "id": "c",
+    "name": "Affiches",
+    "best": 1,
+    "usual": 1,
+    "worst": 2,
+    "done": true,
+    "deps": [
+     "a"
+    ],
+    "length": 1.1666666666666667,
+    "start": 8,
+    "end": 9.166666666666666,
+    "critical": false
+   },
+   {
+    "id": "e",
+    "name": "Lancement",
+    "best": 1,
+    "usual": 2,
+    "worst": 3,
+    "done": false,
+    "deps": [
+     "b",
+     "c"
+    ],
+    "length": 2,
+    "start": 13.5,
+    "end": 15.5,
+    "critical": true
+   }
+  ]
+ },
+ "errors": [
+  [
+   "assumption-date",
+   {
+    "error": "Indique une date de référence valide."
+   }
+  ],
+  [
+   "assumption-name",
+   {
+    "error": "Renseigne le nom de l’hypothèse."
+   }
+  ],
+  [
+   "assumption-value",
+   {
+    "error": "Indique une valeur entre 0 et 1000000000."
+   }
+  ],
+  [
+   "risk-probability",
+   {
+    "error": "Indique une probabilité entre 1 et 5."
+   }
+  ],
+  [
+   "task-order",
+   {
+    "error": "Respecte l’ordre des durées favorable, habituelle et défavorable."
+   }
+  ],
+  [
+   "task-empty",
+   {
+    "error": "Indique une durée défavorable entre 0 et 5000."
+   }
+  ],
+  [
+   "criterion-weight",
+   {
+    "error": "Indique un poids entre 1 et 100."
+   }
+  ],
+  [
+   "option-score",
+   {
+    "error": "Indique une note entre 0 et 10."
+   }
+  ],
+  [
+   "loop",
+   {
+    "error": "Ces dépendances forment une boucle. Choisis des étapes antérieures."
+   }
+  ],
+  [
+   "missing-dep",
+   {
+    "error": "Un jalon dépend d’une étape absente."
+   }
+  ],
+  [
+   "duplicate",
+   {
+    "error": "Le carnet contient des identifiants en double."
+   }
+  ],
+  [
+   "version",
+   {
+    "error": "Prévision illisible."
+   }
+  ],
+  [
+   "unreadable",
+   {
+    "error": "Le carnet de prévision est illisible. Le fichier du projet est conservé."
+   }
+  ]
+ ]
+}

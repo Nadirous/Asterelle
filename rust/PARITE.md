@@ -104,7 +104,7 @@ Les 102 canaux de `desktop/bridge-contract.json` (0.8.2) deviennent des appels d
 | Assistant | `assistant:send`, `cancel`, `chunk`, `test` | agents | 4 | P1 | SSE simulé |
 | Claude Code | `claude:*` (19) | agents | 4 | P1 | CLI `claude` simulé, dossier temporaire vide, confirmation · fait sauf `claude:subfolders`/`claude:workspace` (lot 5) |
 | Agents | `agents:*` (6) | agents | 4 | P1 | état et arrêt testés |
-| Roblox Studio | `studio:*` (11) | studios | 5 | P2 | fait (Rust) : pont local réel testé avec un faux plugin HTTP, plugin Luau inchangé ; carnet « Essais du jeu » (six onglets, fiches enregistrées comme la 0.8.2) ; « Conception du jeu », « Récit du jeu », « Progression du jeu », « Ressources du jeu », « Interfaces du jeu », « Guide du jeu », « Versions du projet » et « Sortie du jeu » avec son kit ZIP (témoins du bundle) |
+| Roblox Studio | `studio:*` (11) | studios | 5 | P2 | fait (Rust) : pont local réel testé avec un faux plugin HTTP, plugin Luau inchangé ; carnet « Essais du jeu » (six onglets, fiches enregistrées comme la 0.8.2) ; « Conception du jeu », « Récit du jeu », « Progression du jeu », « Ressources du jeu », « Interfaces du jeu », « Guide du jeu », « Versions du projet » et « Sortie du jeu » avec son kit ZIP (témoins du bundle) ; pour tous les projets : « Tableau des tâches », « Voir dans l’agenda » et « Prévoir le projet » (témoins du bundle) |
 | Sorties | `release:*` (5) | studios | 5 | P2 | fiche, plateformes, mises à jour, accessibilité et Steam faits (Rust) ; envoi Discord non porté (réseau et secrets) |
 | Fichiers et fenêtre | `file:attachment`, `file:export`, `window:menu`, `window:visibility`, `capture:open`, `connector:read` | core, app | 3 | P1 | test d’intégration |
 

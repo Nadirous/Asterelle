@@ -7,6 +7,7 @@ use asterelle_core::agenda::{self, Event, Repeat};
 use asterelle_studios::game_tests::{self, Sheet};
 use asterelle_studios::projects::{self, TEMPLATES, Template};
 use asterelle_studios::{business, carnet, drawing, levels, montage, portfolio, study};
+use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, sheet_layout};
 use asterelle_ui::editor::{Newline, TextEditor};
 use asterelle_ui::theme::{ActiveTheme, space};
@@ -32,6 +33,14 @@ pub enum Submit {
     RobloxPlace {
         label: String,
         place: String,
+    },
+    /// Listes de routines du tableau des tâches (lignes séparées par « ; »).
+    Routines {
+        lists: [String; 2],
+    },
+    /// Carnet de prévision mis à jour et validé.
+    Forecast {
+        book: Box<asterelle_studios::forecast::Book>,
     },
     Version {
         name: String,
@@ -183,6 +192,21 @@ pub enum Kind {
     },
     /// « Ajouter une place de test » d’un projet Roblox.
     RobloxPlace,
+    /// « Personnaliser les listes » du tableau des tâches.
+    Routines {
+        values: [String; 2],
+    },
+    /// Élément des prévisions du projet (`tab` : assumptions, projection, risks, tasks, criteria, options).
+    Forecast {
+        tab: &'static str,
+        id: Option<String>,
+        /// Libellé, valeur, plusieurs lignes.
+        values: Vec<(String, String, bool)>,
+        choices: Vec<Choice>,
+        /// Cases à cocher : identifiant (vide pour « Jalon terminé »), libellé, état.
+        toggles: Vec<(String, String, bool)>,
+        book: Box<asterelle_studios::forecast::Book>,
+    },
     /// « Enregistrer un point de retour » : nom et type de version.
     Version {
         kind: Choice,
@@ -424,6 +448,22 @@ impl Form {
             }
             Kind::Version { .. } => vec![("Nom de la version".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Ex. Démo du jeudi")))],
             Kind::VersionRestore { .. } => Vec::new(),
+            Kind::Forecast { values, .. } => values
+                .iter()
+                .map(|(label, value, long)| {
+                    let editor = cx.new(|cx| {
+                        if *long {
+                            TextEditor::new(value.clone(), cx).placeholder(String::new())
+                        } else {
+                            TextEditor::new(value.clone(), cx).single_line(String::new())
+                        }
+                    });
+                    (SharedString::from(label.clone()), editor)
+                })
+                .collect(),
+            Kind::Routines { values } => {
+                vec![make("Commencer la journée", &values[0], "Une étape ; une autre"), make("Clôturer la journée", &values[1], "Une étape ; une autre")]
+            }
             Kind::RobloxPlace => vec![
                 ("Nom affiché".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Ex. Monde 2"))),
                 ("Lien ou identifiant Roblox".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Lien vers la place de test"))),
@@ -434,6 +474,7 @@ impl Form {
             Kind::Portfolio { choices, .. } => choices.iter().map(|c| c.selected).collect(),
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
             Kind::Version { kind } => vec![kind.selected],
+            Kind::Forecast { choices, .. } => choices.iter().map(|c| c.selected).collect(),
             _ => Vec::new(),
         };
         Self { kind, fields, repeat, picks, error: None, focus: cx.focus_handle(), focused_once: false }
@@ -515,6 +556,71 @@ impl Form {
                 Ok(Submit::Version { name, kind: kind.options.get(pick).map(|o| o.0.clone()).unwrap_or_default() })
             }
             Kind::VersionRestore { .. } => Ok(Submit::VersionRestore),
+            Kind::Routines { .. } => Ok(Submit::Routines { lists: [self.text(0, cx), self.text(1, cx)] }),
+            Kind::Forecast { tab, id, choices, toggles, book, .. } => {
+                use asterelle_studios::forecast as fc;
+                let mut b = (**book).clone();
+                let texts: Vec<String> = (0..self.fields.len()).map(|i| self.text(i, cx)).collect();
+                let v = |i: usize| Value::String(texts.get(i).cloned().unwrap_or_default());
+                if *tab == "projection" {
+                    let picks: Vec<String> = choices.iter().zip(&self.picks).map(|(c, &i)| c.options.get(i).map(|o| o.0.clone()).unwrap_or_default()).collect();
+                    if picks.iter().any(|p| b.assumption(p).is_none()) {
+                        return Err("Choisis une hypothèse pour chaque paramètre.".into());
+                    }
+                    b.projection = fc::PARAMETERS.iter().zip(picks).map(|((k, _), p)| ((*k).to_owned(), p)).collect();
+                } else {
+                    let len = match *tab {
+                        "assumptions" => b.assumptions.len(),
+                        "risks" => b.risks.len(),
+                        "tasks" => b.tasks.len(),
+                        "criteria" => b.criteria.len(),
+                        _ => b.options.len(),
+                    };
+                    if id.is_none() && len >= 100 {
+                        return Err(fc::FULL.into());
+                    }
+                    let new_id = id.clone().unwrap_or_else(uuid_like);
+                    fn put<T>(list: &mut Vec<T>, id: &Option<String>, item: T, key: impl Fn(&T) -> &str) {
+                        match id.as_deref().and_then(|i| list.iter().position(|x| key(x) == i)) {
+                            Some(p) => list[p] = item,
+                            None => list.push(item),
+                        }
+                    }
+                    match *tab {
+                        "assumptions" => {
+                            let confidence =
+                                choices.first().and_then(|c| c.options.get(*self.picks.first().unwrap_or(&0))).map(|o| o.0.clone()).unwrap_or_default();
+                            let item = fc::assumption(
+                                &json!({"id": new_id, "name": v(0), "date": v(1), "source": v(2), "confidence": confidence, "values": {"optimistic": v(3), "base": v(4), "cautious": v(5)}}),
+                            )?;
+                            put(&mut b.assumptions, id, item, |x| &x.id);
+                        }
+                        "risks" => {
+                            let item =
+                                fc::risk(&json!({"id": new_id, "name": v(0), "probability": v(1), "impact": v(2), "consequence": v(3), "response": v(4)}))?;
+                            put(&mut b.risks, id, item, |x| &x.id);
+                        }
+                        "tasks" => {
+                            let deps: Vec<&str> = toggles.iter().filter(|(k, _, on)| *on && !k.is_empty()).map(|(k, _, _)| k.as_str()).collect();
+                            let done = toggles.iter().any(|(k, _, on)| *on && k.is_empty());
+                            let item =
+                                fc::milestone(&json!({"id": new_id, "name": v(0), "best": v(1), "usual": v(2), "worst": v(3), "deps": deps, "done": done}))?;
+                            put(&mut b.tasks, id, item, |x| &x.id);
+                        }
+                        "criteria" => {
+                            let item = fc::criterion(&json!({"id": new_id, "name": v(0), "weight": v(1)}))?;
+                            put(&mut b.criteria, id, item, |x| &x.id);
+                        }
+                        _ => {
+                            let scores: serde_json::Map<String, Value> = b.criteria.iter().enumerate().map(|(i, c)| (c.id.clone(), v(i + 1))).collect();
+                            let item = fc::choice(&json!({"id": new_id, "name": v(0), "scores": scores}), &b.criteria)?;
+                            put(&mut b.options, id, item, |x| &x.id);
+                        }
+                    }
+                }
+                fc::validate(&b.to_json())?;
+                Ok(Submit::Forecast { book: Box::new(b) })
+            }
             Kind::RobloxPlace => {
                 let label = self.text(0, cx);
                 if label.is_empty() || label.encode_utf16().count() > 72 {
@@ -743,6 +849,7 @@ impl Form {
             Kind::Portfolio { choices, .. } => self.picks = choices.iter().map(|c| c.selected).collect(),
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => self.picks = choices.iter().map(|(_, c)| c.selected).collect(),
             Kind::Version { kind } => self.picks = vec![kind.selected],
+            Kind::Forecast { choices, .. } => self.picks = choices.iter().map(|c| c.selected).collect(),
             _ => {}
         }
     }
@@ -776,6 +883,20 @@ impl Form {
             Kind::Capture => "Capture rapide".into(),
             Kind::Version { .. } => "Enregistrer un point de retour".into(),
             Kind::VersionRestore { .. } => "Restaurer les fichiers sélectionnés".into(),
+            Kind::Routines { .. } => "Routines du jour".into(),
+            Kind::Forecast { tab: "projection", .. } => "Relier les hypothèses".into(),
+            Kind::Forecast { tab, id, .. } => format!(
+                "{} · {}",
+                if id.is_some() { "Modifier" } else { "Ajouter" },
+                match *tab {
+                    "assumptions" => "Hypothèse",
+                    "tasks" => "Jalon",
+                    "risks" => "Risque",
+                    "criteria" => "Critère",
+                    _ => "Option",
+                }
+            )
+            .into(),
             Kind::RobloxPlace => "Ajouter une place de test".into(),
             Kind::Backup => "Activer les sauvegardes chiffrées".into(),
             Kind::Restore => "Restaurer une sauvegarde".into(),
@@ -834,6 +955,8 @@ impl Form {
             Kind::Capture => "Garder l’idée",
             Kind::Version { .. } => "Enregistrer la version",
             Kind::VersionRestore { .. } => "Confirmer la restauration",
+            Kind::Routines { .. } => "Enregistrer les routines",
+            Kind::Forecast { .. } => "Enregistrer",
             Kind::RobloxPlace => "Ajouter la place",
             Kind::Backup => "Choisir le dossier",
             Kind::Restore => "Choisir la sauvegarde",
@@ -1098,6 +1221,7 @@ impl Render for Form {
             Kind::Portfolio { choices, .. } => choices.iter().collect(),
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
             Kind::Version { kind } => vec![kind],
+            Kind::Forecast { choices, .. } => choices.iter().collect(),
             _ => Vec::new(),
         };
         {
@@ -1122,6 +1246,52 @@ impl Render for Form {
         }
         for (label, editor) in &self.fields {
             body = body.child(field(label.clone(), editor.clone(), cx));
+        }
+        if let Kind::Forecast { tab: "tasks", toggles, .. } = &self.kind {
+            let n = toggles.len();
+            let mut deps = div().flex().flex_col().gap(space::S1);
+            let mut done = None;
+            if n == 1 {
+                deps = deps.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun autre jalon."));
+            }
+            for (i, (_, label, on)) in toggles.iter().enumerate() {
+                let row = div()
+                    .id(("case-jalon", i))
+                    .role(gpui::Role::CheckBox)
+                    .aria_label(label.clone())
+                    .aria_selected(*on)
+                    .tab_index(0)
+                    .h(px(32.))
+                    .flex()
+                    .items_center()
+                    .gap(space::S2)
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Kind::Forecast { toggles, .. } = &mut this.kind
+                            && let Some(t) = toggles.get_mut(i)
+                        {
+                            t.2 = !t.2;
+                        }
+                        cx.notify();
+                    }))
+                    .child(icon(if *on { Icon::SquareCheck } else { Icon::Square }, 16., if *on { t.accent } else { t.text_muted }))
+                    .child(div().text_size(px(14.)).text_color(t.text).child(label.clone()));
+                if i + 1 == n {
+                    done = Some(row);
+                } else {
+                    deps = deps.child(row);
+                }
+            }
+            body = body
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(space::S2)
+                        .child(div().text_size(px(13.)).text_color(t.text_secondary).child("Étapes à terminer avant ce jalon"))
+                        .child(deps),
+                )
+                .children(done);
         }
         if matches!(self.kind, Kind::Event { .. }) {
             let mut row = div().flex().gap(space::S2);
@@ -1275,6 +1445,10 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::Trash { .. } => (520., 280.),
         Kind::Capture => (560., 260.),
         Kind::RobloxPlace => (560., 340.),
+        Kind::Routines { .. } => (600., 400.),
+        Kind::Forecast { values, choices, toggles, .. } => {
+            (620., (220. + 74. * values.len() as f32 + 70. * choices.len() as f32 + 32. * toggles.len() as f32).min(820.))
+        }
         Kind::Version { .. } => (560., 360.),
         Kind::VersionRestore { files } => (560., (260. + 30. * files.len().min(12) as f32).min(640.)),
         Kind::GameTest { sheet: Some(Sheet::Report | Sheet::Scenario), .. } => (660., 780.),
