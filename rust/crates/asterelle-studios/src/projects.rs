@@ -255,8 +255,8 @@ pub fn set_archived(text: &str, archived: bool) -> String {
     format!("{text}{}{ARCHIVE_MARK}{eol}", if text.ends_with(eol) { "" } else { eol })
 }
 
-static TASK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\s*(?:[-*+]|\d+\.) +)\[([ xX])\] +(.*)$").unwrap());
-static META: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[ \t]+<!-- asterelle-task ([^\r\n]*?) -->[ \t]*$").unwrap());
+pub(crate) static TASK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\s*(?:[-*+]|\d+\.) +)\[([ xX])\] +(.*)$").unwrap());
+pub(crate) static META: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[ \t]+<!-- asterelle-task ([^\r\n]*?) -->[ \t]*$").unwrap());
 static DUE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:📅 |@)(\d{4}-\d{2}-\d{2})(?:\D|$)").unwrap());
 static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[ \t]{2,}").unwrap());
 

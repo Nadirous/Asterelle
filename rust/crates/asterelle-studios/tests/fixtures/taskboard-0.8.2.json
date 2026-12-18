@@ -1,0 +1,280 @@
+{
+ "text": "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée",
+ "rows": [
+  {
+   "index": 1,
+   "title": "Écrire le niveau @2026-12-20",
+   "label": "Écrire le niveau",
+   "done": false,
+   "due": "2026-12-20",
+   "id": "a-1",
+   "minutes": 30,
+   "energy": "low",
+   "column": "doing",
+   "worked": 125,
+   "needsClarity": false
+  },
+  {
+   "index": 2,
+   "title": "Tester 📅 2026-12-01",
+   "label": "Tester",
+   "done": true,
+   "due": "2026-12-01",
+   "column": "done",
+   "worked": 0,
+   "needsClarity": false
+  },
+  {
+   "index": 3,
+   "title": "À vérifier",
+   "label": "À vérifier",
+   "done": false,
+   "column": "review",
+   "worked": 0,
+   "excerpt": "Passage « cité » & co",
+   "needsClarity": false
+  },
+  {
+   "index": 4,
+   "title": "Méta abîmée",
+   "label": "Méta abîmée",
+   "done": false,
+   "column": "todo",
+   "worked": 0,
+   "needsClarity": false
+  },
+  {
+   "index": 5,
+   "title": "Colonne inconnue",
+   "label": "Colonne inconnue",
+   "done": false,
+   "column": "todo",
+   "worked": 0,
+   "needsClarity": false
+  },
+  {
+   "index": 9,
+   "title": "Numérotée",
+   "label": "Numérotée",
+   "done": false,
+   "column": "todo",
+   "worked": 0,
+   "needsClarity": false
+  }
+ ],
+ "moves": [
+  [
+   1,
+   "todo",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   1,
+   "doing",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   1,
+   "review",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22review%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   1,
+   "done",
+   "# Projet\n- [x] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   2,
+   "todo",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [ ] Tester 📅 2026-12-01 <!-- asterelle-task %7B%7D -->\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   2,
+   "doing",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [ ] Tester 📅 2026-12-01 <!-- asterelle-task %7B%22column%22%3A%22doing%22%7D -->\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   2,
+   "review",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [ ] Tester 📅 2026-12-01 <!-- asterelle-task %7B%22column%22%3A%22review%22%7D -->\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   2,
+   "done",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01 <!-- asterelle-task %7B%7D -->\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   3,
+   "todo",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   3,
+   "doing",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%2C%22column%22%3A%22doing%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   3,
+   "review",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%2C%22column%22%3A%22review%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   3,
+   "done",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [x] À vérifier <!-- asterelle-task %7B%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   4,
+   "todo",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7B%7D -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   4,
+   "doing",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7B%22column%22%3A%22doing%22%7D -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   4,
+   "review",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7B%22column%22%3A%22review%22%7D -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   4,
+   "done",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [x] Méta abîmée <!-- asterelle-task %7B%7D -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   5,
+   "todo",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   5,
+   "doing",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22doing%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   5,
+   "review",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22review%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   5,
+   "done",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [x] Colonne inconnue <!-- asterelle-task %7B%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   9,
+   "todo",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée <!-- asterelle-task %7B%7D -->"
+  ],
+  [
+   9,
+   "doing",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée <!-- asterelle-task %7B%22column%22%3A%22doing%22%7D -->"
+  ],
+  [
+   9,
+   "review",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée <!-- asterelle-task %7B%22column%22%3A%22review%22%7D -->"
+  ],
+  [
+   9,
+   "done",
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [x] Numérotée <!-- asterelle-task %7B%7D -->"
+  ]
+ ],
+ "ids": [
+  [
+   1,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   2,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01 <!-- asterelle-task %7B%22id%22%3A%22nouvel%2Did%22%7D -->\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   3,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22id%22%3A%22nouvel%2Did%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%2C%22column%22%3A%22review%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   4,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7B%22id%22%3A%22nouvel%2Did%22%7D -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   5,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22id%22%3A%22nouvel%2Did%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   9,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée <!-- asterelle-task %7B%22id%22%3A%22nouvel%2Did%22%7D -->"
+  ]
+ ],
+ "worked": [
+  [
+   1,
+   61,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A186%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   2,
+   61,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01 <!-- asterelle-task %7B%22worked%22%3A61%7D -->\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   3,
+   61,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%2C%22column%22%3A%22review%22%2C%22worked%22%3A61%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   4,
+   61,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7B%22worked%22%3A61%7D -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   5,
+   61,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22worked%22%3A61%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée"
+  ],
+  [
+   9,
+   61,
+   "# Projet\n- [ ] Écrire le niveau @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22a%2D1%22%2C%22minutes%22%3A30%2C%22energy%22%3A%22low%22%2C%22column%22%3A%22doing%22%2C%22worked%22%3A125%7D -->\n  * [x] Tester 📅 2026-12-01\n- [ ] À vérifier <!-- asterelle-task %7B%22column%22%3A%22review%22%2C%22excerpt%22%3A%22Passage%20%C2%AB%20cit%C3%A9%20%C2%BB%20%26%20co%22%7D -->\n- [ ] Méta abîmée <!-- asterelle-task %7Bnope -->\n- [ ] Colonne inconnue <!-- asterelle-task %7B%22column%22%3A%22done%22%2C%22worked%22%3A-3%2C%22id%22%3A%22pas%20bon!%22%7D -->\r\n```\n- [ ] dans le code\n```\n1. [ ] Numérotée <!-- asterelle-task %7B%22worked%22%3A61%7D -->"
+  ]
+ ],
+ "metas": [
+  [
+   1,
+   {
+    "id": "a-1",
+    "minutes": 30,
+    "energy": "low",
+    "column": "doing",
+    "worked": 125
+   }
+  ],
+  [
+   2,
+   {}
+  ],
+  [
+   3,
+   {
+    "excerpt": "Passage « cité » & co",
+    "column": "review"
+   }
+  ],
+  [
+   4,
+   {}
+  ],
+  [
+   5,
+   {}
+  ],
+  [
+   9,
+   {}
+  ]
+ ]
+}

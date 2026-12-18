@@ -20,3 +20,4 @@ pub mod projects;
 pub mod release_kit;
 pub mod roblox;
 pub mod study;
+pub mod taskboard;
