@@ -20,6 +20,8 @@ pub(crate) struct BudgetState {
     pub simulation: Vec<Movement>,
     /// « Solde par date » déplié.
     pub dates: bool,
+    /// « Banque et administration » ouverte.
+    pub finance: Option<crate::banque::FinanceState>,
 }
 
 /// Champ d’un formulaire du budget : clé, libellé, valeur, indication.
@@ -168,7 +170,7 @@ fn line(label: String, value: String, t: &Theme) -> Div {
 impl Shell {
     pub fn open_budget(&mut self, project: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.projets.open = Some(project.to_owned());
-        self.projets.budget = Some(BudgetState { project: project.to_owned(), month: today()[..7].to_owned(), simulation: vec![], dates: false });
+        self.projets.budget = Some(BudgetState { project: project.to_owned(), month: today()[..7].to_owned(), simulation: vec![], dates: false, finance: None });
         self.go(crate::View::Projets, window, cx);
     }
 
@@ -278,6 +280,9 @@ impl Shell {
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
             .on_click(cx.listener(|this, _, _, cx| this.close_budget(cx)));
+        if self.projets.budget.as_ref().is_some_and(|s| s.finance.is_some()) {
+            return self.render_finance(cx);
+        }
         let page = div().id("budget").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some(st) = self.projets.budget.as_ref() else { return div().into_any_element() };
         let (month, simulation, dates_open) = (st.month.clone(), st.simulation.clone(), st.dates);
@@ -311,10 +316,21 @@ impl Shell {
             .gap(space::S4)
             .child(div().flex().flex_col().gap(space::S1).child(title).child(meta(project.title.clone(), cx)))
             .child(
-                button("budget-mouvement", "Ajouter un mouvement", ButtonKind::Primary, cx)
-                    .child(icon(Icon::Plus, 16., t.on_accent))
-                    .flex_row_reverse()
-                    .on_click(cx.listener(|this, _, w, cx| this.ask_budget("entry", "", "", w, cx))),
+                div()
+                    .flex()
+                    .gap(space::S2)
+                    .child(
+                        button("budget-banque", "Banque et administration", ButtonKind::Secondary, cx)
+                            .child(icon(Icon::BookOpen, 16., t.text_secondary))
+                            .flex_row_reverse()
+                            .on_click(cx.listener(|this, _, _, cx| this.open_finance(cx))),
+                    )
+                    .child(
+                        button("budget-mouvement", "Ajouter un mouvement", ButtonKind::Primary, cx)
+                            .child(icon(Icon::Plus, 16., t.on_accent))
+                            .flex_row_reverse()
+                            .on_click(cx.listener(|this, _, w, cx| this.ask_budget("entry", "", "", w, cx))),
+                    ),
             );
         let (prev, next) = (bd::shift_month(&month, -1), bd::shift_month(&month, 1));
         let mut nav = div().flex().items_center().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Mois"));

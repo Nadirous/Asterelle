@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 
 use asterelle_core::date::{civil_from_days, days_from_civil};
 use regex::Regex;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::study::valid_date;
@@ -106,17 +106,20 @@ pub struct Book {
     pub envelopes: Vec<Envelope>,
     pub entries: Vec<Entry>,
     pub recurring: Vec<Recurring>,
+    /// Objet lu tel quel : la 0.8.2 garde les clés qu’elle ne connaît pas
+    /// (`finance` de « Banque et administration ») et leur place.
+    pub rest: Map<String, Value>,
 }
 
 impl Default for Book {
     fn default() -> Self {
-        Book { currency: "EUR".into(), opening: None, envelopes: vec![], entries: vec![], recurring: vec![] }
+        Book { currency: "EUR".into(), opening: None, envelopes: vec![], entries: vec![], recurring: vec![], rest: Map::new() }
     }
 }
 
 impl Book {
     pub fn to_json(&self) -> Value {
-        json!({
+        let known = json!({
             "version": 1,
             "currency": self.currency,
             "opening": self.opening.as_ref().map(|o| json!({"on": o.on, "balance": o.balance, "reserve": o.reserve})),
@@ -132,7 +135,19 @@ impl Book {
                 "id": r.id, "title": r.title, "category": r.category, "amount": r.amount,
                 "start": r.start, "end": r.end, "frequency": r.frequency,
             })).collect::<Vec<_>>(),
-        })
+        });
+        let mut out = self.rest.clone();
+        if let Value::Object(known) = known {
+            for (k, v) in known {
+                out.insert(k, v);
+            }
+        }
+        Value::Object(out)
+    }
+
+    /// La partie `finance` (« Banque et administration »), telle qu’écrite.
+    pub fn finance(&self) -> Option<&Value> {
+        self.rest.get("finance")
     }
 
     pub fn is_empty(&self) -> bool {
@@ -149,7 +164,7 @@ pub fn key(s: &str) -> String {
     s.nfc().collect::<String>().to_lowercase()
 }
 
-fn collate(a: &str, b: &str) -> std::cmp::Ordering {
+pub fn collate(a: &str, b: &str) -> std::cmp::Ordering {
     let fold = |s: &str| s.nfd().filter(|c| !unicode_normalization::char::is_combining_mark(*c)).collect::<String>().to_lowercase();
     fold(a).cmp(&fold(b)).then_with(|| b.cmp(a))
 }
@@ -299,7 +314,7 @@ pub fn validate(e: &Value) -> Option<Book> {
             return None;
         }
     }
-    Some(Book { currency, opening, envelopes, entries, recurring })
+    Some(Book { currency, opening, envelopes, entries, recurring, rest: e.as_object()?.clone() })
 }
 
 /// `b3` : lit le carnet. `None` si le bloc existe mais reste illisible.

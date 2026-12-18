@@ -1638,7 +1638,19 @@ fn main() -> Result<()> {
                 "recurring": [
                     {"id": "r1", "title": "Emplacement", "category": "Stand", "amount": 65000, "start": "2026-11-05", "end": "2027-01-31", "frequency": 1},
                     {"id": "r2", "title": "Assurance du stand", "category": "Stand", "amount": 4200, "start": "2026-10-15", "end": "", "frequency": 3}
-                ]
+                ],
+                "finance": {
+                    "reserve": [{"id": "re1", "title": "Assurance annuelle du stand", "amount": 50400, "saved": 12000, "start": "2027-01", "end": "2027-06"}],
+                    "fx": [{"id": "fx1", "title": "Moules en silicone", "currency": "USD", "amount": 8999, "day": "2026-11-24", "rate": 0.94}],
+                    "bank": [
+                        {"id": "b1", "title": "CB Cire Atelier", "day": "2026-12-01", "amount": -31840, "links": ["e1"], "parts": [{"category": "Matières", "project": "Bougies", "amount": 31840}]},
+                        {"id": "b2", "title": "Remise chèques samedi", "day": "2026-12-07", "amount": 96000, "links": [], "parts": []},
+                        {"id": "b3", "title": "Imprimerie du centre", "day": "2026-12-03", "amount": -4500, "links": ["e2"], "parts": []}
+                    ],
+                    "deadlines": [{"id": "d1", "title": "Déclaration de TVA trimestrielle", "day": "2027-01-15", "owner": "Nadia", "status": "going", "source": "https://www.impots.gouv.fr"}],
+                    "cases": [{"id": "c1", "title": "Inscription au marché de printemps", "day": "2027-02-01", "owner": "Léo", "pieces": "Attestation d’assurance\nExtrait Kbis\nPhoto du stand", "source": "Dossier marché.md", "done": ["Extrait Kbis"]}],
+                    "clauses": [], "contracts": [], "profiles": []
+                }
             }))
             .ok_or_else(|| anyhow::anyhow!("budget de démonstration invalide"))?;
             h.with_shell(window, &shell, |s, w, cx| {
@@ -1655,6 +1667,27 @@ fn main() -> Result<()> {
             let rows = h.cx.update(|cx| shell.read(cx).budget_view().map(|v| (v.rows.len(), v.movements.len())));
             if rows != Some((3, 6)) {
                 failures.push(format!("Budget : {rows:?} au lieu de 3 enveloppes et 6 mouvements en {tag} ({theme})"));
+            }
+            // Banque et administration : relevés rapprochés, puis un dossier et ses pièces.
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.open_finance(cx);
+                s.set_finance_tab("bank", cx);
+                s.toggle_finance_row("b1", cx);
+                s.toggle_finance_row("b2", cx);
+            })?;
+            h.settle(window)?;
+            h.shot(window, &out.join(format!("banque-{theme}-{tag}.jpg")))?;
+            let bank = h.cx.update(|cx| shell.read(cx).finance_data().map(|(_, d)| d["bank"].as_array().map_or(0, Vec::len)));
+            if bank != Some(3) {
+                failures.push(format!("Banque : {bank:?} transactions au lieu de 3 en {tag} ({theme})"));
+            }
+            if tag == "1440x900" {
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.set_finance_tab("cases", cx);
+                    s.toggle_finance_row("c1", cx);
+                })?;
+                h.settle(window)?;
+                h.shot(window, &out.join(format!("banque-dossiers-{theme}-{tag}.jpg")))?;
             }
             h.close(window)?;
         }

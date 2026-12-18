@@ -1,0 +1,917 @@
+{
+ "amounts": [
+  [
+   "12",
+   1200,
+   1200
+  ],
+  [
+   "12,5",
+   1250,
+   1250
+  ],
+  [
+   "1 234,56",
+   123456,
+   123456
+  ],
+  [
+   "-3,20",
+   {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   },
+   -320
+  ],
+  [
+   "+7.1",
+   710,
+   710
+  ],
+  [
+   "12,345",
+   {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   },
+   {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   }
+  ],
+  [
+   "abc",
+   {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   },
+   {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   }
+  ],
+  [
+   "",
+   {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   },
+   {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   }
+  ],
+  [
+   "123456789",
+   {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   },
+   {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   }
+  ],
+  [
+   "0",
+   0,
+   0
+  ],
+  [
+   "1 000",
+   100000,
+   100000
+  ]
+ ],
+ "dates": [
+  [
+   "2026-12-02",
+   "2026-12-02"
+  ],
+  [
+   "02/12/2026",
+   "2026-12-02"
+  ],
+  [
+   "31.01.2027",
+   "2027-01-31"
+  ],
+  [
+   "2026-02-30",
+   {
+    "error": "La date doit être au format AAAA-MM-JJ ou JJ/MM/AAAA."
+   }
+  ],
+  [
+   "2026-2-3",
+   {
+    "error": "La date doit être au format AAAA-MM-JJ ou JJ/MM/AAAA."
+   }
+  ],
+  [
+   "demain",
+   {
+    "error": "La date doit être au format AAAA-MM-JJ ou JJ/MM/AAAA."
+   }
+  ]
+ ],
+ "pieces": [
+  "Pièce d’identité",
+  "RIB",
+  "Attestation"
+ ],
+ "admins": [
+  [
+   "deadlines",
+   {
+    "title": "Déclaration TVA",
+    "day": "2027-01-15",
+    "owner": "Nadia",
+    "status": "todo",
+    "source": "https://impots.gouv.fr"
+   },
+   {
+    "id": "id1",
+    "title": "Déclaration TVA",
+    "day": "2027-01-15",
+    "owner": "Nadia",
+    "status": "todo",
+    "source": "https://impots.gouv.fr"
+   }
+  ],
+  [
+   "deadlines",
+   {
+    "title": "X",
+    "day": "2027-02-30",
+    "owner": "Nadia",
+    "status": "todo",
+    "source": "a"
+   },
+   {
+    "error": "Vérifie « Date limite »."
+   }
+  ],
+  [
+   "deadlines",
+   {
+    "title": "X",
+    "day": "2027-02-10",
+    "owner": "Nadia",
+    "status": "late",
+    "source": "a"
+   },
+   {
+    "error": "Choisis l’état."
+   }
+  ],
+  [
+   "deadlines",
+   {
+    "title": "  ",
+    "day": "2027-02-10",
+    "owner": "Nadia",
+    "status": "todo",
+    "source": "a"
+   },
+   {
+    "error": "Renseigne « Formalité ou renouvellement »."
+   }
+  ],
+  [
+   "cases",
+   {
+    "title": "Dossier banque",
+    "day": "2027-01-02",
+    "owner": "Léo",
+    "pieces": "RIB\nKbis\nStatuts",
+    "source": "Dossier.md",
+    "done": [
+     "Kbis",
+     "Autre"
+    ]
+   },
+   {
+    "id": "id5",
+    "title": "Dossier banque",
+    "day": "2027-01-02",
+    "owner": "Léo",
+    "pieces": "RIB\nKbis\nStatuts",
+    "source": "Dossier.md",
+    "done": [
+     "Kbis"
+    ]
+   }
+  ],
+  [
+   "clauses",
+   {
+    "title": "Paiement",
+    "body": "Trente jours fin de mois.",
+    "approved": "Direction",
+    "day": "2026-10-01",
+    "source": "Contrats.md"
+   },
+   {
+    "id": "id6",
+    "title": "Paiement",
+    "body": "Trente jours fin de mois.",
+    "approved": "Direction",
+    "day": "2026-10-01",
+    "source": "Contrats.md"
+   }
+  ],
+  [
+   "contracts",
+   {
+    "title": "Bail",
+    "parties": "Nous et SCI",
+    "day": "2026-01-01",
+    "end": "2025-12-31",
+    "body": "Loyer",
+    "source": "bail.pdf"
+   },
+   {
+    "error": "La fin doit suivre le début."
+   }
+  ],
+  [
+   "contracts",
+   {
+    "title": "Bail",
+    "parties": "Nous et SCI",
+    "day": "2026-01-01",
+    "end": "2029-12-31",
+    "body": "Loyer",
+    "source": "bail.pdf"
+   },
+   {
+    "id": "id8",
+    "title": "Bail",
+    "parties": "Nous et SCI",
+    "day": "2026-01-01",
+    "end": "2029-12-31",
+    "body": "Loyer",
+    "source": "bail.pdf"
+   }
+  ],
+  [
+   "profiles",
+   {
+    "title": "Atelier Nuit",
+    "address": "1 rue des Étoiles",
+    "email": "pas-un-courriel",
+    "phone": "01",
+    "registration": "SIRET"
+   },
+   {
+    "error": "Vérifie le courriel."
+   }
+  ],
+  [
+   "profiles",
+   {
+    "title": "Atelier Nuit",
+    "address": "1 rue des Étoiles",
+    "email": "contact@atelier.fr",
+    "phone": "01 02",
+    "registration": "SIRET 123"
+   },
+   {
+    "id": "id10",
+    "title": "Atelier Nuit",
+    "address": "1 rue des Étoiles",
+    "email": "contact@atelier.fr",
+    "phone": "01 02",
+    "registration": "SIRET 123"
+   }
+  ],
+  [
+   "unknown",
+   {
+    "title": "x"
+   },
+   {
+    "error": "Cette fiche n’est plus disponible."
+   }
+  ]
+ ],
+ "badId": {
+  "error": "Cette fiche n’est plus disponible."
+ },
+ "raw": {
+  "reserve": [
+   {
+    "id": "r1",
+    "title": "Assurance",
+    "amount": 120000,
+    "saved": 20000,
+    "start": "2026-12",
+    "end": "2027-06"
+   },
+   {
+    "id": "r2",
+    "title": "Trop",
+    "amount": 100,
+    "saved": 200,
+    "start": "2026-12",
+    "end": "2027-06"
+   },
+   {
+    "id": "r3",
+    "title": "Inverse",
+    "amount": 100,
+    "saved": 0,
+    "start": "2027-12",
+    "end": "2027-06"
+   }
+  ],
+  "fx": [
+   {
+    "id": "f1",
+    "title": "Hébergement",
+    "currency": "USD",
+    "amount": 4999,
+    "day": "2026-11-03",
+    "rate": 0.93
+   },
+   {
+    "id": "f2",
+    "title": "Licence",
+    "currency": "USD",
+    "amount": -1250,
+    "day": "2026-11-05",
+    "rate": 0.9312
+   },
+   {
+    "id": "f3",
+    "title": "Train",
+    "currency": "GBP",
+    "amount": 3333,
+    "day": "2026-11-08",
+    "rate": 1.17
+   },
+   {
+    "id": "f4",
+    "title": "Yen",
+    "currency": "JPY",
+    "amount": 3333,
+    "day": "2026-11-08",
+    "rate": 1.17
+   },
+   {
+    "id": "f5",
+    "title": "Taux",
+    "currency": "CHF",
+    "amount": 3333,
+    "day": "2026-11-08",
+    "rate": 0
+   }
+  ],
+  "bank": [
+   {
+    "id": "b1",
+    "title": "CB Marché",
+    "day": "2026-12-10",
+    "amount": -4550,
+    "links": [
+     "e2",
+     "bad id!"
+    ],
+    "parts": [
+     {
+      "category": "Courses",
+      "amount": 4000
+     },
+     {
+      "category": "",
+      "amount": 5
+     },
+     {
+      "category": "Loisirs",
+      "project": "Club",
+      "amount": 550
+     }
+    ],
+    "memo": "gardé"
+   },
+   {
+    "id": "b2",
+    "title": "Virement",
+    "day": "2026-12-05",
+    "amount": 200000
+   },
+   {
+    "id": "b3",
+    "title": "Zéro",
+    "day": "2026-12-05",
+    "amount": 0
+   }
+  ],
+  "deadlines": [
+   {
+    "id": "id1",
+    "title": "Déclaration TVA",
+    "day": "2027-01-15",
+    "owner": "Nadia",
+    "status": "todo",
+    "source": "https://impots.gouv.fr"
+   },
+   {
+    "id": "z",
+    "title": "Incomplet"
+   }
+  ],
+  "cases": [
+   {
+    "id": "id5",
+    "title": "Dossier banque",
+    "day": "2027-01-02",
+    "owner": "Léo",
+    "pieces": "RIB\nKbis\nStatuts",
+    "source": "Dossier.md",
+    "done": [
+     "Kbis"
+    ]
+   }
+  ],
+  "profiles": "rien"
+ },
+ "data": {
+  "reserve": [
+   {
+    "id": "r1",
+    "title": "Assurance",
+    "amount": 120000,
+    "saved": 20000,
+    "start": "2026-12",
+    "end": "2027-06"
+   }
+  ],
+  "fx": [
+   {
+    "id": "f1",
+    "title": "Hébergement",
+    "currency": "USD",
+    "amount": 4999,
+    "day": "2026-11-03",
+    "rate": 0.93
+   },
+   {
+    "id": "f2",
+    "title": "Licence",
+    "currency": "USD",
+    "amount": -1250,
+    "day": "2026-11-05",
+    "rate": 0.9312
+   },
+   {
+    "id": "f3",
+    "title": "Train",
+    "currency": "GBP",
+    "amount": 3333,
+    "day": "2026-11-08",
+    "rate": 1.17
+   }
+  ],
+  "bank": [
+   {
+    "id": "b1",
+    "title": "CB Marché",
+    "day": "2026-12-10",
+    "amount": -4550,
+    "links": [
+     "e2"
+    ],
+    "parts": [
+     {
+      "category": "Courses",
+      "amount": 4000
+     },
+     {
+      "category": "Loisirs",
+      "project": "Club",
+      "amount": 550
+     }
+    ],
+    "memo": "gardé"
+   },
+   {
+    "id": "b2",
+    "title": "Virement",
+    "day": "2026-12-05",
+    "amount": 200000,
+    "links": [],
+    "parts": []
+   }
+  ],
+  "deadlines": [
+   {
+    "id": "id1",
+    "title": "Déclaration TVA",
+    "day": "2027-01-15",
+    "owner": "Nadia",
+    "status": "todo",
+    "source": "https://impots.gouv.fr"
+   }
+  ],
+  "cases": [
+   {
+    "id": "id5",
+    "title": "Dossier banque",
+    "day": "2027-01-02",
+    "owner": "Léo",
+    "pieces": "RIB\nKbis\nStatuts",
+    "source": "Dossier.md",
+    "done": [
+     "Kbis"
+    ]
+   }
+  ],
+  "clauses": [],
+  "contracts": [],
+  "profiles": []
+ },
+ "empty": {
+  "reserve": [],
+  "fx": [],
+  "bank": [],
+  "deadlines": [],
+  "cases": [],
+  "clauses": [],
+  "contracts": [],
+  "profiles": []
+ },
+ "csv": "Date;Libellé;Montant\n02/12/2026;\"Café \"\"Lune\"\"\";-3,50\n2026-12-03;Salaire;2 000,00\n02/12/2026;café \"lune\";-3,50\n2026-12-04;\"Ligne\nsur deux\";-12\n\n",
+ "imports": [
+  {
+   "entries": [
+    {
+     "title": "Café \"Lune\"",
+     "day": "2026-12-02",
+     "amount": -350,
+     "id": "id12",
+     "parts": [],
+     "links": []
+    },
+    {
+     "title": "Salaire",
+     "day": "2026-12-03",
+     "amount": 200000,
+     "id": "id13",
+     "parts": [],
+     "links": []
+    },
+    {
+     "title": "Ligne\nsur deux",
+     "day": "2026-12-04",
+     "amount": -1200,
+     "id": "id14",
+     "parts": [],
+     "links": []
+    }
+   ],
+   "duplicates": 1
+  },
+  {
+   "entries": [
+    {
+     "title": "Pain",
+     "day": "2026-12-11",
+     "amount": -200,
+     "id": "id15",
+     "parts": [],
+     "links": []
+    }
+   ],
+   "duplicates": 1
+  },
+  {
+   "error": "Ligne 2 · Le libellé et un montant non nul sont requis."
+  },
+  {
+   "error": "Ligne 2 · La date doit être au format AAAA-MM-JJ ou JJ/MM/AAAA."
+  },
+  {
+   "error": "Choisis trois colonnes distinctes."
+  },
+  {
+   "error": "Charge un relevé de moins de 2 Mo."
+  },
+  {
+   "error": "Données inattendues après un guillemet, ligne 2."
+  },
+  {
+   "error": "Un champ entre guillemets est incomplet, ligne 2."
+  },
+  {
+   "error": "Ligne 1 · La date doit être au format AAAA-MM-JJ ou JJ/MM/AAAA."
+  }
+ ],
+ "csvParse": [
+  [
+   {
+    "line": 1,
+    "cells": [
+     "a",
+     "b,c"
+    ]
+   },
+   {
+    "line": 2,
+    "cells": [
+     "d\"e",
+     "f"
+    ]
+   }
+  ],
+  "\t",
+  ";",
+  ","
+ ],
+ "spreads": [
+  [
+   {
+    "month": "2026-12",
+    "amount": 14286
+   },
+   {
+    "month": "2027-01",
+    "amount": 14286
+   },
+   {
+    "month": "2027-02",
+    "amount": 14286
+   },
+   {
+    "month": "2027-03",
+    "amount": 14286
+   },
+   {
+    "month": "2027-04",
+    "amount": 14286
+   },
+   {
+    "month": "2027-05",
+    "amount": 14285
+   },
+   {
+    "month": "2027-06",
+    "amount": 14285
+   }
+  ],
+  [
+   {
+    "month": "2026-11",
+    "amount": 250
+   },
+   {
+    "month": "2026-12",
+    "amount": 250
+   },
+   {
+    "month": "2027-01",
+    "amount": 250
+   },
+   {
+    "month": "2027-02",
+    "amount": 250
+   }
+  ],
+  {
+   "error": "Répartis la réserve sur une période de 1 à 120 mois."
+  },
+  {
+   "error": "Répartis la réserve sur une période de 1 à 120 mois."
+  }
+ ],
+ "entries": [
+  {
+   "id": "e1",
+   "title": "Salaire",
+   "on": "2026-12-05",
+   "kind": "income",
+   "amount": 200000,
+   "state": "settled"
+  },
+  {
+   "id": "e2",
+   "title": "Marché",
+   "on": "2026-12-10",
+   "kind": "expense",
+   "amount": 4000,
+   "state": "settled"
+  },
+  {
+   "id": "e3",
+   "title": "Club",
+   "on": "2026-12-10",
+   "kind": "expense",
+   "amount": 550,
+   "state": "settled"
+  },
+  {
+   "id": "e4",
+   "title": "Prévu",
+   "on": "2026-12-10",
+   "kind": "expense",
+   "amount": 550,
+   "state": "planned"
+  },
+  {
+   "id": "e5",
+   "title": "Déjà lié",
+   "on": "2026-12-10",
+   "kind": "expense",
+   "amount": 100,
+   "state": "settled"
+  }
+ ],
+ "candidates": [
+  [
+   "e2",
+   "e3"
+  ],
+  [
+   "e1"
+  ]
+ ],
+ "reconciles": [
+  {
+   "id": "b1",
+   "title": "CB Marché",
+   "day": "2026-12-10",
+   "amount": -4550,
+   "links": [
+    "e2",
+    "e3"
+   ],
+   "parts": [
+    {
+     "category": "Courses",
+     "amount": 4000
+    },
+    {
+     "category": "Loisirs",
+     "project": "Club",
+     "amount": 550
+    }
+   ],
+   "memo": "gardé"
+  },
+  {
+   "error": "Les mouvements choisis doivent expliquer le montant exact."
+  },
+  {
+   "error": "Les mouvements choisis doivent expliquer le montant exact."
+  },
+  {
+   "id": "b1",
+   "title": "CB Marché",
+   "day": "2026-12-10",
+   "amount": -4550,
+   "links": [],
+   "parts": [
+    {
+     "category": "Courses",
+     "amount": 4000
+    },
+    {
+     "category": "Loisirs",
+     "project": "Club",
+     "amount": 550
+    }
+   ],
+   "memo": "gardé"
+  },
+  {
+   "id": "b2",
+   "title": "Virement",
+   "day": "2026-12-05",
+   "amount": 200000,
+   "links": [
+    "e1"
+   ],
+   "parts": []
+  }
+ ],
+ "splits": [
+  {
+   "id": "b1",
+   "title": "CB Marché",
+   "day": "2026-12-10",
+   "amount": -4550,
+   "links": [
+    "e2"
+   ],
+   "parts": [
+    {
+     "category": "Courses",
+     "project": "",
+     "amount": 4000
+    },
+    {
+     "category": "Loisirs",
+     "project": "Club",
+     "amount": 550
+    }
+   ],
+   "memo": "gardé"
+  },
+  {
+   "error": "Le total des lignes doit correspondre au montant de la transaction."
+  },
+  {
+   "error": "Saisis un montant avec deux décimales au maximum."
+  },
+  {
+   "error": "Le montant d’une ligne doit être supérieur à zéro."
+  },
+  {
+   "id": "b1",
+   "title": "CB Marché",
+   "day": "2026-12-10",
+   "amount": -4550,
+   "links": [
+    "e2"
+   ],
+   "parts": [],
+   "memo": "gardé"
+  },
+  {
+   "id": "b2",
+   "title": "Virement",
+   "day": "2026-12-05",
+   "amount": 200000,
+   "links": [],
+   "parts": [
+    {
+     "category": "Ventes",
+     "project": "Boutique",
+     "amount": 200000
+    }
+   ]
+  }
+ ],
+ "totals": [
+  {
+   "currency": "USD",
+   "original": 3749,
+   "converted": 3485
+  },
+  {
+   "currency": "GBP",
+   "original": 3333,
+   "converted": 3900
+  }
+ ],
+ "fields": {
+  "deadlines": {
+   "title": "Échéances administratives",
+   "add": "Ajouter une échéance",
+   "fields": {
+    "title": "Formalité ou renouvellement",
+    "day": "Date limite",
+    "owner": "Responsable",
+    "status": "État",
+    "source": "Référence ou document"
+   }
+  },
+  "cases": {
+   "title": "Dossiers à compléter",
+   "add": "Préparer un dossier",
+   "fields": {
+    "title": "Nom du dossier",
+    "day": "Date à respecter",
+    "owner": "Responsable",
+    "pieces": "Pièces attendues, une par ligne",
+    "source": "Référence ou document"
+   }
+  },
+  "clauses": {
+   "title": "Clauses internes",
+   "add": "Garder une clause",
+   "fields": {
+    "title": "Nom de la clause",
+    "body": "Texte validé",
+    "approved": "Validée par",
+    "day": "Date de validation",
+    "source": "Documents auxquels elle s’applique"
+   }
+  },
+  "contracts": {
+   "title": "Résumé des contrats",
+   "add": "Résumer un contrat",
+   "fields": {
+    "title": "Nom du contrat",
+    "parties": "Parties au contrat",
+    "day": "Date de début",
+    "end": "Date de fin",
+    "body": "Engagements et échéances clés",
+    "source": "Fichier original ou lien"
+   }
+  },
+  "profiles": {
+   "title": "Coordonnées d’activité",
+   "add": "Ajouter un profil de coordonnées",
+   "fields": {
+    "title": "Nom ou raison sociale",
+    "address": "Adresse de facturation",
+    "email": "Courriel",
+    "phone": "Téléphone",
+    "registration": "Identifiant d’activité"
+   }
+  }
+ }
+}

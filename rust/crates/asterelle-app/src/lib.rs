@@ -35,6 +35,7 @@ pub mod ressources;
 pub mod sortie;
 pub mod versions;
 pub mod tableau;
+pub mod banque;
 pub mod budget;
 pub mod devoirs;
 pub mod mise_en_page;
@@ -3067,6 +3068,178 @@ mod tests {
         settle(cx);
         assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(devoirs::CHANGED));
     }
+    #[gpui::test]
+    fn bank_and_administration_keep_reserves_statements_and_sheets_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        use forms::{Kind, Submit};
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Accueil.md"), "# Accueil\n").unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Stand".into(), template: Template::Business }, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.open_budget("Projets/Business/Stand/Stand.md", w, cx));
+        settle(cx);
+        // Budget avec des mouvements réglés, comme la 0.8.2 les écrit.
+        let budget = "# Budget\n\n```asterelle-budget\n{\"version\":1,\"currency\":\"EUR\",\"opening\":null,\"envelopes\":[],\"entries\":[{\"id\":\"e1\",\"title\":\"Marché\",\"on\":\"2026-12-10\",\"kind\":\"expense\",\"category\":\"Courses\",\"amount\":4000,\"state\":\"settled\",\"series\":\"\",\"due\":\"\"},{\"id\":\"e2\",\"title\":\"Club\",\"on\":\"2026-12-10\",\"kind\":\"expense\",\"category\":\"Loisirs\",\"amount\":550,\"state\":\"settled\",\"series\":\"\",\"due\":\"\"}],\"recurring\":[]}\n```\n";
+        let path = "Projets/Business/Stand/Budget.md".to_owned();
+        shell.update_in(cx, |s, w, cx| s.apply_op(actions::Op::Write { path: path.clone(), text: budget.into(), expected: None }, None, "", w, cx));
+        settle(cx);
+        shell.update(cx, |s, cx| s.open_finance(cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.finance_tab()), Some("reserve"));
+        let notice = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        let form_of = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+        let fill = |shell: &Entity<Shell>, op: &'static str, id: &str, values: &[&str], cx: &mut gpui::VisualTestContext| {
+            shell.update_in(cx, |s, w, cx| s.ask_finance(op, id, w, cx));
+            let form = form_of(shell, cx);
+            form.update(cx, |f, cx| {
+                for (i, v) in values.iter().enumerate() {
+                    f.set_field(i, v, cx);
+                }
+                f.submit(cx);
+            });
+            form
+        };
+        let error = |form: &Entity<forms::Form>, cx: &mut gpui::VisualTestContext| form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+        let data = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.finance_data().unwrap().1);
+        // Réserve : la réserve déjà faite ne dépasse pas le montant.
+        let form = fill(&shell, "edit", "", &["Assurance", "1200", "1300", "2026-12", "2027-06"], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("Vérifie le montant et la réserve déjà disponible."));
+        form.update(cx, |f, cx| {
+            f.set_field(2, "200", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Budget enregistré."));
+        let d = data(&shell, cx);
+        assert_eq!((d["reserve"][0]["amount"].as_i64(), d["reserve"][0]["saved"].as_i64()), (Some(120000), Some(20000)));
+        // Relevé collé : contrôle, aperçu, puis import ; un second import ne garde que les doublons.
+        shell.update(cx, |s, cx| s.set_finance_tab("bank", cx));
+        let csv = "Date;Libellé;Montant\n10/12/2026;CB Marché;-45,50\n2026-12-11;Virement;120\n";
+        shell.update_in(cx, |s, w, cx| s.import_finance_text(csv.into(), w, cx));
+        form_of(&shell, cx).update(cx, |f, cx| f.submit(cx));
+        settle(cx);
+        let preview = form_of(&shell, cx);
+        preview.read_with(cx, |f, _| match &f.kind {
+            Kind::Finance { op, confirm, notes, staged, .. } => {
+                assert_eq!((*op, *confirm, staged.len()), ("confirm", "Valider l’import", 2));
+                assert_eq!(notes[0], "2 transactions nouvelles · 0 doublons");
+            }
+            _ => panic!("aperçu attendu"),
+        });
+        preview.update(cx, |f, cx| f.submit(cx));
+        settle(cx);
+        assert_eq!(data(&shell, cx)["bank"].as_array().unwrap().len(), 2);
+        shell.update_in(cx, |s, w, cx| s.import_finance_text(csv.into(), w, cx));
+        form_of(&shell, cx).update(cx, |f, cx| f.submit(cx));
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("0 transactions nouvelles · 2 doublons"));
+        // Rapprochement : les mouvements cochés doivent expliquer le montant exact.
+        let card = data(&shell, cx)["bank"].as_array().unwrap().iter().find(|b| b["amount"] == -4550).unwrap()["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, w, cx| s.ask_finance("match", &card, w, cx));
+        let form = form_of(&shell, cx);
+        form.update(cx, |f, cx| {
+            if let Kind::Finance { toggles, .. } = &mut f.kind {
+                assert_eq!(toggles.len(), 2);
+                toggles[0].2 = true;
+            }
+            f.submit(cx);
+        });
+        assert_eq!(error(&form, cx).as_deref(), Some("Les mouvements choisis doivent expliquer le montant exact."));
+        form.update(cx, |f, cx| {
+            if let Kind::Finance { toggles, .. } = &mut f.kind {
+                toggles[1].2 = true;
+            }
+            f.submit(cx);
+        });
+        settle(cx);
+        let tx = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| data(shell, cx)["bank"].as_array().unwrap().iter().find(|b| b["id"] == card.as_str()).unwrap().clone();
+        assert_eq!(tx(&shell, cx)["links"], serde_json::json!(["e1", "e2"]));
+        let linked = tx(&shell, cx);
+        let book = shell.read_with(cx, |s, _| s.budget_book().unwrap().unwrap());
+        assert_eq!(asterelle_studios::finance::reconciled(&linked, &book.entries).0, "Rapproché");
+        // Répartition : le total des lignes suit le montant.
+        let form = fill(&shell, "split", &card, &["Courses | | 40\nLoisirs | Club | 5"], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("Le total des lignes doit correspondre au montant de la transaction."));
+        form.update(cx, |f, cx| {
+            f.set_field(0, "Courses | | 40\nLoisirs | Club | 5,50", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(tx(&shell, cx)["parts"][1]["project"], "Club");
+        // Échéance administrative : champs requis, état choisi dans la liste.
+        shell.update(cx, |s, cx| s.set_finance_tab("deadlines", cx));
+        let form = fill(&shell, "edit", "", &["", "2027-01-15", "Nadia", "https://impots.gouv.fr"], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("Renseigne « Formalité ou renouvellement »."));
+        form.update(cx, |f, cx| {
+            f.set_field(0, "Déclaration TVA", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        let deadline = data(&shell, cx)["deadlines"][0].clone();
+        assert_eq!((deadline["status"].as_str(), deadline["source"].as_str()), (Some("todo"), Some("https://impots.gouv.fr")));
+        // Dossier : pièces cochées une à une.
+        shell.update(cx, |s, cx| s.set_finance_tab("cases", cx));
+        fill(&shell, "edit", "", &["Dossier banque", "2027-01-02", "Léo", "RIB\nKbis", "Dossier.md"], cx);
+        settle(cx);
+        let case = data(&shell, cx)["cases"][0]["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, w, cx| s.toggle_finance_piece(&case, 1, w, cx));
+        settle(cx);
+        assert_eq!(data(&shell, cx)["cases"][0]["done"], serde_json::json!(["Kbis"]));
+        // Retirer une fiche.
+        shell.update_in(cx, |s, w, cx| s.ask_finance("edit", &case, w, cx));
+        let form = form_of(&shell, cx);
+        let removed = form.read_with(cx, |f, cx| f.build_finance(true, cx)).unwrap();
+        shell.update_in(cx, |s, w, cx| {
+            s.close_form(w, cx);
+            s.run_submit(removed, w, cx)
+        });
+        settle(cx);
+        assert!(data(&shell, cx)["cases"].as_array().unwrap().is_empty());
+        // Le fichier a changé entre-temps : rien n’est écrasé.
+        shell.update(cx, |s, cx| s.set_finance_tab("profiles", cx));
+        shell.update_in(cx, |s, w, cx| s.ask_finance("edit", "", w, cx));
+        let form = form_of(&shell, cx);
+        let current = shell.read_with(cx, |s, _| s.vault.notes().iter().find(|n| n.path == path).unwrap().text.clone());
+        let rev = shell.read_with(cx, |s, _| {
+            let i = s.vault.notes().iter().position(|n| n.path == path).unwrap();
+            s.revs.get(i).cloned()
+        });
+        shell.update_in(cx, |s, w, cx| s.apply_op(actions::Op::Write { path: path.clone(), text: current.replace("\"Marché\"", "\"Marché couvert\""), expected: rev }, None, "", w, cx));
+        settle(cx);
+        form.update(cx, |f, cx| {
+            for (i, v) in ["Atelier Nuit", "1 rue des Étoiles", "contact@atelier.fr", "01 02", "SIRET 123"].iter().enumerate() {
+                f.set_field(i, v, cx);
+            }
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some(banque::CHANGED));
+        assert!(data(&shell, cx)["profiles"].as_array().unwrap().is_empty());
+        // Le budget modifié ailleurs garde la partie « Banque et administration ».
+        shell.update(cx, |s, cx| s.close_finance(cx));
+        shell.update(cx, |s, cx| s.set_budget_month("2026-12", cx));
+        shell.update_in(cx, |s, w, cx| s.ask_budget("envelope", "", "", w, cx));
+        form_of(&shell, cx).update(cx, |f, cx| {
+            f.set_field(0, "Courses", cx);
+            f.set_field(1, "300", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        let text = shell.read_with(cx, |s, _| s.vault.notes().iter().find(|n| n.path == path).unwrap().text.clone());
+        assert!(text.contains("\"envelopes\":[{\"month\":\"2026-12\""), "{text}");
+        assert!(text.contains("\"finance\":{\"reserve\":[{"), "{text}");
+        assert_eq!(data(&shell, cx)["bank"].as_array().unwrap().len(), 2);
+    }
+
     #[gpui::test]
     fn layout_studio_edits_boards_elements_keys_and_contents_like_0_8_2(cx: &mut TestAppContext) {
         use asterelle_studios::{layout, projects::Template};

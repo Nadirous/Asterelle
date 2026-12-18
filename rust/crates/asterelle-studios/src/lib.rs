@@ -7,6 +7,7 @@ pub mod carnet;
 pub mod portfolio;
 pub mod drawing;
 pub mod budget;
+pub mod finance;
 pub mod forecast;
 pub mod homework;
 pub mod inventory;

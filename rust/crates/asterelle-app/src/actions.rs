@@ -99,6 +99,8 @@ impl Shell {
             Submit::Homework { base, book, op, id } => self.save_homework(*base, *book, op, id, window, cx),
             Submit::Layout { base, outcome } => self.save_layout(*base, *outcome, window, cx),
             Submit::LayoutPair { title, body } => self.set_layout_pair(title, body, cx),
+            Submit::Finance { base, data, active } => self.save_finance(*base, *data, active, window, cx),
+            Submit::FinancePreview { base, entries, duplicates } => self.preview_finance(*base, entries, duplicates, window, cx),
             Submit::Version { name, kind } => self.create_version(&name, &kind, cx),
             Submit::VersionRestore => self.restore_versions(cx),
             Submit::Capture { text } => {
