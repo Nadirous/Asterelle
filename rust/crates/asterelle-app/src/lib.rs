@@ -37,6 +37,7 @@ pub mod versions;
 pub mod tableau;
 pub mod budget;
 pub mod devoirs;
+pub mod mise_en_page;
 pub mod stocks;
 pub mod prevision;
 pub mod essais;
@@ -3065,6 +3066,123 @@ mod tests {
         });
         settle(cx);
         assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(devoirs::CHANGED));
+    }
+    #[gpui::test]
+    fn layout_studio_edits_boards_elements_keys_and_contents_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_studios::{layout, projects::Template};
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Accueil.md"), "# Accueil\n").unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Affiche".into(), template: Template::Art }, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.open_layout("Projets/Dessin/Affiche/Affiche.md", w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.layout_book()), Some(Ok(layout::Book::default())));
+        let error = |form: &Entity<forms::Form>, cx: &mut gpui::VisualTestContext| form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+        let fill = |shell: &Entity<Shell>, op: &'static str, target: &str, values: &[(usize, &str)], picks: &[(usize, usize)], cx: &mut gpui::VisualTestContext| {
+            shell.update_in(cx, |s, w, cx| s.ask_layout(op, target, w, cx));
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+            form.update(cx, |f, cx| {
+                for (i, v) in values {
+                    f.set_field(*i, v, cx);
+                }
+                if let forms::Kind::Layout { choices, .. } = &mut f.kind {
+                    for (i, p) in picks {
+                        choices[*i].1.selected = *p;
+                    }
+                }
+                f.reset_picks();
+                f.submit(cx);
+            });
+            form
+        };
+        // Le dernier plan ne peut pas être retiré.
+        shell.update_in(cx, |s, w, cx| s.ask_layout("board-current", "", w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        let refused = form.read_with(cx, |f, cx| f.build_layout(true, cx).err());
+        assert_eq!(refused.as_deref(), Some("Un document doit garder au moins un plan de travail."));
+        shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+        // Nouveau plan recto verso, puis un élément texte sans nom refusé.
+        fill(&shell, "board", "", &[(0, "Recto"), (1, "600"), (2, "800")], &[(0, 1)], cx);
+        settle(cx);
+        let book = shell.read_with(cx, |s, _| s.layout_book().unwrap().unwrap());
+        assert_eq!(book.boards.len(), 2);
+        assert_eq!((book.boards[1].name.as_str(), book.boards[1].mode.as_str(), book.boards[1].width), ("Recto", "spread", 600.));
+        let form = fill(&shell, "object", "", &[(7, "Bonjour le monde")], &[(0, 3)], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("Renseigne le nom de l’élément."));
+        form.update(cx, |f, cx| {
+            f.set_field(0, "Titre", cx);
+            f.set_field(1, "40", cx);
+            f.set_field(2, "60", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        let book = shell.read_with(cx, |s, _| s.layout_book().unwrap().unwrap());
+        let el = book.boards[1].elements[0].clone();
+        assert_eq!((el.name.as_str(), el.kind.as_str(), el.text.as_str(), el.x, el.y), ("Titre", "text", "Bonjour le monde", 40., 60.));
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.layout.as_ref().unwrap().object.clone()), el.id, "l’élément créé est choisi");
+        // Glisser l’élément de 100 px vers la droite, aimanté sur rien.
+        let (from, to) = shell.read_with(cx, |s, _| (s.layout_screen_point(60., 80.).unwrap(), s.layout_screen_point(160., 80.).unwrap()));
+        shell.update(cx, |s, cx| s.layout_down(from, cx));
+        shell.update(cx, |s, cx| s.layout_move(to, cx));
+        shell.update_in(cx, |s, w, cx| s.layout_up(w, cx));
+        settle(cx);
+        let book = shell.read_with(cx, |s, _| s.layout_book().unwrap().unwrap());
+        assert_eq!((book.boards[1].elements[0].x, book.boards[1].elements[0].y), (140., 60.));
+        // Image clé, puis une durée trop courte refusée.
+        fill(&shell, "key", "", &[(0, "2"), (1, "300"), (3, "50")], &[(0, 3)], cx);
+        settle(cx);
+        let key = shell.read_with(cx, |s, _| s.layout_book().unwrap().unwrap().boards[1].elements[0].keys[0].clone());
+        assert_eq!((key.time, key.x, key.opacity, key.ease), (2., 300., 0.5, [0.42, 0., 1., 1.]));
+        let form = fill(&shell, "duration", "", &[(0, "1")], &[], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("La durée doit garder les marqueurs et les images clés."));
+        shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+        // Sommaire en tête, une image liée, puis les contrôles.
+        shell.update_in(cx, |s, w, cx| s.layout_contents(w, cx));
+        settle(cx);
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(8, 6, image::Rgb([200, 120, 90])).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        shell.update_in(cx, |s, w, cx| s.link_layout_image("Logo.png", png.get_ref(), w, cx));
+        settle(cx);
+        let book = shell.read_with(cx, |s, _| s.layout_book().unwrap().unwrap());
+        assert_eq!(book.boards[0].content, "contents");
+        assert_eq!(book.boards[0].name, "Sommaire");
+        assert_eq!(book.assets[0].name, "Logo");
+        assert!(book.boards[0].elements.iter().any(|e| e.kind == "image" && e.asset == book.assets[0].id));
+        let checks = layout::checks(&book, &asterelle_studios::layout_pdf::flow(&book));
+        assert_eq!(checks.len(), 3);
+        assert!(asterelle_studios::layout_pdf::printable(&book).unwrap().starts_with(b"%PDF-1.7"));
+        for tab in ["identity", "motion", "print"] {
+            shell.update(cx, |s, cx| s.set_layout_tab(tab, cx));
+            settle(cx);
+        }
+        let text = std::fs::read_to_string(coffre.join("Projets/Dessin/Affiche/Mise en page.md")).unwrap();
+        assert!(text.starts_with("# Mise en page\n\n```asterelle-design\n{\"version\":1,"), "{text}");
+        // Un document changé ailleurs bloque le formulaire ouvert.
+        shell.update_in(cx, |s, w, cx| s.ask_layout("marker", "", w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        let other = layout::write(&text, &layout::Book::default());
+        shell.update_in(cx, |s, w, cx| {
+            let path = "Projets/Dessin/Affiche/Mise en page.md".to_owned();
+            let expected = s.vault.notes().iter().position(|n| n.path == path).and_then(|i| s.revs.get(i).cloned());
+            s.apply_op(actions::Op::Write { path, text: other, expected }, None, "", w, cx);
+        });
+        settle(cx);
+        form.update(cx, |f, cx| {
+            f.set_field(0, "Début", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(mise_en_page::CHANGED));
     }
     #[gpui::test]
     fn stocks_track_items_places_and_moves_without_going_negative(cx: &mut TestAppContext) {

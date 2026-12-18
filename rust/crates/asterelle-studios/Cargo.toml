@@ -10,6 +10,8 @@ anyhow.workspace = true
 ab_glyph = "0.2"
 image = { workspace = true, features = ["webp", "gif"] }
 regex = "1"
+base64 = "0.22"
+flate2 = "1"
 url = "2"
 mlua = { version = "0.12", features = ["luau"] }
 sha2 = "0.10"

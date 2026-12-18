@@ -1,0 +1,1098 @@
+{
+ "raw": {
+  "identity": {
+   "primary": "#123456",
+   "secondary": "nope",
+   "base": "20.6",
+   "ratio": "1.5",
+   "title": "mono",
+   "body": "comic",
+   "space": -5
+  },
+  "boards": [
+   {
+    "id": "b1",
+    "name": "  Couverture  ",
+    "width": 10,
+    "height": 99999,
+    "columns": 3,
+    "gutter": 20,
+    "margin": 500,
+    "inner": 2.6,
+    "outer": "x",
+    "bleed": 12,
+    "mode": "spread",
+    "elements": [
+     {
+      "id": "e1",
+      "type": "text",
+      "name": "",
+      "x": 40,
+      "y": 40,
+      "w": 300,
+      "h": 120,
+      "level": "title",
+      "text": "Un titre assez long pour passer à la ligne\nDeuxième ligne",
+      "ink": "text"
+     },
+     {
+      "id": "e2",
+      "type": "ellipse",
+      "x": 10.4,
+      "y": "20",
+      "w": 2,
+      "h": 50,
+      "ink": "custom",
+      "color": "#ABCDEF",
+      "opacity": 2
+     },
+     {
+      "id": "bad id",
+      "type": "rect"
+     },
+     {
+      "id": "e3",
+      "type": "rect",
+      "x": 400,
+      "y": 10,
+      "w": 100,
+      "h": 60,
+      "keys": [
+       {
+        "time": 2,
+        "x": 100,
+        "y": 0,
+        "opacity": 0.5,
+        "ease": [
+         0,
+         0,
+         1,
+         1
+        ]
+       },
+       {
+        "time": "x"
+       },
+       {
+        "time": 0.333,
+        "x": 0,
+        "y": 0,
+        "opacity": 1,
+        "ease": [
+         2,
+         0.5
+        ]
+       }
+      ]
+     },
+     {
+      "id": "e4",
+      "type": "text",
+      "x": 40,
+      "y": 200,
+      "w": 120,
+      "h": 60,
+      "flow": "s1",
+      "chain": 2
+     },
+     {
+      "id": "e5",
+      "type": "text",
+      "x": 200,
+      "y": 200,
+      "w": 160,
+      "h": 40,
+      "flow": "s1",
+      "chain": 1,
+      "level": "small"
+     },
+     {
+      "id": "e6",
+      "type": "image",
+      "x": 0,
+      "y": 300,
+      "w": 50,
+      "h": 50,
+      "asset": "a1"
+     },
+     {
+      "id": "e7",
+      "type": "line",
+      "x": 0,
+      "y": 0,
+      "w": 900,
+      "h": 0,
+      "ink": "secondary",
+      "opacity": "0.4"
+     }
+    ]
+   },
+   {
+    "name": "sans id"
+   },
+   {
+    "id": "b2",
+    "name": "Page 2",
+    "width": 600,
+    "height": 800,
+    "mode": "spread",
+    "content": "contents",
+    "elements": []
+   },
+   {
+    "id": "b3",
+    "name": "Page 3",
+    "width": 600,
+    "height": 800,
+    "mode": "spread",
+    "margin": 30,
+    "elements": [
+     {
+      "id": "z",
+      "type": "text",
+      "x": -10,
+      "y": 10,
+      "w": 700,
+      "h": 50,
+      "text": "Supercalifragilisticexpialidocious extra"
+     }
+    ]
+   }
+  ],
+  "duration": 500,
+  "markers": [
+   {
+    "name": "  Début ",
+    "at": 1.5
+   },
+   {
+    "name": ""
+   },
+   {
+    "name": "Fin",
+    "at": -3
+   }
+  ],
+  "stories": [
+   {
+    "id": "s1",
+    "name": "Article",
+    "body": "Le texte chaîné passe d’un cadre à l’autre et ce qui dépasse reste hors des cadres à la fin du document entier."
+   },
+   {
+    "id": "s2",
+    "name": ""
+   }
+  ],
+  "assets": [
+   {
+    "id": "a1",
+    "name": "Logo",
+    "source": "data:image/png;base64,iVBORw0KGgo="
+   },
+   {
+    "id": "a2",
+    "name": "Mauvais",
+    "source": "http://x"
+   }
+  ]
+ },
+ "book": {
+  "version": 1,
+  "identity": {
+   "primary": "#123456",
+   "secondary": "#df987a",
+   "background": "#faf2e5",
+   "text": "#2b2239",
+   "space": 0,
+   "title": "mono",
+   "body": "sans",
+   "base": 21,
+   "ratio": 1.5
+  },
+  "boards": [
+   {
+    "id": "b1",
+    "name": "Couverture",
+    "width": 64,
+    "height": 4800,
+    "columns": 3,
+    "gutter": 20,
+    "margin": 21,
+    "inner": 3,
+    "outer": 28,
+    "bleed": 12,
+    "mode": "spread",
+    "content": "design",
+    "elements": [
+     {
+      "id": "e1",
+      "name": "Texte",
+      "type": "text",
+      "x": 40,
+      "y": 40,
+      "w": 300,
+      "h": 120,
+      "ink": "text",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "title",
+      "text": "Un titre assez long pour passer à la ligne\nDeuxième ligne",
+      "asset": "",
+      "flow": "",
+      "chain": 1,
+      "keys": []
+     },
+     {
+      "id": "e2",
+      "name": "Ellipse",
+      "type": "ellipse",
+      "x": 10,
+      "y": 20,
+      "w": 4,
+      "h": 50,
+      "ink": "custom",
+      "color": "#ABCDEF",
+      "opacity": 1,
+      "level": "body",
+      "text": "",
+      "asset": "",
+      "flow": "",
+      "chain": 1,
+      "keys": []
+     },
+     {
+      "id": "e3",
+      "name": "Rectangle",
+      "type": "rect",
+      "x": 400,
+      "y": 10,
+      "w": 100,
+      "h": 60,
+      "ink": "primary",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "body",
+      "text": "",
+      "asset": "",
+      "flow": "",
+      "chain": 1,
+      "keys": [
+       {
+        "time": 0.33,
+        "x": 0,
+        "y": 0,
+        "opacity": 1,
+        "ease": [
+         0.25,
+         0.1,
+         0.25,
+         1
+        ]
+       },
+       {
+        "time": 2,
+        "x": 100,
+        "y": 0,
+        "opacity": 0.5,
+        "ease": [
+         0,
+         0,
+         1,
+         1
+        ]
+       }
+      ]
+     },
+     {
+      "id": "e4",
+      "name": "Texte",
+      "type": "text",
+      "x": 40,
+      "y": 200,
+      "w": 120,
+      "h": 60,
+      "ink": "primary",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "body",
+      "text": "",
+      "asset": "",
+      "flow": "s1",
+      "chain": 2,
+      "keys": []
+     },
+     {
+      "id": "e5",
+      "name": "Texte",
+      "type": "text",
+      "x": 200,
+      "y": 200,
+      "w": 160,
+      "h": 40,
+      "ink": "primary",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "small",
+      "text": "",
+      "asset": "",
+      "flow": "s1",
+      "chain": 1,
+      "keys": []
+     },
+     {
+      "id": "e6",
+      "name": "Image liée",
+      "type": "image",
+      "x": 0,
+      "y": 300,
+      "w": 50,
+      "h": 50,
+      "ink": "primary",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "body",
+      "text": "",
+      "asset": "a1",
+      "flow": "",
+      "chain": 1,
+      "keys": []
+     },
+     {
+      "id": "e7",
+      "name": "Ligne",
+      "type": "line",
+      "x": 0,
+      "y": 0,
+      "w": 900,
+      "h": 4,
+      "ink": "secondary",
+      "color": "#9076d4",
+      "opacity": 0.4,
+      "level": "body",
+      "text": "",
+      "asset": "",
+      "flow": "",
+      "chain": 1,
+      "keys": []
+     }
+    ]
+   },
+   {
+    "id": "b2",
+    "name": "Page 2",
+    "width": 600,
+    "height": 800,
+    "columns": 6,
+    "gutter": 12,
+    "margin": 32,
+    "inner": 52,
+    "outer": 28,
+    "bleed": 0,
+    "mode": "spread",
+    "content": "contents",
+    "elements": []
+   },
+   {
+    "id": "b3",
+    "name": "Page 3",
+    "width": 600,
+    "height": 800,
+    "columns": 6,
+    "gutter": 12,
+    "margin": 30,
+    "inner": 52,
+    "outer": 28,
+    "bleed": 0,
+    "mode": "spread",
+    "content": "design",
+    "elements": [
+     {
+      "id": "z",
+      "name": "Texte",
+      "type": "text",
+      "x": -10,
+      "y": 10,
+      "w": 700,
+      "h": 50,
+      "ink": "primary",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "body",
+      "text": "Supercalifragilisticexpialidocious extra",
+      "asset": "",
+      "flow": "",
+      "chain": 1,
+      "keys": []
+     }
+    ]
+   }
+  ],
+  "duration": 120,
+  "markers": [
+   {
+    "name": "Début",
+    "at": 1.5
+   },
+   {
+    "name": "Fin",
+    "at": 0
+   }
+  ],
+  "stories": [
+   {
+    "id": "s1",
+    "name": "Article",
+    "body": "Le texte chaîné passe d’un cadre à l’autre et ce qui dépasse reste hors des cadres à la fin du document entier."
+   }
+  ],
+  "assets": [
+   {
+    "id": "a1",
+    "name": "Logo",
+    "source": "data:image/png;base64,iVBORw0KGgo="
+   }
+  ]
+ },
+ "empty": {
+  "version": 1,
+  "identity": {
+   "primary": "#563ca5",
+   "secondary": "#df987a",
+   "background": "#faf2e5",
+   "text": "#2b2239",
+   "space": 24,
+   "title": "serif",
+   "body": "sans",
+   "base": 28,
+   "ratio": 1.28
+  },
+  "boards": [
+   {
+    "id": "first-board",
+    "name": "Plan principal",
+    "width": 900,
+    "height": 540,
+    "columns": 6,
+    "gutter": 12,
+    "margin": 32,
+    "inner": 52,
+    "outer": 28,
+    "bleed": 0,
+    "mode": "single",
+    "content": "design",
+    "elements": []
+   }
+  ],
+  "duration": 12,
+  "markers": [],
+  "stories": [],
+  "assets": []
+ },
+ "written": "# Mise en page\n\nNotes.\n\n```asterelle-design\n{\"version\":1,\"identity\":{\"primary\":\"#123456\",\"secondary\":\"#df987a\",\"background\":\"#faf2e5\",\"text\":\"#2b2239\",\"space\":0,\"title\":\"mono\",\"body\":\"sans\",\"base\":21,\"ratio\":1.5},\"boards\":[{\"id\":\"b1\",\"name\":\"Couverture\",\"width\":64,\"height\":4800,\"columns\":3,\"gutter\":20,\"margin\":21,\"inner\":3,\"outer\":21,\"bleed\":12,\"mode\":\"spread\",\"content\":\"design\",\"elements\":[{\"id\":\"e1\",\"name\":\"Texte\",\"type\":\"text\",\"x\":40,\"y\":40,\"w\":300,\"h\":120,\"ink\":\"text\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"title\",\"text\":\"Un titre assez long pour passer à la ligne\\nDeuxième ligne\",\"asset\":\"\",\"flow\":\"\",\"chain\":1,\"keys\":[]},{\"id\":\"e2\",\"name\":\"Ellipse\",\"type\":\"ellipse\",\"x\":10,\"y\":20,\"w\":4,\"h\":50,\"ink\":\"custom\",\"color\":\"#ABCDEF\",\"opacity\":1,\"level\":\"body\",\"text\":\"\",\"asset\":\"\",\"flow\":\"\",\"chain\":1,\"keys\":[]},{\"id\":\"e3\",\"name\":\"Rectangle\",\"type\":\"rect\",\"x\":400,\"y\":10,\"w\":100,\"h\":60,\"ink\":\"primary\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"body\",\"text\":\"\",\"asset\":\"\",\"flow\":\"\",\"chain\":1,\"keys\":[{\"time\":0.33,\"x\":0,\"y\":0,\"opacity\":1,\"ease\":[0.25,0.1,0.25,1]},{\"time\":2,\"x\":100,\"y\":0,\"opacity\":0.5,\"ease\":[0,0,1,1]}]},{\"id\":\"e4\",\"name\":\"Texte\",\"type\":\"text\",\"x\":40,\"y\":200,\"w\":120,\"h\":60,\"ink\":\"primary\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"body\",\"text\":\"\",\"asset\":\"\",\"flow\":\"s1\",\"chain\":2,\"keys\":[]},{\"id\":\"e5\",\"name\":\"Texte\",\"type\":\"text\",\"x\":200,\"y\":200,\"w\":160,\"h\":40,\"ink\":\"primary\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"small\",\"text\":\"\",\"asset\":\"\",\"flow\":\"s1\",\"chain\":1,\"keys\":[]},{\"id\":\"e6\",\"name\":\"Image liée\",\"type\":\"image\",\"x\":0,\"y\":300,\"w\":50,\"h\":50,\"ink\":\"primary\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"body\",\"text\":\"\",\"asset\":\"a1\",\"flow\":\"\",\"chain\":1,\"keys\":[]},{\"id\":\"e7\",\"name\":\"Ligne\",\"type\":\"line\",\"x\":0,\"y\":0,\"w\":900,\"h\":4,\"ink\":\"secondary\",\"color\":\"#9076d4\",\"opacity\":0.4,\"level\":\"body\",\"text\":\"\",\"asset\":\"\",\"flow\":\"\",\"chain\":1,\"keys\":[]}]},{\"id\":\"b2\",\"name\":\"Page 2\",\"width\":600,\"height\":800,\"columns\":6,\"gutter\":12,\"margin\":32,\"inner\":52,\"outer\":28,\"bleed\":0,\"mode\":\"spread\",\"content\":\"contents\",\"elements\":[]},{\"id\":\"b3\",\"name\":\"Page 3\",\"width\":600,\"height\":800,\"columns\":6,\"gutter\":12,\"margin\":30,\"inner\":52,\"outer\":28,\"bleed\":0,\"mode\":\"spread\",\"content\":\"design\",\"elements\":[{\"id\":\"z\",\"name\":\"Texte\",\"type\":\"text\",\"x\":-10,\"y\":10,\"w\":700,\"h\":50,\"ink\":\"primary\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"body\",\"text\":\"Supercalifragilisticexpialidocious extra\",\"asset\":\"\",\"flow\":\"\",\"chain\":1,\"keys\":[]}]}],\"duration\":120,\"markers\":[{\"name\":\"Début\",\"at\":1.5},{\"name\":\"Fin\",\"at\":0}],\"stories\":[{\"id\":\"s1\",\"name\":\"Article\",\"body\":\"Le texte chaîné passe d’un cadre à l’autre et ce qui dépasse reste hors des cadres à la fin du document entier.\"}],\"assets\":[{\"id\":\"a1\",\"name\":\"Logo\",\"source\":\"data:image/png;base64,iVBORw0KGgo=\"}]}\n```\n",
+ "reread": {
+  "version": 1,
+  "identity": {
+   "primary": "#123456",
+   "secondary": "#df987a",
+   "background": "#faf2e5",
+   "text": "#2b2239",
+   "space": 0,
+   "title": "mono",
+   "body": "sans",
+   "base": 21,
+   "ratio": 1.5
+  },
+  "boards": [
+   {
+    "id": "b1",
+    "name": "Couverture",
+    "width": 64,
+    "height": 4800,
+    "columns": 3,
+    "gutter": 20,
+    "margin": 21,
+    "inner": 3,
+    "outer": 21,
+    "bleed": 12,
+    "mode": "spread",
+    "content": "design",
+    "elements": [
+     {
+      "id": "e1",
+      "name": "Texte",
+      "type": "text",
+      "x": 40,
+      "y": 40,
+      "w": 300,
+      "h": 120,
+      "ink": "text",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "title",
+      "text": "Un titre assez long pour passer à la ligne\nDeuxième ligne",
+      "asset": "",
+      "flow": "",
+      "chain": 1,
+      "keys": []
+     },
+     {
+      "id": "e2",
+      "name": "Ellipse",
+      "type": "ellipse",
+      "x": 10,
+      "y": 20,
+      "w": 4,
+      "h": 50,
+      "ink": "custom",
+      "color": "#ABCDEF",
+      "opacity": 1,
+      "level": "body",
+      "text": "",
+      "asset": "",
+      "flow": "",
+      "chain": 1,
+      "keys": []
+     },
+     {
+      "id": "e3",
+      "name": "Rectangle",
+      "type": "rect",
+      "x": 400,
+      "y": 10,
+      "w": 100,
+      "h": 60,
+      "ink": "primary",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "body",
+      "text": "",
+      "asset": "",
+      "flow": "",
+      "chain": 1,
+      "keys": [
+       {
+        "time": 0.33,
+        "x": 0,
+        "y": 0,
+        "opacity": 1,
+        "ease": [
+         0.25,
+         0.1,
+         0.25,
+         1
+        ]
+       },
+       {
+        "time": 2,
+        "x": 100,
+        "y": 0,
+        "opacity": 0.5,
+        "ease": [
+         0,
+         0,
+         1,
+         1
+        ]
+       }
+      ]
+     },
+     {
+      "id": "e4",
+      "name": "Texte",
+      "type": "text",
+      "x": 40,
+      "y": 200,
+      "w": 120,
+      "h": 60,
+      "ink": "primary",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "body",
+      "text": "",
+      "asset": "",
+      "flow": "s1",
+      "chain": 2,
+      "keys": []
+     },
+     {
+      "id": "e5",
+      "name": "Texte",
+      "type": "text",
+      "x": 200,
+      "y": 200,
+      "w": 160,
+      "h": 40,
+      "ink": "primary",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "small",
+      "text": "",
+      "asset": "",
+      "flow": "s1",
+      "chain": 1,
+      "keys": []
+     },
+     {
+      "id": "e6",
+      "name": "Image liée",
+      "type": "image",
+      "x": 0,
+      "y": 300,
+      "w": 50,
+      "h": 50,
+      "ink": "primary",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "body",
+      "text": "",
+      "asset": "a1",
+      "flow": "",
+      "chain": 1,
+      "keys": []
+     },
+     {
+      "id": "e7",
+      "name": "Ligne",
+      "type": "line",
+      "x": 0,
+      "y": 0,
+      "w": 900,
+      "h": 4,
+      "ink": "secondary",
+      "color": "#9076d4",
+      "opacity": 0.4,
+      "level": "body",
+      "text": "",
+      "asset": "",
+      "flow": "",
+      "chain": 1,
+      "keys": []
+     }
+    ]
+   },
+   {
+    "id": "b2",
+    "name": "Page 2",
+    "width": 600,
+    "height": 800,
+    "columns": 6,
+    "gutter": 12,
+    "margin": 32,
+    "inner": 52,
+    "outer": 28,
+    "bleed": 0,
+    "mode": "spread",
+    "content": "contents",
+    "elements": []
+   },
+   {
+    "id": "b3",
+    "name": "Page 3",
+    "width": 600,
+    "height": 800,
+    "columns": 6,
+    "gutter": 12,
+    "margin": 30,
+    "inner": 52,
+    "outer": 28,
+    "bleed": 0,
+    "mode": "spread",
+    "content": "design",
+    "elements": [
+     {
+      "id": "z",
+      "name": "Texte",
+      "type": "text",
+      "x": -10,
+      "y": 10,
+      "w": 700,
+      "h": 50,
+      "ink": "primary",
+      "color": "#9076d4",
+      "opacity": 1,
+      "level": "body",
+      "text": "Supercalifragilisticexpialidocious extra",
+      "asset": "",
+      "flow": "",
+      "chain": 1,
+      "keys": []
+     }
+    ]
+   }
+  ],
+  "duration": 120,
+  "markers": [
+   {
+    "name": "Début",
+    "at": 1.5
+   },
+   {
+    "name": "Fin",
+    "at": 0
+   }
+  ],
+  "stories": [
+   {
+    "id": "s1",
+    "name": "Article",
+    "body": "Le texte chaîné passe d’un cadre à l’autre et ce qui dépasse reste hors des cadres à la fin du document entier."
+   }
+  ],
+  "assets": [
+   {
+    "id": "a1",
+    "name": "Logo",
+    "source": "data:image/png;base64,iVBORw0KGgo="
+   }
+  ]
+ },
+ "rewritten": "# Mise en page\n\nNotes.\n\n```asterelle-design\n{\"version\":1,\"identity\":{\"primary\":\"#123456\",\"secondary\":\"#df987a\",\"background\":\"#faf2e5\",\"text\":\"#2b2239\",\"space\":0,\"title\":\"mono\",\"body\":\"sans\",\"base\":21,\"ratio\":1.5},\"boards\":[{\"id\":\"b1\",\"name\":\"Couverture\",\"width\":64,\"height\":4800,\"columns\":3,\"gutter\":20,\"margin\":21,\"inner\":3,\"outer\":21,\"bleed\":12,\"mode\":\"spread\",\"content\":\"design\",\"elements\":[{\"id\":\"e1\",\"name\":\"Texte\",\"type\":\"text\",\"x\":40,\"y\":40,\"w\":300,\"h\":120,\"ink\":\"text\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"title\",\"text\":\"Un titre assez long pour passer à la ligne\\nDeuxième ligne\",\"asset\":\"\",\"flow\":\"\",\"chain\":1,\"keys\":[]},{\"id\":\"e2\",\"name\":\"Ellipse\",\"type\":\"ellipse\",\"x\":10,\"y\":20,\"w\":4,\"h\":50,\"ink\":\"custom\",\"color\":\"#ABCDEF\",\"opacity\":1,\"level\":\"body\",\"text\":\"\",\"asset\":\"\",\"flow\":\"\",\"chain\":1,\"keys\":[]},{\"id\":\"e3\",\"name\":\"Rectangle\",\"type\":\"rect\",\"x\":400,\"y\":10,\"w\":100,\"h\":60,\"ink\":\"primary\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"body\",\"text\":\"\",\"asset\":\"\",\"flow\":\"\",\"chain\":1,\"keys\":[{\"time\":0.33,\"x\":0,\"y\":0,\"opacity\":1,\"ease\":[0.25,0.1,0.25,1]},{\"time\":2,\"x\":100,\"y\":0,\"opacity\":0.5,\"ease\":[0,0,1,1]}]},{\"id\":\"e4\",\"name\":\"Texte\",\"type\":\"text\",\"x\":40,\"y\":200,\"w\":120,\"h\":60,\"ink\":\"primary\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"body\",\"text\":\"\",\"asset\":\"\",\"flow\":\"s1\",\"chain\":2,\"keys\":[]},{\"id\":\"e5\",\"name\":\"Texte\",\"type\":\"text\",\"x\":200,\"y\":200,\"w\":160,\"h\":40,\"ink\":\"primary\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"small\",\"text\":\"\",\"asset\":\"\",\"flow\":\"s1\",\"chain\":1,\"keys\":[]},{\"id\":\"e6\",\"name\":\"Image liée\",\"type\":\"image\",\"x\":0,\"y\":300,\"w\":50,\"h\":50,\"ink\":\"primary\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"body\",\"text\":\"\",\"asset\":\"a1\",\"flow\":\"\",\"chain\":1,\"keys\":[]},{\"id\":\"e7\",\"name\":\"Ligne\",\"type\":\"line\",\"x\":0,\"y\":0,\"w\":900,\"h\":4,\"ink\":\"secondary\",\"color\":\"#9076d4\",\"opacity\":0.4,\"level\":\"body\",\"text\":\"\",\"asset\":\"\",\"flow\":\"\",\"chain\":1,\"keys\":[]}]},{\"id\":\"b2\",\"name\":\"Page 2\",\"width\":600,\"height\":800,\"columns\":6,\"gutter\":12,\"margin\":32,\"inner\":52,\"outer\":28,\"bleed\":0,\"mode\":\"spread\",\"content\":\"contents\",\"elements\":[]},{\"id\":\"b3\",\"name\":\"Page 3\",\"width\":600,\"height\":800,\"columns\":6,\"gutter\":12,\"margin\":30,\"inner\":52,\"outer\":28,\"bleed\":0,\"mode\":\"spread\",\"content\":\"design\",\"elements\":[{\"id\":\"z\",\"name\":\"Texte\",\"type\":\"text\",\"x\":-10,\"y\":10,\"w\":700,\"h\":50,\"ink\":\"primary\",\"color\":\"#9076d4\",\"opacity\":1,\"level\":\"body\",\"text\":\"Supercalifragilisticexpialidocious extra\",\"asset\":\"\",\"flow\":\"\",\"chain\":1,\"keys\":[]}]}],\"duration\":20,\"markers\":[{\"name\":\"Début\",\"at\":1.5},{\"name\":\"Fin\",\"at\":0}],\"stories\":[{\"id\":\"s1\",\"name\":\"Article\",\"body\":\"Le texte chaîné passe d’un cadre à l’autre et ce qui dépasse reste hors des cadres à la fin du document entier.\"}],\"assets\":[{\"id\":\"a1\",\"name\":\"Logo\",\"source\":\"data:image/png;base64,iVBORw0KGgo=\"}]}\n```\n",
+ "bad": {
+  "error": "La note de mise en page ne peut pas être lue."
+ },
+ "margins": [
+  {
+   "left": 3,
+   "right": 28
+  },
+  {
+   "left": 28,
+   "right": 52
+  },
+  {
+   "left": 52,
+   "right": 28
+  }
+ ],
+ "columns": [
+  [
+   {
+    "x": 3,
+    "w": 4.333333333333333
+   },
+   {
+    "x": 17.333333333333332,
+    "w": 4.333333333333333
+   },
+   {
+    "x": 31.666666666666664,
+    "w": 4.333333333333333
+   }
+  ],
+  [
+   {
+    "x": 28,
+    "w": 76.66666666666667
+   },
+   {
+    "x": 116.66666666666667,
+    "w": 76.66666666666667
+   },
+   {
+    "x": 205.33333333333334,
+    "w": 76.66666666666667
+   },
+   {
+    "x": 294,
+    "w": 76.66666666666667
+   },
+   {
+    "x": 382.6666666666667,
+    "w": 76.66666666666667
+   },
+   {
+    "x": 471.33333333333337,
+    "w": 76.66666666666667
+   }
+  ],
+  [
+   {
+    "x": 52,
+    "w": 76.66666666666667
+   },
+   {
+    "x": 140.66666666666669,
+    "w": 76.66666666666667
+   },
+   {
+    "x": 229.33333333333334,
+    "w": 76.66666666666667
+   },
+   {
+    "x": 318,
+    "w": 76.66666666666667
+   },
+   {
+    "x": 406.6666666666667,
+    "w": 76.66666666666667
+   },
+   {
+    "x": 495.33333333333337,
+    "w": 76.66666666666667
+   }
+  ]
+ ],
+ "styles": [
+  {
+   "font": "mono",
+   "size": 71
+  },
+  {
+   "font": "mono",
+   "size": 47
+  },
+  {
+   "font": "sans",
+   "size": 21
+  },
+  {
+   "font": "sans",
+   "size": 14
+  },
+  {
+   "font": "sans",
+   "size": 21
+  }
+ ],
+ "eases": [
+  0,
+  0.09479660543106755,
+  0.40851271332225014,
+  0.8024024240431935,
+  0.9604591322905227,
+  0.9943165345281422,
+  1,
+  1
+ ],
+ "easeIn": [
+  0.12957742740561698,
+  0.4291193757049647
+ ],
+ "at": [
+  {
+   "x": 400,
+   "y": 10,
+   "opacity": 1
+  },
+  {
+   "x": 400,
+   "y": 10,
+   "opacity": 1
+  },
+  {
+   "x": 44.28254273990626,
+   "y": 1.107063568497658,
+   "opacity": 1
+  },
+  {
+   "x": 40.11983432747643,
+   "y": 0,
+   "opacity": 0.7994008283626178
+  },
+  {
+   "x": 100,
+   "y": 0,
+   "opacity": 0.5
+  },
+  {
+   "x": 100,
+   "y": 0,
+   "opacity": 0.5
+  }
+ ],
+ "snaps": [
+  {
+   "x": 200,
+   "y": 100,
+   "guideX": 200,
+   "guideY": 100
+  },
+  {
+   "x": 300,
+   "y": 300
+  },
+  {
+   "x": 245,
+   "y": 105,
+   "guideY": 130
+  }
+ ],
+ "distrib": [
+  [
+   {
+    "id": "a",
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 50
+   },
+   {
+    "id": "b",
+    "x": 220,
+    "y": 100,
+    "w": 60,
+    "h": 60
+   },
+   {
+    "id": "c",
+    "x": 400,
+    "y": 30,
+    "w": 20,
+    "h": 20
+   }
+  ],
+  [
+   {
+    "id": "a",
+    "x": 0,
+    "y": 0,
+    "w": 100,
+    "h": 50
+   },
+   {
+    "id": "c",
+    "x": 400,
+    "y": 60,
+    "w": 20,
+    "h": 20
+   },
+   {
+    "id": "b",
+    "x": 200,
+    "y": 90,
+    "w": 60,
+    "h": 60
+   }
+  ],
+  {
+   "error": "Sélectionne au moins trois éléments pour distribuer les espacements."
+  },
+  {
+   "error": "Agrandis la zone ou donne un espacement fixe."
+  }
+ ],
+ "wraps": [
+  {
+   "line": "",
+   "remainder": ""
+  },
+  {
+   "line": "Bonjour le",
+   "remainder": "monde entier"
+  },
+  {
+   "line": "Un",
+   "remainder": "Deux trois"
+  },
+  {
+   "line": "Anticons",
+   "remainder": "titutionnellement"
+  },
+  {
+   "line": "a",
+   "remainder": "b   c"
+  },
+  {
+   "line": "",
+   "remainder": "Début"
+  }
+ ],
+ "flow": {
+  "byFrame": {
+   "e1": {
+    "lines": [
+     "Un titre",
+     "assez long"
+    ],
+    "lineHeight": 58,
+    "font": "mono",
+    "size": 47
+   },
+   "z": {
+    "lines": [
+     "Supercalifragilisticexpialidocious extra"
+    ],
+    "lineHeight": 26,
+    "font": "sans",
+    "size": 21
+   },
+   "e5": {
+    "lines": [
+     "Le texte chaîné passe",
+     "d’un cadre à l’autre"
+    ],
+    "lineHeight": 18,
+    "font": "sans",
+    "size": 14
+   },
+   "e4": {
+    "lines": [
+     "et ce qui",
+     "dépasse"
+    ],
+    "lineHeight": 26,
+    "font": "sans",
+    "size": 21
+   }
+  },
+  "unplaced": {
+   "s1": 50
+  }
+ },
+ "contents": [
+  {
+   "title": "Couverture",
+   "page": 1
+  },
+  {
+   "title": "Page 3",
+   "page": 3
+  }
+ ],
+ "svg": [
+  "<rect x=\"0\" y=\"0\" width=\"64\" height=\"4800\" fill=\"#faf2e5\"/><text font-size=\"47\" font-family=\"Liberation Mono\" fill=\"#2b2239\" opacity=\"1\"><tspan x=\"40\" y=\"87\">Un titre</tspan><tspan x=\"40\" y=\"145\">assez long</tspan></text><ellipse cx=\"12\" cy=\"45\" rx=\"2\" ry=\"25\" fill=\"#ABCDEF\" opacity=\"1\"/><rect x=\"400\" y=\"10\" width=\"100\" height=\"60\" fill=\"#123456\" opacity=\"1\"/><text font-size=\"21\" font-family=\"Liberation Sans\" fill=\"#123456\" opacity=\"1\"><tspan x=\"40\" y=\"221\">et ce qui</tspan><tspan x=\"40\" y=\"247\">dépasse</tspan></text><text font-size=\"14\" font-family=\"Liberation Sans\" fill=\"#123456\" opacity=\"1\"><tspan x=\"200\" y=\"214\">Le texte chaîné passe</tspan><tspan x=\"200\" y=\"232\">d’un cadre à l’autre</tspan></text><image x=\"0\" y=\"300\" width=\"50\" height=\"50\" opacity=\"1\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,iVBORw0KGgo=\"/><line x1=\"0\" y1=\"0\" x2=\"900\" y2=\"4\" stroke=\"#df987a\" stroke-width=\"3\" opacity=\"0.4\"/>",
+  "<rect x=\"0\" y=\"0\" width=\"600\" height=\"800\" fill=\"#faf2e5\"/><text x=\"28\" y=\"47\" fill=\"#2b2239\" font-family=\"Liberation Mono\" font-size=\"47\">Sommaire</text><text x=\"28\" y=\"68\" fill=\"#2b2239\" font-family=\"Liberation Sans\" font-size=\"21\">Couverture</text><text x=\"548\" y=\"68\" text-anchor=\"end\" fill=\"#2b2239\" font-family=\"Liberation Sans\" font-size=\"21\">1</text><text x=\"28\" y=\"99\" fill=\"#2b2239\" font-family=\"Liberation Sans\" font-size=\"21\">Page 3</text><text x=\"548\" y=\"99\" text-anchor=\"end\" fill=\"#2b2239\" font-family=\"Liberation Sans\" font-size=\"21\">3</text>",
+  "<rect x=\"0\" y=\"0\" width=\"600\" height=\"800\" fill=\"#faf2e5\"/><text font-size=\"21\" font-family=\"Liberation Sans\" fill=\"#123456\" opacity=\"1\"><tspan x=\"-10\" y=\"31\">Supercalifragilisticexpialidocious extra</tspan></text>"
+ ],
+ "svgLinked": "<rect x=\"0\" y=\"0\" width=\"64\" height=\"4800\" fill=\"#faf2e5\"/><text font-size=\"47\" font-family=\"Liberation Mono\" fill=\"#2b2239\" opacity=\"1\"><tspan x=\"40\" y=\"87\">Un titre</tspan><tspan x=\"40\" y=\"145\">assez long</tspan></text><ellipse cx=\"12\" cy=\"45\" rx=\"2\" ry=\"25\" fill=\"#ABCDEF\" opacity=\"1\"/><rect x=\"40.11983432747643\" y=\"0\" width=\"100\" height=\"60\" fill=\"#123456\" opacity=\"0.7994008283626178\"/><text font-size=\"21\" font-family=\"Liberation Sans\" fill=\"#123456\" opacity=\"1\"><tspan x=\"40\" y=\"221\">et ce qui</tspan><tspan x=\"40\" y=\"247\">dépasse</tspan></text><text font-size=\"14\" font-family=\"Liberation Sans\" fill=\"#123456\" opacity=\"1\"><tspan x=\"200\" y=\"214\">Le texte chaîné passe</tspan><tspan x=\"200\" y=\"232\">d’un cadre à l’autre</tspan></text><image x=\"0\" y=\"300\" width=\"50\" height=\"50\" opacity=\"1\" preserveAspectRatio=\"none\" href=\"Assets/a1-Logo.png\"/><line x1=\"0\" y1=\"0\" x2=\"900\" y2=\"4\" stroke=\"#df987a\" stroke-width=\"3\" opacity=\"0.4\"/>",
+ "names": [
+  "a1-Logo-ete.jpg",
+  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.png"
+ ],
+ "identities": [
+  {
+   "primary": "#563ca5",
+   "secondary": "#df987a",
+   "background": "#faf2e5",
+   "text": "#2b2239",
+   "space": 24,
+   "title": "serif",
+   "body": "sans",
+   "base": 28,
+   "ratio": 2
+  },
+  {
+   "primary": "#563ca5",
+   "secondary": "#df987a",
+   "background": "#faf2e5",
+   "text": "#2b2239",
+   "space": 24,
+   "title": "serif",
+   "body": "sans",
+   "base": 28,
+   "ratio": 1.05
+  },
+  {
+   "primary": "#563ca5",
+   "secondary": "#df987a",
+   "background": "#faf2e5",
+   "text": "#2b2239",
+   "space": 13,
+   "title": "serif",
+   "body": "sans",
+   "base": 28,
+   "ratio": 1.28
+  }
+ ]
+}

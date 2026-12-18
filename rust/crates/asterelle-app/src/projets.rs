@@ -81,6 +81,8 @@ pub(crate) struct ProjetsState {
     pub stocks: Option<crate::stocks::StockState>,
     /// « Suivre les devoirs » (projets d’études).
     pub homework: Option<crate::devoirs::HomeworkState>,
+    /// « Mise en page » (projets Dessin).
+    pub layout: Option<crate::mise_en_page::LayoutState>,
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
     pub bridge: Option<asterelle_studios::bridge::Bridge>,
     cache: RefCell<Option<CardCache>>,
@@ -250,6 +252,9 @@ impl Shell {
         }
         if self.projets.homework.is_some() {
             return self.render_homework(window, cx);
+        }
+        if self.projets.layout.is_some() {
+            return self.render_layout(window, cx);
         }
         if self.projets.studio.is_some() {
             return self.render_studio(window, cx);
@@ -449,6 +454,9 @@ impl Shell {
             o.notes.retain(|p| *p != deck);
         }
         if project.template == Template::Art {
+            // Comme `v_` de la 0.8.2 : « Mise en page.md » reste dans son atelier.
+            let layout = format!("{}/{}", project.folder, asterelle_studios::layout::FILE);
+            o.notes.retain(|p| *p != layout);
             o.notes.retain(|p| !notes.iter().any(|n| n.path == *p && asterelle_studios::drawing::is_drawing_note(&project.folder, &n.path, &n.text)));
         }
         if project.template == Template::Game {
@@ -686,6 +694,7 @@ impl Shell {
             Budget,
             Stock,
             Homework,
+            Layout,
         }
         let t = cx.theme().clone();
         let mut groups: Vec<(&str, Vec<(&str, Tool)>)> = Vec::new();
@@ -695,6 +704,9 @@ impl Shell {
         }
         if project.template == Template::Study {
             groups.push(("Atelier", vec![("Suivre les devoirs", Tool::Homework)]));
+        }
+        if project.template == Template::Art {
+            groups.push(("Atelier", vec![("Mise en page", Tool::Layout)]));
         }
         if matches!(project.template, Template::Game | Template::Roblox) {
             groups.push((
@@ -742,6 +754,7 @@ impl Shell {
                     Tool::Budget => this.open_budget(&fiche, w, cx),
                     Tool::Stock => this.open_stocks(&fiche, w, cx),
                     Tool::Homework => this.open_homework(&fiche, w, cx),
+                    Tool::Layout => this.open_layout(&fiche, w, cx),
                 })));
                 n += 1;
             }

@@ -1781,6 +1781,71 @@ fn main() -> Result<()> {
             }
             h.close(window)?;
         }
+        // Mise en page d’un projet Dessin : affiche, textes chaînés, animation, publication.
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let (handle, shell) = h.open(w, hgt, demo::vault())?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.run_submit(
+                    asterelle_app::forms::Submit::NewProject { title: "Nuit des étoiles".into(), template: asterelle_studios::projects::Template::Art },
+                    w,
+                    cx,
+                )
+            })?;
+            h.settle(window)?;
+            let fiche = "Projets/Dessin/Nuit des étoiles/Nuit des étoiles.md";
+            let book = asterelle_studios::layout::book(Some(&json!({
+                "identity": {"primary": "#2f2a5c", "secondary": "#e7a27f", "background": "#f6eee0", "text": "#2b2239", "space": 28, "title": "serif", "body": "sans", "base": 20, "ratio": 1.4},
+                "boards": [
+                    {"id": "affiche", "name": "Affiche", "width": 600, "height": 840, "columns": 6, "gutter": 16, "margin": 40, "elements": [
+                        {"id": "ciel", "name": "Ciel", "type": "rect", "x": 0, "y": 0, "w": 600, "h": 380, "ink": "primary"},
+                        {"id": "lune", "name": "Lune", "type": "ellipse", "x": 380, "y": 70, "w": 150, "h": 150, "ink": "secondary", "opacity": 0.95,
+                         "keys": [{"time": 0, "x": 380, "y": 210, "opacity": 0.2}, {"time": 3, "x": 380, "y": 70, "opacity": 0.95, "ease": [0, 0, 0.58, 1]}]},
+                        {"id": "etoile", "name": "Étoile", "type": "ellipse", "x": 120, "y": 120, "w": 10, "h": 10, "ink": "background"},
+                        {"id": "titre", "name": "Titre", "type": "text", "x": 40, "y": 412, "w": 520, "h": 130, "level": "display", "ink": "primary", "text": "Nuit des étoiles"},
+                        {"id": "texte-1", "name": "Présentation, colonne 1", "type": "text", "x": 40, "y": 560, "w": 250, "h": 130, "flow": "presentation", "chain": 1},
+                        {"id": "texte-2", "name": "Présentation, colonne 2", "type": "text", "x": 310, "y": 560, "w": 250, "h": 130, "flow": "presentation", "chain": 2},
+                        {"id": "filet", "name": "Filet", "type": "line", "x": 40, "y": 714, "w": 520, "h": 0, "ink": "secondary"},
+                        {"id": "infos", "name": "Infos pratiques", "type": "text", "x": 40, "y": 734, "w": 520, "h": 60, "level": "small", "text": "Samedi 18 juillet, 21 h · Observatoire de Montereau · Entrée libre"}
+                    ]},
+                    {"id": "programme", "name": "Programme", "width": 600, "height": 840, "mode": "spread", "elements": [
+                        {"id": "prog-titre", "name": "Titre du programme", "type": "text", "x": 52, "y": 60, "w": 500, "h": 80, "level": "title", "text": "Programme de la soirée"}
+                    ]}
+                ],
+                "duration": 6,
+                "markers": [{"name": "Lever de lune", "at": 3}],
+                "stories": [{"id": "presentation", "name": "Présentation", "body": "Le club d’astronomie ouvre ses télescopes au public pour une soirée d’observation. Lune, Saturne et amas d’étoiles seront visibles si le ciel reste dégagé. Apporte une veste chaude et une lampe rouge pour garder les yeux habitués à la nuit."}]
+            })));
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.open_layout(fiche, w, cx);
+                s.save_layout_public(book.clone(), w, cx);
+            })?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.notice = None;
+                s.select_layout_object("lune", cx);
+            })?;
+            h.shot(window, &out.join(format!("mise-en-page-{theme}-{tag}.jpg")))?;
+            let boards = h.cx.update(|cx| shell.read(cx).layout_book().and_then(Result::ok).map_or(0, |b| b.boards.len()));
+            if boards != 2 {
+                failures.push(format!("Mise en page : {boards} plans au lieu de 2 en {tag} ({theme})"));
+            }
+            if tag == "1440x900" {
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.set_layout_tab("motion", cx);
+                    s.seek_layout(1.5, cx);
+                })?;
+                h.shot(window, &out.join(format!("mise-en-page-animation-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.set_layout_tab("print", cx);
+                    s.toggle_layout_checks(cx);
+                })?;
+                h.shot(window, &out.join(format!("mise-en-page-publication-{theme}-{tag}.jpg")))?;
+            }
+            h.close(window)?;
+        }
     }
 
     // 2. Échelles Windows 125 à 200 % : le Bureau tient toujours.

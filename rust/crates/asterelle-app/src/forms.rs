@@ -60,6 +60,16 @@ pub enum Submit {
         op: &'static str,
         id: String,
     },
+    /// Mise en page modifiée (`base` : document à l’ouverture du formulaire).
+    Layout {
+        base: Box<asterelle_studios::layout::Book>,
+        outcome: Box<asterelle_studios::layout::Outcome>,
+    },
+    /// « Comparer deux couples de polices ».
+    LayoutPair {
+        title: String,
+        body: String,
+    },
     /// Achat simulé dans les enveloppes du mois.
     BudgetSimulation {
         movements: Vec<asterelle_studios::budget::Movement>,
@@ -262,6 +272,21 @@ pub enum Kind {
         confirm: &'static str,
         book: Box<serde_json::Value>,
         today: String,
+    },
+    /// Formulaire de l’atelier de mise en page (`op` : board, object, identity, pairs, story, distribute, key, marker, duration).
+    Layout {
+        op: &'static str,
+        target: String,
+        title: String,
+        /// Clé, libellé, valeur, plusieurs lignes.
+        values: Vec<(String, String, String, bool)>,
+        choices: Vec<(String, Choice)>,
+        confirm: &'static str,
+        removable: bool,
+        base: Box<asterelle_studios::layout::Book>,
+        board: String,
+        object: String,
+        checked: Vec<String>,
     },
     Stock {
         op: &'static str,
@@ -528,7 +553,7 @@ impl Form {
                 .collect(),
             Kind::Budget { inputs, .. } => inputs.iter().map(|(_, label, value, hint)| make(label, value, hint)).collect(),
             Kind::Stock { inputs, .. } => inputs.iter().map(|(_, label, value)| make(label, value, "")).collect(),
-            Kind::Homework { values, .. } => values
+            Kind::Homework { values, .. } | Kind::Layout { values, .. } => values
                 .iter()
                 .map(|(_, label, value, long)| {
                     let editor = cx.new(|cx| {
@@ -555,7 +580,9 @@ impl Form {
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
             Kind::Version { kind } => vec![kind.selected],
             Kind::Forecast { choices, .. } => choices.iter().map(|c| c.selected).collect(),
-            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } | Kind::Homework { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
+            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } | Kind::Homework { choices, .. } | Kind::Layout { choices, .. } => {
+                choices.iter().map(|(_, c)| c.selected).collect()
+            }
             _ => Vec::new(),
         };
         Self { kind, fields, repeat, picks, error: None, focus: cx.focus_handle(), focused_once: false }
@@ -772,6 +799,7 @@ impl Form {
                 let (next, id) = asterelle_studios::homework::apply(book, op, &fields, today, &mut uuid_like)?;
                 Ok(Submit::Homework { base: book.clone(), book: Box::new(next), op, id })
             }
+            Kind::Layout { .. } => self.build_layout(false, cx),
             Kind::RobloxPlace => {
                 let label = self.text(0, cx);
                 if label.is_empty() || label.encode_utf16().count() > 72 {
@@ -1001,11 +1029,27 @@ impl Form {
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => self.picks = choices.iter().map(|(_, c)| c.selected).collect(),
             Kind::Version { kind } => self.picks = vec![kind.selected],
             Kind::Forecast { choices, .. } => self.picks = choices.iter().map(|c| c.selected).collect(),
-            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } | Kind::Homework { choices, .. } => {
+            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } | Kind::Homework { choices, .. } | Kind::Layout { choices, .. } => {
                 self.picks = choices.iter().map(|(_, c)| c.selected).collect()
             }
             _ => {}
         }
+    }
+
+    /// Formulaire de mise en page : champs saisis, choix, puis `layout::apply` (« Retirer » : `remove`).
+    pub(crate) fn build_layout(&self, remove: bool, cx: &App) -> Result<Submit, String> {
+        let Kind::Layout { op, target, values, choices, base, board, object, checked, .. } = &self.kind else { return Err(String::new()) };
+        let mut fields: Vec<(String, String)> = values.iter().enumerate().map(|(i, (k, ..))| (k.clone(), self.raw(i, cx))).collect();
+        for ((k, c), &p) in choices.iter().zip(&self.picks) {
+            fields.push((k.clone(), c.options.get(p).map(|o| o.0.clone()).unwrap_or_default()));
+        }
+        let get = |k: &str| fields.iter().find(|f| f.0 == k).map(|f| f.1.clone()).unwrap_or_default();
+        if *op == "pairs" {
+            return Ok(Submit::LayoutPair { title: get("title"), body: get("body") });
+        }
+        let command = asterelle_studios::layout::Command { op, target, board, object, checked, fields: &fields, remove };
+        let outcome = asterelle_studios::layout::apply(base, &command, &mut uuid_like)?;
+        Ok(Submit::Layout { base: base.clone(), outcome: Box::new(outcome) })
     }
 
     pub fn set_field(&mut self, i: usize, text: &str, cx: &mut Context<Self>) {
@@ -1038,7 +1082,7 @@ impl Form {
             Kind::Version { .. } => "Enregistrer un point de retour".into(),
             Kind::VersionRestore { .. } => "Restaurer les fichiers sélectionnés".into(),
             Kind::Routines { .. } => "Routines du jour".into(),
-            Kind::Budget { title, .. } | Kind::Stock { title, .. } | Kind::Homework { title, .. } => title.clone().into(),
+            Kind::Budget { title, .. } | Kind::Stock { title, .. } | Kind::Homework { title, .. } | Kind::Layout { title, .. } => title.clone().into(),
             Kind::Forecast { tab: "projection", .. } => "Relier les hypothèses".into(),
             Kind::Forecast { tab, id, .. } => format!(
                 "{} · {}",
@@ -1114,7 +1158,7 @@ impl Form {
             Kind::Forecast { .. } => "Enregistrer",
             Kind::Budget { confirm, .. } => confirm,
             Kind::Stock { .. } => "Enregistrer",
-            Kind::Homework { confirm, .. } => confirm,
+            Kind::Homework { confirm, .. } | Kind::Layout { confirm, .. } => confirm,
             Kind::RobloxPlace => "Ajouter la place",
             Kind::Backup => "Choisir le dossier",
             Kind::Restore => "Choisir la sauvegarde",
@@ -1380,7 +1424,9 @@ impl Render for Form {
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
             Kind::Version { kind } => vec![kind],
             Kind::Forecast { choices, .. } => choices.iter().collect(),
-            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } | Kind::Homework { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
+            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } | Kind::Homework { choices, .. } | Kind::Layout { choices, .. } => {
+                choices.iter().map(|(_, c)| c).collect()
+            }
             _ => Vec::new(),
         };
         // Mouvement de stock : le départ n’existe pas pour une entrée, l’arrivée pas pour une sortie.
@@ -1612,6 +1658,20 @@ impl Render for Form {
                     .into_any_element(),
             );
         }
+        if let Kind::Layout { removable: true, .. } = &self.kind {
+            actions.insert(
+                0,
+                button("retirer", "Retirer", ButtonKind::Ghost, cx)
+                    .on_click(cx.listener(|this, _, _, cx| match this.build_layout(true, cx) {
+                        Ok(s) => cx.emit(FormEvent::Submit(s)),
+                        Err(e) => {
+                            this.error = Some(e.into());
+                            cx.notify();
+                        }
+                    }))
+                    .into_any_element(),
+            );
+        }
         if let Kind::Montage { track, id: Some(id), .. } = &self.kind {
             let (track, id) = (*track, id.clone());
             actions.insert(
@@ -1655,6 +1715,10 @@ pub fn size(kind: &Kind) -> (f32, f32) {
                 640.,
                 (200. + 74. * values.len() as f32 + 90. * long + 70. * choices.len() as f32 + 32. * toggles.len() as f32 + 22. * notes.len() as f32).min(860.),
             )
+        }
+        Kind::Layout { values, choices, .. } => {
+            let long = values.iter().filter(|v| v.3).count() as f32;
+            (640., (200. + 74. * values.len() as f32 + 90. * long + 70. * choices.len() as f32).min(860.))
         }
         Kind::Budget { inputs, choices, notes, .. } => {
             (600., (200. + 74. * inputs.len() as f32 + 70. * choices.len() as f32 + 22. * notes.len() as f32).min(820.))
