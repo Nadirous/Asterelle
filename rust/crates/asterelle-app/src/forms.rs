@@ -4,6 +4,7 @@
 
 use asterelle_core::NoteId;
 use asterelle_core::agenda::{self, Event, Repeat};
+use asterelle_studios::game_tests::{self, Sheet};
 use asterelle_studios::projects::{self, TEMPLATES, Template};
 use asterelle_studios::{business, drawing, levels, montage, portfolio, study};
 use asterelle_ui::components::{ButtonKind, button, field, icon, sheet_layout};
@@ -18,6 +19,11 @@ use serde_json::{Value, json};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Submit {
+    /// Fiche du carnet « Essais du jeu » (`sheet` vide : questions d’entretien).
+    GameTest {
+        sheet: Option<Sheet>,
+        fields: game_tests::Fields,
+    },
     RobloxPlace {
         label: String,
         place: String,
@@ -143,6 +149,14 @@ pub enum FormEvent {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
+    /// Fiche du carnet « Essais du jeu » : champs `(clé, valeur)`, listes de choix `(clé, choix)`.
+    GameTest {
+        sheet: Option<Sheet>,
+        id: Option<String>,
+        values: Vec<(&'static str, String)>,
+        choices: Vec<(&'static str, Choice)>,
+        book: Box<Value>,
+    },
     /// « Ajouter une place de test » d’un projet Roblox.
     RobloxPlace,
     NewNote,
@@ -251,6 +265,7 @@ impl Form {
             repeat = template.and_then(|t| TEMPLATES.iter().position(|x| *x == t)).unwrap_or(usize::MAX);
         }
         let fields = match &kind {
+            Kind::GameTest { sheet, values, .. } => game_editors(*sheet, values, cx),
             Kind::NewProject { .. } => vec![make("Nom du projet", "", "Mon projet")],
             Kind::AddTask { .. } => vec![make("Tâche", "", "Prochaine action"), make("Échéance", "", "AAAA-MM-JJ, facultatif")],
             Kind::Steps { .. } => vec![make("Consigne", "", "Colle la consigne : une étape par phrase")],
@@ -382,6 +397,7 @@ impl Form {
         };
         let picks = match &kind {
             Kind::Portfolio { choices, .. } => choices.iter().map(|c| c.selected).collect(),
+            Kind::GameTest { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
             _ => Vec::new(),
         };
         Self { kind, fields, repeat, picks, error: None, focus: cx.focus_handle(), focused_once: false }
@@ -563,6 +579,34 @@ impl Form {
                 }
                 Ok(Submit::Portfolio { op: *op, id: id.clone(), values, picks, remove: false })
             }
+            Kind::GameTest { sheet, id, values, choices, book } => {
+                let mut fields = game_tests::Fields::new();
+                for (i, (key, _)) in values.iter().enumerate() {
+                    fields.insert((*key).to_owned(), Value::String(self.text(i, cx)));
+                }
+                for ((key, c), &i) in choices.iter().zip(&self.picks) {
+                    fields.insert((*key).to_owned(), Value::String(c.options.get(i).map(|o| o.0.clone()).unwrap_or_default()));
+                }
+                fields.insert("id".into(), Value::String(id.clone().unwrap_or_default()));
+                let Some(sheet) = sheet else {
+                    let text = fields.get("interview").and_then(Value::as_str).unwrap_or("").to_owned();
+                    game_tests::save_interview(book, &text)?;
+                    return Ok(Submit::GameTest { sheet: None, fields });
+                };
+                if *sheet == Sheet::Scenario {
+                    let text = |f: &game_tests::Fields, k: &str| f.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
+                    let studio = game_tests::studio_lines(&text(&fields, "studio"))?;
+                    let commands = game_tests::replay_commands(&text(&fields, "commands"))?;
+                    let (players, platform) = (text(&fields, "players"), text(&fields, "platform"));
+                    fields.insert("studio".into(), Value::String(studio));
+                    if !commands.is_empty() {
+                        let players = if players.is_empty() { json!(1) } else { Value::String(players) };
+                        fields.insert("replay".into(), json!({"platform": platform, "players": players, "commands": commands}));
+                    }
+                }
+                game_tests::save(book, *sheet, &fields, &game_tests::now_iso(), || "verification".into())?;
+                Ok(Submit::GameTest { sheet: Some(*sheet), fields })
+            }
             Kind::Business { op: None, .. } => Ok(Submit::BusinessReport { limits: self.text(0, cx), questions: self.text(1, cx) }),
             Kind::Business { op: Some(op), id, hypothesis, book, .. } => {
                 use business::Operation as O;
@@ -632,8 +676,10 @@ impl Form {
 
     /// Reprend les choix de `Kind::Portfolio` (après un changement fait depuis le code).
     pub fn reset_picks(&mut self) {
-        if let Kind::Portfolio { choices, .. } = &self.kind {
-            self.picks = choices.iter().map(|c| c.selected).collect();
+        match &self.kind {
+            Kind::Portfolio { choices, .. } => self.picks = choices.iter().map(|c| c.selected).collect(),
+            Kind::GameTest { choices, .. } => self.picks = choices.iter().map(|(_, c)| c.selected).collect(),
+            _ => {}
         }
     }
 
@@ -655,6 +701,8 @@ impl Form {
 
     fn title(&self) -> SharedString {
         match &self.kind {
+            Kind::GameTest { sheet: Some(sheet), .. } => sheet.title().into(),
+            Kind::GameTest { sheet: None, .. } => "Questions d’entretien".into(),
             Kind::NewNote => "Nouvelle note".into(),
             Kind::Rename { .. } => "Renommer ou déplacer".into(),
             Kind::Trash { title, .. } => format!("Mettre « {title} » à la corbeille").into(),
@@ -711,6 +759,7 @@ impl Form {
 
     fn confirm_label(&self) -> &'static str {
         match self.kind {
+            Kind::GameTest { .. } => "Enregistrer",
             Kind::NewNote => "Créer",
             Kind::Rename { .. } => "Renommer",
             Kind::Trash { .. } => "Mettre à la corbeille",
@@ -735,6 +784,63 @@ impl Form {
             Kind::Business { op: None, .. } => "Exporter le bilan",
             Kind::Business { .. } => "Enregistrer",
         }
+    }
+}
+
+/// Champs d’une fiche du carnet « Essais du jeu », d’une ou plusieurs lignes.
+fn game_editors(sheet: Option<Sheet>, values: &[(&'static str, String)], cx: &mut Context<Form>) -> Vec<(SharedString, Entity<TextEditor>)> {
+    values
+        .iter()
+        .map(|(key, value)| {
+            let (label, hint, multi) = game_field(sheet, key);
+            let editor =
+                cx.new(|cx| if multi { TextEditor::new(value.clone(), cx).placeholder(hint) } else { TextEditor::new(value.clone(), cx).single_line(hint) });
+            (SharedString::from(label), editor)
+        })
+        .collect()
+}
+
+/// Libellé, aide et forme (plusieurs lignes) d’un champ du carnet « Essais du jeu ».
+fn game_field(sheet: Option<Sheet>, key: &str) -> (&'static str, &'static str, bool) {
+    match (sheet, key) {
+        (None, _) => ("Questions à poser après la partie", "- Où as-tu hésité ?", true),
+        (Some(Sheet::Report), "version") => ("Version observée", "Facultatif si un groupe est lié", false),
+        (Some(Sheet::Report | Sheet::Plan), "scene") => ("Niveau ou scène", "Tutoriel", false),
+        (Some(Sheet::Report), "moment") => ("Moment ou mécanique", "Premier saut", false),
+        (Some(Sheet::Report), "player") => ("Alias du testeur", "Lina", false),
+        (Some(Sheet::Report), "minute") => ("Heure ou minute du test", "Ex. 12 min", false),
+        (Some(Sheet::Report), "body") => ("Observation ou avis", "Ce que tu as vu ou entendu", true),
+        (Some(Sheet::Report), "steps") => ("Étapes pour reproduire le bug", "Pour un bug, facultatif sinon", true),
+        (Some(Sheet::Report), "expected") => ("Résultat attendu", "Pour un bug, facultatif sinon", true),
+        (Some(Sheet::Report), "tags") => ("Thèmes séparés par des virgules", "saut, caméra", false),
+        (Some(Sheet::Group), "name") => ("Nom du groupe", "Classe de 4e B", false),
+        (Some(Sheet::Group), "version") => ("Version attribuée", "Prototype 2", false),
+        (Some(Sheet::Group), "code") => ("Code à donner au groupe", "6 à 12 caractères", false),
+        (Some(Sheet::Group), "used") => ("Code relevé pendant le test", "Facultatif", false),
+        (Some(Sheet::Group), "notes") => ("Notes sur le groupe", "Facultatif", true),
+        (Some(Sheet::Term), "title") => ("Terme commun", "Caméra", false),
+        (Some(Sheet::Term), "aliases") => ("Variantes séparées par des virgules", "vue, angle", false),
+        (Some(Sheet::Term), "definition") => ("Définition", "Ce que ce mot veut dire dans le projet", true),
+        (Some(Sheet::Plan), "discover") => ("Découverte (min)", "0 à 360", false),
+        (Some(Sheet::Plan), "practice") => ("Maîtrise (min)", "0 à 360", false),
+        (Some(Sheet::Plan), "finish") => ("Résolution (min)", "0 à 360", false),
+        (Some(Sheet::Plan), "notes") => ("Notes de préparation", "Facultatif", true),
+        (Some(Sheet::Scenario), "name") => ("Nom du scénario", "Premier parcours", false),
+        (Some(Sheet::Scenario), "place") => ("Place ou niveau", "Obby des lucioles", false),
+        (Some(Sheet::Scenario), "version") => ("Version testée", "Facultatif", false),
+        (Some(Sheet::Scenario), "steps") => ("Une étape par ligne", "Rejoindre la première balise", true),
+        (Some(Sheet::Scenario), "expected") => ("Résultat attendu", "Ce qui doit se passer", true),
+        (Some(Sheet::Scenario), "observed") => ("Résultat observé", "Facultatif", true),
+        (Some(Sheet::Scenario), "studio") => ("Vérifications dans Roblox Studio, une par ligne", "Décor/Porte | Présent", true),
+        (Some(Sheet::Scenario), "players") => ("Nombre de joueurs", "1 à 4", false),
+        (Some(Sheet::Scenario), "commands") => ("Commandes du joueur, une par ligne", "Rejoindre | Joueur 1 | 3 | Décor/Arrivée", true),
+        (Some(Sheet::Activity), "scene") => ("Étape observée", "Ex. Tutoriel", false),
+        (Some(Sheet::Activity), "version") => ("Version du jeu", "Prototype 2", false),
+        (Some(Sheet::Activity), "date") => ("Date de mesure", "AAAA-MM-JJ", false),
+        (Some(Sheet::Activity), "started") => ("Joueurs arrivés", "120", false),
+        (Some(Sheet::Activity), "continued") => ("Joueurs qui ont continué", "84", false),
+        (Some(Sheet::Activity), "source") => ("Source des chiffres", "Ex. Roblox Analytics", false),
+        _ => ("", "", false),
     }
 }
 
@@ -877,8 +983,13 @@ impl Render for Form {
                 );
             }
         }
-        if let Kind::Portfolio { choices, .. } = &self.kind {
-            for (ci, c) in choices.iter().enumerate() {
+        let lists: Vec<&Choice> = match &self.kind {
+            Kind::Portfolio { choices, .. } => choices.iter().collect(),
+            Kind::GameTest { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
+            _ => Vec::new(),
+        };
+        {
+            for (ci, c) in lists.into_iter().enumerate() {
                 let mut row = div().flex().flex_wrap().gap(space::S2);
                 for (i, (_, label)) in c.options.iter().enumerate() {
                     let chosen = self.picks.get(ci) == Some(&i);
@@ -1052,6 +1163,9 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::Trash { .. } => (520., 280.),
         Kind::Capture => (560., 260.),
         Kind::RobloxPlace => (560., 340.),
+        Kind::GameTest { sheet: Some(Sheet::Report | Sheet::Scenario), .. } => (660., 780.),
+        Kind::GameTest { sheet: Some(Sheet::Group | Sheet::Activity | Sheet::Plan), .. } => (580., 600.),
+        Kind::GameTest { .. } => (620., 520.),
         Kind::Rename { .. } => (560., 320.),
         Kind::NewNote => (560., 340.),
         Kind::Event { .. } => (600., 640.),

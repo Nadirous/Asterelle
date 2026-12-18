@@ -986,7 +986,15 @@ impl Shell {
         // Rejouer un scénario.
         let scenarios = self.studio_scenarios();
         let replay_ready = snap["replayReady"] == true;
-        let mut replay = card("scenario", cx).child(title("Rejouer un scénario", cx));
+        let project_path = self.projets.studio.as_ref().map(|st| st.project.clone()).unwrap_or_default();
+        let mut replay = card("scenario", cx).child(
+            div().flex().flex_wrap().items_center().justify_between().gap(space::S3).child(title("Rejouer un scénario", cx)).child(
+                button("ouvrir-essais", "Scénarios de test", ButtonKind::Ghost, cx)
+                    .child(icon(Icon::ListChecks, 16., t.text_secondary))
+                    .flex_row_reverse()
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_essais(&project_path, w, cx))),
+            ),
+        );
         match &scenarios {
             Err(e) => replay = replay.child(div().text_size(px(13.)).text_color(t.negative).child(*e)),
             Ok(list) if list.is_empty() => {

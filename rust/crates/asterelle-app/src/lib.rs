@@ -27,6 +27,7 @@ pub mod montage;
 pub mod portefeuille;
 pub mod projets;
 pub mod revisions;
+pub mod essais;
 pub mod studio;
 pub mod palette;
 mod reglages;
@@ -2599,6 +2600,163 @@ mod tests {
             }
             s.close_studio(cx);
         });
+    }
+    #[gpui::test]
+    fn the_game_tests_book_keeps_reports_groups_scenarios_and_measures_on_disk(cx: &mut TestAppContext) {
+        use asterelle_studios::game_tests::{self as gt, Sheet};
+        use asterelle_studios::projects::Template;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-essais")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) =
+            cx.add_window_view(|_, cx| Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx));
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Obby des lucioles".into(), template: Template::Roblox }, w, cx));
+        settle(cx);
+        let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md";
+        let note = dir.path().join("Projets/Jeux Roblox/Obby des lucioles/Essais du jeu.md");
+        shell.update_in(cx, |s, w, cx| s.open_essais(fiche, w, cx));
+        settle(cx);
+        assert!(!note.exists(), "aucune note tant que rien n’est enregistré");
+        let book = || gt::read(&std::fs::read_to_string(&note).unwrap(), &gt::now_iso()).unwrap();
+        // Remplit le formulaire ouvert (index, texte), l’envoie et rend son erreur.
+        let fill = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, values: &[(usize, &str)]| -> Option<String> {
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("fiche ouverte"));
+            form.update(cx, |f, cx| {
+                for (i, v) in values {
+                    f.set_field(*i, v, cx);
+                }
+                f.submit(cx);
+            });
+            settle(cx);
+            let error = form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+            if error.is_some() {
+                shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+            }
+            error
+        };
+
+        // Retour : un avis demande le moment et l’alias, comme la 0.8.2.
+        shell.update_in(cx, |s, w, cx| s.edit_game_test(Some(Sheet::Report), None, w, cx));
+        let err = fill(&shell, cx, &[(1, "Tutoriel"), (5, "Le saut paraît trop court")]);
+        assert_eq!(err.as_deref(), Some("Pour un avis, indique le moment ou la mécanique et un alias de testeur."));
+        assert!(!note.exists());
+        shell.update_in(cx, |s, w, cx| s.edit_game_test(Some(Sheet::Report), None, w, cx));
+        let err = fill(&shell, cx, &[(1, "Tutoriel"), (2, "Premier saut"), (3, "Lina"), (5, "Le saut paraît trop court"), (8, "saut, caméra, saut")]);
+        assert_eq!(err, None);
+        let b = book();
+        assert_eq!(b["reports"].as_array().unwrap().len(), 1);
+        assert_eq!(b["reports"][0]["type"], "feedback");
+        assert_eq!(b["reports"][0]["tags"], serde_json::json!(["saut", "caméra"]));
+        assert!(std::fs::read_to_string(&note).unwrap().starts_with("# Essais du jeu\n"));
+
+        // Glossaire : un synonyme déjà pris est refusé.
+        shell.update_in(cx, |s, w, cx| s.edit_game_test(Some(Sheet::Term), None, w, cx));
+        assert_eq!(fill(&shell, cx, &[(0, "Saut"), (1, "bond"), (2, "Passage d’une plateforme à l’autre")]), None);
+        shell.update_in(cx, |s, w, cx| s.edit_game_test(Some(Sheet::Term), None, w, cx));
+        assert_eq!(
+            fill(&shell, cx, &[(0, "Élan"), (1, "Bond"), (2, "Course avant le saut")]).as_deref(),
+            Some("Un terme ou synonyme est déjà dans le glossaire.")
+        );
+        let themes = gt::feedback_themes(&book(), &book()["reports"].as_array().unwrap().iter().collect::<Vec<_>>());
+        let titles: Vec<(&str, usize)> = themes.iter().map(|t| (t.title.as_str(), t.players)).collect();
+        assert_eq!(titles, [("caméra", 1), ("Saut", 1)], "le mot du glossaire remplace la variante");
+
+        // Groupe : code libre proposé ; une fois créé, sa version et son code ne changent plus.
+        shell.update_in(cx, |s, w, cx| s.edit_game_test(Some(Sheet::Group), None, w, cx));
+        assert_eq!(fill(&shell, cx, &[(0, "Classe de 4e B"), (1, "Prototype 2")]), None);
+        let group = book()["groups"][0].clone();
+        let code = group["code"].as_str().unwrap().to_owned();
+        assert!(code.len() == 8 && code.chars().all(|c| "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".contains(c)), "{code}");
+        let gid = group["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, w, cx| s.edit_game_test(Some(Sheet::Group), Some(&gid), w, cx));
+        assert_eq!(fill(&shell, cx, &[(1, "abcdef")]), None);
+        let group = book()["groups"][0].clone();
+        assert_eq!((group["code"].as_str(), group["version"].as_str(), group["used"].as_str()), (Some(code.as_str()), Some("Prototype 2"), Some("ABCDEF")));
+
+        // Scénario Roblox : vérifications Studio et commandes rejouées en lignes lisibles.
+        shell.update_in(cx, |s, w, cx| s.edit_game_test(Some(Sheet::Scenario), None, w, cx));
+        let err = fill(&shell, cx, &[(0, "Arrivée"), (1, "Obby"), (3, "Rejoindre l’arrivée"), (4, "Le score augmente"), (8, "Voler | Joueur 1 | 3")]);
+        assert_eq!(err.as_deref(), Some("Écris chaque commande ainsi · Rejoindre | Joueur 1 | 3 | Décor/Arrivée."));
+        shell.update_in(cx, |s, w, cx| s.edit_game_test(Some(Sheet::Scenario), None, w, cx));
+        let err = fill(
+            &shell,
+            cx,
+            &[
+                (0, "Arrivée"),
+                (1, "Obby"),
+                (3, "Partir du départ\nRejoindre l’arrivée"),
+                (4, "Le score augmente"),
+                (6, "Parcours_Asterelle/Arrivee | Présent\nDécor/Ancien | Absent"),
+                (8, "Rejoindre | Joueur 1 | 2,5 | Parcours_Asterelle/Arrivee\nSauter | Tous | 1"),
+            ],
+        );
+        assert_eq!(err, None);
+        let sc = book()["scenarios"][0].clone();
+        assert_eq!(sc["steps"], serde_json::json!(["Partir du départ", "Rejoindre l’arrivée"]));
+        assert_eq!(
+            sc["studio"],
+            serde_json::json!([{"path": ["Parcours_Asterelle", "Arrivee"], "absent": false}, {"path": ["Décor", "Ancien"], "absent": true}])
+        );
+        assert_eq!(sc["replay"]["commands"][0], serde_json::json!({"action": "walk", "player": 1, "seconds": 2.5, "path": ["Parcours_Asterelle", "Arrivee"]}));
+        assert_eq!(sc["replay"]["commands"][1], serde_json::json!({"action": "jump", "player": 0, "seconds": 1}));
+        // Le studio lit le même carnet.
+        shell.update_in(cx, |s, w, cx| s.open_studio(fiche, w, cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.studio_scenarios().unwrap().len()), 1);
+        shell.update(cx, |s, cx| {
+            if let Some(b) = s.projets.bridge.clone() {
+                b.shutdown();
+            }
+            s.close_studio(cx);
+        });
+        shell.update_in(cx, |s, w, cx| s.open_essais(fiche, w, cx));
+
+        // Suivi des joueurs : continuer ne peut pas dépasser les arrivées.
+        shell.update_in(cx, |s, w, cx| s.edit_game_test(Some(Sheet::Activity), None, w, cx));
+        let err = fill(&shell, cx, &[(0, "Tutoriel"), (1, "Prototype 2"), (3, "120"), (4, "130")]);
+        assert_eq!(err.as_deref(), Some("Indique le nombre de joueurs entrés dans l’étape et combien ont continué."));
+        shell.update_in(cx, |s, w, cx| s.edit_game_test(Some(Sheet::Activity), None, w, cx));
+        assert_eq!(fill(&shell, cx, &[(0, "Tutoriel"), (1, "Prototype 2"), (3, "120"), (4, "84"), (5, "Roblox Analytics")]), None);
+        assert_eq!(essais::percent(36. / 120.), "30\u{202f}%");
+        assert_eq!(essais::percent(1. / 3.), "33,3\u{202f}%");
+
+        // Filtres des retours, onglets et entretien.
+        shell.update(cx, |s, cx| s.set_essais_filter(Some("PREMIER"), None, None, cx));
+        assert_eq!(gt::filter_reports(&book(), "PREMIER", "", "").len(), 1);
+        assert_eq!(gt::filter_reports(&book(), "boss", "", "").len(), 0);
+        assert_eq!(gt::filter_reports(&book(), "", "bug", "").len(), 0);
+        for tab in 0..essais::TABS.len() {
+            shell.update(cx, |s, cx| s.set_essais_tab(tab, cx));
+            settle(cx);
+        }
+        shell.update_in(cx, |s, w, cx| s.edit_game_test(None, None, w, cx));
+        assert_eq!(fill(&shell, cx, &[]), None);
+        assert_eq!(book()["interview"].as_str(), Some(gt::INTERVIEW.trim()));
+        let export = shell.read_with(cx, |s, _| s.interview_export()).unwrap();
+        assert!(export.starts_with("# Questions pour les testeurs · Obby des lucioles\n\n- À quel moment"));
+
+        // Une note abîmée n’est jamais réécrite.
+        let broken = "# Essais du jeu\n\n```asterelle-game-tests\n{abîmé\n```\n";
+        let path = "Projets/Jeux Roblox/Obby des lucioles/Essais du jeu.md";
+        let id = shell.read_with(cx, |s, _| s.note_at(path).unwrap());
+        let rev = shell.read_with(cx, |s, _| s.revs.get(id.0).cloned());
+        shell.update_in(cx, |s, w, cx| s.apply_op(actions::Op::Write { path: path.into(), text: broken.into(), expected: rev }, None, "", w, cx));
+        settle(cx);
+        let mut fields = gt::Fields::new();
+        fields.insert("title".into(), "Caméra".into());
+        fields.insert("definition".into(), "Vue du joueur".into());
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::GameTest { sheet: Some(Sheet::Term), fields }, w, cx));
+        settle(cx);
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), broken);
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(gt::UNREADABLE));
     }
     #[gpui::test]
     fn the_business_book_tests_an_idea_on_disk(cx: &mut TestAppContext) {

@@ -337,6 +337,7 @@ dependencies = [
  "asterelle-ui",
  "chrono",
  "futures",
+ "getrandom 0.3.4",
  "global-hotkey",
  "gpui",
  "gpui_platform",

@@ -61,6 +61,8 @@ pub(crate) struct ProjetsState {
     pub business: Option<crate::cahier::BusinessState>,
     /// Portefeuille ouvert pour le projet Organisation.
     pub portfolio: Option<crate::portefeuille::PortfolioState>,
+    /// Carnet « Essais du jeu » ouvert pour un projet Jeu ou Roblox.
+    pub essais: Option<crate::essais::EssaisState>,
     /// Atelier Roblox Studio ouvert pour le projet Roblox.
     pub studio: Option<crate::studio::StudioState>,
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
@@ -208,6 +210,9 @@ impl Shell {
         }
         if self.projets.business.is_some() {
             return self.render_business(window, cx);
+        }
+        if self.projets.essais.is_some() {
+            return self.render_essais(window, cx);
         }
         if self.projets.studio.is_some() {
             return self.render_studio(window, cx);
@@ -533,6 +538,15 @@ impl Shell {
                     .child(icon(Icon::Gamepad, 16., t.text_secondary))
                     .flex_row_reverse()
                     .on_click(cx.listener(move |this, _, w, cx| this.open_levels(&fiche, w, cx))),
+            );
+        }
+        if matches!(project.template, Template::Game | Template::Roblox) {
+            let fiche = fiche.clone();
+            resume_actions = resume_actions.child(
+                button("essais-jeu", "Essais du jeu", ButtonKind::Secondary, cx)
+                    .child(icon(Icon::ListChecks, 16., t.text_secondary))
+                    .flex_row_reverse()
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_essais(&fiche, w, cx))),
             );
         }
         let resume = section("reprendre", cx)

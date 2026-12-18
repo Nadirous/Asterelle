@@ -784,6 +784,109 @@ fn main() -> Result<()> {
                     s.close_studio(cx);
                 })?;
             }
+            // Essais du jeu du même projet : groupes, retours, glossaire, mesures et durées saisis par les fiches.
+            {
+                use asterelle_app::forms::Kind as FormKind;
+                use asterelle_studios::game_tests::Sheet;
+                let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md";
+                h.with_shell(window, &shell, |s, w, cx| s.open_essais(fiche, w, cx))?;
+                type Entry<'a> = (Sheet, Vec<(&'a str, &'a str)>, Vec<(usize, &'a str)>);
+                let entries: Vec<Entry> = vec![
+                    (Sheet::Group, vec![], vec![(0, "Classe de 4e B"), (1, "Prototype 2"), (2, "LUCIOLE4"), (3, "LUCIOLE4")]),
+                    (
+                        Sheet::Group,
+                        vec![],
+                        vec![(0, "Club jeu vidéo"), (1, "Prototype 3"), (2, "CRISTAL7"), (3, "LUCIOLE4"), (4, "Testé le mercredi après les cours")],
+                    ),
+                    (
+                        Sheet::Report,
+                        vec![("type", "feedback"), ("group", "Classe de 4e B")],
+                        vec![
+                            (1, "Tutoriel"),
+                            (2, "Premier saut"),
+                            (3, "Lina"),
+                            (4, "4 min"),
+                            (5, "Je ne savais pas qu’il fallait sauter sur la balise"),
+                            (8, "saut, checkpoint"),
+                        ],
+                    ),
+                    (
+                        Sheet::Report,
+                        vec![("type", "feedback"), ("group", "Classe de 4e B")],
+                        vec![
+                            (1, "Tutoriel"),
+                            (2, "Caméra"),
+                            (3, "Hugo"),
+                            (4, "6 min"),
+                            (5, "La caméra tourne trop vite dans le virage"),
+                            (8, "caméra, balise"),
+                        ],
+                    ),
+                    (
+                        Sheet::Report,
+                        vec![("type", "bug")],
+                        vec![
+                            (0, "Prototype 2"),
+                            (1, "Parcours"),
+                            (2, "Arrivée"),
+                            (4, "12 min"),
+                            (5, "L’arrivée ne compte pas la dernière balise"),
+                            (6, "Passer les deux balises\nToucher l’arrivée"),
+                            (7, "Le score passe à 2"),
+                            (8, "balise"),
+                        ],
+                    ),
+                    (Sheet::Term, vec![], vec![(0, "Balise"), (1, "checkpoint, drapeau"), (2, "Point de passage qui allume une luciole")]),
+                    (Sheet::Activity, vec![], vec![(0, "Tutoriel"), (1, "Prototype 2"), (2, "2026-12-12"), (3, "120"), (4, "96"), (5, "Roblox Analytics")]),
+                    (Sheet::Activity, vec![], vec![(0, "Parcours"), (1, "Prototype 2"), (2, "2026-12-12"), (3, "96"), (4, "58"), (5, "Roblox Analytics")]),
+                    (Sheet::Plan, vec![], vec![(0, "Tutoriel"), (1, "3"), (2, "5"), (3, "2")]),
+                    (Sheet::Plan, vec![], vec![(0, "Parcours"), (1, "4"), (2, "8"), (3, "3"), (4, "Prévoir un temps libre à la fin")]),
+                ];
+                for (sheet, picks, fields) in entries {
+                    h.with_shell(window, &shell, |s, w, cx| {
+                        s.edit_game_test(Some(sheet), None, w, cx);
+                        if let Some(form) = s.form.clone() {
+                            form.update(cx, |f, cx| {
+                                if let FormKind::GameTest { choices, .. } = &mut f.kind {
+                                    for (key, value) in &picks {
+                                        if let Some((_, c)) = choices.iter_mut().find(|(k, _)| k == key) {
+                                            c.selected = c.options.iter().position(|o| o.0 == *value || o.1 == *value).unwrap_or(0);
+                                        }
+                                    }
+                                }
+                                f.reset_picks();
+                                for (i, v) in &fields {
+                                    f.set_field(*i, v, cx);
+                                }
+                                f.submit(cx);
+                            });
+                        }
+                    })?;
+                }
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.edit_game_test(None, None, w, cx);
+                    if let Some(form) = s.form.clone() {
+                        form.update(cx, |f, cx| f.submit(cx));
+                    }
+                })?;
+                h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
+                h.shot(window, &out.join(format!("essais-{theme}-{tag}.jpg")))?;
+                let counts = h.cx.update(|cx| {
+                    shell
+                        .read(cx)
+                        .essais_book()
+                        .and_then(|b| b.2.ok())
+                        .map(|b| ["groups", "reports", "terms", "activity", "plans", "scenarios"].map(|k| b[k].as_array().map_or(0, Vec::len)))
+                });
+                if counts != Some([2, 3, 1, 2, 2, 1]) {
+                    failures.push(format!("Essais du jeu : fiches {counts:?} au lieu de [2, 3, 1, 2, 2, 1] en {tag} ({theme})"));
+                }
+                for (tab, name) in [(1, "scenarios"), (2, "suivi"), (3, "groupes"), (4, "durees")] {
+                    h.with_shell(window, &shell, |s, _, cx| s.set_essais_tab(tab, cx))?;
+                    h.shot(window, &out.join(format!("essais-{name}-{theme}-{tag}.jpg")))?;
+                }
+                h.with_shell(window, &shell, |s, _, cx| s.close_essais(cx))?;
+            }
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.

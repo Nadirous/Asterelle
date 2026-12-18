@@ -508,3 +508,276 @@ pub fn write(text: &str, book: &Value) -> String {
 pub fn fields<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> Fields {
     pairs.into_iter().map(|(k, v)| (k.to_owned(), Value::String(v.to_owned()))).collect()
 }
+
+/// Questions d’entretien proposées par la 0.8.2.
+pub const INTERVIEW: &str = "- À quel moment as-tu compris l’objectif ?\n- Où as-tu hésité ou demandé de l’aide ?\n- Qu’est-ce qui t’a donné envie de continuer ?\n- Quel passage essaierais-tu de changer ?\n";
+
+/// Nombre de fiches d’un type au plus.
+pub const MAX_ROWS: usize = 400;
+
+/// Type de fiche du carnet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sheet {
+    Report,
+    Group,
+    Term,
+    Plan,
+    Scenario,
+    Activity,
+}
+
+impl Sheet {
+    /// Liste du carnet qui range ce type de fiche.
+    pub fn key(self) -> &'static str {
+        match self {
+            Sheet::Report => "reports",
+            Sheet::Group => "groups",
+            Sheet::Term => "terms",
+            Sheet::Plan => "plans",
+            Sheet::Scenario => "scenarios",
+            Sheet::Activity => "activity",
+        }
+    }
+
+    /// Titre de la fenêtre de la fiche.
+    pub fn title(self) -> &'static str {
+        match self {
+            Sheet::Report => "Fiche de retour",
+            Sheet::Group => "Groupe de test",
+            Sheet::Term => "Terme du glossaire",
+            Sheet::Plan => "Durée d’un niveau",
+            Sheet::Scenario => "Scénario de test",
+            Sheet::Activity => "Mesure de fréquentation",
+        }
+    }
+}
+
+/// Code libre pour un groupe, tiré de `random` (8 octets), comme `vS`.
+pub fn group_code(book: &Value, mut random: impl FnMut() -> [u8; 8]) -> Result<String, &'static str> {
+    const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let taken: HashSet<&str> = book["groups"].as_array().into_iter().flatten().filter_map(|g| g["code"].as_str()).collect();
+    for _ in 0..20 {
+        let code: String = random().iter().map(|b| LETTERS[usize::from(b & 31)] as char).collect();
+        if !taken.contains(code.as_str()) {
+            return Ok(code);
+        }
+    }
+    Err("Impossible de créer un code libre. Réessaie.")
+}
+
+/// `submit` : vérifie la fiche, puis la remplace (même `id`) ou l’ajoute au carnet.
+/// `id` vide crée une fiche avec `fresh_id`. Un groupe modifié garde sa version et son code.
+pub fn save(book: &Value, sheet: Sheet, f: &Fields, now: &str, fresh_id: impl FnOnce() -> String) -> Result<Value, &'static str> {
+    let key = sheet.key();
+    let list = book[key].as_array().cloned().unwrap_or_default();
+    let asked = bounded(f.get("id"), 64);
+    let old = list.iter().find(|r| !asked.is_empty() && r["id"] == asked.as_str()).cloned();
+    let mut f = f.clone();
+    f.insert("id".into(), Value::String(if old.is_some() { asked } else { fresh_id() }));
+    if let Some(old) = &old {
+        if sheet == Sheet::Report {
+            f.insert("when".into(), old["when"].clone());
+        }
+        if sheet == Sheet::Group {
+            f.insert("version".into(), old["version"].clone());
+            f.insert("code".into(), old["code"].clone());
+        }
+    } else {
+        f.remove("when");
+    }
+    let groups = book["groups"].as_array().map_or(&[][..], Vec::as_slice);
+    let row = match sheet {
+        Sheet::Report => report(&f, groups, now)?,
+        Sheet::Group => group(&f)?,
+        Sheet::Term => term(&f)?,
+        Sheet::Plan => plan(&f)?,
+        Sheet::Scenario => scenario(&f)?,
+        Sheet::Activity => activity(&f)?,
+    };
+    if old.is_none() && list.len() >= MAX_ROWS {
+        return Err("Ce carnet contient déjà 400 fiches de ce type.");
+    }
+    let others = || list.iter().filter(|r| r["id"] != row["id"]);
+    if sheet == Sheet::Group && others().any(|g| g["code"] == row["code"]) {
+        return Err("Ce code a déjà été donné à un autre groupe.");
+    }
+    if sheet == Sheet::Term {
+        let words = |t: &Value| {
+            std::iter::once(t["title"].as_str().unwrap_or(""))
+                .chain(t["aliases"].as_array().into_iter().flatten().filter_map(Value::as_str))
+                .map(term_key)
+                .collect::<Vec<_>>()
+        };
+        let mine = words(&row);
+        if others().any(|t| words(t).iter().any(|w| mine.contains(w))) {
+            return Err("Un terme ou synonyme est déjà dans le glossaire.");
+        }
+    }
+    let mut next = book.clone();
+    next[key] = Value::Array(if old.is_some() {
+        list.iter().map(|r| if r["id"] == row["id"] { row.clone() } else { r.clone() }).collect()
+    } else {
+        list.into_iter().chain([row]).collect()
+    });
+    Ok(next)
+}
+
+/// Questions d’entretien enregistrées (texte nettoyé, 6 000 caractères au plus).
+pub fn save_interview(book: &Value, text: &str) -> Result<Value, &'static str> {
+    let text = cut(text.trim(), 6000);
+    if text.is_empty() {
+        return Err("Écris au moins une question.");
+    }
+    let mut next = book.clone();
+    next["interview"] = Value::String(text);
+    Ok(next)
+}
+
+/// Retours filtrés comme `paint` : type, groupe, niveau ou mécanique (sans accents ni casse).
+pub fn filter_reports<'a>(book: &'a Value, scene: &str, kind: &str, group: &str) -> Vec<&'a Value> {
+    let needle = term_key(scene);
+    book["reports"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|r| {
+            (kind.is_empty() || r["type"] == kind)
+                && (group.is_empty() || r["group"] == group)
+                && (needle.is_empty() || term_key(&format!("{} {}", r["scene"].as_str().unwrap_or(""), r["moment"].as_str().unwrap_or(""))).contains(&needle))
+        })
+        .collect()
+}
+
+/// Compare comme `localeCompare(…, 'fr', {numeric: true})` : les nombres par valeur.
+pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    fn chunks(s: &str) -> Vec<(bool, String)> {
+        let mut out: Vec<(bool, String)> = Vec::new();
+        for c in s.chars() {
+            let digit = c.is_ascii_digit();
+            match out.last_mut() {
+                Some((d, text)) if *d == digit => text.push(c),
+                _ => out.push((digit, c.to_string())),
+            }
+        }
+        out
+    }
+    let (x, y) = (chunks(a), chunks(b));
+    for (p, q) in x.iter().zip(&y) {
+        let order = match (p.0, q.0) {
+            (true, true) => {
+                let (m, n) = (p.1.trim_start_matches('0'), q.1.trim_start_matches('0'));
+                m.len().cmp(&n.len()).then_with(|| m.cmp(n))
+            }
+            _ => collation_key(&p.1).0.cmp(&collation_key(&q.1).0),
+        };
+        if order.is_ne() {
+            return order;
+        }
+    }
+    x.len().cmp(&y.len()).then_with(|| collation_key(a).cmp(&collation_key(b)))
+}
+
+/// Mesures triées comme la 0.8.2 : version, date la plus récente, étape.
+pub fn sorted_activity(book: &Value) -> Vec<&Value> {
+    let mut rows: Vec<&Value> = book["activity"].as_array().into_iter().flatten().collect();
+    let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_owned();
+    rows.sort_by(|a, b| {
+        natural_cmp(&s(a, "version"), &s(b, "version"))
+            .then_with(|| s(b, "date").cmp(&s(a, "date")))
+            .then_with(|| collation_key(&s(a, "scene")).0.cmp(&collation_key(&s(b, "scene")).0))
+    });
+    rows
+}
+
+/// Vérifications Studio d’un scénario en lignes `Décor/Porte | Présent` (formulaire).
+pub fn studio_text(checks: &Value) -> String {
+    checks
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|c| {
+            let path: Vec<&str> = c["path"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            format!("{} | {}", path.join("/"), if c["absent"] == true { "Absent" } else { "Présent" })
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Lignes `Décor/Porte | Présent` (ou `Absent`) en lignes `+ `/`- ` lues par `studio_checks`.
+pub fn studio_lines(text: &str) -> Result<String, &'static str> {
+    LINES
+        .split(text)
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(|line| {
+            let (path, expect) = line.rsplit_once('|').map_or((line, ""), |(p, e)| (p.trim(), e.trim()));
+            match term_key(expect).as_str() {
+                "" | "present" => Ok(format!("+ {path}")),
+                "absent" => Ok(format!("- {path}")),
+                _ => Err("Écris chaque vérification ainsi · Décor/Porte | Présent, ou Absent."),
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(|l| l.join("\n"))
+}
+
+fn seconds_fr(n: f64) -> String {
+    num(n).to_string().replace('.', ",")
+}
+
+/// Commandes rejouées en lignes `Rejoindre | Joueur 1 | 3 | Décor/Arrivée` (formulaire).
+pub fn replay_text(replay: &Value) -> String {
+    replay["commands"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|c| {
+            let action = match c["action"].as_str().unwrap_or("") {
+                "walk" => "Rejoindre",
+                "jump" => "Sauter",
+                _ => "Attendre",
+            };
+            let player = match c["player"].as_i64().unwrap_or(1) {
+                0 => "Tous".to_owned(),
+                n => format!("Joueur {n}"),
+            };
+            let mut line = format!("{action} | {player} | {}", seconds_fr(c["seconds"].as_f64().unwrap_or(3.)));
+            if let Some(path) = c["path"].as_array() {
+                line.push_str(" | ");
+                line.push_str(&path.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("/"));
+            }
+            line
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Lignes `Action | Joueur | Secondes | Objet` en commandes lues par `studio_replay`.
+pub fn replay_commands(text: &str) -> Result<Vec<Value>, &'static str> {
+    const BAD: &str = "Écris chaque commande ainsi · Rejoindre | Joueur 1 | 3 | Décor/Arrivée.";
+    LINES
+        .split(text)
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(|line| {
+            let parts: Vec<&str> = line.split('|').map(str::trim).collect();
+            let action = match term_key(parts[0]).split_whitespace().next().unwrap_or("") {
+                "rejoindre" | "walk" => "walk",
+                "sauter" | "jump" => "jump",
+                "attendre" | "wait" => "wait",
+                _ => return Err(BAD),
+            };
+            let player = parts.get(1).map_or(Some(1), |p| {
+                let p = term_key(p);
+                if p == "tous" { Some(0) } else { p.trim_start_matches("joueur").trim().parse::<i64>().ok() }
+            });
+            let seconds = parts.get(2).map_or(Some(3.), |s| s.trim_end_matches('s').trim().replace(',', ".").parse::<f64>().ok());
+            let (Some(player), Some(seconds)) = (player, seconds) else { return Err(BAD) };
+            let mut row = json!({"action": action, "player": player, "seconds": num(seconds)});
+            if action == "walk" {
+                row["path"] = json!(parts.get(3).copied().unwrap_or(""));
+            }
+            Ok(row)
+        })
+        .collect()
+}
