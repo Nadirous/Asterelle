@@ -71,6 +71,13 @@ impl Harness {
     }
 
     fn shot(&mut self, window: AnyWindowHandle, path: &Path) -> Result<()> {
+        // `ASTERELLE_CAPTURES=budget-,stocks-` ne refait que ces images (contrôle rapide d’un écran).
+        if let Ok(only) = std::env::var("ASTERELLE_CAPTURES") {
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if !only.split(',').any(|p| !p.is_empty() && name.starts_with(p)) {
+                return Ok(());
+            }
+        }
         self.settle(window)?;
         let image = self.cx.capture_screenshot(window)?;
         let rgb = image::DynamicImage::ImageRgba8(image).into_rgb8();
@@ -1596,6 +1603,117 @@ fn main() -> Result<()> {
         }
     }
 
+    // Budget du projet : trésorerie du mois, enveloppes, récurrences et simulation d’achat.
+    for (w, hgt, tag) in [(1440., 900., "1440x900"), (1920., 1080., "1920x1080"), (1024., 700., "1024x700")] {
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let (handle, shell) = h.open(w, hgt, demo::vault())?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.run_submit(
+                    asterelle_app::forms::Submit::NewProject { title: "Stand du marché de Noël".into(), template: asterelle_studios::projects::Template::Business },
+                    w,
+                    cx,
+                )
+            })?;
+            h.settle(window)?;
+            let fiche = "Projets/Business/Stand du marché de Noël/Stand du marché de Noël.md";
+            let book = asterelle_studios::budget::validate(&json!({
+                "version": 1, "currency": "EUR",
+                "opening": {"on": "2026-11-28", "balance": 185000, "reserve": 40000},
+                "envelopes": [
+                    {"month": "2026-12", "category": "Matières", "initial": 45000, "revisions": [{"on": "2026-12-02", "amount": 52000, "reason": "Cire plus chère"}]},
+                    {"month": "2026-12", "category": "Stand", "initial": 70000, "revisions": []},
+                    {"month": "2026-12", "category": "Communication", "initial": 8000, "revisions": []}
+                ],
+                "entries": [
+                    {"id": "e1", "title": "Cire de soja", "on": "2026-12-01", "kind": "expense", "category": "Matières", "amount": 31840, "state": "settled", "series": "", "due": ""},
+                    {"id": "e2", "title": "Flyers", "on": "2026-12-03", "kind": "expense", "category": "Communication", "amount": 4500, "state": "settled", "series": "", "due": ""},
+                    {"id": "e3", "title": "Ventes du premier samedi", "on": "2026-12-06", "kind": "income", "category": "", "amount": 96000, "state": "settled", "series": "", "due": ""},
+                    {"id": "e4", "title": "Mèches et pots", "on": "2026-12-12", "kind": "expense", "category": "Matières", "amount": 12600, "state": "planned", "series": "", "due": ""},
+                    {"id": "e5", "title": "Ventes prévues", "on": "2026-12-20", "kind": "income", "category": "", "amount": 120000, "state": "planned", "series": "", "due": ""},
+                    {"id": "e6", "title": "Emplacement", "on": "2026-12-05", "kind": "expense", "category": "Stand", "amount": 65000, "state": "settled", "series": "r1", "due": "2026-12-05"}
+                ],
+                "recurring": [
+                    {"id": "r1", "title": "Emplacement", "category": "Stand", "amount": 65000, "start": "2026-11-05", "end": "2027-01-31", "frequency": 1},
+                    {"id": "r2", "title": "Assurance du stand", "category": "Stand", "amount": 4200, "start": "2026-10-15", "end": "", "frequency": 3}
+                ]
+            }))
+            .ok_or_else(|| anyhow::anyhow!("budget de démonstration invalide"))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.open_budget(fiche, w, cx);
+                s.set_budget_month("2026-12", cx);
+                s.save_budget_public(book.clone(), w, cx);
+            })?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.notice = None;
+                cx.notify();
+            })?;
+            h.shot(window, &out.join(format!("budget-{theme}-{tag}.jpg")))?;
+            let rows = h.cx.update(|cx| shell.read(cx).budget_view().map(|v| (v.rows.len(), v.movements.len())));
+            if rows != Some((3, 6)) {
+                failures.push(format!("Budget : {rows:?} au lieu de 3 enveloppes et 6 mouvements en {tag} ({theme})"));
+            }
+            h.close(window)?;
+        }
+    }
+
+    // Stocks d’un projet d’entreprise : articles, stock bas, filtre par emplacement et journal.
+    for (w, hgt, tag) in [(1440., 900., "1440x900"), (1920., 1080., "1920x1080"), (1024., 700., "1024x700")] {
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let (handle, shell) = h.open(w, hgt, demo::vault())?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.run_submit(
+                    asterelle_app::forms::Submit::NewProject { title: "Stand du marché de Noël".into(), template: asterelle_studios::projects::Template::Business },
+                    w,
+                    cx,
+                )
+            })?;
+            h.settle(window)?;
+            let fiche = "Projets/Business/Stand du marché de Noël/Stand du marché de Noël.md";
+            let book = asterelle_studios::inventory::validate(&json!({
+                "version": 1,
+                "items": [
+                    {"id": "cire", "name": "Cire de soja", "reference": "CS-500", "minimum": 20, "unit": "kg"},
+                    {"id": "meche", "name": "Mèches coton", "reference": "MC-15", "minimum": 150, "unit": "pièces"},
+                    {"id": "pot", "name": "Pots en verre ambré", "reference": "PV-12", "minimum": 40, "unit": "pièces"},
+                    {"id": "etiq", "name": "Étiquettes imprimées", "reference": "", "minimum": 50, "unit": "pièces"}
+                ],
+                "places": [{"id": "main", "name": "Réserve"}, {"id": "stand", "name": "Stand du marché"}],
+                "moves": [
+                    {"id": "m1", "item": "cire", "date": "2026-12-01", "from": "", "to": "main", "quantity": 40, "reason": "Livraison du fournisseur"},
+                    {"id": "m2", "item": "meche", "date": "2026-12-01", "from": "", "to": "main", "quantity": 120, "reason": "Livraison du fournisseur"},
+                    {"id": "m3", "item": "pot", "date": "2026-12-02", "from": "", "to": "main", "quantity": 96, "reason": "Achat en gros"},
+                    {"id": "m4", "item": "cire", "date": "2026-12-04", "from": "main", "to": "stand", "quantity": 25, "reason": "Préparation du samedi"},
+                    {"id": "m5", "item": "pot", "date": "2026-12-04", "from": "main", "to": "stand", "quantity": 60, "reason": "Préparation du samedi"},
+                    {"id": "m6", "item": "cire", "date": "2026-12-06", "from": "stand", "to": "", "quantity": 7, "reason": "Coulée des bougies"},
+                    {"id": "m7", "item": "etiq", "date": "2026-12-06", "from": "", "to": "stand", "quantity": 200, "reason": "Impression"}
+                ]
+            }))
+            .map_err(anyhow::Error::msg)?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.open_stocks(fiche, w, cx);
+                s.save_stock_public(book.clone(), w, cx);
+            })?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.notice = None;
+                cx.notify();
+            })?;
+            h.shot(window, &out.join(format!("stocks-{theme}-{tag}.jpg")))?;
+            let shown = h.cx.update(|cx| shell.read(cx).stock_items(cx).len());
+            if shown != 4 {
+                failures.push(format!("Stocks : {shown} articles au lieu de 4 en {tag} ({theme})"));
+            }
+            h.close(window)?;
+        }
+    }
+
     // 2. Échelles Windows 125 à 200 % : le Bureau tient toujours.
     h.set_theme(Matter::Nuit);
     let mut scales = Vec::new();
@@ -1720,7 +1838,9 @@ fn main() -> Result<()> {
     report.insert("mise_en_page".into(), json!(layout));
     report.insert("echecs".into(), json!(failures));
     let text = serde_json::to_string_pretty(&Value::Object(report))?;
-    std::fs::write(out.join("mesures.json"), &text)?;
+    if std::env::var("ASTERELLE_CAPTURES").is_err() {
+        std::fs::write(out.join("mesures.json"), &text)?;
+    }
     println!("{text}");
     if !failures.is_empty() {
         bail!("{} vérification(s) de mise en page en échec", failures.len());

@@ -1,0 +1,311 @@
+{
+ "raw": {
+  "version": 1,
+  "items": [
+   {
+    "id": "cire",
+    "name": "  Cire de soja  ",
+    "reference": "CS-500",
+    "minimum": "20",
+    "unit": "kg"
+   },
+   {
+    "id": "meche",
+    "name": "Mèches",
+    "reference": "",
+    "minimum": 100,
+    "unit": ""
+   },
+   {
+    "id": "pot",
+    "name": "Pots en verre",
+    "reference": "PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12",
+    "minimum": " 30 ",
+    "unit": "pièces"
+   }
+  ],
+  "places": [
+   {
+    "id": "main",
+    "name": "Réserve"
+   },
+   {
+    "id": "stand",
+    "name": " Stand du marché "
+   }
+  ],
+  "moves": [
+   {
+    "id": "m1",
+    "item": "cire",
+    "date": "2026-12-01",
+    "from": "",
+    "to": "main",
+    "quantity": "40",
+    "reason": "Livraison"
+   },
+   {
+    "id": "m2",
+    "item": "cire",
+    "date": "2026-12-02",
+    "from": "main",
+    "to": "stand",
+    "quantity": 25,
+    "reason": "Préparation"
+   },
+   {
+    "id": "m3",
+    "item": "cire",
+    "date": "2026-12-03",
+    "from": "stand",
+    "to": "",
+    "quantity": 7,
+    "reason": "Fabrication"
+   },
+   {
+    "id": "m4",
+    "item": "meche",
+    "date": "2026-12-01",
+    "from": "",
+    "to": "main",
+    "quantity": "1e2",
+    "reason": "Livraison"
+   },
+   {
+    "id": "m5",
+    "item": "pot",
+    "date": "2026-12-01",
+    "from": "",
+    "to": "stand",
+    "quantity": 12,
+    "reason": "Achat"
+   }
+  ]
+ },
+ "book": {
+  "version": 1,
+  "items": [
+   {
+    "id": "cire",
+    "name": "Cire de soja",
+    "reference": "CS-500",
+    "minimum": 20,
+    "unit": "kg"
+   },
+   {
+    "id": "meche",
+    "name": "Mèches",
+    "reference": "",
+    "minimum": 100,
+    "unit": "pièces"
+   },
+   {
+    "id": "pot",
+    "name": "Pots en verre",
+    "reference": "PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-",
+    "minimum": 30,
+    "unit": "pièces"
+   }
+  ],
+  "places": [
+   {
+    "id": "main",
+    "name": "Réserve"
+   },
+   {
+    "id": "stand",
+    "name": "Stand du marché"
+   }
+  ],
+  "moves": [
+   {
+    "id": "m1",
+    "item": "cire",
+    "date": "2026-12-01",
+    "from": "",
+    "to": "main",
+    "quantity": 40,
+    "reason": "Livraison"
+   },
+   {
+    "id": "m2",
+    "item": "cire",
+    "date": "2026-12-02",
+    "from": "main",
+    "to": "stand",
+    "quantity": 25,
+    "reason": "Préparation"
+   },
+   {
+    "id": "m3",
+    "item": "cire",
+    "date": "2026-12-03",
+    "from": "stand",
+    "to": "",
+    "quantity": 7,
+    "reason": "Fabrication"
+   },
+   {
+    "id": "m4",
+    "item": "meche",
+    "date": "2026-12-01",
+    "from": "",
+    "to": "main",
+    "quantity": 100,
+    "reason": "Livraison"
+   },
+   {
+    "id": "m5",
+    "item": "pot",
+    "date": "2026-12-01",
+    "from": "",
+    "to": "stand",
+    "quantity": 12,
+    "reason": "Achat"
+   }
+  ]
+ },
+ "levels": [
+  [
+   "cire",
+   [
+    [
+     "main",
+     15
+    ],
+    [
+     "stand",
+     18
+    ]
+   ]
+  ],
+  [
+   "meche",
+   [
+    [
+     "main",
+     100
+    ],
+    [
+     "stand",
+     0
+    ]
+   ]
+  ],
+  [
+   "pot",
+   [
+    [
+     "main",
+     0
+    ],
+    [
+     "stand",
+     12
+    ]
+   ]
+  ]
+ ],
+ "written": "# Stocks\n\nNotes.\n\n```asterelle-inventory\n{\"version\":1,\"items\":[{\"id\":\"cire\",\"name\":\"Cire de soja\",\"reference\":\"CS-500\",\"minimum\":20,\"unit\":\"kg\"},{\"id\":\"meche\",\"name\":\"Mèches\",\"reference\":\"\",\"minimum\":100,\"unit\":\"pièces\"},{\"id\":\"pot\",\"name\":\"Pots en verre\",\"reference\":\"PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-\",\"minimum\":30,\"unit\":\"pièces\"}],\"places\":[{\"id\":\"main\",\"name\":\"Réserve\"},{\"id\":\"stand\",\"name\":\"Stand du marché\"}],\"moves\":[{\"id\":\"m1\",\"item\":\"cire\",\"date\":\"2026-12-01\",\"from\":\"\",\"to\":\"main\",\"quantity\":40,\"reason\":\"Livraison\"},{\"id\":\"m2\",\"item\":\"cire\",\"date\":\"2026-12-02\",\"from\":\"main\",\"to\":\"stand\",\"quantity\":25,\"reason\":\"Préparation\"},{\"id\":\"m3\",\"item\":\"cire\",\"date\":\"2026-12-03\",\"from\":\"stand\",\"to\":\"\",\"quantity\":7,\"reason\":\"Fabrication\"},{\"id\":\"m4\",\"item\":\"meche\",\"date\":\"2026-12-01\",\"from\":\"\",\"to\":\"main\",\"quantity\":100,\"reason\":\"Livraison\"},{\"id\":\"m5\",\"item\":\"pot\",\"date\":\"2026-12-01\",\"from\":\"\",\"to\":\"stand\",\"quantity\":12,\"reason\":\"Achat\"}]}\n```\n",
+ "crlf": "# Stocks\r\n\r\nNotes.\r\n\r\n```asterelle-inventory\r\n{\"version\":1,\"items\":[{\"id\":\"cire\",\"name\":\"Cire de soja\",\"reference\":\"CS-500\",\"minimum\":20,\"unit\":\"kg\"},{\"id\":\"meche\",\"name\":\"Mèches\",\"reference\":\"\",\"minimum\":100,\"unit\":\"pièces\"},{\"id\":\"pot\",\"name\":\"Pots en verre\",\"reference\":\"PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-12PV-\",\"minimum\":30,\"unit\":\"pièces\"}],\"places\":[{\"id\":\"main\",\"name\":\"Réserve\"},{\"id\":\"stand\",\"name\":\"Stand du marché\"}],\"moves\":[{\"id\":\"m1\",\"item\":\"cire\",\"date\":\"2026-12-01\",\"from\":\"\",\"to\":\"main\",\"quantity\":40,\"reason\":\"Livraison\"},{\"id\":\"m2\",\"item\":\"cire\",\"date\":\"2026-12-02\",\"from\":\"main\",\"to\":\"stand\",\"quantity\":25,\"reason\":\"Préparation\"}]}\r\n```\r\n",
+ "errors": [
+  {
+   "error": "Inventaire illisible."
+  },
+  {
+   "error": "Inventaire illisible."
+  },
+  {
+   "error": "Renseigne le nom de l’article."
+  },
+  {
+   "error": "Indique une quantité entière valide."
+  },
+  {
+   "error": "Indique une quantité entière valide."
+  },
+  {
+   "error": "Indique une quantité entière valide."
+  },
+  {
+   "error": "Indique une quantité entière valide."
+  },
+  {
+   "error": "Renseigne le nom de l’emplacement."
+  },
+  {
+   "error": "Des fiches de stock sont en double."
+  },
+  {
+   "error": "Des fiches de stock sont en double."
+  },
+  {
+   "error": "Choisis des emplacements différents pour le départ et l’arrivée."
+  },
+  {
+   "error": "Choisis des emplacements différents pour le départ et l’arrivée."
+  },
+  {
+   "error": "Choisis la date de ce mouvement."
+  },
+  {
+   "error": "Indique une quantité entière valide."
+  },
+  {
+   "error": "Renseigne la raison du mouvement."
+  },
+  {
+   "error": "Un mouvement référence un article ou un emplacement absent."
+  },
+  {
+   "error": "Cette sortie dépasse le stock disponible à l’emplacement de départ."
+  },
+  {
+   "error": "Un mouvement référence un article ou un emplacement absent."
+  }
+ ],
+ "numbers": [
+  3,
+  3,
+  3,
+  1000,
+  16,
+  0,
+  {
+   "error": "Indique une quantité entière valide."
+  },
+  0,
+  5,
+  5,
+  {
+   "error": "Indique une quantité entière valide."
+  }
+ ],
+ "reads": [
+  {
+   "version": 1,
+   "items": [],
+   "places": [
+    {
+     "id": "main",
+     "name": "Réserve"
+    }
+   ],
+   "moves": []
+  },
+  {
+   "error": "La note Stocks est illisible. Le fichier du projet est conservé."
+  },
+  {
+   "version": 1,
+   "items": [],
+   "places": [
+    {
+     "id": "main",
+     "name": "Réserve"
+    }
+   ],
+   "moves": []
+  }
+ ]
+}

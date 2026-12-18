@@ -35,6 +35,8 @@ pub mod ressources;
 pub mod sortie;
 pub mod versions;
 pub mod tableau;
+pub mod budget;
+pub mod stocks;
 pub mod prevision;
 pub mod essais;
 pub mod studio;
@@ -2860,6 +2862,197 @@ mod tests {
         });
         shell.update_in(cx, |s, w, cx| s.go(View::Bureau, w, cx));
         shell.read_with(cx, |s, _| assert_eq!(s.due_tasks("2026-12-22", "2026-12-22").len(), 2));
+    }
+    #[gpui::test]
+    fn the_budget_plans_envelopes_recurring_costs_and_cash_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Accueil.md"), "# Accueil\n").unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Stand".into(), template: Template::Business }, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.open_budget("Projets/Business/Stand/Stand.md", w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.budget_book()), Some(Some(asterelle_studios::budget::Book::default())));
+        shell.update(cx, |s, cx| s.set_budget_month("2026-12", cx));
+        let notice = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        let fill = |shell: &Entity<Shell>, op: &'static str, id: &str, due: &str, values: &[&str], cx: &mut gpui::VisualTestContext| {
+            shell.update_in(cx, |s, w, cx| s.ask_budget(op, id, due, w, cx));
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+            form.update(cx, |f, cx| {
+                for (i, v) in values.iter().enumerate() {
+                    f.set_field(i, v, cx);
+                }
+                f.submit(cx);
+            });
+            form
+        };
+        let error = |form: &Entity<forms::Form>, cx: &mut gpui::VisualTestContext| form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+        // Solde de départ : un montant mal saisi reste dans le formulaire.
+        let form = fill(&shell, "opening", "", "", &["2026-11-20", "15,505", "200"], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("Saisis un montant avec deux décimales au maximum."));
+        form.update(cx, |f, cx| {
+            f.set_field(1, "1500,50", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Budget enregistré."));
+        fill(&shell, "envelope", "", "", &["Courses", "300"], cx);
+        settle(cx);
+        // Changer le montant d’une enveloppe demande une raison.
+        let form = fill(&shell, "envelope", "courses", "", &["350"], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("Indique pourquoi le montant prévu change."));
+        form.update(cx, |f, cx| {
+            f.set_field(1, "Fêtes", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        fill(&shell, "entry", "", "", &["Marché", "2026-12-10", "45,5", "courses"], cx);
+        settle(cx);
+        // Récurrence mensuelle : l’échéance du mois apparaît comme prévue, à pointer.
+        fill(&shell, "recurring", "", "", &["Loyer", "800", "Logement", "2026-12-03", ""], cx);
+        settle(cx);
+        let book = shell.read_with(cx, |s, _| s.budget_book().unwrap().unwrap());
+        assert_eq!(book.entries[0].category, "Courses");
+        assert_eq!(book.envelopes[0].current(), 35000);
+        let view = shell.read_with(cx, |s, _| s.budget_view().unwrap());
+        assert_eq!(view.movements.iter().map(|m| (m.title.as_str(), m.label())).collect::<Vec<_>>(), [("Loyer", "Prévu"), ("Marché", "Prévu")]);
+        let loyer = book.recurring[0].id.clone();
+        fill(&shell, "settle", &loyer, "2026-12-03", &["2026-12-04", "800"], cx);
+        settle(cx);
+        let view = shell.read_with(cx, |s, _| s.budget_view().unwrap());
+        assert_eq!(view.movements[0].label(), "Réglé");
+        assert_eq!(view.rows.iter().map(|r| (r.category.as_str(), r.left())).collect::<Vec<_>>(), [("Courses", Some(30450)), ("Logement", None)]);
+        // Simulation : 25 € dans les courses, la fin de mois baisse sans rien enregistrer.
+        fill(&shell, "simulate", "", "", &["2026-12-20", "25"], cx);
+        settle(cx);
+        let f = shell.read_with(cx, |s, _| s.budget_view().unwrap().forecast.unwrap());
+        assert_eq!((f.opening, f.closing, f.alert), (150050, 150050 - 80000 - 4550 - 2500, false));
+        shell.update(cx, |s, cx| s.set_budget_month("2027-01", cx));
+        assert!(shell.read_with(cx, |s, _| s.projets.budget.as_ref().unwrap().simulation.is_empty()));
+        // Un formulaire ouvert sur un budget qui a changé ne l’écrase pas.
+        shell.update(cx, |s, cx| s.set_budget_month("2026-12", cx));
+        shell.update_in(cx, |s, w, cx| s.ask_budget("entry", "", "", w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        let mut other = shell.read_with(cx, |s, _| s.budget_book().unwrap().unwrap());
+        other.opening.as_mut().unwrap().reserve = Some(50000);
+        shell.update_in(cx, |s, w, cx| s.save_budget_public(other, w, cx));
+        settle(cx);
+        form.update(cx, |f, cx| {
+            for (i, v) in ["Salaire", "2026-12-05", "2000", ""].iter().enumerate() {
+                f.set_field(i, v, cx);
+            }
+            if let forms::Kind::Budget { choices, .. } = &mut f.kind {
+                choices[0].1.selected = 1;
+            }
+            f.reset_picks();
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some(asterelle_studios::budget::CHANGED));
+        let text = std::fs::read_to_string(coffre.join("Projets/Business/Stand/Budget.md")).unwrap();
+        assert!(text.starts_with("# Budget\n\n```asterelle-budget\n{\"version\":1,\"currency\":\"EUR\""), "{text}");
+        assert_eq!(asterelle_studios::budget::read(&text).unwrap().entries.len(), 2);
+    }
+    #[gpui::test]
+    fn stocks_track_items_places_and_moves_without_going_negative(cx: &mut TestAppContext) {
+        use asterelle_studios::{inventory, projects::Template};
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Accueil.md"), "# Accueil\n").unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Stand".into(), template: Template::Business }, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.open_stocks("Projets/Business/Stand/Stand.md", w, cx));
+        settle(cx);
+        let book = || inventory::Book::default();
+        assert_eq!(shell.read_with(cx, |s, _| s.stock_book()), Some(Ok(book())));
+        let notice = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        let error = |form: &Entity<forms::Form>, cx: &mut gpui::VisualTestContext| form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+        let fill = |shell: &Entity<Shell>, op: &'static str, item: Option<&str>, values: &[&str], picks: &[usize], cx: &mut gpui::VisualTestContext| {
+            shell.update_in(cx, |s, w, cx| s.ask_stock(op, item, w, cx));
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+            form.update(cx, |f, cx| {
+                for (i, v) in values.iter().enumerate() {
+                    f.set_field(i, v, cx);
+                }
+                if let forms::Kind::Stock { choices, .. } = &mut f.kind {
+                    for (c, p) in choices.iter_mut().zip(picks) {
+                        c.1.selected = *p;
+                    }
+                }
+                f.reset_picks();
+                f.submit(cx);
+            });
+            form
+        };
+        // Un minimum non entier reste dans le formulaire.
+        let form = fill(&shell, "item", None, &["Cire de soja", "CS-500", "kg", "2,5"], &[], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some(inventory::QUANTITY));
+        form.update(cx, |f, cx| {
+            f.set_field(3, "20", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Stock enregistré."));
+        fill(&shell, "place", None, &["Stand du marché"], &[], cx);
+        settle(cx);
+        let b = shell.read_with(cx, |s, _| s.stock_book().unwrap().unwrap());
+        let (cire, stand) = (b.items[0].id.clone(), b.places[1].id.clone());
+        // Entrée de 40 kg en réserve, puis transfert de 25 vers le stand.
+        fill(&shell, "move", Some(&cire), &["40", "2026-12-01", "Livraison"], &[0, 0, 0], cx);
+        settle(cx);
+        fill(&shell, "move", Some(&cire), &["25", "2026-12-02", "Préparation"], &[2, 0, 1], cx);
+        settle(cx);
+        // Une sortie plus grande que le stock du stand est refusée.
+        let form = fill(&shell, "move", Some(&cire), &["30", "2026-12-03", "Fabrication"], &[1, 1, 0], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("Cette sortie dépasse le stock disponible à l’emplacement de départ."));
+        form.update(cx, |f, cx| {
+            f.set_field(0, "7", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        let b = shell.read_with(cx, |s, _| s.stock_book().unwrap().unwrap());
+        let levels = inventory::levels(&b).unwrap();
+        assert_eq!(inventory::stock(&levels, &cire, Some(&stand)), (18, 33));
+        assert_eq!(b.moves.iter().map(|m| m.label(&b)).collect::<Vec<_>>(), ["Entrée · Réserve", "Réserve → Stand du marché", "Sortie · Stand du marché"]);
+        // Recherche et filtre par emplacement.
+        shell.update(cx, |s, cx| s.set_stock_search("mèche", cx));
+        assert!(shell.read_with(cx, |s, cx| s.stock_items(cx)).is_empty());
+        shell.update(cx, |s, cx| {
+            s.set_stock_search("cs-5", cx);
+            s.set_stock_place(Some(stand.clone()), cx);
+        });
+        assert_eq!(shell.read_with(cx, |s, cx| s.stock_items(cx)), [cire]);
+        settle(cx);
+        // Une note illisible est signalée sans être écrasée.
+        let path = coffre.join("Projets/Business/Stand/Stocks.md");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("# Stocks\n\n```asterelle-inventory\n{\"version\":1,"), "{text}");
+        shell.update_in(cx, |s, w, cx| {
+            let broken = text.replace("\"version\":1", "\"version\":9");
+            let expected = s.vault.notes().iter().position(|n| n.path == "Projets/Business/Stand/Stocks.md").and_then(|i| s.revs.get(i).cloned());
+            s.apply_op(actions::Op::Write { path: "Projets/Business/Stand/Stocks.md".into(), text: broken, expected }, None, "ok", w, cx);
+        });
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.stock_book()), Some(Err(inventory::UNREADABLE.into())));
     }
     #[gpui::test]
     fn the_forecast_keeps_assumptions_scenarios_milestones_and_decisions(cx: &mut TestAppContext) {

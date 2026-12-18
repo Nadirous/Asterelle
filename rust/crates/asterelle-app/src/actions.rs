@@ -93,6 +93,9 @@ impl Shell {
             Submit::RobloxPlace { label, place } => self.add_roblox_place(&label, &place, window, cx),
             Submit::Routines { lists } => self.save_routines(lists, cx),
             Submit::Forecast { book } => self.save_forecast(*book, window, cx),
+            Submit::Budget { base, book, on } => self.save_budget(*base, *book, on, window, cx),
+            Submit::BudgetSimulation { movements } => self.simulate_budget(movements, cx),
+            Submit::Stock { base, book } => self.save_stock(*base, *book, window, cx),
             Submit::Version { name, kind } => self.create_version(&name, &kind, cx),
             Submit::VersionRestore => self.restore_versions(cx),
             Submit::Capture { text } => {

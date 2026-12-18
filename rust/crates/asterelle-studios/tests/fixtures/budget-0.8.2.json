@@ -1,0 +1,1201 @@
+{
+ "today": "2026-12-02",
+ "steps": [
+  {
+   "op": "opening",
+   "fields": {
+    "currency": "EUR",
+    "on": "2026-11-20",
+    "balance": " 1500,5 ",
+    "reserve": "200"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "envelope",
+   "fields": {
+    "month": "2026-12",
+    "category": "Courses",
+    "amount": "300"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "envelope",
+   "fields": {
+    "month": "2026-12",
+    "category": "Loisirs",
+    "amount": "80,25"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "envelope",
+   "fields": {
+    "month": "2026-12",
+    "category": " courses",
+    "amount": "350"
+   },
+   "result": {
+    "error": "Indique pourquoi le montant prévu change."
+   }
+  },
+  {
+   "op": "envelope",
+   "fields": {
+    "month": "2026-12",
+    "category": "courses",
+    "amount": "350",
+    "reason": "Fêtes de fin d’année"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "envelope",
+   "fields": {
+    "month": "2026-12",
+    "category": "COURSES",
+    "amount": "350",
+    "reason": "x"
+   },
+   "result": {
+    "same": true
+   }
+  },
+  {
+   "op": "entry",
+   "fields": {
+    "title": "Salaire",
+    "kind": "income",
+    "on": "2026-12-05",
+    "amount": "2000",
+    "state": "settled",
+    "category": "Courses"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "entry",
+   "fields": {
+    "title": "Marché",
+    "kind": "expense",
+    "on": "2026-12-10",
+    "amount": "45.5",
+    "state": "planned",
+    "category": "courses"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "entry",
+   "fields": {
+    "title": "Cinéma",
+    "kind": "expense",
+    "on": "2026-11-28",
+    "amount": "12",
+    "state": "settled",
+    "category": "Loisirs"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "entry",
+   "fields": {
+    "title": "Sans catégorie",
+    "kind": "expense",
+    "on": "2026-12-10",
+    "amount": "4",
+    "state": "settled",
+    "category": ""
+   },
+   "result": {
+    "error": "Vérifie les montants, les catégories et les dates du budget."
+   }
+  },
+  {
+   "op": "entry",
+   "fields": {
+    "title": "Bizarre",
+    "kind": "gift",
+    "on": "2026-12-10",
+    "amount": "4",
+    "state": "settled"
+   },
+   "result": {
+    "error": "Vérifie les montants, les catégories et les dates du budget."
+   }
+  },
+  {
+   "op": "recurring",
+   "fields": {
+    "title": "Loyer",
+    "category": "Logement",
+    "amount": "800",
+    "start": "2026-10-03",
+    "end": "",
+    "frequency": "1"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "recurring",
+   "fields": {
+    "title": "Assurance",
+    "category": "Logement",
+    "amount": "120",
+    "start": "2026-01-31",
+    "end": "2027-12-31",
+    "frequency": "3"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "recurring",
+   "fields": {
+    "title": "Box",
+    "category": "Abonnements",
+    "amount": "30",
+    "start": "2026-12-31",
+    "end": "",
+    "frequency": "2"
+   },
+   "result": {
+    "error": "Vérifie les montants, les catégories et les dates du budget."
+   }
+  },
+  {
+   "op": "settle",
+   "fields": {
+    "id": "id6",
+    "due": "2026-12-03",
+    "on": "2026-12-04",
+    "amount": "800"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "settle",
+   "fields": {
+    "id": "id6",
+    "due": "2026-12-03",
+    "on": "2026-12-04",
+    "amount": "800"
+   },
+   "result": {
+    "error": "Cette échéance a déjà été réglée."
+   }
+  },
+  {
+   "op": "settle",
+   "fields": {
+    "id": "id6",
+    "due": "2026-11-03",
+    "on": "2026-11-02",
+    "amount": "780"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "settle",
+   "fields": {
+    "id": "nope",
+    "due": "2026-11-03",
+    "on": "2026-11-02",
+    "amount": "780"
+   },
+   "result": {
+    "error": "Ce mouvement n’est plus disponible."
+   }
+  },
+  {
+   "op": "recurring",
+   "fields": {
+    "id": "id6",
+    "title": "Loyer",
+    "category": "Logement",
+    "amount": "820",
+    "start": "2026-10-04",
+    "end": "",
+    "frequency": "1"
+   },
+   "result": {
+    "error": "Le rythme et la date de départ sont fixés par les échéances déjà réglées."
+   }
+  },
+  {
+   "op": "recurring",
+   "fields": {
+    "id": "id6",
+    "title": "Loyer",
+    "category": "logement",
+    "amount": "820",
+    "start": "2026-10-03",
+    "end": "2026-11-30",
+    "frequency": "1"
+   },
+   "result": {
+    "error": "La fin doit inclure les échéances déjà réglées."
+   }
+  },
+  {
+   "op": "recurring",
+   "fields": {
+    "id": "id6",
+    "title": "Loyer révisé",
+    "category": "logement",
+    "amount": "820",
+    "start": "2026-10-03",
+    "end": "",
+    "frequency": "1"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "entry",
+   "fields": {
+    "id": "id9",
+    "title": "Loyer de décembre",
+    "kind": "income",
+    "on": "2026-12-04",
+    "amount": "800",
+    "state": "settled"
+   },
+   "result": {
+    "error": "Une échéance réglée reste une dépense."
+   }
+  },
+  {
+   "op": "entry",
+   "fields": {
+    "id": "id2",
+    "title": "Marché de Noël",
+    "kind": "expense",
+    "on": "2026-12-12",
+    "amount": "52",
+    "state": "planned",
+    "category": "Courses"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "opening",
+   "fields": {
+    "currency": "USD",
+    "on": "2026-11-20",
+    "balance": "10"
+   },
+   "result": {
+    "error": "La devise est fixée par les montants déjà saisis."
+   }
+  },
+  {
+   "op": "opening",
+   "fields": {
+    "on": "2026-11-20",
+    "balance": "-250,75",
+    "reserve": ""
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "opening",
+   "fields": {
+    "on": "2026-11-20",
+    "balance": "-250,75",
+    "reserve": "100"
+   },
+   "result": {
+    "same": false
+   }
+  },
+  {
+   "op": "entry",
+   "fields": {
+    "title": "Trop",
+    "kind": "expense",
+    "on": "2026-12-10",
+    "amount": "12,345",
+    "state": "planned",
+    "category": "Courses"
+   },
+   "result": {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   }
+  },
+  {
+   "op": "entry",
+   "fields": {
+    "title": "Négatif",
+    "kind": "expense",
+    "on": "2026-12-10",
+    "amount": "-5",
+    "state": "planned",
+    "category": "Courses"
+   },
+   "result": {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   }
+  },
+  {
+   "op": "entry",
+   "fields": {
+    "title": "Énorme",
+    "kind": "expense",
+    "on": "2026-12-10",
+    "amount": "100000000",
+    "state": "planned",
+    "category": "Courses"
+   },
+   "result": {
+    "error": "Saisis un montant avec deux décimales au maximum."
+   }
+  },
+  {
+   "op": "entry",
+   "fields": {
+    "title": "Date",
+    "kind": "expense",
+    "on": "2026-02-30",
+    "amount": "1",
+    "state": "planned",
+    "category": "Courses"
+   },
+   "result": {
+    "error": "Vérifie les montants, les catégories et les dates du budget."
+   }
+  },
+  {
+   "op": "bogus",
+   "fields": {},
+   "result": {
+    "error": "Cette commande du budget est inconnue."
+   }
+  }
+ ],
+ "book": {
+  "version": 1,
+  "currency": "EUR",
+  "opening": {
+   "on": "2026-11-20",
+   "balance": -25075,
+   "reserve": 10000
+  },
+  "envelopes": [
+   {
+    "month": "2026-12",
+    "category": "Courses",
+    "initial": 30000,
+    "revisions": [
+     {
+      "on": "2026-12-02",
+      "amount": 35000,
+      "reason": "Fêtes de fin d’année"
+     }
+    ]
+   },
+   {
+    "month": "2026-12",
+    "category": "Loisirs",
+    "initial": 8025,
+    "revisions": []
+   }
+  ],
+  "entries": [
+   {
+    "id": "id1",
+    "title": "Salaire",
+    "on": "2026-12-05",
+    "kind": "income",
+    "category": "",
+    "amount": 200000,
+    "state": "settled",
+    "series": "",
+    "due": ""
+   },
+   {
+    "id": "id2",
+    "title": "Marché de Noël",
+    "on": "2026-12-12",
+    "kind": "expense",
+    "category": "Courses",
+    "amount": 5200,
+    "state": "planned",
+    "series": "",
+    "due": ""
+   },
+   {
+    "id": "id3",
+    "title": "Cinéma",
+    "on": "2026-11-28",
+    "kind": "expense",
+    "category": "Loisirs",
+    "amount": 1200,
+    "state": "settled",
+    "series": "",
+    "due": ""
+   },
+   {
+    "id": "id9",
+    "title": "Loyer",
+    "on": "2026-12-04",
+    "kind": "expense",
+    "category": "Logement",
+    "amount": 80000,
+    "state": "settled",
+    "series": "id6",
+    "due": "2026-12-03"
+   },
+   {
+    "id": "id11",
+    "title": "Loyer",
+    "on": "2026-11-02",
+    "kind": "expense",
+    "category": "Logement",
+    "amount": 78000,
+    "state": "settled",
+    "series": "id6",
+    "due": "2026-11-03"
+   }
+  ],
+  "recurring": [
+   {
+    "id": "id6",
+    "title": "Loyer révisé",
+    "category": "Logement",
+    "amount": 82000,
+    "start": "2026-10-03",
+    "end": "",
+    "frequency": 1
+   },
+   {
+    "id": "id7",
+    "title": "Assurance",
+    "category": "Logement",
+    "amount": 12000,
+    "start": "2026-01-31",
+    "end": "2027-12-31",
+    "frequency": 3
+   }
+  ]
+ },
+ "categories": [
+  "Courses",
+  "Logement",
+  "Loisirs"
+ ],
+ "due": [],
+ "sim": [
+  {
+   "title": "Achat simulé",
+   "category": "Courses",
+   "amount": 2500,
+   "on": "2026-12-20",
+   "kind": "expense",
+   "state": "planned",
+   "simulated": true
+  }
+ ],
+ "simErrors": [
+  {
+   "error": "Choisis une date dans le mois affiché."
+  },
+  {
+   "error": "Saisis une dépense dans au moins une enveloppe."
+  }
+ ],
+ "views": {
+  "2026-10": {
+   "movements": [
+    {
+     "title": "Loyer révisé",
+     "category": "Logement",
+     "amount": 82000,
+     "on": "2026-10-03",
+     "due": "2026-10-03",
+     "series": "id6",
+     "kind": "expense",
+     "state": "planned"
+    },
+    {
+     "title": "Assurance",
+     "category": "Logement",
+     "amount": 12000,
+     "on": "2026-10-31",
+     "due": "2026-10-31",
+     "series": "id7",
+     "kind": "expense",
+     "state": "planned"
+    }
+   ],
+   "rows": [
+    {
+     "category": "Logement",
+     "envelope": null,
+     "settled": 0,
+     "planned": 94000
+    }
+   ],
+   "weeks": [
+    {
+     "monday": "2026-09-28",
+     "settled": 0,
+     "planned": 82000
+    },
+    {
+     "monday": "2026-10-26",
+     "settled": 0,
+     "planned": 12000
+    }
+   ],
+   "forecast": null
+  },
+  "2026-11": {
+   "movements": [
+    {
+     "id": "id11",
+     "title": "Loyer",
+     "on": "2026-11-02",
+     "kind": "expense",
+     "category": "Logement",
+     "amount": 78000,
+     "state": "settled",
+     "series": "id6",
+     "due": "2026-11-03"
+    },
+    {
+     "id": "id3",
+     "title": "Cinéma",
+     "on": "2026-11-28",
+     "kind": "expense",
+     "category": "Loisirs",
+     "amount": 1200,
+     "state": "settled",
+     "series": "",
+     "due": ""
+    }
+   ],
+   "rows": [
+    {
+     "category": "Logement",
+     "envelope": null,
+     "settled": 78000,
+     "planned": 0
+    },
+    {
+     "category": "Loisirs",
+     "envelope": null,
+     "settled": 1200,
+     "planned": 0
+    }
+   ],
+   "weeks": [
+    {
+     "monday": "2026-11-02",
+     "settled": 78000,
+     "planned": 0
+    },
+    {
+     "monday": "2026-11-23",
+     "settled": 1200,
+     "planned": 0
+    }
+   ],
+   "forecast": {
+    "start": "2026-11-20",
+    "opening": -25075,
+    "closing": -26275,
+    "low": {
+     "on": "2026-11-28",
+     "balance": -26275
+    },
+    "dates": [
+     {
+      "on": "2026-11-28",
+      "balance": -26275
+     }
+    ],
+    "reserve": 10000,
+    "alert": true
+   }
+  },
+  "2026-12": {
+   "movements": [
+    {
+     "id": "id9",
+     "title": "Loyer",
+     "on": "2026-12-04",
+     "kind": "expense",
+     "category": "Logement",
+     "amount": 80000,
+     "state": "settled",
+     "series": "id6",
+     "due": "2026-12-03"
+    },
+    {
+     "id": "id1",
+     "title": "Salaire",
+     "on": "2026-12-05",
+     "kind": "income",
+     "category": "",
+     "amount": 200000,
+     "state": "settled",
+     "series": "",
+     "due": ""
+    },
+    {
+     "id": "id2",
+     "title": "Marché de Noël",
+     "on": "2026-12-12",
+     "kind": "expense",
+     "category": "Courses",
+     "amount": 5200,
+     "state": "planned",
+     "series": "",
+     "due": ""
+    },
+    {
+     "title": "Achat simulé",
+     "category": "Courses",
+     "amount": 2500,
+     "on": "2026-12-20",
+     "kind": "expense",
+     "state": "planned",
+     "simulated": true
+    }
+   ],
+   "rows": [
+    {
+     "category": "Courses",
+     "envelope": {
+      "month": "2026-12",
+      "category": "Courses",
+      "initial": 30000,
+      "revisions": [
+       {
+        "on": "2026-12-02",
+        "amount": 35000,
+        "reason": "Fêtes de fin d’année"
+       }
+      ]
+     },
+     "settled": 0,
+     "planned": 7700
+    },
+    {
+     "category": "Logement",
+     "envelope": null,
+     "settled": 80000,
+     "planned": 0
+    },
+    {
+     "category": "Loisirs",
+     "envelope": {
+      "month": "2026-12",
+      "category": "Loisirs",
+      "initial": 8025,
+      "revisions": []
+     },
+     "settled": 0,
+     "planned": 0
+    }
+   ],
+   "weeks": [
+    {
+     "monday": "2026-11-30",
+     "settled": 80000,
+     "planned": 0
+    },
+    {
+     "monday": "2026-12-07",
+     "settled": 0,
+     "planned": 5200
+    },
+    {
+     "monday": "2026-12-14",
+     "settled": 0,
+     "planned": 2500
+    }
+   ],
+   "forecast": {
+    "start": "2026-12-01",
+    "opening": -26275,
+    "closing": 86025,
+    "low": {
+     "on": "2026-12-04",
+     "balance": -106275
+    },
+    "dates": [
+     {
+      "on": "2026-12-04",
+      "balance": -106275
+     },
+     {
+      "on": "2026-12-05",
+      "balance": 93725
+     },
+     {
+      "on": "2026-12-12",
+      "balance": 88525
+     },
+     {
+      "on": "2026-12-20",
+      "balance": 86025
+     }
+    ],
+    "reserve": 10000,
+    "alert": true
+   }
+  },
+  "2027-01": {
+   "movements": [
+    {
+     "title": "Loyer révisé",
+     "category": "Logement",
+     "amount": 82000,
+     "on": "2027-01-03",
+     "due": "2027-01-03",
+     "series": "id6",
+     "kind": "expense",
+     "state": "planned"
+    },
+    {
+     "title": "Assurance",
+     "category": "Logement",
+     "amount": 12000,
+     "on": "2027-01-31",
+     "due": "2027-01-31",
+     "series": "id7",
+     "kind": "expense",
+     "state": "planned"
+    }
+   ],
+   "rows": [
+    {
+     "category": "Logement",
+     "envelope": null,
+     "settled": 0,
+     "planned": 94000
+    }
+   ],
+   "weeks": [
+    {
+     "monday": "2026-12-28",
+     "settled": 0,
+     "planned": 82000
+    },
+    {
+     "monday": "2027-01-25",
+     "settled": 0,
+     "planned": 12000
+    }
+   ],
+   "forecast": {
+    "start": "2027-01-01",
+    "opening": 88525,
+    "closing": -5475,
+    "low": {
+     "on": "2027-01-31",
+     "balance": -5475
+    },
+    "dates": [
+     {
+      "on": "2027-01-03",
+      "balance": 6525
+     },
+     {
+      "on": "2027-01-31",
+      "balance": -5475
+     }
+    ],
+    "reserve": 10000,
+    "alert": true
+   }
+  },
+  "2027-02": {
+   "movements": [
+    {
+     "title": "Loyer révisé",
+     "category": "Logement",
+     "amount": 82000,
+     "on": "2027-02-03",
+     "due": "2027-02-03",
+     "series": "id6",
+     "kind": "expense",
+     "state": "planned"
+    }
+   ],
+   "rows": [
+    {
+     "category": "Logement",
+     "envelope": null,
+     "settled": 0,
+     "planned": 82000
+    }
+   ],
+   "weeks": [
+    {
+     "monday": "2027-02-01",
+     "settled": 0,
+     "planned": 82000
+    }
+   ],
+   "forecast": {
+    "start": "2027-02-01",
+    "opening": -5475,
+    "closing": -87475,
+    "low": {
+     "on": "2027-02-03",
+     "balance": -87475
+    },
+    "dates": [
+     {
+      "on": "2027-02-03",
+      "balance": -87475
+     }
+    ],
+    "reserve": 10000,
+    "alert": true
+   }
+  },
+  "2027-03": {
+   "movements": [
+    {
+     "title": "Loyer révisé",
+     "category": "Logement",
+     "amount": 82000,
+     "on": "2027-03-03",
+     "due": "2027-03-03",
+     "series": "id6",
+     "kind": "expense",
+     "state": "planned"
+    }
+   ],
+   "rows": [
+    {
+     "category": "Logement",
+     "envelope": null,
+     "settled": 0,
+     "planned": 82000
+    }
+   ],
+   "weeks": [
+    {
+     "monday": "2027-03-01",
+     "settled": 0,
+     "planned": 82000
+    }
+   ],
+   "forecast": {
+    "start": "2027-03-01",
+    "opening": -87475,
+    "closing": -169475,
+    "low": {
+     "on": "2027-03-03",
+     "balance": -169475
+    },
+    "dates": [
+     {
+      "on": "2027-03-03",
+      "balance": -169475
+     }
+    ],
+    "reserve": 10000,
+    "alert": true
+   }
+  },
+  "2027-04": {
+   "movements": [
+    {
+     "title": "Loyer révisé",
+     "category": "Logement",
+     "amount": 82000,
+     "on": "2027-04-03",
+     "due": "2027-04-03",
+     "series": "id6",
+     "kind": "expense",
+     "state": "planned"
+    },
+    {
+     "title": "Assurance",
+     "category": "Logement",
+     "amount": 12000,
+     "on": "2027-04-30",
+     "due": "2027-04-30",
+     "series": "id7",
+     "kind": "expense",
+     "state": "planned"
+    }
+   ],
+   "rows": [
+    {
+     "category": "Logement",
+     "envelope": null,
+     "settled": 0,
+     "planned": 94000
+    }
+   ],
+   "weeks": [
+    {
+     "monday": "2027-03-29",
+     "settled": 0,
+     "planned": 82000
+    },
+    {
+     "monday": "2027-04-26",
+     "settled": 0,
+     "planned": 12000
+    }
+   ],
+   "forecast": {
+    "start": "2027-04-01",
+    "opening": -169475,
+    "closing": -263475,
+    "low": {
+     "on": "2027-04-30",
+     "balance": -263475
+    },
+    "dates": [
+     {
+      "on": "2027-04-03",
+      "balance": -251475
+     },
+     {
+      "on": "2027-04-30",
+      "balance": -263475
+     }
+    ],
+    "reserve": 10000,
+    "alert": true
+   }
+  }
+ },
+ "next": [
+  [
+   "id6",
+   "2027-01-03",
+   "2027-02-03"
+  ],
+  [
+   "id7",
+   "2027-01-31",
+   "2027-04-30"
+  ]
+ ],
+ "ranges": [
+  [
+   1,
+   3
+  ],
+  [
+   5,
+   4
+  ],
+  [
+   "2026-01-31",
+   "2026-04-30",
+   "2026-07-31",
+   "2026-10-31",
+   "2027-01-31",
+   "2027-04-30",
+   "2027-07-31",
+   "2027-10-31"
+  ]
+ ],
+ "flows": [
+  -1200,
+  -94400
+ ],
+ "money": [
+  "-1 234 567,05 €",
+  "0,00 €",
+  "12,30 €",
+  "-0,50 €",
+  "99 999 999,99 €",
+  "-1 234 567,05 $CA",
+  "0,00 $CA",
+  "12,30 $CA",
+  "-0,50 $CA",
+  "99 999 999,99 $CA",
+  "-1 234 567,05 $US",
+  "0,00 $US",
+  "12,30 $US",
+  "-0,50 $US",
+  "99 999 999,99 $US",
+  "-1 234 567,05 CHF",
+  "0,00 CHF",
+  "12,30 CHF",
+  "-0,50 CHF",
+  "99 999 999,99 CHF",
+  "-1 234 567,05 £GB",
+  "0,00 £GB",
+  "12,30 £GB",
+  "-0,50 £GB",
+  "99 999 999,99 £GB"
+ ],
+ "written": "# Budget\n\nNotes.\n\n```asterelle-budget\n{\"version\":1,\"currency\":\"EUR\",\"opening\":{\"on\":\"2026-11-20\",\"balance\":-25075,\"reserve\":10000},\"envelopes\":[{\"month\":\"2026-12\",\"category\":\"Courses\",\"initial\":30000,\"revisions\":[{\"on\":\"2026-12-02\",\"amount\":35000,\"reason\":\"Fêtes de fin d’année\"}]},{\"month\":\"2026-12\",\"category\":\"Loisirs\",\"initial\":8025,\"revisions\":[]}],\"entries\":[{\"id\":\"id1\",\"title\":\"Salaire\",\"on\":\"2026-12-05\",\"kind\":\"income\",\"category\":\"\",\"amount\":200000,\"state\":\"settled\",\"series\":\"\",\"due\":\"\"},{\"id\":\"id2\",\"title\":\"Marché de Noël\",\"on\":\"2026-12-12\",\"kind\":\"expense\",\"category\":\"Courses\",\"amount\":5200,\"state\":\"planned\",\"series\":\"\",\"due\":\"\"},{\"id\":\"id3\",\"title\":\"Cinéma\",\"on\":\"2026-11-28\",\"kind\":\"expense\",\"category\":\"Loisirs\",\"amount\":1200,\"state\":\"settled\",\"series\":\"\",\"due\":\"\"},{\"id\":\"id9\",\"title\":\"Loyer\",\"on\":\"2026-12-04\",\"kind\":\"expense\",\"category\":\"Logement\",\"amount\":80000,\"state\":\"settled\",\"series\":\"id6\",\"due\":\"2026-12-03\"},{\"id\":\"id11\",\"title\":\"Loyer\",\"on\":\"2026-11-02\",\"kind\":\"expense\",\"category\":\"Logement\",\"amount\":78000,\"state\":\"settled\",\"series\":\"id6\",\"due\":\"2026-11-03\"}],\"recurring\":[{\"id\":\"id6\",\"title\":\"Loyer révisé\",\"category\":\"Logement\",\"amount\":82000,\"start\":\"2026-10-03\",\"end\":\"\",\"frequency\":1},{\"id\":\"id7\",\"title\":\"Assurance\",\"category\":\"Logement\",\"amount\":12000,\"start\":\"2026-01-31\",\"end\":\"2027-12-31\",\"frequency\":3}]}\n```\n",
+ "crlf": "# Budget\r\n\r\nNotes.\r\n\r\n```asterelle-budget\r\n{\"version\":1,\"currency\":\"EUR\",\"opening\":{\"on\":\"2026-11-20\",\"balance\":-25075,\"reserve\":10000},\"envelopes\":[],\"entries\":[{\"id\":\"id1\",\"title\":\"Salaire\",\"on\":\"2026-12-05\",\"kind\":\"income\",\"category\":\"\",\"amount\":200000,\"state\":\"settled\",\"series\":\"\",\"due\":\"\"},{\"id\":\"id2\",\"title\":\"Marché de Noël\",\"on\":\"2026-12-12\",\"kind\":\"expense\",\"category\":\"Courses\",\"amount\":5200,\"state\":\"planned\",\"series\":\"\",\"due\":\"\"},{\"id\":\"id3\",\"title\":\"Cinéma\",\"on\":\"2026-11-28\",\"kind\":\"expense\",\"category\":\"Loisirs\",\"amount\":1200,\"state\":\"settled\",\"series\":\"\",\"due\":\"\"},{\"id\":\"id9\",\"title\":\"Loyer\",\"on\":\"2026-12-04\",\"kind\":\"expense\",\"category\":\"Logement\",\"amount\":80000,\"state\":\"settled\",\"series\":\"id6\",\"due\":\"2026-12-03\"},{\"id\":\"id11\",\"title\":\"Loyer\",\"on\":\"2026-11-02\",\"kind\":\"expense\",\"category\":\"Logement\",\"amount\":78000,\"state\":\"settled\",\"series\":\"id6\",\"due\":\"2026-11-03\"}],\"recurring\":[{\"id\":\"id6\",\"title\":\"Loyer révisé\",\"category\":\"Logement\",\"amount\":82000,\"start\":\"2026-10-03\",\"end\":\"\",\"frequency\":1},{\"id\":\"id7\",\"title\":\"Assurance\",\"category\":\"Logement\",\"amount\":12000,\"start\":\"2026-01-31\",\"end\":\"2027-12-31\",\"frequency\":3}]}\r\n```\r\n",
+ "reads": [
+  {
+   "version": 1,
+   "currency": "EUR",
+   "opening": null,
+   "envelopes": [],
+   "entries": [],
+   "recurring": []
+  },
+  null,
+  null,
+  {
+   "version": 1,
+   "currency": "EUR",
+   "opening": {
+    "on": "2026-11-20",
+    "balance": -25075,
+    "reserve": 10000
+   },
+   "envelopes": [
+    {
+     "month": "2026-12",
+     "category": "Courses",
+     "initial": 30000,
+     "revisions": [
+      {
+       "on": "2026-12-02",
+       "amount": 35000,
+       "reason": "Fêtes de fin d’année"
+      }
+     ]
+    },
+    {
+     "month": "2026-12",
+     "category": "Loisirs",
+     "initial": 8025,
+     "revisions": []
+    }
+   ],
+   "entries": [
+    {
+     "id": "id1",
+     "title": "Salaire",
+     "on": "2026-12-05",
+     "kind": "income",
+     "category": "",
+     "amount": 200000,
+     "state": "settled",
+     "series": "",
+     "due": ""
+    },
+    {
+     "id": "id2",
+     "title": "Marché de Noël",
+     "on": "2026-12-12",
+     "kind": "expense",
+     "category": "Courses",
+     "amount": 5200,
+     "state": "planned",
+     "series": "",
+     "due": ""
+    },
+    {
+     "id": "id3",
+     "title": "Cinéma",
+     "on": "2026-11-28",
+     "kind": "expense",
+     "category": "Loisirs",
+     "amount": 1200,
+     "state": "settled",
+     "series": "",
+     "due": ""
+    },
+    {
+     "id": "id9",
+     "title": "Loyer",
+     "on": "2026-12-04",
+     "kind": "expense",
+     "category": "Logement",
+     "amount": 80000,
+     "state": "settled",
+     "series": "id6",
+     "due": "2026-12-03"
+    },
+    {
+     "id": "id11",
+     "title": "Loyer",
+     "on": "2026-11-02",
+     "kind": "expense",
+     "category": "Logement",
+     "amount": 78000,
+     "state": "settled",
+     "series": "id6",
+     "due": "2026-11-03"
+    }
+   ],
+   "recurring": [
+    {
+     "id": "id6",
+     "title": "Loyer révisé",
+     "category": "Logement",
+     "amount": 82000,
+     "start": "2026-10-03",
+     "end": "",
+     "frequency": 1
+    },
+    {
+     "id": "id7",
+     "title": "Assurance",
+     "category": "Logement",
+     "amount": 12000,
+     "start": "2026-01-31",
+     "end": "2027-12-31",
+     "frequency": 3
+    }
+   ]
+  }
+ ],
+ "writeErrors": [
+  {
+   "error": "Le bloc du budget est inachevé."
+  },
+  {
+   "error": "Les données du budget sont invalides."
+  }
+ ],
+ "invalid": [
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  true
+ ]
+}

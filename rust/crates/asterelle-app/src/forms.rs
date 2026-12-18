@@ -42,6 +42,21 @@ pub enum Submit {
     Forecast {
         book: Box<asterelle_studios::forecast::Book>,
     },
+    /// Budget du projet mis à jour (`base` : carnet à l’ouverture du formulaire ; `on` : date du mouvement).
+    Budget {
+        base: Box<asterelle_studios::budget::Book>,
+        book: Box<asterelle_studios::budget::Book>,
+        on: Option<String>,
+    },
+    /// Inventaire du projet mis à jour (`base` : inventaire à l’ouverture du formulaire).
+    Stock {
+        base: Box<asterelle_studios::inventory::Book>,
+        book: Box<asterelle_studios::inventory::Book>,
+    },
+    /// Achat simulé dans les enveloppes du mois.
+    BudgetSimulation {
+        movements: Vec<asterelle_studios::budget::Movement>,
+    },
     Version {
         name: String,
         kind: String,
@@ -206,6 +221,32 @@ pub enum Kind {
         /// Cases à cocher : identifiant (vide pour « Jalon terminé »), libellé, état.
         toggles: Vec<(String, String, bool)>,
         book: Box<asterelle_studios::forecast::Book>,
+    },
+    /// Commande du budget du projet (`op` : opening, envelope, entry, recurring, settle, simulate).
+    Budget {
+        op: &'static str,
+        title: String,
+        id: String,
+        due: String,
+        month: String,
+        /// Clé, libellé, valeur, indication.
+        inputs: Vec<crate::budget::Input>,
+        hidden: Vec<(String, String)>,
+        choices: Vec<(String, Choice)>,
+        notes: Vec<String>,
+        confirm: &'static str,
+        book: Box<asterelle_studios::budget::Book>,
+        today: String,
+    },
+    /// Article, emplacement ou mouvement de l’inventaire (`op` : item, place, move).
+    Stock {
+        op: &'static str,
+        item: Option<String>,
+        title: String,
+        /// Clé, libellé, valeur.
+        inputs: Vec<(String, String, String)>,
+        choices: Vec<(String, Choice)>,
+        book: Box<asterelle_studios::inventory::Book>,
     },
     /// « Enregistrer un point de retour » : nom et type de version.
     Version {
@@ -461,6 +502,8 @@ impl Form {
                     (SharedString::from(label.clone()), editor)
                 })
                 .collect(),
+            Kind::Budget { inputs, .. } => inputs.iter().map(|(_, label, value, hint)| make(label, value, hint)).collect(),
+            Kind::Stock { inputs, .. } => inputs.iter().map(|(_, label, value)| make(label, value, "")).collect(),
             Kind::Routines { values } => {
                 vec![make("Commencer la journée", &values[0], "Une étape ; une autre"), make("Clôturer la journée", &values[1], "Une étape ; une autre")]
             }
@@ -475,6 +518,7 @@ impl Form {
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
             Kind::Version { kind } => vec![kind.selected],
             Kind::Forecast { choices, .. } => choices.iter().map(|c| c.selected).collect(),
+            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
             _ => Vec::new(),
         };
         Self { kind, fields, repeat, picks, error: None, focus: cx.focus_handle(), focused_once: false }
@@ -620,6 +664,66 @@ impl Form {
                 }
                 fc::validate(&b.to_json())?;
                 Ok(Submit::Forecast { book: Box::new(b) })
+            }
+            Kind::Budget { op, id, due, month, inputs, hidden, choices, book, today, .. } => {
+                use asterelle_studios::budget as bd;
+                let mut f: bd::Fields = hidden.iter().cloned().collect();
+                f.insert("id".into(), id.clone());
+                f.insert("due".into(), due.clone());
+                f.insert("month".into(), month.clone());
+                for (i, (k, ..)) in inputs.iter().enumerate() {
+                    f.insert(k.clone(), self.raw(i, cx));
+                }
+                for ((k, c), &p) in choices.iter().zip(&self.picks) {
+                    f.insert(k.clone(), c.options.get(p).map(|o| o.0.clone()).unwrap_or_default());
+                }
+                if *op == "simulate" {
+                    return Ok(Submit::BudgetSimulation { movements: bd::simulate(book, month, &f)? });
+                }
+                let next = bd::apply(book, op, &f, today, &mut uuid_like)?;
+                let on = matches!(*op, "entry" | "settle").then(|| f.get("on").map(|s| s.trim().to_owned())).flatten();
+                Ok(Submit::Budget { base: book.clone(), book: Box::new(next), on })
+            }
+            Kind::Stock { op, item, inputs, choices, book, .. } => {
+                use asterelle_studios::inventory as inv;
+                let mut f = serde_json::Map::new();
+                for (i, (k, ..)) in inputs.iter().enumerate() {
+                    f.insert(k.clone(), Value::String(self.raw(i, cx)));
+                }
+                for ((k, c), &p) in choices.iter().zip(&self.picks) {
+                    f.insert(k.clone(), Value::String(c.options.get(p).map(|o| o.0.clone()).unwrap_or_default()));
+                }
+                let mut b = (**book).clone();
+                match *op {
+                    "item" => {
+                        f.insert("id".into(), Value::String(item.clone().unwrap_or_else(uuid_like)));
+                        let e = inv::item(&Value::Object(f))?;
+                        match item.as_deref().and_then(|i| b.items.iter().position(|x| x.id == i)) {
+                            Some(p) => b.items[p] = e,
+                            None if b.items.len() >= 300 => return Err(inv::FULL.into()),
+                            None => b.items.push(e),
+                        }
+                    }
+                    "place" => {
+                        f.insert("id".into(), Value::String(uuid_like()));
+                        b.places.push(inv::place(&Value::Object(f))?);
+                    }
+                    _ => {
+                        let direction = f.get("direction").and_then(Value::as_str).unwrap_or("").to_owned();
+                        if direction == "incoming" {
+                            f.insert("from".into(), json!(""));
+                        }
+                        if direction == "outgoing" {
+                            f.insert("to".into(), json!(""));
+                        }
+                        f.insert("id".into(), Value::String(uuid_like()));
+                        f.insert("item".into(), json!(item.clone().unwrap_or_default()));
+                        b.moves.push(inv::movement(&Value::Object(f))?);
+                        inv::levels(&b)?;
+                    }
+                }
+                inv::validate(&b.to_json())?;
+                Ok(Submit::Stock { base: book.clone(), book: Box::new(b) })
             }
             Kind::RobloxPlace => {
                 let label = self.text(0, cx);
@@ -850,6 +954,7 @@ impl Form {
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => self.picks = choices.iter().map(|(_, c)| c.selected).collect(),
             Kind::Version { kind } => self.picks = vec![kind.selected],
             Kind::Forecast { choices, .. } => self.picks = choices.iter().map(|c| c.selected).collect(),
+            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } => self.picks = choices.iter().map(|(_, c)| c.selected).collect(),
             _ => {}
         }
     }
@@ -884,6 +989,7 @@ impl Form {
             Kind::Version { .. } => "Enregistrer un point de retour".into(),
             Kind::VersionRestore { .. } => "Restaurer les fichiers sélectionnés".into(),
             Kind::Routines { .. } => "Routines du jour".into(),
+            Kind::Budget { title, .. } | Kind::Stock { title, .. } => title.clone().into(),
             Kind::Forecast { tab: "projection", .. } => "Relier les hypothèses".into(),
             Kind::Forecast { tab, id, .. } => format!(
                 "{} · {}",
@@ -957,6 +1063,8 @@ impl Form {
             Kind::VersionRestore { .. } => "Confirmer la restauration",
             Kind::Routines { .. } => "Enregistrer les routines",
             Kind::Forecast { .. } => "Enregistrer",
+            Kind::Budget { confirm, .. } => confirm,
+            Kind::Stock { .. } => "Enregistrer",
             Kind::RobloxPlace => "Ajouter la place",
             Kind::Backup => "Choisir le dossier",
             Kind::Restore => "Choisir la sauvegarde",
@@ -1222,10 +1330,25 @@ impl Render for Form {
             Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
             Kind::Version { kind } => vec![kind],
             Kind::Forecast { choices, .. } => choices.iter().collect(),
+            Kind::Budget { choices, .. } | Kind::Stock { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
             _ => Vec::new(),
         };
+        // Mouvement de stock : le départ n’existe pas pour une entrée, l’arrivée pas pour une sortie.
+        let skipped: Option<usize> = match (&self.kind, self.picks.first()) {
+            (Kind::Stock { op: "move", .. }, Some(0)) => Some(1),
+            (Kind::Stock { op: "move", .. }, Some(1)) => Some(2),
+            _ => None,
+        };
+        if let Kind::Budget { notes, .. } = &self.kind {
+            for n in notes {
+                body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child(n.clone()));
+            }
+        }
         {
             for (ci, c) in lists.into_iter().enumerate() {
+                if skipped == Some(ci) {
+                    continue;
+                }
                 let mut row = div().flex().flex_wrap().gap(space::S2);
                 for (i, (_, label)) in c.options.iter().enumerate() {
                     let chosen = self.picks.get(ci) == Some(&i);
@@ -1446,6 +1569,10 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::Capture => (560., 260.),
         Kind::RobloxPlace => (560., 340.),
         Kind::Routines { .. } => (600., 400.),
+        Kind::Stock { inputs, choices, .. } => (600., (200. + 74. * inputs.len() as f32 + 70. * choices.len() as f32).min(820.)),
+        Kind::Budget { inputs, choices, notes, .. } => {
+            (600., (200. + 74. * inputs.len() as f32 + 70. * choices.len() as f32 + 22. * notes.len() as f32).min(820.))
+        }
         Kind::Forecast { values, choices, toggles, .. } => {
             (620., (220. + 74. * values.len() as f32 + 70. * choices.len() as f32 + 32. * toggles.len() as f32).min(820.))
         }

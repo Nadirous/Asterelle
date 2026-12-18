@@ -75,6 +75,10 @@ pub(crate) struct ProjetsState {
     pub session: Option<crate::tableau::Session>,
     /// « Prévisions du projet » ouvert.
     pub forecast: Option<crate::prevision::ForecastState>,
+    /// « Ouvrir le budget ».
+    pub budget: Option<crate::budget::BudgetState>,
+    /// « Gérer les stocks » (projets d’entreprise).
+    pub stocks: Option<crate::stocks::StockState>,
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
     pub bridge: Option<asterelle_studios::bridge::Bridge>,
     cache: RefCell<Option<CardCache>>,
@@ -235,6 +239,12 @@ impl Shell {
         }
         if self.projets.forecast.is_some() {
             return self.render_forecast(window, cx);
+        }
+        if self.projets.budget.is_some() {
+            return self.render_budget(window, cx);
+        }
+        if self.projets.stocks.is_some() {
+            return self.render_stocks(window, cx);
         }
         if self.projets.studio.is_some() {
             return self.render_studio(window, cx);
@@ -426,7 +436,9 @@ impl Shell {
         // Comme la 0.8.2 : les niveaux restent dans l’Atelier 2D, pas dans les notes du projet.
         // Comme la 0.8.2 : les carnets d’outils ne figurent pas parmi les notes du projet.
         let forecast = asterelle_studios::forecast::path(&project.folder);
-        o.notes.retain(|p| *p != forecast);
+        let budget = asterelle_studios::budget::path(&project.folder);
+        let stocks = asterelle_studios::inventory::path(&project.folder);
+        o.notes.retain(|p| *p != forecast && *p != budget && *p != stocks);
         if project.template == Template::Study {
             let deck = asterelle_studios::study::deck_path(&project.folder);
             o.notes.retain(|p| *p != deck);
@@ -666,9 +678,15 @@ impl Shell {
             Board,
             Agenda,
             Forecast,
+            Budget,
+            Stock,
         }
         let t = cx.theme().clone();
         let mut groups: Vec<(&str, Vec<(&str, Tool)>)> = Vec::new();
+        // Comme `Em` de la 0.8.2 : l’atelier propre au type de projet vient en premier.
+        if project.template == Template::Business {
+            groups.push(("Atelier", vec![("Gérer les stocks", Tool::Stock)]));
+        }
         if matches!(project.template, Template::Game | Template::Roblox) {
             groups.push((
                 "Concevoir",
@@ -690,7 +708,15 @@ impl Shell {
             ));
         }
         // Comme `Tm` de la 0.8.2 : les outils d’organisation valent pour tous les projets.
-        groups.push(("Organiser", vec![("Tableau des tâches", Tool::Board), ("Voir dans l’agenda", Tool::Agenda), ("Prévoir le projet", Tool::Forecast)]));
+        groups.push((
+            "Organiser",
+            vec![
+                ("Tableau des tâches", Tool::Board),
+                ("Voir dans l’agenda", Tool::Agenda),
+                ("Prévoir le projet", Tool::Forecast),
+                ("Ouvrir le budget", Tool::Budget),
+            ],
+        ));
         let mut out = section("autres-outils", cx).child(card_title(Icon::Panels, "Autres outils du projet", cx));
         let mut n = 0usize;
         for (group, tools) in groups {
@@ -704,6 +730,8 @@ impl Shell {
                     Tool::Board => this.open_task_board(&fiche, w, cx),
                     Tool::Agenda => this.open_project_agenda(&fiche, w, cx),
                     Tool::Forecast => this.open_forecast(&fiche, w, cx),
+                    Tool::Budget => this.open_budget(&fiche, w, cx),
+                    Tool::Stock => this.open_stocks(&fiche, w, cx),
                 })));
                 n += 1;
             }
