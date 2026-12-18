@@ -1,0 +1,205 @@
+{
+ "text": "# Ressources du jeu\r\n\r\n```asterelle-game-assets\r\n{\"version\":1,\"scheme\":\"snake\",\"prefix\":\"obby_\",\"items\":[{\"id\":\"a1\",\"title\":\"  Lanterne  \",\"type\":\"model\",\"stage\":\"approved\",\"scene\":\"Tour\",\"path\":\"Projets/Jeux/Obby/modeles/obby_lanterne.glb\",\"source\":\"https://example.com/lanterne\",\"author\":\"Mira\",\"rights\":\"CC BY 4.0\",\"proof\":\"https://creativecommons.org/licenses/by/4.0/\",\"cue\":\"\",\"details\":\"Basse résolution\"},{\"id\":\"a2\",\"title\":\"Cri du hibou\",\"type\":\"sound\",\"stage\":\"needed\",\"scene\":\"Forêt\",\"path\":\"\",\"source\":\"\",\"author\":\"\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"À l’ouverture de la porte\",\"details\":\"\"},{\"id\":\"a3\",\"title\":\"Écran titre\",\"type\":\"image\",\"stage\":\"making\",\"scene\":\"\",\"path\":\"Projets/Jeux/Obby/Titre Final.png\",\"kind\":\"file\"},{\"id\":\"a4\",\"title\":\"Voix de Mira\",\"type\":\"voice\",\"stage\":\"review\",\"scene\":\"forêt profonde\",\"path\":\"\",\"source\":\"\",\"author\":\"Studio Écho\",\"extra\":\"x\"},{\"id\":\"a5\",\"title\":\"obby_marche\",\"type\":\"animation\",\"stage\":\"integrated\",\"scene\":\"Tour\"}]}\r\n```\r\n",
+ "read": {
+  "version": 1,
+  "scheme": "snake",
+  "prefix": "obby_",
+  "items": [
+   {
+    "id": "a1",
+    "title": "Lanterne",
+    "type": "model",
+    "stage": "approved",
+    "scene": "Tour",
+    "kind": "",
+    "path": "Projets/Jeux/Obby/modeles/obby_lanterne.glb",
+    "source": "https://example.com/lanterne",
+    "author": "Mira",
+    "rights": "CC BY 4.0",
+    "proof": "https://creativecommons.org/licenses/by/4.0/",
+    "cue": "",
+    "details": "Basse résolution"
+   },
+   {
+    "id": "a2",
+    "title": "Cri du hibou",
+    "type": "sound",
+    "stage": "needed",
+    "scene": "Forêt",
+    "kind": "",
+    "path": "",
+    "source": "",
+    "author": "",
+    "rights": "",
+    "proof": "",
+    "cue": "À l’ouverture de la porte",
+    "details": ""
+   },
+   {
+    "id": "a3",
+    "title": "Écran titre",
+    "type": "image",
+    "stage": "making",
+    "scene": "",
+    "kind": "file",
+    "path": "Projets/Jeux/Obby/Titre Final.png",
+    "source": "",
+    "author": "",
+    "rights": "",
+    "proof": "",
+    "cue": "",
+    "details": ""
+   },
+   {
+    "id": "a4",
+    "title": "Voix de Mira",
+    "type": "voice",
+    "stage": "review",
+    "scene": "forêt profonde",
+    "kind": "",
+    "path": "",
+    "source": "",
+    "author": "Studio Écho",
+    "rights": "",
+    "proof": "",
+    "cue": "",
+    "details": ""
+   },
+   {
+    "id": "a5",
+    "title": "obby_marche",
+    "type": "animation",
+    "stage": "integrated",
+    "scene": "Tour",
+    "kind": "",
+    "path": "",
+    "source": "",
+    "author": "",
+    "rights": "",
+    "proof": "",
+    "cue": "",
+    "details": ""
+   }
+  ]
+ },
+ "written": "# Ressources du jeu\r\n\r\n```asterelle-game-assets\r\n{\"version\":1,\"scheme\":\"snake\",\"prefix\":\"obby_\",\"items\":[{\"id\":\"a1\",\"title\":\"Lanterne\",\"type\":\"model\",\"stage\":\"approved\",\"scene\":\"Tour\",\"kind\":\"\",\"path\":\"Projets/Jeux/Obby/modeles/obby_lanterne.glb\",\"source\":\"https://example.com/lanterne\",\"author\":\"Mira\",\"rights\":\"CC BY 4.0\",\"proof\":\"https://creativecommons.org/licenses/by/4.0/\",\"cue\":\"\",\"details\":\"Basse résolution\"},{\"id\":\"a2\",\"title\":\"Cri du hibou\",\"type\":\"sound\",\"stage\":\"needed\",\"scene\":\"Forêt\",\"kind\":\"\",\"path\":\"\",\"source\":\"\",\"author\":\"\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"À l’ouverture de la porte\",\"details\":\"\"},{\"id\":\"a3\",\"title\":\"Écran titre\",\"type\":\"image\",\"stage\":\"making\",\"scene\":\"\",\"kind\":\"file\",\"path\":\"Projets/Jeux/Obby/Titre Final.png\",\"source\":\"\",\"author\":\"\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"\",\"details\":\"\"},{\"id\":\"a4\",\"title\":\"Voix de Mira\",\"type\":\"voice\",\"stage\":\"review\",\"scene\":\"forêt profonde\",\"kind\":\"\",\"path\":\"\",\"source\":\"\",\"author\":\"Studio Écho\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"\",\"details\":\"\"},{\"id\":\"a5\",\"title\":\"obby_marche\",\"type\":\"animation\",\"stage\":\"integrated\",\"scene\":\"Tour\",\"kind\":\"\",\"path\":\"\",\"source\":\"\",\"author\":\"\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"\",\"details\":\"\"}]}\r\n```\r\n",
+ "appended": "# Ressources\n\n```asterelle-game-assets\n{\"version\":1,\"scheme\":\"snake\",\"prefix\":\"obby_\",\"items\":[{\"id\":\"a1\",\"title\":\"Lanterne\",\"type\":\"model\",\"stage\":\"approved\",\"scene\":\"Tour\",\"kind\":\"\",\"path\":\"Projets/Jeux/Obby/modeles/obby_lanterne.glb\",\"source\":\"https://example.com/lanterne\",\"author\":\"Mira\",\"rights\":\"CC BY 4.0\",\"proof\":\"https://creativecommons.org/licenses/by/4.0/\",\"cue\":\"\",\"details\":\"Basse résolution\"},{\"id\":\"a2\",\"title\":\"Cri du hibou\",\"type\":\"sound\",\"stage\":\"needed\",\"scene\":\"Forêt\",\"kind\":\"\",\"path\":\"\",\"source\":\"\",\"author\":\"\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"À l’ouverture de la porte\",\"details\":\"\"},{\"id\":\"a3\",\"title\":\"Écran titre\",\"type\":\"image\",\"stage\":\"making\",\"scene\":\"\",\"kind\":\"file\",\"path\":\"Projets/Jeux/Obby/Titre Final.png\",\"source\":\"\",\"author\":\"\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"\",\"details\":\"\"},{\"id\":\"a4\",\"title\":\"Voix de Mira\",\"type\":\"voice\",\"stage\":\"review\",\"scene\":\"forêt profonde\",\"kind\":\"\",\"path\":\"\",\"source\":\"\",\"author\":\"Studio Écho\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"\",\"details\":\"\"},{\"id\":\"a5\",\"title\":\"obby_marche\",\"type\":\"animation\",\"stage\":\"integrated\",\"scene\":\"Tour\",\"kind\":\"\",\"path\":\"\",\"source\":\"\",\"author\":\"\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"\",\"details\":\"\"}]}\n```\n",
+ "conforms": [
+  true,
+  false,
+  false,
+  false,
+  true
+ ],
+ "kebab": [
+  false,
+  false,
+  false,
+  false,
+  false
+ ],
+ "filters": [
+  [
+   {
+    "query": "",
+    "type": "",
+    "scene": ""
+   },
+   [
+    "a1",
+    "a2",
+    "a3",
+    "a4",
+    "a5"
+   ]
+  ],
+  [
+   {
+    "query": "ECHO",
+    "type": "",
+    "scene": ""
+   },
+   [
+    "a4"
+   ]
+  ],
+  [
+   {
+    "query": "porte",
+    "type": "voice",
+    "scene": ""
+   },
+   [
+    "a2"
+   ]
+  ],
+  [
+   {
+    "query": "",
+    "type": "",
+    "scene": "FORET"
+   },
+   [
+    "a2",
+    "a4"
+   ]
+  ],
+  [
+   {
+    "query": "lanterne cc",
+    "type": "model",
+    "scene": "to"
+   },
+   [
+    "a1"
+   ]
+  ]
+ ],
+ "credits": "# Crédits · Obby des lucioles\n\n## Lanterne\n\nType et état · Modèle 3D · Validé\n\nAttribution · Mira\n\nDroits · CC BY 4.0\n\nSource · https://example.com/lanterne\n\nJustificatif · https://creativecommons.org/licenses/by/4.0/\n\nScène · Tour\n\n## Cri du hibou\n\nType et état · Son · À créer\n\nAttribution · À renseigner\n\nDroits · À vérifier\n\nScène · Forêt\n\n## Écran titre\n\nType et état · Image · En création\n\nAttribution · À renseigner\n\nDroits · À vérifier\n\n## Voix de Mira\n\nType et état · Voix · À relire\n\nAttribution · Studio Écho\n\nDroits · À vérifier\n\nScène · forêt profonde\n\n## obby_marche\n\nType et état · Animation · Intégré\n\nAttribution · À renseigner\n\nDroits · À vérifier\n\nScène · Tour\n",
+ "audit": [
+  [
+   [
+    [
+     "Voix de Mira",
+     "Fichier ou source à renseigner"
+    ],
+    [
+     "obby_marche",
+     "Fichier ou source à renseigner"
+    ]
+   ],
+   false
+  ],
+  [
+   [
+    [
+     "Version jouable",
+     "Projets/Jeux/Obby/jeu.rbxl"
+    ],
+    [
+     "Lanterne",
+     "Projets/Jeux/Obby/modeles/obby_lanterne.glb"
+    ],
+    [
+     "Voix de Mira",
+     "Fichier ou source à renseigner"
+    ],
+    [
+     "obby_marche",
+     "Fichier ou source à renseigner"
+    ]
+   ],
+   true
+  ]
+ ],
+ "errors": {
+  "no_block": "{\"version\":1,\"scheme\":\"none\",\"prefix\":\"\",\"items\":[]}",
+  "bad_scheme": "Le bloc des ressources est illisible. Ouvre la note du projet pour le corriger.",
+  "dup": "Le bloc des ressources est illisible. Ouvre la note du projet pour le corriger.",
+  "http": "Le bloc des ressources est illisible. Ouvre la note du projet pour le corriger.",
+  "long_prefix": "{\"version\":1,\"scheme\":\"snake\",\"prefix\":\"aaaaaaaaaaaaaaaaaaaaaaaa\",\"items\":[{\"id\":\"a1\",\"title\":\"Lanterne\",\"type\":\"model\",\"stage\":\"approved\",\"scene\":\"Tour\",\"kind\":\"\",\"path\":\"Projets/Jeux/Obby/modeles/obby_lanterne.glb\",\"source\":\"https://example.com/lanterne\",\"author\":\"Mira\",\"rights\":\"CC BY 4.0\",\"proof\":\"https://creativecommons.org/licenses/by/4.0/\",\"cue\":\"\",\"details\":\"Basse résolution\"},{\"id\":\"a2\",\"title\":\"Cri du hibou\",\"type\":\"sound\",\"stage\":\"needed\",\"scene\":\"Forêt\",\"kind\":\"\",\"path\":\"\",\"source\":\"\",\"author\":\"\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"À l’ouverture de la porte\",\"details\":\"\"},{\"id\":\"a3\",\"title\":\"Écran titre\",\"type\":\"image\",\"stage\":\"making\",\"scene\":\"\",\"kind\":\"file\",\"path\":\"Projets/Jeux/Obby/Titre Final.png\",\"source\":\"\",\"author\":\"\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"\",\"details\":\"\"},{\"id\":\"a4\",\"title\":\"Voix de Mira\",\"type\":\"voice\",\"stage\":\"review\",\"scene\":\"forêt profonde\",\"kind\":\"\",\"path\":\"\",\"source\":\"\",\"author\":\"Studio Écho\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"\",\"details\":\"\"},{\"id\":\"a5\",\"title\":\"obby_marche\",\"type\":\"animation\",\"stage\":\"integrated\",\"scene\":\"Tour\",\"kind\":\"\",\"path\":\"\",\"source\":\"\",\"author\":\"\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"\",\"details\":\"\"}]}",
+  "no_type": "Indique le nom, le type et l’état de la ressource.",
+  "port": "Utilise un lien HTTPS pour la source ou le justificatif.",
+  "ok": "{\"id\":\"\",\"title\":\"a\",\"type\":\"image\",\"stage\":\"needed\",\"scene\":\"\",\"kind\":\"\",\"path\":\"\",\"source\":\"https://exemple.fr/a%20b\",\"author\":\"\",\"rights\":\"\",\"proof\":\"\",\"cue\":\"\",\"details\":\"\"}"
+ }
+}

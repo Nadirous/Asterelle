@@ -1,0 +1,213 @@
+{
+ "text": "# Conception du jeu\r\nIntro\r\n\r\n```asterelle-game-design\r\n{\"version\":1,\"active\":\"gone\",\"constraints\":{\"days\":\"30\",\"skills\":\"Lua, modélisation , Lua,\",\"equipment\":\"PC\"},\"concepts\":[{\"id\":\"a\",\"title\":\"Obby des lucioles\",\"promise\":\"Grimper la nuit\",\"audience\":\"8-12 ans\",\"mechanic\":\"Saut\",\"limits\":\"Petite équipe\",\"days\":45,\"skills\":\"lua, Animation\",\"equipment\":\"pc, Tablette\"},{\"id\":\"b\",\"title\":\"Île calme\",\"promise\":\"Explorer\",\"audience\":\"Tous\",\"mechanic\":\"Marche\",\"limits\":\"Aucune\",\"days\":\"\",\"skills\":\"\",\"equipment\":\"\"},{\"id\":\"c\",\"title\":\"Écho\",\"promise\":\"Son\",\"audience\":\"Ados\",\"mechanic\":\"Écoute\",\"limits\":\"Audio\",\"days\":\"12\",\"skills\":\"Modélisation\",\"equipment\":\"\"},{\"id\":\"d\",\"title\":\"Atelier\",\"promise\":\"Créer\",\"audience\":\"Tous\",\"mechanic\":\"Construire\",\"limits\":\"x\",\"days\":1.5,\"skills\":\"a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q\",\"equipment\":\"PC\"}],\"loop\":[{\"id\":\"l1\",\"concept\":\"a\",\"title\":\"  Sauter  \",\"gain\":\"Hauteur\"},{\"id\":\"l2\",\"concept\":\"a\",\"title\":\"Ramasser\",\"gain\":\"Lumière\"}],\"motivations\":[{\"id\":\"m1\",\"concept\":\"a\",\"motivation\":\"mastery\",\"system\":\"Chrono\",\"payoff\":\"Fierté\"}],\"references\":[{\"id\":\"r1\",\"concept\":\"a\",\"title\":\"Celeste\",\"author\":\"EXOK\",\"link\":\"https://Example.COM/a b?x=1#h\",\"angle\":\"Précision\"}],\"hypotheses\":[{\"id\":\"h1\",\"concept\":\"a\",\"title\":\"Le saut est lisible\",\"expected\":\"Pas d’aide\",\"protocol\":\"Observer\",\"status\":\"weird\",\"observed\":\"\"},{\"id\":\"h2\",\"concept\":\"a\",\"title\":\"T\",\"expected\":\"E\",\"protocol\":\"P\",\"status\":\"yes\",\"observed\":\"Oui\"}],\"quotas\":[{\"id\":\"q1\",\"concept\":\"a\",\"title\":\"Niveaux\",\"maximum\":5,\"planned\":\"8\"}],\"decisions\":[{\"id\":\"d1\",\"concept\":\"a\",\"title\":\"Moins de niveaux\",\"date\":\"2026-02-28\",\"reason\":\"Temps\"}],\"promises\":[{\"id\":\"p1\",\"concept\":\"a\",\"audience\":\"Parents\",\"promise\":\"Sans pub\"}],\"tutorial\":[{\"id\":\"t1\",\"concept\":\"a\",\"title\":\"Bouger\",\"mechanic\":\"Marche\",\"hint\":\"Flèches\",\"extra\":1}]}\r\n```\r\nFin\r\n",
+ "read": {
+  "version": 1,
+  "active": "",
+  "constraints": {
+   "days": 30,
+   "skills": "Lua, modélisation",
+   "equipment": "PC"
+  },
+  "concepts": [
+   {
+    "id": "a",
+    "concept": "",
+    "title": "Obby des lucioles",
+    "promise": "Grimper la nuit",
+    "audience": "8-12 ans",
+    "mechanic": "Saut",
+    "limits": "Petite équipe",
+    "days": 45,
+    "skills": "lua, Animation",
+    "equipment": "pc, Tablette"
+   },
+   {
+    "id": "b",
+    "concept": "",
+    "title": "Île calme",
+    "promise": "Explorer",
+    "audience": "Tous",
+    "mechanic": "Marche",
+    "limits": "Aucune",
+    "days": "",
+    "skills": "",
+    "equipment": ""
+   },
+   {
+    "id": "c",
+    "concept": "",
+    "title": "Écho",
+    "promise": "Son",
+    "audience": "Ados",
+    "mechanic": "Écoute",
+    "limits": "Audio",
+    "days": 12,
+    "skills": "Modélisation",
+    "equipment": ""
+   },
+   {
+    "id": "d",
+    "concept": "",
+    "title": "Atelier",
+    "promise": "Créer",
+    "audience": "Tous",
+    "mechanic": "Construire",
+    "limits": "x",
+    "days": "",
+    "skills": "a, b, c, d, e, f, g, h, i, j, k, l, m, n, o",
+    "equipment": "PC"
+   }
+  ],
+  "loop": [
+   {
+    "id": "l1",
+    "concept": "a",
+    "title": "Sauter",
+    "gain": "Hauteur"
+   },
+   {
+    "id": "l2",
+    "concept": "a",
+    "title": "Ramasser",
+    "gain": "Lumière"
+   }
+  ],
+  "motivations": [
+   {
+    "id": "m1",
+    "concept": "a",
+    "motivation": "mastery",
+    "system": "Chrono",
+    "payoff": "Fierté"
+   }
+  ],
+  "references": [
+   {
+    "id": "r1",
+    "concept": "a",
+    "title": "Celeste",
+    "author": "EXOK",
+    "link": "https://example.com/a%20b?x=1#h",
+    "angle": "Précision"
+   }
+  ],
+  "hypotheses": [
+   {
+    "id": "h1",
+    "concept": "a",
+    "title": "Le saut est lisible",
+    "expected": "Pas d’aide",
+    "protocol": "Observer",
+    "status": "pending",
+    "observed": ""
+   },
+   {
+    "id": "h2",
+    "concept": "a",
+    "title": "T",
+    "expected": "E",
+    "protocol": "P",
+    "status": "yes",
+    "observed": "Oui"
+   }
+  ],
+  "quotas": [
+   {
+    "id": "q1",
+    "concept": "a",
+    "title": "Niveaux",
+    "maximum": 5,
+    "planned": 8
+   }
+  ],
+  "decisions": [
+   {
+    "id": "d1",
+    "concept": "a",
+    "title": "Moins de niveaux",
+    "date": "2026-02-28",
+    "reason": "Temps",
+    "before": ""
+   }
+  ],
+  "promises": [
+   {
+    "id": "p1",
+    "concept": "a",
+    "audience": "Parents",
+    "promise": "Sans pub"
+   }
+  ],
+  "tutorial": [
+   {
+    "id": "t1",
+    "concept": "a",
+    "title": "Bouger",
+    "mechanic": "Marche",
+    "hint": "Flèches"
+   }
+  ]
+ },
+ "written": "# Conception du jeu\r\nIntro\r\n\r\n```asterelle-game-design\r\n{\"version\":1,\"active\":\"\",\"constraints\":{\"days\":30,\"skills\":\"Lua, modélisation\",\"equipment\":\"PC\"},\"concepts\":[{\"id\":\"a\",\"concept\":\"\",\"title\":\"Obby des lucioles\",\"promise\":\"Grimper la nuit\",\"audience\":\"8-12 ans\",\"mechanic\":\"Saut\",\"limits\":\"Petite équipe\",\"days\":45,\"skills\":\"lua, Animation\",\"equipment\":\"pc, Tablette\"},{\"id\":\"b\",\"concept\":\"\",\"title\":\"Île calme\",\"promise\":\"Explorer\",\"audience\":\"Tous\",\"mechanic\":\"Marche\",\"limits\":\"Aucune\",\"days\":\"\",\"skills\":\"\",\"equipment\":\"\"},{\"id\":\"c\",\"concept\":\"\",\"title\":\"Écho\",\"promise\":\"Son\",\"audience\":\"Ados\",\"mechanic\":\"Écoute\",\"limits\":\"Audio\",\"days\":12,\"skills\":\"Modélisation\",\"equipment\":\"\"},{\"id\":\"d\",\"concept\":\"\",\"title\":\"Atelier\",\"promise\":\"Créer\",\"audience\":\"Tous\",\"mechanic\":\"Construire\",\"limits\":\"x\",\"days\":\"\",\"skills\":\"a, b, c, d, e, f, g, h, i, j, k, l, m, n, o\",\"equipment\":\"PC\"}],\"loop\":[{\"id\":\"l1\",\"concept\":\"a\",\"title\":\"Sauter\",\"gain\":\"Hauteur\"},{\"id\":\"l2\",\"concept\":\"a\",\"title\":\"Ramasser\",\"gain\":\"Lumière\"}],\"motivations\":[{\"id\":\"m1\",\"concept\":\"a\",\"motivation\":\"mastery\",\"system\":\"Chrono\",\"payoff\":\"Fierté\"}],\"references\":[{\"id\":\"r1\",\"concept\":\"a\",\"title\":\"Celeste\",\"author\":\"EXOK\",\"link\":\"https://example.com/a%20b?x=1#h\",\"angle\":\"Précision\"}],\"hypotheses\":[{\"id\":\"h1\",\"concept\":\"a\",\"title\":\"Le saut est lisible\",\"expected\":\"Pas d’aide\",\"protocol\":\"Observer\",\"status\":\"pending\",\"observed\":\"\"},{\"id\":\"h2\",\"concept\":\"a\",\"title\":\"T\",\"expected\":\"E\",\"protocol\":\"P\",\"status\":\"yes\",\"observed\":\"Oui\"}],\"quotas\":[{\"id\":\"q1\",\"concept\":\"a\",\"title\":\"Niveaux\",\"maximum\":5,\"planned\":8}],\"decisions\":[{\"id\":\"d1\",\"concept\":\"a\",\"title\":\"Moins de niveaux\",\"date\":\"2026-02-28\",\"reason\":\"Temps\",\"before\":\"\"}],\"promises\":[{\"id\":\"p1\",\"concept\":\"a\",\"audience\":\"Parents\",\"promise\":\"Sans pub\"}],\"tutorial\":[{\"id\":\"t1\",\"concept\":\"a\",\"title\":\"Bouger\",\"mechanic\":\"Marche\",\"hint\":\"Flèches\"}]}\r\n```\r\nFin\r\n",
+ "appended": "# Conception du jeu\n\n```asterelle-game-design\n{\"version\":1,\"active\":\"\",\"constraints\":{\"days\":\"\",\"skills\":\"\",\"equipment\":\"\"},\"concepts\":[],\"loop\":[],\"motivations\":[],\"references\":[],\"hypotheses\":[],\"quotas\":[],\"decisions\":[],\"promises\":[],\"tutorial\":[]}\n```\n",
+ "ranking": [
+  {
+   "id": "c",
+   "over": 0,
+   "skills": [],
+   "equipment": [],
+   "blockers": 0
+  },
+  {
+   "id": "b",
+   "over": null,
+   "skills": [],
+   "equipment": [],
+   "blockers": 0
+  },
+  {
+   "id": "a",
+   "over": 15,
+   "skills": [
+    "Animation"
+   ],
+   "equipment": [
+    "Tablette"
+   ],
+   "blockers": 3
+  },
+  {
+   "id": "d",
+   "over": null,
+   "skills": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "j",
+    "k",
+    "l",
+    "m",
+    "n",
+    "o"
+   ],
+   "equipment": [],
+   "blockers": 15
+  }
+ ],
+ "errors": {
+  "dup": "Le bloc de conception du jeu est illisible. Ouvre la note du projet pour le corriger.",
+  "missing": "Le bloc de conception du jeu est illisible. Ouvre la note du projet pour le corriger.",
+  "http": "Le bloc de conception du jeu est illisible. Ouvre la note du projet pour le corriger.",
+  "nullc": "Le bloc de conception du jeu est illisible. Ouvre la note du projet pour le corriger.",
+  "required": "Renseigne « Action du joueur ».",
+  "conclude": "Ajoute le résultat observé avant de conclure.",
+  "motivation": "Renseigne « Motivation ».",
+  "port": "Choisis un lien HTTPS valide."
+ }
+}

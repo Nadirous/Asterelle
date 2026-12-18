@@ -1,0 +1,320 @@
+{
+ "text": "# Progression du jeu\n\n```asterelle-game-progression\n{\"version\":1,\"levels\":[{\"id\":\"a\",\"title\":\"Niveau 3\",\"threshold\":\"300\",\"reward\":\"Épée\"},{\"id\":\"b\",\"title\":\"Niveau 2\",\"threshold\":120,\"reward\":\"epee \"},{\"id\":\"c\",\"title\":\"Niveau 1\",\"threshold\":0,\"reward\":\"Bottes\"}],\"resources\":[{\"id\":\"r1\",\"zone\":\"Forêt\",\"title\":\"Luciole\",\"probability\":35,\"amount\":2},{\"id\":\"r2\",\"zone\":\"Grotte\",\"title\":\"Cristal\",\"probability\":\"7\",\"amount\":1},{\"id\":\"r3\",\"zone\":\"Forêt\",\"title\":\"Plume\",\"probability\":100,\"amount\":3}],\"objectives\":[{\"id\":\"o1\",\"title\":\"Cent lucioles\",\"system\":\"Collecte\",\"signal\":\"luciole\",\"reward\":\"\"}],\"challenges\":[{\"id\":\"c1\",\"title\":\"Riche\",\"metric\":\"coins\",\"operation\":\"min\",\"goal\":50},{\"id\":\"c2\",\"title\":\"Rapide\",\"metric\":\"seconds\",\"operation\":\"max\",\"goal\":90},{\"id\":\"c3\",\"title\":\"Pile\",\"metric\":\"lives\",\"operation\":\"eq\",\"goal\":1}],\"obstacles\":[{\"id\":\"x1\",\"scene\":\"Tour\",\"point\":2,\"title\":\"Pont\",\"kind\":\"skill\",\"hint\":\"Une pause\"},{\"id\":\"x2\",\"scene\":\"Arbre\",\"point\":5,\"title\":\"Saut\",\"kind\":\"rest\",\"hint\":\"h\"},{\"id\":\"x3\",\"scene\":\"arbre\",\"point\":1,\"title\":\"Entrée\",\"kind\":\"practice\",\"hint\":\"h\"}],\"upgrades\":[{\"id\":\"u1\",\"title\":\"Lampe\",\"cost\":1500,\"rate\":3.5,\"prerequisite\":\"\"},{\"id\":\"u2\",\"title\":\"Bottes\",\"cost\":100,\"rate\":\"7\",\"prerequisite\":\"Niveau 2\"}],\"unlocks\":[{\"id\":\"k1\",\"title\":\"Skin\",\"variant\":\"Nuit\",\"metric\":\"level\",\"operation\":\"min\",\"goal\":2}],\"modes\":[{\"id\":\"m1\",\"title\":\"Chrono\",\"scene\":\"Tour\",\"time\":120,\"lives\":1,\"multiplier\":150,\"note\":\"\"},{\"id\":\"m2\",\"title\":\"Zen\",\"scene\":\"Forêt\",\"time\":60,\"lives\":5,\"multiplier\":50,\"note\":\"Sans ennemis\"}]}\n```\n",
+ "read": {
+  "version": 1,
+  "levels": [
+   {
+    "id": "a",
+    "title": "Niveau 3",
+    "threshold": 300,
+    "reward": "Épée"
+   },
+   {
+    "id": "b",
+    "title": "Niveau 2",
+    "threshold": 120,
+    "reward": "epee"
+   },
+   {
+    "id": "c",
+    "title": "Niveau 1",
+    "threshold": 0,
+    "reward": "Bottes"
+   }
+  ],
+  "resources": [
+   {
+    "id": "r1",
+    "zone": "Forêt",
+    "title": "Luciole",
+    "probability": 35,
+    "amount": 2
+   },
+   {
+    "id": "r2",
+    "zone": "Grotte",
+    "title": "Cristal",
+    "probability": 7,
+    "amount": 1
+   },
+   {
+    "id": "r3",
+    "zone": "Forêt",
+    "title": "Plume",
+    "probability": 100,
+    "amount": 3
+   }
+  ],
+  "objectives": [
+   {
+    "id": "o1",
+    "title": "Cent lucioles",
+    "system": "Collecte",
+    "signal": "luciole",
+    "reward": ""
+   }
+  ],
+  "challenges": [
+   {
+    "id": "c1",
+    "title": "Riche",
+    "metric": "coins",
+    "operation": "min",
+    "goal": 50
+   },
+   {
+    "id": "c2",
+    "title": "Rapide",
+    "metric": "seconds",
+    "operation": "max",
+    "goal": 90
+   },
+   {
+    "id": "c3",
+    "title": "Pile",
+    "metric": "lives",
+    "operation": "eq",
+    "goal": 1
+   }
+  ],
+  "obstacles": [
+   {
+    "id": "x1",
+    "scene": "Tour",
+    "point": 2,
+    "title": "Pont",
+    "kind": "skill",
+    "hint": "Une pause"
+   },
+   {
+    "id": "x2",
+    "scene": "Arbre",
+    "point": 5,
+    "title": "Saut",
+    "kind": "rest",
+    "hint": "h"
+   },
+   {
+    "id": "x3",
+    "scene": "arbre",
+    "point": 1,
+    "title": "Entrée",
+    "kind": "practice",
+    "hint": "h"
+   }
+  ],
+  "upgrades": [
+   {
+    "id": "u1",
+    "title": "Lampe",
+    "cost": 1500,
+    "rate": 3.5,
+    "prerequisite": ""
+   },
+   {
+    "id": "u2",
+    "title": "Bottes",
+    "cost": 100,
+    "rate": 7,
+    "prerequisite": "Niveau 2"
+   }
+  ],
+  "unlocks": [
+   {
+    "id": "k1",
+    "title": "Skin",
+    "variant": "Nuit",
+    "metric": "level",
+    "operation": "min",
+    "goal": 2
+   }
+  ],
+  "modes": [
+   {
+    "id": "m1",
+    "title": "Chrono",
+    "scene": "Tour",
+    "time": 120,
+    "lives": 1,
+    "multiplier": 150,
+    "note": ""
+   },
+   {
+    "id": "m2",
+    "title": "Zen",
+    "scene": "Forêt",
+    "time": 60,
+    "lives": 5,
+    "multiplier": 50,
+    "note": "Sans ennemis"
+   }
+  ]
+ },
+ "written": "# Progression du jeu\n\n```asterelle-game-progression\n{\"version\":1,\"levels\":[{\"id\":\"a\",\"title\":\"Niveau 3\",\"threshold\":300,\"reward\":\"Épée\"},{\"id\":\"b\",\"title\":\"Niveau 2\",\"threshold\":120,\"reward\":\"epee\"},{\"id\":\"c\",\"title\":\"Niveau 1\",\"threshold\":0,\"reward\":\"Bottes\"}],\"resources\":[{\"id\":\"r1\",\"zone\":\"Forêt\",\"title\":\"Luciole\",\"probability\":35,\"amount\":2},{\"id\":\"r2\",\"zone\":\"Grotte\",\"title\":\"Cristal\",\"probability\":7,\"amount\":1},{\"id\":\"r3\",\"zone\":\"Forêt\",\"title\":\"Plume\",\"probability\":100,\"amount\":3}],\"objectives\":[{\"id\":\"o1\",\"title\":\"Cent lucioles\",\"system\":\"Collecte\",\"signal\":\"luciole\",\"reward\":\"\"}],\"challenges\":[{\"id\":\"c1\",\"title\":\"Riche\",\"metric\":\"coins\",\"operation\":\"min\",\"goal\":50},{\"id\":\"c2\",\"title\":\"Rapide\",\"metric\":\"seconds\",\"operation\":\"max\",\"goal\":90},{\"id\":\"c3\",\"title\":\"Pile\",\"metric\":\"lives\",\"operation\":\"eq\",\"goal\":1}],\"obstacles\":[{\"id\":\"x1\",\"scene\":\"Tour\",\"point\":2,\"title\":\"Pont\",\"kind\":\"skill\",\"hint\":\"Une pause\"},{\"id\":\"x2\",\"scene\":\"Arbre\",\"point\":5,\"title\":\"Saut\",\"kind\":\"rest\",\"hint\":\"h\"},{\"id\":\"x3\",\"scene\":\"arbre\",\"point\":1,\"title\":\"Entrée\",\"kind\":\"practice\",\"hint\":\"h\"}],\"upgrades\":[{\"id\":\"u1\",\"title\":\"Lampe\",\"cost\":1500,\"rate\":3.5,\"prerequisite\":\"\"},{\"id\":\"u2\",\"title\":\"Bottes\",\"cost\":100,\"rate\":7,\"prerequisite\":\"Niveau 2\"}],\"unlocks\":[{\"id\":\"k1\",\"title\":\"Skin\",\"variant\":\"Nuit\",\"metric\":\"level\",\"operation\":\"min\",\"goal\":2}],\"modes\":[{\"id\":\"m1\",\"title\":\"Chrono\",\"scene\":\"Tour\",\"time\":120,\"lives\":1,\"multiplier\":150,\"note\":\"\"},{\"id\":\"m2\",\"title\":\"Zen\",\"scene\":\"Forêt\",\"time\":60,\"lives\":5,\"multiplier\":50,\"note\":\"Sans ennemis\"}]}\n```\n",
+ "curve": [
+  {
+   "id": "c",
+   "increment": 0,
+   "repeat": false
+  },
+  {
+   "id": "b",
+   "increment": 120,
+   "repeat": false
+  },
+  {
+   "id": "a",
+   "increment": 180,
+   "repeat": true
+  }
+ ],
+ "sim": {
+  "Météore": [
+   [
+    "r1",
+    25.9,
+    24,
+    "25,9"
+   ],
+   [
+    "r2",
+    2.59,
+    3,
+    "2,59"
+   ],
+   [
+    "r3",
+    111,
+    111,
+    "111"
+   ]
+  ],
+  "Jeu": [
+   [
+    "r1",
+    25.9,
+    26,
+    "25,9"
+   ],
+   [
+    "r2",
+    2.59,
+    4,
+    "2,59"
+   ],
+   [
+    "r3",
+    111,
+    111,
+    "111"
+   ]
+  ],
+  "🌙 lune": [
+   [
+    "r1",
+    25.9,
+    20,
+    "25,9"
+   ],
+   [
+    "r2",
+    2.59,
+    3,
+    "2,59"
+   ],
+   [
+    "r3",
+    111,
+    111,
+    "111"
+   ]
+  ],
+  "": [
+   [
+    "r1",
+    25.9,
+    26,
+    "25,9"
+   ],
+   [
+    "r2",
+    2.59,
+    4,
+    "2,59"
+   ],
+   [
+    "r3",
+    111,
+    111,
+    "111"
+   ]
+  ]
+ },
+ "sample": {
+  "level": 2,
+  "xp": 140,
+  "coins": 61,
+  "seconds": 95,
+  "objectives": 1,
+  "lives": 3
+ },
+ "challenges": [
+  true,
+  false,
+  false
+ ],
+ "modes": [
+  {
+   "coins": 91,
+   "lives": 1,
+   "within": true,
+   "possible": [
+    "c1",
+    "c3"
+   ]
+  },
+  {
+   "coins": 30,
+   "lives": 5,
+   "within": false,
+   "possible": []
+  }
+ ],
+ "formats": [
+  [
+   1500,
+   "1 500"
+  ],
+  [
+   3.5,
+   "3,5"
+  ],
+  [
+   428.571428,
+   "428,57"
+  ],
+  [
+   428.57142857142856,
+   "428,57"
+  ],
+  [
+   0.005,
+   "0,01"
+  ],
+  [
+   1234567.891,
+   "1 234 567,89"
+  ],
+  [
+   2.675,
+   "2,68"
+  ]
+ ],
+ "errors": {
+  "amount0": "Renseigne « Quantité par apparition » avec une valeur valide.",
+  "pct": "Renseigne « Chance par essai (%) » avec une valeur valide.",
+  "metric": "Renseigne « Variable vérifiée » avec une valeur valide.",
+  "decimal": "Renseigne « Ressources gagnées par minute » avec une valeur valide.",
+  "nullgoal": "Renseigne « Seuil à vérifier » avec une valeur valide."
+ }
+}

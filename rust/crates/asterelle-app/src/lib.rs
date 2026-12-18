@@ -27,6 +27,8 @@ pub mod montage;
 pub mod portefeuille;
 pub mod projets;
 pub mod revisions;
+pub mod carnets;
+pub mod recit;
 pub mod essais;
 pub mod studio;
 pub mod palette;
@@ -2601,6 +2603,280 @@ mod tests {
             s.close_studio(cx);
         });
     }
+    #[gpui::test]
+    fn the_progression_book_simulates_drops_and_checks_challenges(cx: &mut TestAppContext) {
+        use asterelle_studios::game_progression as gp;
+        use asterelle_studios::projects::Template;
+        use carnets::Carnet;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-progression")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) =
+            cx.add_window_view(|_, cx| Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx));
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Lucioles".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let fiche = "Projets/Jeux/Lucioles/Lucioles.md";
+        let note = dir.path().join("Projets/Jeux/Lucioles/Progression du jeu.md");
+        shell.update_in(cx, |s, w, cx| s.open_carnet(fiche, Carnet::Progression, w, cx));
+        settle(cx);
+        let book = || gp::read(&std::fs::read_to_string(&note).unwrap()).unwrap();
+        let fill = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, key: &'static str, values: &[(usize, &str)], pick: &[(usize, usize)]| -> Option<String> {
+            shell.update_in(cx, |s, w, cx| s.edit_carnet(key, None, w, cx));
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("fiche ouverte"));
+            form.update(cx, |f, cx| {
+                if let forms::Kind::Carnet { choices, .. } = &mut f.kind {
+                    for (i, n) in pick {
+                        choices[*i].1.selected = *n;
+                    }
+                }
+                f.reset_picks();
+                for (i, v) in values {
+                    f.set_field(*i, v, cx);
+                }
+                f.submit(cx);
+            });
+            settle(cx);
+            let error = form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+            if error.is_some() {
+                shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+            }
+            error
+        };
+        assert_eq!(fill(&shell, cx, "levels", &[(0, "Niveau 1"), (1, "0"), (2, "Bottes")], &[]), None);
+        assert_eq!(fill(&shell, cx, "levels", &[(0, "Bis"), (1, "0"), (2, "Cape")], &[]).as_deref(), Some("Ce palier d’expérience existe déjà."));
+        assert_eq!(fill(&shell, cx, "resources", &[(0, "Forêt"), (1, "Luciole"), (2, "150"), (3, "2")], &[]).as_deref(), Some("Renseigne « Chance par essai (%) » avec une valeur valide."));
+        assert_eq!(fill(&shell, cx, "resources", &[(0, "Forêt"), (1, "Luciole"), (2, "35"), (3, "2")], &[]), None);
+        // Défi : au moins 50 ressources (choix 2 = Ressources, 0 = au moins).
+        assert_eq!(fill(&shell, cx, "challenges", &[(0, "Riche"), (1, "50")], &[(0, 2), (1, 0)]), None);
+        let b = book();
+        assert_eq!(b["challenges"][0]["metric"], "coins");
+        let res: Vec<&serde_json::Value> = b["resources"].as_array().unwrap().iter().collect();
+        let st_draws = shell.read_with(cx, |s, cx| s.projets.carnet.as_ref().unwrap().draws(cx));
+        assert_eq!(st_draws, (20, "Météore".to_owned()), "valeurs de départ de la 0.8.2");
+        assert_eq!(gp::simulate(&res, 20, "Météore")[0].1, 14.);
+        // Ressources saisies : 61 rend le défi réussi.
+        let coins = shell.read_with(cx, |s, _| s.projets.carnet.as_ref().unwrap().sim[2].clone());
+        coins.update(cx, |e, cx| e.set_text("61", cx));
+        let sample = shell.read_with(cx, |s, cx| s.projets.carnet.as_ref().unwrap().sample(cx));
+        assert!(gp::reached(&b["challenges"][0], &sample));
+        for tab in 0..gp::TABS.len() {
+            shell.update_in(cx, |s, _, cx| s.set_carnet_tab(tab, cx));
+            settle(cx);
+        }
+    }
+    #[gpui::test]
+    fn the_story_book_links_scenes_plays_choices_and_checks_the_timeline(cx: &mut TestAppContext) {
+        use asterelle_studios::game_story as gs;
+        use asterelle_studios::projects::Template;
+        use carnets::Carnet;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-recit")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) =
+            cx.add_window_view(|_, cx| Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx));
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Brume".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let fiche = "Projets/Jeux/Brume/Brume.md";
+        let note = dir.path().join("Projets/Jeux/Brume/Récit du jeu.md");
+        shell.update_in(cx, |s, w, cx| s.open_carnet(fiche, Carnet::Story, w, cx));
+        settle(cx);
+        let book = || gs::read(&std::fs::read_to_string(&note).unwrap()).unwrap();
+        // Indice sans scène : refusé avant d’ouvrir la fiche.
+        shell.update_in(cx, |s, w, cx| s.edit_story("clues", None, None, w, cx));
+        let refused = shell.read_with(cx, |s, _| (s.form.is_none(), s.notice.as_ref().map(|n| n.text.to_string())));
+        assert_eq!(refused, (true, Some("Ajoute au moins une scène dans Dialogues.".to_owned())));
+        type Values<'a> = &'a [(usize, &'a str)];
+        let fill = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, kind: &'static str, scene: Option<String>, values: Values, pick: &[(usize, usize)]| -> Option<String> {
+            shell.update_in(cx, |s, w, cx| s.edit_story(kind, scene.as_deref(), None, w, cx));
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("fiche ouverte"));
+            form.update(cx, |f, cx| {
+                if let forms::Kind::Carnet { choices, .. } = &mut f.kind {
+                    for (i, n) in pick {
+                        choices[*i].1.selected = *n;
+                    }
+                }
+                f.reset_picks();
+                for (i, v) in values {
+                    f.set_field(*i, v, cx);
+                }
+                f.submit(cx);
+            });
+            settle(cx);
+            let error = form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+            if error.is_some() {
+                shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+            }
+            error
+        };
+        assert_eq!(fill(&shell, cx, "characters", None, &[(0, "Mira"), (1, "Gardienne du phare"), (3, "Voix basse, lente")], &[]), None);
+        // Scène : titre, chapitre, réplique, contexte, pause ; personnage (1 = Mira), fin.
+        assert_eq!(fill(&shell, cx, "scenes", None, &[(0, "Le quai"), (2, "")], &[]).as_deref(), Some("Renseigne la réplique."));
+        assert_eq!(fill(&shell, cx, "scenes", None, &[(0, "Le quai"), (2, "Le phare s’éteint. Tu prends la lanterne ?")], &[(0, 1)]), None);
+        assert_eq!(fill(&shell, cx, "scenes", None, &[(0, "Le phare"), (1, "2"), (2, "La lumière revient sur la baie.")], &[(1, 1)]), None);
+        let b = book();
+        let (quai, phare) = (b["scenes"][0]["id"].as_str().unwrap().to_owned(), b["scenes"][1]["id"].as_str().unwrap().to_owned());
+        assert_eq!(b["start"], quai.as_str(), "la première scène ouvre le récit");
+        assert_eq!(b["scenes"][0]["speaker"], b["characters"][0]["id"]);
+        assert_eq!((b["scenes"][1]["ending"].clone(), b["scenes"][1]["chapter"].clone()), (serde_json::json!(true), serde_json::json!(2)));
+        assert_eq!(gs::branches(&b).blocked.len(), 1, "le quai ne mène encore nulle part");
+        // Choix : texte, objet requis, objet obtenu, objectif ; scène suivante (1 = Le phare).
+        assert_eq!(
+            fill(&shell, cx, "choices", Some(quai.clone()), &[(0, "Monter au phare"), (2, "Lanterne"), (3, "Rallumer le phare")], &[(0, 1)]),
+            None
+        );
+        let b = book();
+        let choice = &b["scenes"][0]["choices"][0];
+        assert_eq!((choice["target"].as_str(), choice.get("_scene")), (Some(phare.as_str()), None));
+        let check = gs::branches(&b);
+        assert!(check.unreachable.is_empty() && check.blocked.is_empty() && check.broken.is_empty());
+        // Essai : le choix mène au phare, donne la lanterne et l’objectif.
+        let cid = choice["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, w, cx| {
+            s.set_carnet_tab(1, cx);
+            s.story_pick(&cid, cx);
+            let _ = w;
+        });
+        settle(cx);
+        let play = shell.read_with(cx, |s, _| s.projets.carnet.as_ref().unwrap().play.clone());
+        assert_eq!(play.scene, phare);
+        assert_eq!((play.items[0].1.as_str(), play.objectives.clone(), play.route.clone()), ("Lanterne", vec!["Rallumer le phare".to_owned()], vec!["Monter au phare".to_owned()]));
+        shell.update_in(cx, |s, _, cx| s.story_reset(cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.carnet.as_ref().unwrap().play.clone()), gs::Play::default());
+        // Chronologie : un préalable placé plus tard est signalé.
+        assert_eq!(fill(&shell, cx, "events", None, &[(0, "Panne"), (1, "2"), (2, "21")], &[]), None);
+        assert_eq!(fill(&shell, cx, "events", None, &[(0, "Départ du bateau"), (1, "1"), (2, "8")], &[(1, 1)]), None);
+        let b = book();
+        let warnings: Vec<String> = gs::timeline_warnings(&b).into_iter().map(|(_, m)| m).collect();
+        assert_eq!(warnings, vec!["Le préalable « Panne » arrive après l’événement.".to_owned()]);
+        // Début du récit et export des répliques.
+        shell.update_in(cx, |s, w, cx| s.set_story_start(&phare, w, cx));
+        settle(cx);
+        let b = book();
+        assert_eq!(b["start"], phare.as_str());
+        assert!(gs::csv(&b).contains("\"Mira\";\"Le phare s’éteint. Tu prends la lanterne ?\""));
+        for tab in 0..gs::TABS.len() {
+            shell.update_in(cx, |s, _, cx| s.set_carnet_tab(tab, cx));
+            settle(cx);
+        }
+    }
+
+    #[gpui::test]
+    fn the_game_design_book_ranks_concepts_and_keeps_sheets_per_concept(cx: &mut TestAppContext) {
+        use asterelle_studios::game_design as gd;
+        use asterelle_studios::projects::Template;
+        use carnets::Carnet;
+        use forms::Submit;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-conception")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) =
+            cx.add_window_view(|_, cx| Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx));
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Île calme".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let fiche = "Projets/Jeux/Île calme/Île calme.md";
+        let note = dir.path().join("Projets/Jeux/Île calme/Conception du jeu.md");
+        shell.update_in(cx, |s, w, cx| s.open_carnet(fiche, Carnet::Design, w, cx));
+        settle(cx);
+        assert!(!note.exists(), "aucune note tant que rien n’est enregistré");
+        let book = || gd::read(&std::fs::read_to_string(&note).unwrap()).unwrap();
+        let fill = |shell: &gpui::Entity<Shell>, cx: &mut gpui::VisualTestContext, values: &[(usize, &str)]| -> Option<String> {
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("fiche ouverte"));
+            form.update(cx, |f, cx| {
+                for (i, v) in values {
+                    f.set_field(*i, v, cx);
+                }
+                f.submit(cx);
+            });
+            settle(cx);
+            let error = form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+            if error.is_some() {
+                shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+            }
+            error
+        };
+
+        // Une boucle sans concept est refusée.
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("loop", None, w, cx));
+        assert!(shell.read_with(cx, |s, _| s.form.is_none()), "pas de fiche sans concept");
+        // Concept incomplet, puis deux concepts.
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("concepts", None, w, cx));
+        assert_eq!(fill(&shell, cx, &[(0, "Île calme")]).as_deref(), Some("Renseigne « Promesse du jeu »."));
+        assert!(!note.exists());
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("concepts", None, w, cx));
+        let long = [(0, "Île calme"), (1, "Explorer sans pression"), (2, "Tous"), (3, "Marche"), (4, "Petite équipe"), (5, "45"), (6, "Lua, Animation"), (7, "PC")];
+        assert_eq!(fill(&shell, cx, &long), None);
+        assert!(std::fs::read_to_string(&note).unwrap().starts_with("# Conception du jeu\n"));
+        let first = book()["active"].as_str().unwrap().to_owned();
+        assert!(!first.is_empty(), "le premier concept devient actif");
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("concepts", None, w, cx));
+        assert_eq!(fill(&shell, cx, &[(0, "Écho"), (1, "Jouer au son"), (2, "Ados"), (3, "Écoute"), (4, "Audio"), (5, "12")]), None);
+        // Ressources : le concept court passe devant.
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("constraints", None, w, cx));
+        assert_eq!(fill(&shell, cx, &[(0, "30"), (1, "lua"), (2, "pc")]), None);
+        let ranked = gd::ranking(&book());
+        assert_eq!(ranked.iter().map(|r| r.concept["title"].as_str().unwrap()).collect::<Vec<_>>(), ["Écho", "Île calme"]);
+        assert_eq!(gd::rank_line(&ranked[1]), "45 j · 15 jours au-delà du temps disponible · Compétences à trouver · Animation");
+
+        // Boucle du concept actif, réordonnée ; un lien non HTTPS est refusé.
+        for step in ["Explorer", "Ramasser"] {
+            shell.update_in(cx, |s, w, cx| s.edit_carnet("loop", None, w, cx));
+            assert_eq!(fill(&shell, cx, &[(0, step), (1, "Des souvenirs")]), None);
+        }
+        let last = gd::scoped(&book(), "loop")[1]["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, w, cx| s.shift_design("loop", &last, true, w, cx));
+        settle(cx);
+        assert_eq!(gd::scoped(&book(), "loop").iter().map(|r| r["title"].as_str().unwrap()).collect::<Vec<_>>(), ["Ramasser", "Explorer"]);
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("references", None, w, cx));
+        assert_eq!(fill(&shell, cx, &[(0, "Proteus"), (1, "Ed Key"), (2, "http://exemple.fr"), (3, "Le calme")]).as_deref(), Some("Choisis un lien HTTPS valide."));
+        // Hypothèse conclue sans résultat observé : refusée.
+        shell.update_in(cx, |s, w, cx| s.edit_carnet("hypotheses", None, w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        form.update(cx, |f, _| {
+            if let forms::Kind::Carnet { choices, .. } = &mut f.kind {
+                choices[0].1.selected = 2;
+            }
+            f.reset_picks();
+        });
+        assert_eq!(fill(&shell, cx, &[(0, "Le calme retient"), (1, "Parties longues"), (2, "Observer")]).as_deref(), Some("Ajoute le résultat observé avant de conclure."));
+
+        // Le second concept a ses propres fiches.
+        let second = gd::ranking(&book()).iter().find(|r| r.concept["id"] != first.as_str()).unwrap().concept["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, w, cx| s.choose_concept(&second, w, cx));
+        settle(cx);
+        assert!(gd::scoped(&book(), "loop").is_empty());
+        for tab in 0..gd::TABS.len() {
+            shell.update_in(cx, |s, _, cx| s.set_carnet_tab(tab, cx));
+            settle(cx);
+        }
+        assert_eq!(book()["loop"].as_array().unwrap().len(), 2, "rien n’est perdu en changeant de concept");
+    }
+
     #[gpui::test]
     fn the_game_tests_book_keeps_reports_groups_scenarios_and_measures_on_disk(cx: &mut TestAppContext) {
         use asterelle_studios::game_tests::{self as gt, Sheet};

@@ -107,6 +107,7 @@ impl Shell {
             Submit::Montage { track, id, item, remove } => self.save_montage_item(track, id, item, remove, window, cx),
             Submit::MontageExport { chapters, duration } => self.run_montage_export(chapters, duration, cx),
             Submit::GameTest { sheet, fields } => self.save_game_test(sheet, fields, window, cx),
+            Submit::Carnet { collection, fields } => self.save_carnet(collection, fields, window, cx),
             Submit::Business { op, fields } => self.save_business(op, fields, window, cx),
             Submit::BusinessReport { limits, questions } => self.run_business_report(limits, questions, cx),
             Submit::Portfolio { op, id, values, picks, remove } => self.save_portfolio(op, id, (values, picks), remove, window, cx),

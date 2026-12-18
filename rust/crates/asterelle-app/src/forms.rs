@@ -6,7 +6,7 @@ use asterelle_core::NoteId;
 use asterelle_core::agenda::{self, Event, Repeat};
 use asterelle_studios::game_tests::{self, Sheet};
 use asterelle_studios::projects::{self, TEMPLATES, Template};
-use asterelle_studios::{business, drawing, levels, montage, portfolio, study};
+use asterelle_studios::{business, carnet, drawing, levels, montage, portfolio, study};
 use asterelle_ui::components::{ButtonKind, button, field, icon, sheet_layout};
 use asterelle_ui::editor::{Newline, TextEditor};
 use asterelle_ui::theme::{ActiveTheme, space};
@@ -19,6 +19,11 @@ use serde_json::{Value, json};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Submit {
+    /// Fiche d’un carnet de projet (collection, champs saisis).
+    Carnet {
+        collection: &'static str,
+        fields: carnet::Fields,
+    },
     /// Fiche du carnet « Essais du jeu » (`sheet` vide : questions d’entretien).
     GameTest {
         sheet: Option<Sheet>,
@@ -149,6 +154,18 @@ pub enum FormEvent {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
+    /// Fiche d’un carnet de projet : champs `(clé, valeur)`, listes de choix `(clé, choix)`.
+    Carnet {
+        carnet: crate::carnets::Carnet,
+        collection: &'static str,
+        id: Option<String>,
+        title: String,
+        values: Vec<(&'static str, String)>,
+        choices: Vec<(&'static str, Choice)>,
+        /// Valeurs fixes envoyées avec la fiche (scène d’un choix du récit).
+        hidden: Vec<(&'static str, String)>,
+        book: Box<Value>,
+    },
     /// Fiche du carnet « Essais du jeu » : champs `(clé, valeur)`, listes de choix `(clé, choix)`.
     GameTest {
         sheet: Option<Sheet>,
@@ -266,6 +283,7 @@ impl Form {
         }
         let fields = match &kind {
             Kind::GameTest { sheet, values, .. } => game_editors(*sheet, values, cx),
+            Kind::Carnet { carnet, collection, values, .. } => carnet_editors(carnet.fields(collection), values, cx),
             Kind::NewProject { .. } => vec![make("Nom du projet", "", "Mon projet")],
             Kind::AddTask { .. } => vec![make("Tâche", "", "Prochaine action"), make("Échéance", "", "AAAA-MM-JJ, facultatif")],
             Kind::Steps { .. } => vec![make("Consigne", "", "Colle la consigne : une étape par phrase")],
@@ -397,7 +415,7 @@ impl Form {
         };
         let picks = match &kind {
             Kind::Portfolio { choices, .. } => choices.iter().map(|c| c.selected).collect(),
-            Kind::GameTest { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
+            Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c.selected).collect(),
             _ => Vec::new(),
         };
         Self { kind, fields, repeat, picks, error: None, focus: cx.focus_handle(), focused_once: false }
@@ -579,6 +597,21 @@ impl Form {
                 }
                 Ok(Submit::Portfolio { op: *op, id: id.clone(), values, picks, remove: false })
             }
+            Kind::Carnet { carnet, collection, id, values, choices, hidden, book, .. } => {
+                let mut fields = carnet::Fields::new();
+                for (key, v) in hidden {
+                    fields.insert((*key).to_owned(), Value::String(v.clone()));
+                }
+                fields.insert("id".into(), Value::String(id.clone().unwrap_or_default()));
+                for (i, (key, _)) in values.iter().enumerate() {
+                    fields.insert((*key).to_owned(), Value::String(self.text(i, cx)));
+                }
+                for ((key, c), &i) in choices.iter().zip(&self.picks) {
+                    fields.insert((*key).to_owned(), Value::String(c.options.get(i).map(|o| o.0.clone()).unwrap_or_default()));
+                }
+                carnet.check(book, collection, &fields)?;
+                Ok(Submit::Carnet { collection, fields })
+            }
             Kind::GameTest { sheet, id, values, choices, book } => {
                 let mut fields = game_tests::Fields::new();
                 for (i, (key, _)) in values.iter().enumerate() {
@@ -678,7 +711,7 @@ impl Form {
     pub fn reset_picks(&mut self) {
         match &self.kind {
             Kind::Portfolio { choices, .. } => self.picks = choices.iter().map(|c| c.selected).collect(),
-            Kind::GameTest { choices, .. } => self.picks = choices.iter().map(|(_, c)| c.selected).collect(),
+            Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => self.picks = choices.iter().map(|(_, c)| c.selected).collect(),
             _ => {}
         }
     }
@@ -703,6 +736,7 @@ impl Form {
         match &self.kind {
             Kind::GameTest { sheet: Some(sheet), .. } => sheet.title().into(),
             Kind::GameTest { sheet: None, .. } => "Questions d’entretien".into(),
+            Kind::Carnet { title, .. } => title.clone().into(),
             Kind::NewNote => "Nouvelle note".into(),
             Kind::Rename { .. } => "Renommer ou déplacer".into(),
             Kind::Trash { title, .. } => format!("Mettre « {title} » à la corbeille").into(),
@@ -759,7 +793,7 @@ impl Form {
 
     fn confirm_label(&self) -> &'static str {
         match self.kind {
-            Kind::GameTest { .. } => "Enregistrer",
+            Kind::GameTest { .. } | Kind::Carnet { .. } => "Enregistrer",
             Kind::NewNote => "Créer",
             Kind::Rename { .. } => "Renommer",
             Kind::Trash { .. } => "Mettre à la corbeille",
@@ -785,6 +819,32 @@ impl Form {
             Kind::Business { .. } => "Enregistrer",
         }
     }
+}
+
+/// Champs d’une fiche de carnet : libellé du modèle, aide selon la forme du champ.
+fn carnet_editors(spec: &[carnet::Field], values: &[(&'static str, String)], cx: &mut Context<Form>) -> Vec<(SharedString, Entity<TextEditor>)> {
+    values
+        .iter()
+        .map(|(key, value)| {
+            let field = spec.iter().find(|f| f.key == *key);
+            let label = field.map_or(*key, |f| f.label);
+            let kind = field.map_or(carnet::FieldKind::Text(150), |f| f.kind);
+            let hint: String = match kind {
+                carnet::FieldKind::Number => "0 à 9999".into(),
+                carnet::FieldKind::Count(lo, hi) | carnet::FieldKind::Decimal(lo, hi) => format!("{lo} à {hi}"),
+                carnet::FieldKind::Date => "AAAA-MM-JJ".into(),
+                carnet::FieldKind::Url => "https://".into(),
+                carnet::FieldKind::List => "Sépare par des virgules".into(),
+                _ if field.is_some_and(|f| !f.required) => "Facultatif".into(),
+                _ => String::new(),
+            };
+            let editor = cx.new(|cx| match kind {
+                carnet::FieldKind::Long(_) => TextEditor::new(value.clone(), cx).placeholder(hint),
+                _ => TextEditor::new(value.clone(), cx).single_line(hint),
+            });
+            (SharedString::from(label), editor)
+        })
+        .collect()
 }
 
 /// Champs d’une fiche du carnet « Essais du jeu », d’une ou plusieurs lignes.
@@ -985,7 +1045,7 @@ impl Render for Form {
         }
         let lists: Vec<&Choice> = match &self.kind {
             Kind::Portfolio { choices, .. } => choices.iter().collect(),
-            Kind::GameTest { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
+            Kind::GameTest { choices, .. } | Kind::Carnet { choices, .. } => choices.iter().map(|(_, c)| c).collect(),
             _ => Vec::new(),
         };
         {
@@ -1166,6 +1226,7 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::GameTest { sheet: Some(Sheet::Report | Sheet::Scenario), .. } => (660., 780.),
         Kind::GameTest { sheet: Some(Sheet::Group | Sheet::Activity | Sheet::Plan), .. } => (580., 600.),
         Kind::GameTest { .. } => (620., 520.),
+        Kind::Carnet { values, .. } => (620., if values.len() > 4 { 760. } else { 560. }),
         Kind::Rename { .. } => (560., 320.),
         Kind::NewNote => (560., 340.),
         Kind::Event { .. } => (600., 640.),

@@ -887,6 +887,244 @@ fn main() -> Result<()> {
                 }
                 h.with_shell(window, &shell, |s, _, cx| s.close_essais(cx))?;
             }
+            // Conception du jeu du même projet : concepts classés, boucle, références, limites, saisis par les fiches.
+            {
+                use asterelle_app::carnets::Carnet;
+                use asterelle_app::forms::Kind as FormKind;
+                let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md";
+                h.with_shell(window, &shell, |s, w, cx| s.open_carnet(fiche, Carnet::Design, w, cx))?;
+                type Entry<'a> = (&'static str, Vec<(&'a str, &'a str)>, Vec<(usize, &'a str)>);
+                let entries: Vec<Entry> = vec![
+                    (
+                        "concepts",
+                        vec![],
+                        vec![
+                            (0, "Obby des lucioles"),
+                            (1, "Grimper la nuit en rallumant les lucioles"),
+                            (2, "Joueurs de 9 à 13 ans"),
+                            (3, "Sauts chronométrés entre balises"),
+                            (4, "Trois niveaux jouables sur mobile"),
+                            (5, "21"),
+                            (6, "Luau, level design"),
+                            (7, "PC, téléphone de test"),
+                        ],
+                    ),
+                    (
+                        "concepts",
+                        vec![],
+                        vec![
+                            (0, "Phare des brumes"),
+                            (1, "Guider des bateaux avec la lumière"),
+                            (2, "Tous publics"),
+                            (3, "Orienter un faisceau"),
+                            (4, "Éclairage dynamique coûteux"),
+                            (5, "40"),
+                            (6, "Luau, éclairage, son"),
+                            (7, "PC"),
+                        ],
+                    ),
+                    ("constraints", vec![], vec![(0, "30"), (1, "Luau, level design"), (2, "PC, téléphone de test")]),
+                    ("loop", vec![], vec![(0, "Sauter de balise en balise"), (1, "Le parcours avance")]),
+                    ("loop", vec![], vec![(0, "Rallumer une luciole"), (1, "Un point de reprise")]),
+                    ("loop", vec![], vec![(0, "Battre son temps"), (1, "Une étoile de plus")]),
+                    ("motivations", vec![("motivation", "mastery")], vec![(0, "Chrono par niveau"), (1, "Fierté de gagner une seconde")]),
+                    ("motivations", vec![("motivation", "social")], vec![(0, "Classement de la place"), (1, "Comparer ses temps entre amis")]),
+                    (
+                        "references",
+                        vec![],
+                        vec![(0, "Celeste"), (1, "Maddy Makes Games"), (2, "https://www.celestegame.com/"), (3, "Des points de reprise rapprochés qui rendent l’échec léger")],
+                    ),
+                    (
+                        "hypotheses",
+                        vec![("status", "running")],
+                        vec![(0, "Le saut se comprend sans texte"), (1, "Huit testeurs sur dix passent la première balise"), (2, "Observer les essais du groupe de 4e B")],
+                    ),
+                    ("quotas", vec![], vec![(0, "Niveaux"), (1, "3"), (2, "4")]),
+                    ("quotas", vec![], vec![(0, "Musiques"), (1, "2"), (2, "2")]),
+                    ("tutorial", vec![], vec![(0, "Avancer"), (1, "Déplacement"), (2, "Rejoins la première luciole")]),
+                    ("tutorial", vec![], vec![(0, "Sauter"), (1, "Saut"), (2, "Appuie sur Espace devant le vide")]),
+                    ("decisions", vec![], vec![(0, "Trois niveaux au lieu de cinq"), (1, "2026-12-10"), (2, "Tenir la date de test du club"), (3, "Cinq niveaux")]),
+                    ("promises", vec![], vec![(0, "Parents"), (1, "Des parties de dix minutes, sans achat dans le jeu")]),
+                ];
+                for (collection, picks, fields) in entries {
+                    h.with_shell(window, &shell, |s, w, cx| {
+                        s.edit_carnet(collection, None, w, cx);
+                        if let Some(form) = s.form.clone() {
+                            form.update(cx, |f, cx| {
+                                if let FormKind::Carnet { choices, .. } = &mut f.kind {
+                                    for (key, value) in &picks {
+                                        if let Some((_, c)) = choices.iter_mut().find(|(k, _)| k == key) {
+                                            c.selected = c.options.iter().position(|o| o.0 == *value).unwrap_or(0);
+                                        }
+                                    }
+                                }
+                                f.reset_picks();
+                                for (i, v) in &fields {
+                                    f.set_field(*i, v, cx);
+                                }
+                                f.submit(cx);
+                            });
+                        }
+                    })?;
+                }
+                h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
+                h.shot(window, &out.join(format!("conception-{theme}-{tag}.jpg")))?;
+                let counts = h.cx.update(|cx| {
+                    shell.read(cx).carnet_book().and_then(|b| b.3.ok()).map(|b| {
+                        ["concepts", "loop", "motivations", "references", "hypotheses", "quotas", "tutorial", "decisions", "promises"]
+                            .map(|k| b[k].as_array().map_or(0, Vec::len))
+                    })
+                });
+                if counts != Some([2, 3, 2, 1, 1, 2, 2, 1, 1]) {
+                    failures.push(format!("Conception du jeu : fiches {counts:?} au lieu de [2, 3, 2, 1, 1, 2, 2, 1, 1] en {tag} ({theme})"));
+                }
+                for (tab, name) in [(1, "boucle"), (2, "references"), (3, "limites")] {
+                    h.with_shell(window, &shell, |s, _, cx| s.set_carnet_tab(tab, cx))?;
+                    h.shot(window, &out.join(format!("conception-{name}-{theme}-{tag}.jpg")))?;
+                }
+                h.with_shell(window, &shell, |s, _, cx| s.close_carnet(cx))?;
+            }
+            // Progression du jeu du même projet : paliers, ressources simulées, défis, parcours et variantes.
+            {
+                use asterelle_app::carnets::Carnet;
+                use asterelle_app::forms::Kind as FormKind;
+                let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md";
+                h.with_shell(window, &shell, |s, w, cx| s.open_carnet(fiche, Carnet::Progression, w, cx))?;
+                type Entry<'a> = (&'static str, Vec<(usize, usize)>, Vec<(usize, &'a str)>);
+                let entries: Vec<Entry> = vec![
+                    ("levels", vec![], vec![(0, "Niveau 1"), (1, "0"), (2, "Lampe de poche")]),
+                    ("levels", vec![], vec![(0, "Niveau 2"), (1, "150"), (2, "Double saut")]),
+                    ("levels", vec![], vec![(0, "Niveau 3"), (1, "400"), (2, "Double saut")]),
+                    ("levels", vec![], vec![(0, "Niveau 4"), (1, "900"), (2, "Cape des lucioles")]),
+                    ("resources", vec![], vec![(0, "Forêt"), (1, "Luciole"), (2, "35"), (3, "2")]),
+                    ("resources", vec![], vec![(0, "Grotte"), (1, "Cristal"), (2, "8"), (3, "1")]),
+                    ("objectives", vec![], vec![(0, "Rallumer cent lucioles"), (1, "Collecte"), (2, "luciole"), (3, "Badge Veilleur")]),
+                    ("challenges", vec![(0, 2), (1, 0)], vec![(0, "Bourse pleine"), (1, "50")]),
+                    ("challenges", vec![(0, 3), (1, 1)], vec![(0, "Course contre la nuit"), (1, "90")]),
+                    ("obstacles", vec![(0, 3)], vec![(0, "Tour"), (1, "2"), (2, "Pont suspendu"), (3, "Un point de reprise juste avant")]),
+                    ("obstacles", vec![(0, 1)], vec![(0, "Tour"), (1, "3"), (2, "Plateforme du gardien"), (3, "Une minute sans ennemi")]),
+                    ("upgrades", vec![], vec![(0, "Lampe plus large"), (1, "1500"), (2, "3.5"), (3, "Niveau 2")]),
+                    ("upgrades", vec![], vec![(0, "Bottes légères"), (1, "120"), (2, "8")]),
+                    ("unlocks", vec![(0, 0), (1, 0)], vec![(0, "Tenue de nuit"), (1, "Lucioles bleues"), (2, "3")]),
+                    ("modes", vec![], vec![(0, "Contre la montre"), (1, "Tour"), (2, "120"), (3, "1"), (4, "150")]),
+                    ("modes", vec![], vec![(0, "Balade"), (1, "Forêt"), (2, "600"), (3, "5"), (4, "50"), (5, "Aucun ennemi")]),
+                ];
+                for (collection, picks, fields) in entries {
+                    h.with_shell(window, &shell, |s, w, cx| {
+                        s.edit_carnet(collection, None, w, cx);
+                        if let Some(form) = s.form.clone() {
+                            form.update(cx, |f, cx| {
+                                if let FormKind::Carnet { choices, .. } = &mut f.kind {
+                                    for (i, n) in &picks {
+                                        if let Some((_, c)) = choices.get_mut(*i) {
+                                            c.selected = *n;
+                                        }
+                                    }
+                                }
+                                f.reset_picks();
+                                for (i, v) in &fields {
+                                    f.set_field(*i, v, cx);
+                                }
+                                f.submit(cx);
+                            });
+                        }
+                    })?;
+                }
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.notice = None;
+                    s.set_progression_sample(&[(0, "3"), (1, "420"), (2, "61"), (3, "84")], cx);
+                })?;
+                h.shot(window, &out.join(format!("progression-{theme}-{tag}.jpg")))?;
+                let counts = h.cx.update(|cx| {
+                    shell.read(cx).carnet_book().and_then(|b| b.3.ok()).map(|b| {
+                        ["levels", "resources", "objectives", "challenges", "obstacles", "upgrades", "unlocks", "modes"].map(|k| b[k].as_array().map_or(0, Vec::len))
+                    })
+                });
+                if counts != Some([4, 2, 1, 2, 2, 2, 1, 2]) {
+                    failures.push(format!("Progression du jeu : fiches {counts:?} au lieu de [4, 2, 1, 2, 2, 2, 1, 2] en {tag} ({theme})"));
+                }
+                h.with_shell(window, &shell, |s, _, cx| s.set_progression_pick(None, Some("luciole"), cx))?;
+                for (tab, name) in [(1, "ressources"), (2, "defis"), (3, "parcours"), (4, "variantes")] {
+                    h.with_shell(window, &shell, |s, _, cx| s.set_carnet_tab(tab, cx))?;
+                    h.shot(window, &out.join(format!("progression-{name}-{theme}-{tag}.jpg")))?;
+                }
+                h.with_shell(window, &shell, |s, _, cx| s.close_carnet(cx))?;
+            }
+            // Récit du jeu du même projet : scènes reliées, essai, personnages, indices, chronologie.
+            {
+                use asterelle_app::carnets::Carnet;
+                use asterelle_app::forms::Kind as FormKind;
+                let fiche = "Projets/Jeux Roblox/Obby des lucioles/Obby des lucioles.md";
+                h.with_shell(window, &shell, |s, w, cx| s.open_carnet(fiche, Carnet::Story, w, cx))?;
+                type Entry<'a> = (&'static str, Option<usize>, Vec<(usize, usize)>, Vec<(usize, &'a str)>);
+                let entries: Vec<Entry> = vec![
+                    ("characters", None, vec![], vec![(0, "Mira"), (1, "Gardienne des lucioles"), (2, "Passe de la peur à la confiance"), (3, "Voix douce, un peu essoufflée")]),
+                    ("characters", None, vec![], vec![(0, "Le gardien"), (1, "Veille sur le sommet de la tour")]),
+                    (
+                        "scenes",
+                        None,
+                        vec![(0, 1)],
+                        vec![(0, "Entrée de la forêt"), (2, "Les lucioles se sont éteintes. Tu m’aides à rallumer la tour ?"), (3, "Ton inquiet, presque un murmure")],
+                    ),
+                    ("scenes", None, vec![], vec![(0, "Pont suspendu"), (2, "Le pont grince sous tes pas. Une luciole tremble au bout de la corde."), (4, "2")]),
+                    ("scenes", None, vec![(0, 1), (1, 1)], vec![(0, "Sommet de la tour"), (1, "2"), (2, "La tour brille à nouveau. Toute la forêt te voit.")]),
+                    ("scenes", None, vec![], vec![(0, "Grotte"), (1, "2"), (2, "Il fait trop noir pour avancer sans lumière.")]),
+                    ("choices", Some(0), vec![(0, 1)], vec![(0, "Traverser le pont"), (2, "Lanterne")]),
+                    ("choices", Some(0), vec![(0, 3)], vec![(0, "Descendre dans la grotte")]),
+                    ("choices", Some(1), vec![(0, 2)], vec![(0, "Grimper au sommet"), (1, "Lanterne"), (3, "Rallumer la tour")]),
+                    ("terms", None, vec![], vec![(0, "Luciole"), (1, "Petite lumière vivante qui guide le joueur"), (2, "lucioles, luciole bleue")]),
+                    ("clues", None, vec![(0, 0), (1, 1), (2, 2)], vec![(0, "Corde usée"), (1, "Le pont tient grâce à la lumière des lucioles.")]),
+                    ("events", None, vec![(0, 0)], vec![(0, "Extinction des lucioles"), (1, "1"), (2, "20")]),
+                    ("events", None, vec![(0, 1), (1, 1)], vec![(0, "Traversée du pont"), (1, "1"), (2, "21")]),
+                    ("events", None, vec![(0, 2), (1, 2)], vec![(0, "Retour de la lumière"), (1, "1"), (2, "19")]),
+                ];
+                for (kind, scene, picks, fields) in entries {
+                    h.with_shell(window, &shell, |s, w, cx| {
+                        let scene = scene.and_then(|i| s.carnet_book().and_then(|b| b.3.ok()).and_then(|b| b["scenes"][i]["id"].as_str().map(str::to_owned)));
+                        s.edit_story(kind, scene.as_deref(), None, w, cx);
+                        if let Some(form) = s.form.clone() {
+                            form.update(cx, |f, cx| {
+                                if let FormKind::Carnet { choices, .. } = &mut f.kind {
+                                    for (i, n) in &picks {
+                                        if let Some((_, c)) = choices.get_mut(*i) {
+                                            c.selected = *n;
+                                        }
+                                    }
+                                }
+                                f.reset_picks();
+                                for (i, v) in &fields {
+                                    f.set_field(*i, v, cx);
+                                }
+                                f.submit(cx);
+                            });
+                        }
+                    })?;
+                }
+                h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
+                h.shot(window, &out.join(format!("recit-{theme}-{tag}.jpg")))?;
+                let counts = h.cx.update(|cx| {
+                    shell.read(cx).carnet_book().and_then(|b| b.3.ok()).map(|b| {
+                        let choices: usize = b["scenes"].as_array().map_or(0, |a| a.iter().map(|x| x["choices"].as_array().map_or(0, Vec::len)).sum());
+                        let [sc, ch, te, cl, ev] = ["scenes", "characters", "terms", "clues", "events"].map(|k| b[k].as_array().map_or(0, Vec::len));
+                        [sc, choices, ch, te, cl, ev]
+                    })
+                });
+                if counts != Some([4, 3, 2, 1, 1, 3]) {
+                    failures.push(format!("Récit du jeu : fiches {counts:?} au lieu de [4, 3, 2, 1, 1, 3] en {tag} ({theme})"));
+                }
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.set_carnet_tab(1, cx);
+                    let first = s.carnet_book().and_then(|b| b.3.ok()).and_then(|b| b["scenes"][0]["choices"][0]["id"].as_str().map(str::to_owned));
+                    if let Some(id) = first {
+                        s.story_pick(&id, cx);
+                    }
+                })?;
+                for (tab, name) in [(1, "essai"), (2, "personnages"), (3, "indices"), (4, "chronologie")] {
+                    h.with_shell(window, &shell, |s, _, cx| s.set_carnet_tab(tab, cx))?;
+                    h.shot(window, &out.join(format!("recit-{name}-{theme}-{tag}.jpg")))?;
+                }
+                h.with_shell(window, &shell, |s, _, cx| s.close_carnet(cx))?;
+            }
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.

@@ -63,6 +63,8 @@ pub(crate) struct ProjetsState {
     pub portfolio: Option<crate::portefeuille::PortfolioState>,
     /// Carnet « Essais du jeu » ouvert pour un projet Jeu ou Roblox.
     pub essais: Option<crate::essais::EssaisState>,
+    /// Carnet d’outil ouvert (« Autres outils du projet »).
+    pub carnet: Option<crate::carnets::CarnetState>,
     /// Atelier Roblox Studio ouvert pour le projet Roblox.
     pub studio: Option<crate::studio::StudioState>,
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
@@ -210,6 +212,9 @@ impl Shell {
         }
         if self.projets.business.is_some() {
             return self.render_business(window, cx);
+        }
+        if self.projets.carnet.is_some() {
+            return self.render_carnet(window, cx);
         }
         if self.projets.essais.is_some() {
             return self.render_essais(window, cx);
@@ -570,16 +575,17 @@ impl Shell {
 
         let tasks = self.tasks_section(&project, &o, cx);
         let notes_card = self.notes_section(&project, &o, cx);
+        let tools = self.tools_section(&project, cx);
 
         let columns = if wide {
             div()
                 .flex()
                 .items_start()
                 .gap(space::S4)
-                .child(div().flex_1().min_w(px(0.)).flex().flex_col().gap(space::S4).child(resume).child(tasks))
+                .child(div().flex_1().min_w(px(0.)).flex().flex_col().gap(space::S4).child(resume).child(tasks).children(tools))
                 .child(div().w(px(360.)).flex_none().child(notes_card))
         } else {
-            div().flex().flex_col().gap(space::S4).child(resume).child(tasks).child(notes_card)
+            div().flex().flex_col().gap(space::S4).child(resume).child(tasks).children(tools).child(notes_card)
         };
         self.page("projet").child(back).child(header).child(div().id("projet-contenu").flex_1().min_h(px(0.)).overflow_y_scroll().child(columns))
     }
@@ -626,6 +632,35 @@ impl Shell {
             )
             .children(other.map(|o| meta(o, cx)))
             .children(task.real_due().map(|d| meta(due_label(d), cx)))
+    }
+
+    /// « Autres outils du projet » : carnets rangés par étape, comme la 0.8.2.
+    fn tools_section(&self, project: &Project, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
+        use crate::carnets::Carnet;
+        let t = cx.theme().clone();
+        if !matches!(project.template, Template::Game | Template::Roblox) {
+            return None;
+        }
+        type Tools<'a> = Vec<(&'a str, Option<Carnet>)>;
+        let groups: [(&str, Tools); 2] =
+            [("Concevoir", vec![("Conception du jeu", Some(Carnet::Design)), ("Récit du jeu", Some(Carnet::Story)), ("Progression du jeu", Some(Carnet::Progression))]), ("Tester et partager", vec![("Essais du jeu", None)])];
+        let mut out = section("autres-outils", cx).child(card_title(Icon::Panels, "Autres outils du projet", cx));
+        let mut n = 0usize;
+        for (group, tools) in groups {
+            let mut line = div().flex().flex_wrap().gap(space::S2);
+            for (label, carnet) in tools {
+                let fiche = project.path.clone();
+                line = line.child(button(("outil-projet", n), label, ButtonKind::Secondary, cx).on_click(cx.listener(move |this, _, w, cx| match carnet {
+                    Some(c) => this.open_carnet(&fiche, c, w, cx),
+                    None => this.open_essais(&fiche, w, cx),
+                })));
+                n += 1;
+            }
+            out = out.child(
+                div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_muted).child(group.to_owned())).child(line),
+            );
+        }
+        Some(out)
     }
 
     fn tasks_section(&self, project: &Project, o: &Overview, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
