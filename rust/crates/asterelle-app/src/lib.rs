@@ -44,6 +44,7 @@ pub mod mise_en_page;
 pub mod moteur;
 pub mod accueil;
 pub mod minuteur;
+pub mod personnaliser;
 pub mod equipe;
 pub mod partage;
 pub mod stocks;
@@ -321,6 +322,7 @@ pub struct Shell {
     sheet_focus: FocusHandle,
     focus_sheet: bool,
     pub(crate) reduced_motion: bool,
+    pub prefs: personnaliser::PrefState,
     pub(crate) clock: Clock,
     fixed_clock: bool,
     pub probe: ProbeCell,
@@ -452,6 +454,7 @@ impl Shell {
             sheet_focus: cx.focus_handle(),
             focus_sheet: false,
             reduced_motion,
+            prefs: personnaliser::PrefState::new(reduced_motion),
             clock: clock.unwrap_or_else(Clock::now),
             fixed_clock,
             probe: ProbeCell::default(),
@@ -470,6 +473,7 @@ impl Shell {
         shell.calendar = agenda_outils::calendar_client(Default::default(), shell.settings(), shell.secrets);
         shell.load_focus();
         shell.watch_focus(cx);
+        shell.load_preferences(cx);
         shell
     }
 
@@ -3241,6 +3245,112 @@ mod tests {
             }
         });
         base
+    }
+
+    #[gpui::test]
+    fn personalisation_is_kept_applied_and_exported_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_core::preferences as prefs;
+        use serde_json::json;
+        let dir = tempfile::tempdir().unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        let stored = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.kv.lock().unwrap().raw(prefs::KEY).cloned().unwrap_or_default());
+        // L’aperçu s’ouvre de nuit et dans l’Atelier.
+        assert_eq!(shell.read_with(cx, |s, _| (s.prefs.values["appearance"].clone(), s.view)), (json!("night"), View::Bureau));
+        shell.update_in(cx, |s, w, cx| s.go(View::Reglages, w, cx));
+        settle(cx);
+
+        // Apparence, couleur principale et contraste s’appliquent au thème.
+        shell.update_in(cx, |s, _, cx| {
+            s.set_preference("appearance", json!("day"), cx);
+            s.set_preference("accent", json!("#F09AB2"), cx);
+            s.set_preference("contrast", json!(true), cx);
+            s.set_preference("leading", json!(9), cx);
+            s.set_preference("start", json!("journal"), cx);
+            s.set_preference("motion", json!("full"), cx);
+        });
+        settle(cx);
+        let (matter, accent, secondary, text) = cx.update(|_, cx| {
+            let t = cx.theme();
+            (t.matter, t.accent, t.text_secondary, t.text)
+        });
+        assert_eq!(matter, asterelle_ui::Matter::Papier);
+        assert_eq!(accent, gpui::Hsla::from(gpui::rgb(0xf09ab2)));
+        assert_eq!(secondary, text);
+        assert!(!shell.read_with(cx, |s, _| s.reduced_motion), "« Standard » passe avant le système");
+        let saved = stored(&shell, cx);
+        assert_eq!((saved["accent"].clone(), saved["leading"].clone(), saved["start"].clone()), (json!("#f09ab2"), json!(2.4), json!("journal")));
+        assert_eq!(shell.read_with(cx, |s, _| s.kv.lock().unwrap().raw("appearance").cloned()), Some(json!("day")));
+
+        // Raccourci d’espace : refusé s’il prend celui de la capture rapide, gardé sinon.
+        shell.update_in(cx, |s, _, _| s.prefs.space = "notes");
+        let open_text = |shell: &Entity<Shell>, target: &str, cx: &mut gpui::VisualTestContext| {
+            let target = target.to_owned();
+            shell.update_in(cx, |s, w, cx| s.pref_text_form(target, "Raccourci", String::new(), w, cx));
+            shell.read_with(cx, |s, _| s.form.clone().expect("feuille ouverte"))
+        };
+        let form = open_text(&shell, "shortcut:notes:search", cx);
+        form.update(cx, |f, cx| {
+            f.set_field(0, "ctrl+alt+n", cx);
+            f.submit(cx);
+        });
+        assert_eq!(form.read_with(cx, |f, _| f.error.clone()).as_deref(), Some(prefs::SHORTCUT_TAKEN));
+        form.update(cx, |f, cx| {
+            f.set_field(0, "alt+shift+j", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(stored(&shell, cx)["shortcuts"]["notes"], json!({ "search": "Alt+Shift+J" }));
+
+        // Profil nommé, puis retour à cette configuration.
+        let form = open_text(&shell, "profile", cx);
+        form.update(cx, |f, cx| {
+            f.set_field(0, "  Lecture du soir  ", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        shell.update_in(cx, |s, _, cx| s.set_preference("appearance", json!("night"), cx));
+        shell.update_in(cx, |s, _, cx| s.use_profile("Lecture du soir", cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.prefs.values["appearance"].clone()), json!("day"));
+        let profils = shell.read_with(cx, |s, _| s.kv.lock().unwrap().raw(prefs::PROFILES_KEY).cloned().unwrap());
+        assert_eq!(profils.as_object().unwrap().keys().collect::<Vec<_>>(), ["Lecture du soir"]);
+
+        // Export puis import : même fichier que la 0.8.2, mêmes refus.
+        let file = dir.path().join(prefs::FILE_NAME);
+        shell.update_in(cx, |s, _, cx| s.export_preferences_to(file.clone(), cx));
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert_eq!(text, prefs::export(&shell.read_with(cx, |s, _| s.prefs.values.clone())));
+        shell.update_in(cx, |s, _, cx| s.set_preference("font", json!("mono"), cx));
+        let bad = dir.path().join("autre.json");
+        std::fs::write(&bad, "{\"format\":\"autre\",\"version\":1,\"values\":{}}").unwrap();
+        shell.update_in(cx, |s, _, cx| s.import_preferences_from(bad, cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(prefs::INCOMPATIBLE));
+        shell.update_in(cx, |s, _, cx| s.import_preferences_from(file.clone(), cx));
+        assert_eq!(shell.read_with(cx, |s, _| (s.prefs.values["font"].clone(), s.notice.as_ref().map(|n| n.text.to_string()))), (json!("default"), Some(prefs::IMPORTED.to_owned())));
+
+        // « Confirmer la suppression des rendez-vous » : une feuille avant d’effacer.
+        shell.update_in(cx, |s, _, cx| {
+            s.set_preference("confirmDelete", json!(true), cx);
+            s.save_event(asterelle_core::agenda::Event { id: "r1".into(), title: "Dentiste".into(), day: "2026-12-16".into(), ..Default::default() }, cx);
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::DeleteEvent("r1".into()), w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().expect("confirmation"));
+        assert!(matches!(form.read_with(cx, |f, _| f.kind.clone()), forms::Kind::EventDelete { .. }));
+        assert_eq!(shell.read_with(cx, |s, _| s.events().len()), 1, "rien n’est effacé avant la confirmation");
+        form.update(cx, |f, cx| f.submit(cx));
+        settle(cx);
+        assert!(shell.read_with(cx, |s, _| s.events().is_empty()));
+
+        // Au lancement suivant : l’espace d’ouverture et l’apparence de la 0.8.3.
+        let mut kv = asterelle_core::kv::Kv::memory();
+        kv.write(prefs::KEY, json!({ "start": "agenda", "accent": "#a4d9bc" })).unwrap();
+        kv.write("appearance", "day").unwrap();
+        let (again, cx) = cx.add_window_view(|_, cx| Shell::new(Options { kv, reduced_motion: true, ..Options::memory(asterelle_core::demo::vault()) }, cx));
+        assert_eq!(again.read_with(cx, |s, _| (s.view, s.matter_of_preferences())), (View::Agenda, asterelle_ui::Matter::Papier));
     }
 
     #[gpui::test]

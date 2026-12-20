@@ -125,6 +125,13 @@ pub enum Submit {
     },
     Event(Box<Event>),
     DeleteEvent(String),
+    /// Suppression confirmée (« Confirmer la suppression des rendez-vous »).
+    DeleteEventNow(String),
+    /// Texte d’une feuille de personnalisation (`target` : profile, name:…, shortcut:…:…, quietFrom, quietTo).
+    PrefText {
+        target: String,
+        text: String,
+    },
     Capture {
         text: String,
     },
@@ -394,6 +401,20 @@ pub enum Kind {
         note: NoteId,
         title: String,
     },
+    /// « Supprimer le rendez-vous » quand la confirmation est demandée.
+    EventDelete {
+        id: String,
+        title: String,
+    },
+    /// Une valeur texte de « Personnaliser Asterelle ».
+    PrefText {
+        target: String,
+        label: &'static str,
+        value: String,
+        values: Box<serde_json::Value>,
+        system: String,
+        names: Vec<String>,
+    },
     Event {
         existing: Option<Box<Event>>,
         day: String,
@@ -593,7 +614,11 @@ impl Form {
             }
             Kind::NewNote => vec![make("Titre", "", "Titre de la note"), make("Dossier", "", "Racine du coffre")],
             Kind::Rename { path, .. } => vec![make("Chemin", path.trim_end_matches(".md"), "Dossier/Titre")],
-            Kind::Trash { .. } => Vec::new(),
+            Kind::Trash { .. } | Kind::EventDelete { .. } => Vec::new(),
+            Kind::PrefText { label, value, target, .. } => {
+                let hint = if target.starts_with("quiet") { "HH:MM" } else if target.starts_with("shortcut") { "Alt+Shift+J" } else { "" };
+                vec![make(label, value, hint)]
+            }
             Kind::Event { existing, day } => {
                 let e = existing.as_deref().cloned().unwrap_or_default();
                 repeat = REPEATS.iter().position(|(k, _)| Some(*k) == e.repeat.as_ref().map(|r| r.frequency.as_str())).unwrap_or(0);
@@ -705,6 +730,36 @@ impl Form {
                 Ok(Submit::Rename { note: *note, to })
             }
             Kind::Trash { note, .. } => Ok(Submit::Trash { note: *note }),
+            Kind::EventDelete { id, .. } => Ok(Submit::DeleteEventNow(id.clone())),
+            Kind::PrefText { target, values, system, names, .. } => {
+                let text = self.text(0, cx);
+                if target == "profile" {
+                    let name = asterelle_core::preferences::short_name(Some(&serde_json::json!(text)));
+                    if name.is_empty() {
+                        return Err(asterelle_core::preferences::NO_PROFILE_NAME.into());
+                    }
+                    if names.iter().filter(|n| **n != name).count() >= 20 {
+                        return Err(asterelle_core::preferences::TOO_MANY_PROFILES.into());
+                    }
+                    return Ok(Submit::PrefText { target: target.clone(), text: name });
+                }
+                if let Some(rest) = target.strip_prefix("shortcut:") {
+                    let (space, id) = rest.split_once(':').unwrap_or((rest, ""));
+                    let combo = asterelle_core::preferences::check_shortcut(values, space, id, &text, system)?;
+                    return Ok(Submit::PrefText { target: target.clone(), text: combo.unwrap_or_default() });
+                }
+                if target.starts_with("quiet") && !text.is_empty() {
+                    let ok = text.len() == 5
+                        && text.as_bytes()[2] == b':'
+                        && text[..2].parse::<u8>().is_ok_and(|h| h < 24)
+                        && text[3..].parse::<u8>().is_ok_and(|m| m < 60);
+                    if !ok {
+                        return Err("Indique une heure au format HH:MM, par exemple 22:00.".into());
+                    }
+                }
+                let text = if target.starts_with("name:") { asterelle_core::preferences::short_name(Some(&serde_json::json!(text))) } else { text };
+                Ok(Submit::PrefText { target: target.clone(), text })
+            }
             Kind::Event { existing, .. } => {
                 let duration = match self.text(3, cx) {
                     d if d.is_empty() => 0,
@@ -1205,6 +1260,8 @@ impl Form {
             Kind::NewNote => "Nouvelle note".into(),
             Kind::Rename { .. } => "Renommer ou déplacer".into(),
             Kind::Trash { title, .. } => format!("Mettre « {title} » à la corbeille").into(),
+            Kind::EventDelete { .. } => "Supprimer le rendez-vous".into(),
+            Kind::PrefText { label, .. } => (*label).into(),
             Kind::Event { existing: Some(_), .. } => "Modifier le rendez-vous".into(),
             Kind::Event { .. } => "Nouveau rendez-vous".into(),
             Kind::Capture => "Capture rapide".into(),
@@ -1284,6 +1341,8 @@ impl Form {
             Kind::NewNote => "Créer",
             Kind::Rename { .. } => "Renommer",
             Kind::Trash { .. } => "Mettre à la corbeille",
+            Kind::EventDelete { .. } => "Supprimer le rendez-vous",
+            Kind::PrefText { .. } => "Enregistrer",
             Kind::Event { .. } => "Enregistrer",
             Kind::Capture => "Garder l’idée",
             Kind::Version { .. } => "Enregistrer la version",
@@ -1444,6 +1503,9 @@ impl Render for Form {
         }
         let mut body = div().flex().flex_col().gap(space::S4);
         match &self.kind {
+            Kind::EventDelete { title, .. } => {
+                body = body.child(div().text_size(px(14.)).text_color(t.text).child(title.clone()));
+            }
             Kind::Trash { .. } => {
                 body = body.child(
                     div()
@@ -1883,7 +1945,8 @@ impl Render for Form {
 /// Taille de la feuille d’un formulaire.
 pub fn size(kind: &Kind) -> (f32, f32) {
     match kind {
-        Kind::Trash { .. } => (520., 280.),
+        Kind::Trash { .. } | Kind::EventDelete { .. } => (520., 280.),
+        Kind::PrefText { .. } => (520., 300.),
         Kind::Capture => (560., 260.),
         Kind::RobloxPlace => (560., 340.),
         Kind::Routines { .. } => (600., 400.),

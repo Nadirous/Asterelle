@@ -9,6 +9,7 @@ pub mod disk;
 pub mod journal;
 pub mod kv;
 pub mod demo;
+pub mod preferences;
 pub mod profile;
 pub mod store;
 pub mod synthetic;

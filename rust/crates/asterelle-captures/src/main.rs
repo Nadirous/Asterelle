@@ -1499,6 +1499,18 @@ fn main() -> Result<()> {
             }
             h.with_shell(window, &shell, |s, w, cx| s.go(View::Reglages, w, cx))?;
             h.shot(window, &out.join(format!("reglages-{theme}-{tag}.jpg")))?;
+            // « Personnaliser Asterelle » : chaque onglet de la 0.8.2.
+            for tab in ["style", "spaces", "read", "comfort"] {
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.prefs.space = "notes";
+                    s.show_preferences_tab(tab, cx);
+                })?;
+                h.shot(window, &out.join(format!("personnaliser-{tab}-{theme}-{tag}.jpg")))?;
+            }
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.show_preferences_tab("style", cx);
+                s.prefs.scroll.set_offset(gpui::Point::default());
+            })?;
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.
             h.with_shell(window, &shell, |s, w, cx| {
                 s.go(View::Bureau, w, cx);

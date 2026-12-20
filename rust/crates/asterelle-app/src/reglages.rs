@@ -11,7 +11,7 @@ use asterelle_core::store::Store;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, keycap, meta, segmented};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
-use asterelle_ui::{Matter, Theme};
+use asterelle_ui::Matter;
 use gpui::prelude::FluentBuilder;
 use gpui::{
     AppContext, Context, InteractiveElement, IntoElement, ParentElement, PathPromptOptions, SharedString, StatefulInteractiveElement, Styled, Window,
@@ -118,10 +118,7 @@ impl Shell {
     }
 
     pub(crate) fn set_matter(&mut self, matter: Matter, cx: &mut Context<Self>) {
-        cx.set_global(Theme::for_matter(matter));
-        let value = if matter == Matter::Papier { "papier" } else { "nuit" };
-        let _ = self.kv.lock().unwrap().write(MATTER_KEY, value);
-        cx.refresh_windows();
+        self.set_preference("appearance", serde_json::json!(if matter == Matter::Papier { "day" } else { "night" }), cx);
     }
 
     /// Réglage `backup` du coffre ouvert, s’il le concerne.
@@ -413,6 +410,7 @@ impl Shell {
             .child(
                 div()
                     .id("reglages-defilement")
+                    .track_scroll(&self.prefs.scroll)
                     .w_full()
                     .max_w(px(760.))
                     .h_full()
@@ -423,6 +421,7 @@ impl Shell {
                     .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Réglages"))
                     .child(coffre)
                     .child(apparence)
+                    .child(self.render_personnaliser(cx))
                     .child(sauvegardes)
                     .child(capture)
                     .child(apropos),

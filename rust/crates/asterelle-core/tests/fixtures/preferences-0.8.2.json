@@ -1,0 +1,965 @@
+{
+  "cases": [
+    {},
+    {
+      "appearance": "night",
+      "palette": "Forest",
+      "scale": {
+        "notes": 200,
+        "atlas": 85.5,
+        "home": "x"
+      },
+      "names": {
+        "notes": "  Mes notes à moi, très longues, vraiment trop longues  ",
+        "home": "Accueil"
+      },
+      "tints": {
+        "notes": "#ABCDEF",
+        "atlas": "red"
+      },
+      "shortcuts": {
+        "notes": {
+          "search": "alt+shift+j",
+          "capture": "Ctrl+Alt+N",
+          "new": "Alt+Shift+J",
+          "preferences": "ctrl+x",
+          "bogus": "Alt+Ctrl+K"
+        },
+        "atlas": {
+          "new": "Shift+Alt+é"
+        }
+      },
+      "order": [
+        "journal",
+        "journal",
+        "zzz",
+        "agenda"
+      ],
+      "pins": [
+        "atlas",
+        "atlas",
+        "home",
+        "notes"
+      ],
+      "start": "journal",
+      "libraryWidth": 500,
+      "inspectorWidth": "x",
+      "librarySide": "right",
+      "panels": {
+        "notes": {
+          "library": true,
+          "inspector": "no"
+        }
+      },
+      "accent": "#FFAA00",
+      "graphics": "ultra",
+      "glass": -3,
+      "reflections": 65.4,
+      "lighting": null,
+      "railNarrow": 1,
+      "surface": "dots",
+      "density": "large",
+      "contrast": true,
+      "targets": "true",
+      "touch": true,
+      "detail": "brief",
+      "workMark": "triangle",
+      "waitMark": "nope",
+      "doneMark": "circle",
+      "motion": "reduced",
+      "font": "mono",
+      "leading": 3,
+      "width": 37,
+      "margin": 66,
+      "guide": true,
+      "sections": true,
+      "pages": "section",
+      "day": true,
+      "sound": true,
+      "soundTone": "low",
+      "feedback": false,
+      "keepDraft": true,
+      "confirmDelete": true,
+      "quietFrom": "22:00",
+      "quietTo": "7:00",
+      "vision": "tritan",
+      "extra": "garde ?"
+    },
+    {
+      "pins": "non",
+      "order": "x",
+      "feedback": 0,
+      "quietFrom": "23:59",
+      "quietTo": "06:30",
+      "start": "home",
+      "palette": "Inconnue",
+      "leading": 1.333333
+    }
+  ],
+  "out": [
+    {
+      "scale": {
+        "home": 100,
+        "atlas": 100,
+        "notes": 100,
+        "journal": 100,
+        "agenda": 100,
+        "assistant": 100,
+        "coworking": 100,
+        "project": 100,
+        "levels": 100,
+        "study": 100,
+        "drawing": 100,
+        "business": 100,
+        "budget": 100,
+        "homework": 100,
+        "layout": 100,
+        "roblox": 100,
+        "scene3d": 100,
+        "forecast": 100,
+        "taskboard": 100,
+        "stock": 100,
+        "assets": 100,
+        "guide": 100,
+        "tests": 100,
+        "screens": 100,
+        "design": 100,
+        "release": 100,
+        "story": 100,
+        "progression": 100,
+        "versions": 100,
+        "montage": 100
+      },
+      "names": {
+        "notes": "",
+        "atlas": "",
+        "agenda": "",
+        "journal": "",
+        "coworking": "",
+        "assistant": ""
+      },
+      "tints": {
+        "home": "",
+        "atlas": "",
+        "notes": "",
+        "journal": "",
+        "agenda": "",
+        "assistant": "",
+        "coworking": "",
+        "project": "",
+        "levels": "",
+        "study": "",
+        "drawing": "",
+        "business": "",
+        "budget": "",
+        "homework": "",
+        "layout": "",
+        "roblox": "",
+        "scene3d": "",
+        "forecast": "",
+        "taskboard": "",
+        "stock": "",
+        "assets": "",
+        "guide": "",
+        "tests": "",
+        "screens": "",
+        "design": "",
+        "release": "",
+        "story": "",
+        "progression": "",
+        "versions": "",
+        "montage": ""
+      },
+      "shortcuts": {
+        "home": {},
+        "atlas": {},
+        "notes": {},
+        "journal": {},
+        "agenda": {},
+        "assistant": {},
+        "coworking": {},
+        "project": {},
+        "levels": {},
+        "study": {},
+        "drawing": {},
+        "business": {},
+        "budget": {},
+        "homework": {},
+        "layout": {},
+        "roblox": {},
+        "scene3d": {},
+        "forecast": {},
+        "taskboard": {},
+        "stock": {},
+        "assets": {},
+        "guide": {},
+        "tests": {},
+        "screens": {},
+        "design": {},
+        "release": {},
+        "story": {},
+        "progression": {},
+        "versions": {},
+        "montage": {}
+      },
+      "order": [
+        "notes",
+        "atlas",
+        "agenda",
+        "journal",
+        "coworking",
+        "assistant"
+      ],
+      "pins": [
+        "notes",
+        "atlas",
+        "agenda",
+        "journal",
+        "coworking",
+        "assistant"
+      ],
+      "start": "home",
+      "libraryWidth": 214,
+      "inspectorWidth": 235,
+      "librarySide": "left",
+      "inspectorSide": "right",
+      "panels": {
+        "home": {
+          "library": null,
+          "inspector": null
+        },
+        "atlas": {
+          "library": null,
+          "inspector": null
+        },
+        "notes": {
+          "library": null,
+          "inspector": null
+        },
+        "journal": {
+          "library": null,
+          "inspector": null
+        },
+        "agenda": {
+          "library": null,
+          "inspector": null
+        },
+        "assistant": {
+          "library": null,
+          "inspector": null
+        },
+        "coworking": {
+          "library": null,
+          "inspector": null
+        },
+        "project": {
+          "library": null,
+          "inspector": null
+        },
+        "levels": {
+          "library": null,
+          "inspector": null
+        },
+        "study": {
+          "library": null,
+          "inspector": null
+        },
+        "drawing": {
+          "library": null,
+          "inspector": null
+        },
+        "business": {
+          "library": null,
+          "inspector": null
+        },
+        "budget": {
+          "library": null,
+          "inspector": null
+        },
+        "homework": {
+          "library": null,
+          "inspector": null
+        },
+        "layout": {
+          "library": null,
+          "inspector": null
+        },
+        "roblox": {
+          "library": null,
+          "inspector": null
+        },
+        "scene3d": {
+          "library": null,
+          "inspector": null
+        },
+        "forecast": {
+          "library": null,
+          "inspector": null
+        },
+        "taskboard": {
+          "library": null,
+          "inspector": null
+        },
+        "stock": {
+          "library": null,
+          "inspector": null
+        },
+        "assets": {
+          "library": null,
+          "inspector": null
+        },
+        "guide": {
+          "library": null,
+          "inspector": null
+        },
+        "tests": {
+          "library": null,
+          "inspector": null
+        },
+        "screens": {
+          "library": null,
+          "inspector": null
+        },
+        "design": {
+          "library": null,
+          "inspector": null
+        },
+        "release": {
+          "library": null,
+          "inspector": null
+        },
+        "story": {
+          "library": null,
+          "inspector": null
+        },
+        "progression": {
+          "library": null,
+          "inspector": null
+        },
+        "versions": {
+          "library": null,
+          "inspector": null
+        },
+        "montage": {
+          "library": null,
+          "inspector": null
+        }
+      },
+      "accent": "",
+      "appearance": "day",
+      "palette": "Signature",
+      "graphics": "balanced",
+      "glass": 70,
+      "reflections": 65,
+      "lighting": 70,
+      "railNarrow": false,
+      "surface": "solid",
+      "density": "standard",
+      "contrast": false,
+      "targets": false,
+      "touch": false,
+      "detail": "full",
+      "workMark": "circle",
+      "waitMark": "diamond",
+      "doneMark": "square",
+      "motion": "system",
+      "font": "default",
+      "leading": 1.65,
+      "width": 75,
+      "margin": 24,
+      "guide": false,
+      "sections": false,
+      "pages": "continuous",
+      "day": false,
+      "sound": false,
+      "soundTone": "soft",
+      "feedback": true,
+      "keepDraft": false,
+      "confirmDelete": false,
+      "quietFrom": "",
+      "quietTo": "",
+      "vision": "off"
+    },
+    {
+      "scale": {
+        "home": 100,
+        "atlas": 85.5,
+        "notes": 150,
+        "journal": 100,
+        "agenda": 100,
+        "assistant": 100,
+        "coworking": 100,
+        "project": 100,
+        "levels": 100,
+        "study": 100,
+        "drawing": 100,
+        "business": 100,
+        "budget": 100,
+        "homework": 100,
+        "layout": 100,
+        "roblox": 100,
+        "scene3d": 100,
+        "forecast": 100,
+        "taskboard": 100,
+        "stock": 100,
+        "assets": 100,
+        "guide": 100,
+        "tests": 100,
+        "screens": 100,
+        "design": 100,
+        "release": 100,
+        "story": 100,
+        "progression": 100,
+        "versions": 100,
+        "montage": 100
+      },
+      "names": {
+        "notes": "Mes notes à moi, très longues,",
+        "atlas": "",
+        "agenda": "",
+        "journal": "",
+        "coworking": "",
+        "assistant": ""
+      },
+      "tints": {
+        "home": "",
+        "atlas": "",
+        "notes": "#abcdef",
+        "journal": "",
+        "agenda": "",
+        "assistant": "",
+        "coworking": "",
+        "project": "",
+        "levels": "",
+        "study": "",
+        "drawing": "",
+        "business": "",
+        "budget": "",
+        "homework": "",
+        "layout": "",
+        "roblox": "",
+        "scene3d": "",
+        "forecast": "",
+        "taskboard": "",
+        "stock": "",
+        "assets": "",
+        "guide": "",
+        "tests": "",
+        "screens": "",
+        "design": "",
+        "release": "",
+        "story": "",
+        "progression": "",
+        "versions": "",
+        "montage": ""
+      },
+      "shortcuts": {
+        "home": {},
+        "atlas": {},
+        "notes": {
+          "search": "Alt+Shift+J"
+        },
+        "journal": {},
+        "agenda": {},
+        "assistant": {},
+        "coworking": {},
+        "project": {},
+        "levels": {},
+        "study": {},
+        "drawing": {},
+        "business": {},
+        "budget": {},
+        "homework": {},
+        "layout": {},
+        "roblox": {},
+        "scene3d": {},
+        "forecast": {},
+        "taskboard": {},
+        "stock": {},
+        "assets": {},
+        "guide": {},
+        "tests": {},
+        "screens": {},
+        "design": {},
+        "release": {},
+        "story": {},
+        "progression": {},
+        "versions": {},
+        "montage": {}
+      },
+      "order": [
+        "journal",
+        "agenda",
+        "notes",
+        "atlas",
+        "coworking",
+        "assistant"
+      ],
+      "pins": [
+        "atlas",
+        "notes"
+      ],
+      "start": "journal",
+      "libraryWidth": 342,
+      "inspectorWidth": 235,
+      "librarySide": "right",
+      "inspectorSide": "right",
+      "panels": {
+        "home": {
+          "library": null,
+          "inspector": null
+        },
+        "atlas": {
+          "library": null,
+          "inspector": null
+        },
+        "notes": {
+          "library": true,
+          "inspector": null
+        },
+        "journal": {
+          "library": null,
+          "inspector": null
+        },
+        "agenda": {
+          "library": null,
+          "inspector": null
+        },
+        "assistant": {
+          "library": null,
+          "inspector": null
+        },
+        "coworking": {
+          "library": null,
+          "inspector": null
+        },
+        "project": {
+          "library": null,
+          "inspector": null
+        },
+        "levels": {
+          "library": null,
+          "inspector": null
+        },
+        "study": {
+          "library": null,
+          "inspector": null
+        },
+        "drawing": {
+          "library": null,
+          "inspector": null
+        },
+        "business": {
+          "library": null,
+          "inspector": null
+        },
+        "budget": {
+          "library": null,
+          "inspector": null
+        },
+        "homework": {
+          "library": null,
+          "inspector": null
+        },
+        "layout": {
+          "library": null,
+          "inspector": null
+        },
+        "roblox": {
+          "library": null,
+          "inspector": null
+        },
+        "scene3d": {
+          "library": null,
+          "inspector": null
+        },
+        "forecast": {
+          "library": null,
+          "inspector": null
+        },
+        "taskboard": {
+          "library": null,
+          "inspector": null
+        },
+        "stock": {
+          "library": null,
+          "inspector": null
+        },
+        "assets": {
+          "library": null,
+          "inspector": null
+        },
+        "guide": {
+          "library": null,
+          "inspector": null
+        },
+        "tests": {
+          "library": null,
+          "inspector": null
+        },
+        "screens": {
+          "library": null,
+          "inspector": null
+        },
+        "design": {
+          "library": null,
+          "inspector": null
+        },
+        "release": {
+          "library": null,
+          "inspector": null
+        },
+        "story": {
+          "library": null,
+          "inspector": null
+        },
+        "progression": {
+          "library": null,
+          "inspector": null
+        },
+        "versions": {
+          "library": null,
+          "inspector": null
+        },
+        "montage": {
+          "library": null,
+          "inspector": null
+        }
+      },
+      "accent": "#ffaa00",
+      "appearance": "night",
+      "palette": "Forest",
+      "graphics": "ultra",
+      "glass": 0,
+      "reflections": 65.4,
+      "lighting": 70,
+      "railNarrow": false,
+      "surface": "dots",
+      "density": "large",
+      "contrast": true,
+      "targets": false,
+      "touch": true,
+      "detail": "brief",
+      "workMark": "triangle",
+      "waitMark": "diamond",
+      "doneMark": "circle",
+      "motion": "reduced",
+      "font": "mono",
+      "leading": 2.4,
+      "width": 38,
+      "margin": 66,
+      "guide": true,
+      "sections": true,
+      "pages": "section",
+      "day": true,
+      "sound": true,
+      "soundTone": "low",
+      "feedback": false,
+      "keepDraft": true,
+      "confirmDelete": true,
+      "quietFrom": "22:00",
+      "quietTo": "",
+      "vision": "tritan"
+    },
+    {
+      "scale": {
+        "home": 100,
+        "atlas": 100,
+        "notes": 100,
+        "journal": 100,
+        "agenda": 100,
+        "assistant": 100,
+        "coworking": 100,
+        "project": 100,
+        "levels": 100,
+        "study": 100,
+        "drawing": 100,
+        "business": 100,
+        "budget": 100,
+        "homework": 100,
+        "layout": 100,
+        "roblox": 100,
+        "scene3d": 100,
+        "forecast": 100,
+        "taskboard": 100,
+        "stock": 100,
+        "assets": 100,
+        "guide": 100,
+        "tests": 100,
+        "screens": 100,
+        "design": 100,
+        "release": 100,
+        "story": 100,
+        "progression": 100,
+        "versions": 100,
+        "montage": 100
+      },
+      "names": {
+        "notes": "",
+        "atlas": "",
+        "agenda": "",
+        "journal": "",
+        "coworking": "",
+        "assistant": ""
+      },
+      "tints": {
+        "home": "",
+        "atlas": "",
+        "notes": "",
+        "journal": "",
+        "agenda": "",
+        "assistant": "",
+        "coworking": "",
+        "project": "",
+        "levels": "",
+        "study": "",
+        "drawing": "",
+        "business": "",
+        "budget": "",
+        "homework": "",
+        "layout": "",
+        "roblox": "",
+        "scene3d": "",
+        "forecast": "",
+        "taskboard": "",
+        "stock": "",
+        "assets": "",
+        "guide": "",
+        "tests": "",
+        "screens": "",
+        "design": "",
+        "release": "",
+        "story": "",
+        "progression": "",
+        "versions": "",
+        "montage": ""
+      },
+      "shortcuts": {
+        "home": {},
+        "atlas": {},
+        "notes": {},
+        "journal": {},
+        "agenda": {},
+        "assistant": {},
+        "coworking": {},
+        "project": {},
+        "levels": {},
+        "study": {},
+        "drawing": {},
+        "business": {},
+        "budget": {},
+        "homework": {},
+        "layout": {},
+        "roblox": {},
+        "scene3d": {},
+        "forecast": {},
+        "taskboard": {},
+        "stock": {},
+        "assets": {},
+        "guide": {},
+        "tests": {},
+        "screens": {},
+        "design": {},
+        "release": {},
+        "story": {},
+        "progression": {},
+        "versions": {},
+        "montage": {}
+      },
+      "order": [
+        "notes",
+        "atlas",
+        "agenda",
+        "journal",
+        "coworking",
+        "assistant"
+      ],
+      "pins": [
+        "notes",
+        "atlas",
+        "agenda",
+        "journal",
+        "coworking",
+        "assistant"
+      ],
+      "start": "home",
+      "libraryWidth": 214,
+      "inspectorWidth": 235,
+      "librarySide": "left",
+      "inspectorSide": "right",
+      "panels": {
+        "home": {
+          "library": null,
+          "inspector": null
+        },
+        "atlas": {
+          "library": null,
+          "inspector": null
+        },
+        "notes": {
+          "library": null,
+          "inspector": null
+        },
+        "journal": {
+          "library": null,
+          "inspector": null
+        },
+        "agenda": {
+          "library": null,
+          "inspector": null
+        },
+        "assistant": {
+          "library": null,
+          "inspector": null
+        },
+        "coworking": {
+          "library": null,
+          "inspector": null
+        },
+        "project": {
+          "library": null,
+          "inspector": null
+        },
+        "levels": {
+          "library": null,
+          "inspector": null
+        },
+        "study": {
+          "library": null,
+          "inspector": null
+        },
+        "drawing": {
+          "library": null,
+          "inspector": null
+        },
+        "business": {
+          "library": null,
+          "inspector": null
+        },
+        "budget": {
+          "library": null,
+          "inspector": null
+        },
+        "homework": {
+          "library": null,
+          "inspector": null
+        },
+        "layout": {
+          "library": null,
+          "inspector": null
+        },
+        "roblox": {
+          "library": null,
+          "inspector": null
+        },
+        "scene3d": {
+          "library": null,
+          "inspector": null
+        },
+        "forecast": {
+          "library": null,
+          "inspector": null
+        },
+        "taskboard": {
+          "library": null,
+          "inspector": null
+        },
+        "stock": {
+          "library": null,
+          "inspector": null
+        },
+        "assets": {
+          "library": null,
+          "inspector": null
+        },
+        "guide": {
+          "library": null,
+          "inspector": null
+        },
+        "tests": {
+          "library": null,
+          "inspector": null
+        },
+        "screens": {
+          "library": null,
+          "inspector": null
+        },
+        "design": {
+          "library": null,
+          "inspector": null
+        },
+        "release": {
+          "library": null,
+          "inspector": null
+        },
+        "story": {
+          "library": null,
+          "inspector": null
+        },
+        "progression": {
+          "library": null,
+          "inspector": null
+        },
+        "versions": {
+          "library": null,
+          "inspector": null
+        },
+        "montage": {
+          "library": null,
+          "inspector": null
+        }
+      },
+      "accent": "",
+      "appearance": "day",
+      "palette": "Signature",
+      "graphics": "balanced",
+      "glass": 70,
+      "reflections": 65,
+      "lighting": 70,
+      "railNarrow": false,
+      "surface": "solid",
+      "density": "standard",
+      "contrast": false,
+      "targets": false,
+      "touch": false,
+      "detail": "full",
+      "workMark": "circle",
+      "waitMark": "diamond",
+      "doneMark": "square",
+      "motion": "system",
+      "font": "default",
+      "leading": 1.333333,
+      "width": 75,
+      "margin": 24,
+      "guide": false,
+      "sections": false,
+      "pages": "continuous",
+      "day": false,
+      "sound": false,
+      "soundTone": "soft",
+      "feedback": true,
+      "keepDraft": false,
+      "confirmDelete": false,
+      "quietFrom": "23:59",
+      "quietTo": "06:30",
+      "vision": "off"
+    }
+  ],
+  "v": [
+    "Alt+Shift+J",
+    "Ctrl+Alt+Shift+Z",
+    "",
+    "Ctrl+Alt+Q",
+    "",
+    "",
+    ""
+  ],
+  "q": [
+    true,
+    false,
+    true,
+    false,
+    false,
+    false
+  ]
+}

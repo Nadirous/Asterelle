@@ -113,7 +113,17 @@ impl Shell {
                 self.apply_op(Op::Write { path, text: body, expected: None }, None, "Idée ajoutée à la boîte de réception", window, cx);
             }
             Submit::Event(event) => self.save_event(*event, cx),
-            Submit::DeleteEvent(id) => self.delete_event(&id, cx),
+            Submit::DeleteEvent(id) => {
+                let base = id.split('|').next().unwrap_or("").to_owned();
+                match self.events().into_iter().find(|e| e.id == base) {
+                    Some(e) if self.prefs.values["confirmDelete"] == serde_json::json!(true) => {
+                        self.open_form(crate::forms::Kind::EventDelete { id, title: e.title }, window, cx)
+                    }
+                    _ => self.delete_event(&id, cx),
+                }
+            }
+            Submit::DeleteEventNow(id) => self.delete_event(&id, cx),
+            Submit::PrefText { target, text } => self.submit_pref_text(&target, text, cx),
             Submit::Backup { passphrase, hours } => self.configure_backup(passphrase, hours, window, cx),
             Submit::Restore { passphrase } => self.restore_backup(passphrase, window, cx),
             Submit::StudyCard { id, card } => self.save_study_card(id, &card, window, cx),
