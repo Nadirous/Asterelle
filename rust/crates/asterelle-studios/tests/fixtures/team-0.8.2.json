@@ -1,0 +1,608 @@
+{
+ "cards": [
+  {
+   "kind": "agenda",
+   "input": {
+    "title": "Budget 2027",
+    "author": "Lina",
+    "day": "2027-01-12",
+    "duration": "30",
+    "owner": "Marc",
+    "body": "Valider le budget",
+    "note": "Projets/Jeux/Phare/Budget.md",
+    "votes": [
+     "Lina",
+     " Lina ",
+     "Marc",
+     "",
+     3
+    ]
+   },
+   "result": {
+    "id": "id0",
+    "title": "Budget 2027",
+    "author": "Lina",
+    "day": "2027-01-12",
+    "duration": 30,
+    "owner": "Marc",
+    "body": "Valider le budget",
+    "note": "Projets/Jeux/Phare/Budget.md",
+    "votes": [
+     "Lina",
+     "Marc",
+     "3"
+    ]
+   }
+  },
+  {
+   "kind": "agenda",
+   "input": {
+    "title": "Sujet",
+    "author": "Lina",
+    "day": "2027-01-12",
+    "duration": "0",
+    "owner": "",
+    "body": "x"
+   },
+   "result": {
+    "error": "Renseigne « Pilote du sujet »."
+   }
+  },
+  {
+   "kind": "agenda",
+   "input": {
+    "title": "Sujet",
+    "author": "Lina",
+    "day": "2027-01-12",
+    "duration": "2.5",
+    "owner": "",
+    "body": "x"
+   },
+   "result": {
+    "error": "Renseigne « Pilote du sujet »."
+   }
+  },
+  {
+   "kind": "agenda",
+   "input": {
+    "title": "Sujet",
+    "author": "Lina",
+    "day": "2027-02-30",
+    "duration": "20",
+    "owner": "",
+    "body": "x"
+   },
+   "result": {
+    "error": "Vérifie la date."
+   }
+  },
+  {
+   "kind": "agenda",
+   "input": {
+    "title": "Sujet",
+    "author": "",
+    "day": "2027-01-12",
+    "duration": "20",
+    "owner": "",
+    "body": "x"
+   },
+   "result": {
+    "error": "Renseigne « Proposé par »."
+   }
+  },
+  {
+   "kind": "meetings",
+   "input": {
+    "title": "Lancement",
+    "day": "2027-01-15",
+    "owner": "Nadir",
+    "objective": "Caler",
+    "prep": "Lire",
+    "decision": "Date",
+    "note": ""
+   },
+   "result": {
+    "id": "id5",
+    "title": "Lancement",
+    "day": "2027-01-15",
+    "owner": "Nadir",
+    "objective": "Caler",
+    "prep": "Lire",
+    "decision": "Date",
+    "note": ""
+   }
+  },
+  {
+   "kind": "responsibility",
+   "input": {
+    "title": "Affiche",
+    "driver": "Lina",
+    "approver": "Marc",
+    "consulted": "",
+    "informed": "Tous",
+    "note": ""
+   },
+   "result": {
+    "id": "id6",
+    "title": "Affiche",
+    "driver": "Lina",
+    "approver": "Marc",
+    "consulted": "",
+    "informed": "Tous",
+    "note": ""
+   }
+  },
+  {
+   "kind": "onboarding",
+   "input": {
+    "title": "Accueil de Zoé",
+    "mentor": "Lina",
+    "context": "Bienvenue",
+    "list": "Lire le guide\n  Installer\n\nRencontrer",
+    "done": [
+     "Installer",
+     "Autre"
+    ],
+    "note": ""
+   },
+   "result": {
+    "id": "id7",
+    "title": "Accueil de Zoé",
+    "mentor": "Lina",
+    "context": "Bienvenue",
+    "list": "Lire le guide\n  Installer\n\nRencontrer",
+    "note": "",
+    "done": [
+     "Installer"
+    ]
+   }
+  },
+  {
+   "kind": "requests",
+   "input": {
+    "title": "Scanner",
+    "author": "Marc",
+    "owner": "",
+    "day": "2027-01-20",
+    "priority": "high",
+    "state": "open",
+    "body": "Scanner les plans",
+    "note": ""
+   },
+   "result": {
+    "id": "id8",
+    "title": "Scanner",
+    "author": "Marc",
+    "owner": "",
+    "day": "2027-01-20",
+    "priority": "high",
+    "state": "open",
+    "body": "Scanner les plans",
+    "note": ""
+   }
+  },
+  {
+   "kind": "requests",
+   "input": {
+    "title": "Scanner",
+    "author": "Marc",
+    "owner": "",
+    "day": "2027-01-20",
+    "priority": "urgent",
+    "state": "open",
+    "body": "x"
+   },
+   "result": {
+    "error": "Choisis « Priorité »."
+   }
+  },
+  {
+   "kind": "faq",
+   "input": {
+    "title": "Où sont les fichiers ?",
+    "body": "Dans le dossier",
+    "reviewer": "",
+    "state": "approved",
+    "note": ""
+   },
+   "result": {
+    "error": "Indique qui a validé cette réponse."
+   }
+  },
+  {
+   "kind": "faq",
+   "input": {
+    "title": "Où sont les fichiers ?",
+    "body": "Dans le dossier",
+    "reviewer": "Lina",
+    "state": "approved",
+    "note": ""
+   },
+   "result": {
+    "id": "id11",
+    "title": "Où sont les fichiers ?",
+    "body": "Dans le dossier",
+    "reviewer": "Lina",
+    "state": "approved",
+    "note": ""
+   }
+  },
+  {
+   "kind": "faq",
+   "input": {
+    "title": "  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "body": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "reviewer": "",
+    "state": "draft"
+   },
+   "result": {
+    "id": "id12",
+    "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "body": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "reviewer": "",
+    "state": "draft",
+    "note": ""
+   }
+  },
+  {
+   "kind": "nope",
+   "input": {
+    "title": "x"
+   },
+   "result": {
+    "error": "Choisis une rubrique de l’équipe."
+   }
+  }
+ ],
+ "badId": {
+  "error": "Choisis une rubrique de l’équipe."
+ },
+ "threads": [
+  {
+   "id": "t0",
+   "path": "Projets/Jeux/Phare/Idées.md",
+   "block": "phare",
+   "author": "Lina",
+   "body": "Bien",
+   "at": 5,
+   "closed": true,
+   "replies": [
+    {
+     "author": "Marc",
+     "body": "Oui",
+     "at": 6
+    }
+   ]
+  },
+  {
+   "error": "Choisis un bloc adressable du projet."
+  },
+  {
+   "error": "Indique ton nom et ton commentaire."
+  }
+ ],
+ "text": "# Travail d’équipe\n\n```asterelle-team\n{\"agenda\":[{\"title\":\"Budget 2027\",\"author\":\"Lina\",\"day\":\"2027-01-12\",\"duration\":\"30\",\"owner\":\"Marc\",\"body\":\"Valider le budget\",\"note\":\"Projets/Jeux/Phare/Budget.md\",\"votes\":[\"Lina\",\" Lina \",\"Marc\",\"\",3],\"id\":\"a1\"},{\"title\":\"\"}],\"faq\":[{\"title\":\"Où sont les fichiers ?\",\"body\":\"Dans le dossier\",\"reviewer\":\"Lina\",\"state\":\"approved\",\"note\":\"\",\"id\":\"f1\"},{\"title\":\"Où sont les fichiers ?\",\"body\":\"Dans le dossier\",\"reviewer\":\"\",\"state\":\"approved\",\"note\":\"\",\"id\":\"f2\"}],\"threads\":[{\"path\":\"A.md\",\"block\":\"b\",\"author\":\"L\",\"body\":\"c\",\"at\":1,\"id\":\"th\"},{\"id\":\"bad\"}],\"unknown\":[1]}\n```\n",
+ "read": {
+  "agenda": [
+   {
+    "id": "a1",
+    "title": "Budget 2027",
+    "author": "Lina",
+    "day": "2027-01-12",
+    "duration": 30,
+    "owner": "Marc",
+    "body": "Valider le budget",
+    "note": "Projets/Jeux/Phare/Budget.md",
+    "votes": [
+     "Lina",
+     "Marc",
+     "3"
+    ]
+   }
+  ],
+  "meetings": [],
+  "responsibility": [],
+  "onboarding": [],
+  "requests": [],
+  "faq": [
+   {
+    "id": "f1",
+    "title": "Où sont les fichiers ?",
+    "body": "Dans le dossier",
+    "reviewer": "Lina",
+    "state": "approved",
+    "note": ""
+   }
+  ],
+  "threads": [
+   {
+    "id": "th",
+    "path": "A.md",
+    "block": "b",
+    "author": "L",
+    "body": "c",
+    "at": 1,
+    "closed": false,
+    "replies": []
+   }
+  ]
+ },
+ "empty": {
+  "agenda": [],
+  "meetings": [],
+  "responsibility": [],
+  "onboarding": [],
+  "requests": [],
+  "faq": [],
+  "threads": []
+ },
+ "broken": {
+  "error": "Le carnet d’équipe ne peut pas être ouvert."
+ },
+ "written": "# Travail d’équipe\n\n```asterelle-team\n{\"agenda\":[{\"id\":\"a1\",\"title\":\"Budget 2027\",\"author\":\"Lina\",\"day\":\"2027-01-12\",\"duration\":30,\"owner\":\"Marc\",\"body\":\"Valider le budget\",\"note\":\"Projets/Jeux/Phare/Budget.md\",\"votes\":[\"Lina\",\"Marc\",\"3\"]}],\"meetings\":[],\"responsibility\":[],\"onboarding\":[],\"requests\":[],\"faq\":[{\"id\":\"f1\",\"title\":\"Où sont les fichiers ?\",\"body\":\"Dans le dossier\",\"reviewer\":\"Lina\",\"state\":\"approved\",\"note\":\"\"}],\"threads\":[{\"id\":\"th\",\"path\":\"A.md\",\"block\":\"b\",\"author\":\"L\",\"body\":\"c\",\"at\":1,\"closed\":false,\"replies\":[]}]}\n```\n",
+ "appended": "# Travail d’équipe\n\n```asterelle-team\n{\"agenda\":[{\"id\":\"a1\",\"title\":\"Budget 2027\",\"author\":\"Lina\",\"day\":\"2027-01-12\",\"duration\":30,\"owner\":\"Marc\",\"body\":\"Valider le budget\",\"note\":\"Projets/Jeux/Phare/Budget.md\",\"votes\":[\"Lina\",\"Marc\",\"3\"]}],\"meetings\":[],\"responsibility\":[],\"onboarding\":[],\"requests\":[],\"faq\":[{\"id\":\"f1\",\"title\":\"Où sont les fichiers ?\",\"body\":\"Dans le dossier\",\"reviewer\":\"Lina\",\"state\":\"approved\",\"note\":\"\"}],\"threads\":[{\"id\":\"th\",\"path\":\"A.md\",\"block\":\"b\",\"author\":\"L\",\"body\":\"c\",\"at\":1,\"closed\":false,\"replies\":[]}]}\n```\n",
+ "note": "---\ntitre: x\n---\n# Titre ^titre\n\nUn paragraphe ^para-1\n```\ncode ^non\n```\n<!-- commentaire -->\n---\nSans ancre\n  Ligne ^b_2  \n",
+ "blocks": [
+  {
+   "index": 3,
+   "id": "titre",
+   "value": "# Titre"
+  },
+  {
+   "index": 5,
+   "id": "para-1",
+   "value": "Un paragraphe"
+  },
+  {
+   "index": 11,
+   "id": "",
+   "value": "Sans ancre"
+  },
+  {
+   "index": 12,
+   "id": "b_2",
+   "value": "  Ligne"
+  }
+ ],
+ "labels": {
+  "agenda": {
+   "label": "Ordre du jour",
+   "add": "Proposer un sujet",
+   "fields": {
+    "title": {
+     "label": "Sujet",
+     "max": 180,
+     "required": true
+    },
+    "author": {
+     "label": "Proposé par",
+     "max": 160,
+     "required": true
+    },
+    "day": {
+     "label": "Jour de la réunion",
+     "date": true
+    },
+    "duration": {
+     "label": "Minutes prévues",
+     "max": 4,
+     "required": true
+    },
+    "owner": {
+     "label": "Pilote du sujet",
+     "max": 160,
+     "required": true
+    },
+    "body": {
+     "label": "Question à trancher",
+     "max": 3000,
+     "required": true,
+     "multiline": true
+    },
+    "note": {
+     "label": "Document à préparer",
+     "note": true,
+     "required": false
+    }
+   }
+  },
+  "meetings": {
+   "label": "Préparer une séance",
+   "add": "Préparer une réunion",
+   "fields": {
+    "title": {
+     "label": "Réunion",
+     "max": 180,
+     "required": true
+    },
+    "day": {
+     "label": "Date de la réunion",
+     "date": true
+    },
+    "owner": {
+     "label": "Animateur",
+     "max": 160,
+     "required": true
+    },
+    "objective": {
+     "label": "Objectif de la séance",
+     "max": 3000,
+     "required": true,
+     "multiline": true
+    },
+    "prep": {
+     "label": "À lire et à préparer",
+     "max": 3000,
+     "required": true,
+     "multiline": true
+    },
+    "decision": {
+     "label": "Décisions attendues",
+     "max": 3000,
+     "required": true,
+     "multiline": true
+    },
+    "note": {
+     "label": "Document de préparation",
+     "note": true,
+     "required": false
+    }
+   }
+  },
+  "responsibility": {
+   "label": "Responsabilités",
+   "add": "Répartir un livrable",
+   "fields": {
+    "title": {
+     "label": "Livrable",
+     "max": 180,
+     "required": true
+    },
+    "driver": {
+     "label": "Responsable du travail",
+     "max": 160,
+     "required": true
+    },
+    "approver": {
+     "label": "Personne qui valide",
+     "max": 160,
+     "required": true
+    },
+    "consulted": {
+     "label": "Personnes à consulter",
+     "max": 300,
+     "required": false
+    },
+    "informed": {
+     "label": "Personnes à informer",
+     "max": 300,
+     "required": false
+    },
+    "note": {
+     "label": "Note du livrable",
+     "note": true,
+     "required": false
+    }
+   }
+  },
+  "onboarding": {
+   "label": "Guide d’accueil",
+   "add": "Préparer l’accueil d’un membre",
+   "fields": {
+    "title": {
+     "label": "Nouveau membre ou guide",
+     "max": 180,
+     "required": true
+    },
+    "mentor": {
+     "label": "Référent",
+     "max": 160,
+     "required": true
+    },
+    "context": {
+     "label": "Bienvenue et rôle dans l’équipe",
+     "max": 3000,
+     "required": true,
+     "multiline": true
+    },
+    "list": {
+     "label": "Étapes à suivre, une par ligne",
+     "max": 3000,
+     "required": true,
+     "multiline": true
+    },
+    "note": {
+     "label": "Ressource pour commencer",
+     "note": true,
+     "required": false
+    }
+   }
+  },
+  "requests": {
+   "label": "Demandes internes",
+   "add": "Déposer une demande",
+   "fields": {
+    "title": {
+     "label": "Demande",
+     "max": 180,
+     "required": true
+    },
+    "author": {
+     "label": "Demandeur",
+     "max": 160,
+     "required": true
+    },
+    "owner": {
+     "label": "Responsable",
+     "max": 160,
+     "required": false
+    },
+    "day": {
+     "label": "Date souhaitée",
+     "date": true
+    },
+    "priority": {
+     "label": "Priorité",
+     "options": {
+      "high": "Haute",
+      "medium": "Normale",
+      "low": "Basse"
+     }
+    },
+    "state": {
+     "label": "État",
+     "options": {
+      "open": "À traiter",
+      "going": "En cours",
+      "done": "Terminé"
+     }
+    },
+    "body": {
+     "label": "Action demandée",
+     "max": 3000,
+     "required": true,
+     "multiline": true
+    },
+    "note": {
+     "label": "Note de contexte",
+     "note": true,
+     "required": false
+    }
+   }
+  },
+  "faq": {
+   "label": "FAQ de l’équipe",
+   "add": "Rédiger une réponse",
+   "fields": {
+    "title": {
+     "label": "Question",
+     "max": 180,
+     "required": true
+    },
+    "body": {
+     "label": "Réponse de l’équipe",
+     "max": 3000,
+     "required": true,
+     "multiline": true
+    },
+    "reviewer": {
+     "label": "Validée par",
+     "max": 160,
+     "required": false
+    },
+    "state": {
+     "label": "Validation",
+     "options": {
+      "draft": "Brouillon",
+      "approved": "Validée"
+     }
+    },
+    "note": {
+     "label": "Source de la réponse",
+     "note": true,
+     "required": false
+    }
+   }
+  }
+ }
+}

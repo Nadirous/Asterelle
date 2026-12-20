@@ -41,6 +41,7 @@ pub mod budget;
 pub mod devoirs;
 pub mod mise_en_page;
 pub mod moteur;
+pub mod equipe;
 pub mod stocks;
 pub mod prevision;
 pub mod essais;
@@ -3083,6 +3084,116 @@ mod tests {
         settle(cx);
         assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(devoirs::CHANGED));
     }
+    #[gpui::test]
+    fn team_work_keeps_threads_votes_steps_and_faq_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        use asterelle_studios::team;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("Coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewProject { title: "Phare".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let fiche = "Projets/Jeux/Phare/Phare.md";
+        let note = coffre.join("Projets/Jeux/Phare/Équipe.md");
+        shell.update_in(cx, |s, w, cx| s.open_team(fiche, w, cx));
+        settle(cx);
+        let book = || team::read(&std::fs::read_to_string(&note).unwrap(), 0.).unwrap();
+        // Sans bloc ancré, pas de fil possible.
+        shell.update_in(cx, |s, w, cx| s.ask_team("edit", "", w, cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(team::NO_BLOCK));
+        let idees = "Projets/Jeux/Phare/Idées.md".to_owned();
+        shell.update_in(cx, |s, w, cx| s.apply_op(actions::Op::Write { path: idees.clone(), text: "# Idées\n\nUn phare dans la brume ^phare\n".into(), expected: None }, None, "", w, cx));
+        settle(cx);
+        let fill = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, op: &'static str, id: &str, values: &[(usize, &str)], picks: &[(usize, usize)]| -> Option<String> {
+            let id = id.to_owned();
+            shell.update_in(cx, |s, w, cx| s.ask_team(op, &id, w, cx));
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+            form.update(cx, |f, cx| {
+                if let forms::Kind::Team { choices, .. } = &mut f.kind {
+                    for (i, n) in picks {
+                        choices[*i].1.selected = *n;
+                    }
+                }
+                f.reset_picks();
+                for (i, v) in values {
+                    f.set_field(*i, v, cx);
+                }
+                f.submit(cx);
+            });
+            settle(cx);
+            let error = form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+            if error.is_some() {
+                shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+            }
+            error
+        };
+        assert_eq!(fill(&shell, cx, "edit", "", &[(0, "Lina"), (1, "")], &[]).as_deref(), Some("Indique ton nom et ton commentaire."));
+        assert_eq!(fill(&shell, cx, "edit", "", &[(0, "Lina"), (1, "La brume cache trop le phare")], &[]), None);
+        let b = book();
+        let th = b["threads"][0].clone();
+        assert_eq!((th["path"].as_str(), th["block"].as_str(), th["author"].as_str()), (Some(idees.as_str()), Some("phare"), Some("Lina")));
+        let tid = th["id"].as_str().unwrap().to_owned();
+        assert_eq!(fill(&shell, cx, "reply", &tid, &[(0, "Marc"), (1, "Je baisse la brume")], &[]), None);
+        assert_eq!(book()["threads"][0]["replies"][0]["author"], "Marc");
+        shell.update_in(cx, |s, w, cx| s.resolve_team_thread(&tid, w, cx));
+        settle(cx);
+        assert_eq!(book()["threads"][0]["closed"], true);
+        shell.update_in(cx, |s, w, cx| s.ask_team("reply", &tid, w, cx));
+        assert!(shell.read_with(cx, |s, _| s.form.is_none()), "un fil résolu ne prend plus de réponse");
+        // Ordre du jour : sujet, durée vérifiée, votes uniques.
+        shell.update_in(cx, |s, _, cx| s.set_team_tab("agenda", cx));
+        let topic = [(0, "Budget"), (1, "Lina"), (3, "600"), (4, "Marc"), (5, "Valider le budget")];
+        assert_eq!(fill(&shell, cx, "edit", "", &topic, &[]).as_deref(), Some("Choisis une durée de 1 à 480 minutes."));
+        let topic = [(0, "Budget"), (1, "Lina"), (2, "2027-01-12"), (3, "30"), (4, "Marc"), (5, "Valider le budget")];
+        assert_eq!(fill(&shell, cx, "edit", "", &topic, &[(0, 1)]), None);
+        let a = book()["agenda"][0].clone();
+        assert_eq!((a["duration"].as_i64(), a["note"].as_str(), a["day"].as_str()), (Some(30), Some(idees.as_str()), Some("2027-01-12")));
+        let aid = a["id"].as_str().unwrap().to_owned();
+        assert_eq!(fill(&shell, cx, "vote", &aid, &[(0, "Zoé")], &[]), None);
+        assert_eq!(fill(&shell, cx, "vote", &aid, &[(0, "zoé")], &[]).as_deref(), Some("Cette personne a déjà voté ou son nom est vide."));
+        assert_eq!(book()["agenda"][0]["votes"], serde_json::json!(["Zoé"]));
+        // Modifier garde les votes.
+        assert_eq!(fill(&shell, cx, "edit", &aid, &[(3, "45")], &[]), None);
+        assert_eq!((book()["agenda"][0]["duration"].as_i64(), book()["agenda"][0]["votes"].clone()), (Some(45), serde_json::json!(["Zoé"])));
+        // Guide d’accueil coché étape par étape.
+        shell.update_in(cx, |s, _, cx| s.set_team_tab("onboarding", cx));
+        assert_eq!(fill(&shell, cx, "edit", "", &[(0, "Accueil de Zoé"), (1, "Lina"), (2, "Bienvenue"), (3, "Lire le guide\nInstaller")], &[]), None);
+        let oid = book()["onboarding"][0]["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, w, cx| s.toggle_team_step(&oid, 1, w, cx));
+        settle(cx);
+        assert_eq!(book()["onboarding"][0]["done"], serde_json::json!(["Installer"]));
+        // FAQ validée sans validateur refusée.
+        shell.update_in(cx, |s, _, cx| s.set_team_tab("faq", cx));
+        assert_eq!(fill(&shell, cx, "edit", "", &[(0, "Où ?"), (1, "Ici")], &[(0, 1)]).as_deref(), Some("Indique qui a validé cette réponse."));
+        // Un changement extérieur fait refuser le formulaire ouvert avant lui.
+        shell.update_in(cx, |s, w, cx| s.ask_team("edit", "", w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        let text = std::fs::read_to_string(&note).unwrap();
+        let other = team::write(&text, &team::put(&book(), "faq", serde_json::json!({"id": "x", "title": "Autre", "body": "b", "reviewer": "", "state": "draft", "note": ""})).unwrap());
+        let rev = shell.read_with(cx, |s, _| s.note_at("Projets/Jeux/Phare/Équipe.md").map(|i| s.revs[i.0].clone()));
+        shell.update_in(cx, |s, w, cx| s.apply_op(actions::Op::Write { path: "Projets/Jeux/Phare/Équipe.md".into(), text: other, expected: rev }, None, "", w, cx));
+        settle(cx);
+        form.update(cx, |f, cx| {
+            f.set_field(0, "Question", cx);
+            f.set_field(1, "Réponse", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(team::CHANGED));
+        assert_eq!(book()["faq"].as_array().unwrap().len(), 1);
+        for (tab, _) in team::tabs() {
+            shell.update_in(cx, |s, _, cx| s.set_team_tab(tab, cx));
+            settle(cx);
+        }
+    }
+
     #[gpui::test]
     fn unity_and_unreal_projects_are_zipped_written_and_launched_like_0_8_2(cx: &mut TestAppContext) {
         use asterelle_studios::engine::{self, Engine};

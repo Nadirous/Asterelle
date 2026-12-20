@@ -456,6 +456,38 @@ fn main() -> Result<()> {
                 failures.push(format!("Unity et Unreal : aucun niveau trouvé en {tag} ({theme})"));
             }
             h.with_shell(window, &shell, |s, _, cx| s.close_engine(cx))?;
+            // « Travail d’équipe » : un fil commenté, puis l’ordre du jour avec ses votes.
+            h.with_shell(window, &shell, |s, w, cx| {
+                use asterelle_studios::team;
+                s.open_team("Projets/Jeux/Lucioles/Lucioles.md", w, cx);
+                let Some(Ok(base)) = s.team_book() else { return };
+                let card = |kind: &str, id: &str, v: serde_json::Value| team::card(kind, v.as_object().unwrap(), id).unwrap();
+                let mut book = base.clone();
+                let thread = team::thread(
+                    &serde_json::json!({"path": "Projets/Jeux/Lucioles/Lucioles.md", "block": "intro", "author": "Lina", "body": "Le premier niveau est trop sombre au début, on perd les lucioles de vue", "at": 1,
+                        "replies": [{"author": "Marc", "body": "J’éclaircis le sol et j’ajoute un halo autour du joueur", "at": 2}]}),
+                    "fil-1",
+                    0.,
+                )
+                .unwrap();
+                book = team::put(&book, "threads", thread).unwrap();
+                book = team::put(&book, "agenda", card("agenda", "sujet-1", serde_json::json!({"title": "Choisir la musique du niveau 2", "author": "Lina", "day": "2026-12-18", "duration": "20", "owner": "Marc", "body": "Piano seul ou orchestre léger", "votes": ["Lina", "Zoé"]}))).unwrap();
+                book = team::put(&book, "agenda", card("agenda", "sujet-2", serde_json::json!({"title": "Date de la démo", "author": "Marc", "day": "2026-12-18", "duration": "15", "owner": "Nadir", "body": "Avant ou après les vacances"}))).unwrap();
+                book = team::put(&book, "agenda", card("agenda", "sujet-3", serde_json::json!({"title": "Retours des testeurs", "author": "Zoé", "day": "2027-01-08", "duration": "30", "owner": "Zoé", "body": "Lire les notes des essais"}))).unwrap();
+                s.run_submit(asterelle_app::forms::Submit::Team { base: Box::new(base), book: Box::new(book), active: Some("fil-1".into()), check: None }, w, cx);
+                s.notice = None;
+            })?;
+            h.shot(window, &out.join(format!("equipe-{theme}-{tag}.jpg")))?;
+            let threads = h.cx.update(|cx| shell.read(cx).team_book().and_then(Result::ok).map_or(0, |b| b["threads"].as_array().map_or(0, Vec::len)));
+            if threads != 1 {
+                failures.push(format!("Travail d’équipe : {threads} fils au lieu de 1 en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.set_team_tab("agenda", cx);
+                s.toggle_team_row("sujet-1", cx);
+            })?;
+            h.shot(window, &out.join(format!("equipe-ordre-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, _, cx| s.close_team(cx))?;
             // Cartes de révision du partiel d’optique, puis une séance.
             h.with_shell(window, &shell, |s, w, cx| {
                 s.open_study("Projets/Révisions/Partiel d’optique/Partiel d’optique.md", w, cx);

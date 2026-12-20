@@ -83,6 +83,8 @@ pub(crate) struct ProjetsState {
     pub homework: Option<crate::devoirs::HomeworkState>,
     /// « Mise en page » (projets Dessin).
     pub layout: Option<crate::mise_en_page::LayoutState>,
+    /// « Travail d’équipe » (tous les projets).
+    pub team: Option<crate::equipe::TeamState>,
     /// « Unity et Unreal » (projets Jeu).
     pub engine: Option<crate::moteur::EngineState>,
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
@@ -260,6 +262,9 @@ impl Shell {
         }
         if self.projets.engine.is_some() {
             return self.render_engine(window, cx);
+        }
+        if self.projets.team.is_some() {
+            return self.render_team(window, cx);
         }
         if self.projets.studio.is_some() {
             return self.render_studio(window, cx);
@@ -702,6 +707,7 @@ impl Shell {
             Layout,
             Engine,
             Conversation,
+            Team,
         }
         let t = cx.theme().clone();
         let mut groups: Vec<(&str, Vec<(&str, Tool)>)> = Vec::new();
@@ -748,7 +754,7 @@ impl Shell {
                 ("Ouvrir le budget", Tool::Budget),
             ],
         ));
-        groups.push(("Collaborer", vec![("Conversation du projet", Tool::Conversation)]));
+        groups.push(("Collaborer", vec![("Conversation du projet", Tool::Conversation), ("Travail d’équipe", Tool::Team)]));
         let mut out = section("autres-outils", cx).child(card_title(Icon::Panels, "Autres outils du projet", cx));
         let mut n = 0usize;
         for (group, tools) in groups {
@@ -768,6 +774,7 @@ impl Shell {
                     Tool::Layout => this.open_layout(&fiche, w, cx),
                     Tool::Engine => this.open_engine(&fiche, w, cx),
                     Tool::Conversation => this.open_project_conversation(&fiche, cx),
+                    Tool::Team => this.open_team(&fiche, w, cx),
                 })));
                 n += 1;
             }
