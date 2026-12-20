@@ -143,6 +143,32 @@ impl Shell {
                     .child(div().flex().gap(px(4.)).child(keycap("Ctrl", cx)).child(keycap("K", cx))),
             )
             .child(div().flex_1())
+            .when_some(self.focus.active.as_ref(), |d, a| {
+                // Pastille du minuteur (`trigger` de la 0.8.2) : visible tant qu’une session existe.
+                let hover = ink.raised;
+                let left = crate::minuteur::label(self.focus.remaining(self.focus_now()));
+                let label = format!("Minuteur {} {left}", if a.end.is_some() { "en cours" } else { "en pause" });
+                d.child(
+                    div()
+                        .id("minuteur-pastille")
+                        .role(Role::Button)
+                        .aria_label(label)
+                        .tab_index(0)
+                        .h(px(32.))
+                        .px(space::S3)
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(space::S2)
+                        .rounded(radius::CONTROL)
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(hover))
+                        .focus_visible(|s| s.border_2().border_color(t.accent))
+                        .child(icon(Icon::Clock, 16., ink.text_secondary))
+                        .child(div().font_family(font::MONO).text_size(px(13.)).text_color(ink.text).child(left))
+                        .on_click(cx.listener(|this, _, w, cx| this.open_focus_clock(w, cx))),
+                )
+            })
             .child({
                 let hover = ink.raised;
                 div()

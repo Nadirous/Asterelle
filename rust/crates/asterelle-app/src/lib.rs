@@ -5,6 +5,7 @@
 
 mod actions;
 mod agenda;
+pub mod agenda_outils;
 pub mod agents;
 pub mod assistant;
 pub mod coworking;
@@ -16,7 +17,7 @@ mod espaces;
 pub mod forms;
 mod guide;
 pub mod hotkey;
-mod journal;
+pub mod journal;
 pub mod memoire;
 mod music;
 mod notes;
@@ -42,6 +43,7 @@ pub mod devoirs;
 pub mod mise_en_page;
 pub mod moteur;
 pub mod accueil;
+pub mod minuteur;
 pub mod equipe;
 pub mod partage;
 pub mod stocks;
@@ -277,6 +279,14 @@ pub struct Shell {
     pub(crate) agenda: agenda::AgendaState,
     /// Accueil « Mon atelier » : disposition ouverte, projets tous affichés.
     pub(crate) home: accueil::HomeState,
+    /// Outil ouvert à la place du jour dans l’agenda (import, semaine, minuteur, Google).
+    pub(crate) agenda_tool: Option<agenda_outils::Tool>,
+    /// Minuteur de concentration (`focus-clock`).
+    pub(crate) focus: minuteur::Focus,
+    pub(crate) focus_clock: Option<i64>,
+    pub(crate) focus_watching: bool,
+    /// « Relier Google Agenda ».
+    pub calendar: asterelle_agents::calendar::CalendarOAuth,
     pub(crate) journal: journal::JournalState,
     pub(crate) atlas: atlas::AtlasState,
     pub(crate) music: music::MusicState,
@@ -405,6 +415,11 @@ impl Shell {
             form_subscription: None,
             agenda: agenda::AgendaState::today(),
             home: accueil::HomeState::default(),
+            agenda_tool: None,
+            focus: minuteur::Focus::default(),
+            focus_clock: None,
+            focus_watching: false,
+            calendar: agenda_outils::calendar_client(Default::default(), None, secrets),
             journal: journal::JournalState::today(),
             atlas: atlas::AtlasState::new(cx),
             music: music::MusicState::new(favorites, cx),
@@ -452,6 +467,9 @@ impl Shell {
         if first_launch_guide {
             shell.guide_first_launch(cx);
         }
+        shell.calendar = agenda_outils::calendar_client(Default::default(), shell.settings(), shell.secrets);
+        shell.load_focus();
+        shell.watch_focus(cx);
         shell
     }
 
@@ -785,6 +803,7 @@ impl Shell {
             Command::Assistant => self.open_assistant(cx),
             Command::Coworking => self.open_coworking(cx),
             Command::Invitation => self.open_invitation(window, cx),
+            Command::FocusClock => self.open_focus_clock(window, cx),
             Command::Memoire(tab) => self.open_memoire(tab, cx),
             Command::ToggleTheme => self.toggle_theme(cx),
             Command::NewNote => self.open_form(forms::Kind::NewNote, window, cx),
@@ -1075,11 +1094,15 @@ impl Render for Shell {
             root = root.child(scene::backdrop(&self.scene, cx));
         }
         root = root.child(div().absolute().inset_0().child(content));
-        root = root.child(self.top_bar(over_scene, cx));
+        if !self.journal_focused() {
+            root = root.child(self.top_bar(over_scene, cx));
+        }
         if let Some(notice) = self.notice.clone() {
             root = root.child(self.notice_pill(notice, over_scene, cx));
         }
-        root = root.child(self.dock(over_scene, cx));
+        if !self.journal_focused() {
+            root = root.child(self.dock(over_scene, cx));
+        }
 
         if self.music.open {
             root = root.child(self.render_music(cx));
@@ -1890,10 +1913,63 @@ mod tests {
         shell.update_in(cx, |s, w, cx| s.save_journal(w, cx));
         cx.run_until_parked();
         let text = std::fs::read_to_string(dir.path().join("coffre/Quotidien/2026-12-15.md")).unwrap();
-        assert!(text.starts_with("# mardi 15 décembre\n\n<!-- Asterelle journal début -->"), "{text}");
+        assert!(text.starts_with("# 2026-12-15\n\n<!-- Asterelle journal début -->"), "{text}");
         assert!(text.contains("Humeur : 4/5") && text.contains("### Quelle est ma priorité de la journée ?\n\n> Finir le TP"), "{text}");
         let record = asterelle_core::journal::get_journal(&text);
         assert_eq!(record["focus"], "Finir le TP");
+    }
+
+    #[gpui::test]
+    fn the_journal_keeps_morning_evening_drafts_and_streak_like_0_8_2(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("coffre")).unwrap();
+        let today = asterelle_core::agenda::day_key(chrono::Local::now().date_naive());
+        let yesterday = asterelle_core::agenda::shift_day(&today, -1);
+        // Hier : une humeur enregistrée par la 0.8.2.
+        let old = asterelle_core::journal::write_journal(&format!("# {yesterday}\n"), serde_json::json!({"mood": 2}).as_object().unwrap());
+        std::fs::create_dir_all(dir.path().join("coffre/Journal")).unwrap();
+        std::fs::write(dir.path().join(format!("coffre/Journal/{yesterday}.md")), old).unwrap();
+        let (shell, cx) = disk_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.go(View::Journal, w, cx));
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        let (n, bars) = shell.read_with(cx, |s, _| s.journal_overview());
+        assert_eq!(n, 1, "hier compte quand aujourd’hui est vide");
+        assert_eq!(bars.len(), 30);
+        assert_eq!(bars[28], (yesterday.clone(), 2));
+        // Le soir, puis un autre jour : la réponse non enregistrée reste.
+        shell.update(cx, |s, cx| {
+            s.journal_phase(journal::Phase::Evening, cx);
+            s.journal.answers[2].update(cx, |e, cx| e.set_text("Le TP est rendu", cx));
+            s.journal_mood(4, cx);
+            s.journal_date(&yesterday, cx);
+        });
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        assert_eq!(shell.read_with(cx, |s, _| s.journal.mood), 2);
+        shell.update(cx, |s, cx| s.journal_date(&today, cx));
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        shell.update(cx, |s, cx| {
+            assert_eq!(s.journal.answers[2].read(cx).text(), "Le TP est rendu");
+            assert_eq!(s.journal.mood, 4);
+            // Le matin est montré ; la réponse du soir part quand même avec l’enregistrement.
+            s.journal_phase(journal::Phase::Morning, cx);
+            s.journal.answers[1].update(cx, |e, cx| e.set_text("Réviser l’optique", cx));
+        });
+        shell.update_in(cx, |s, w, cx| s.save_journal(w, cx));
+        cx.run_until_parked();
+        let text = std::fs::read_to_string(dir.path().join(format!("coffre/Journal/{today}.md"))).unwrap();
+        assert!(text.starts_with(&format!("# {today}\n\n<!-- Asterelle journal début -->")), "{text}");
+        let record = asterelle_core::journal::get_journal(&text);
+        assert_eq!(serde_json::Value::Object(record.clone()), serde_json::json!({"good": "Le TP est rendu", "energy": "", "focus": "Réviser l’optique", "mood": 4}));
+        assert!(shell.read_with(cx, |s, _| s.journal.edits.is_empty()));
+        assert_eq!(shell.read_with(cx, |s, _| s.journal_overview().0), 2);
+        // Se concentrer : barre du haut et dock masqués.
+        shell.update(cx, |s, cx| s.toggle_journal_focus(cx));
+        assert!(shell.read_with(cx, |s, _| s.journal_focused()));
+        shell.update_in(cx, |s, w, cx| s.go(View::Agenda, w, cx));
+        assert!(!shell.read_with(cx, |s, _| s.journal_focused()));
     }
 
     #[gpui::test]
@@ -3138,6 +3214,207 @@ mod tests {
         assert_eq!(layout.iter().find(|w| w.id == "today").unwrap().size, "wide");
         shell.update_in(cx, |s, _, cx| s.arrange_home("", "reset", cx));
         assert_eq!(shell.read_with(cx, |s, _| s.kv.lock().unwrap().raw(accueil::LAYOUT_KEY).cloned()), Some(serde_json::json!([])));
+        settle(cx);
+    }
+
+    /// Faux Google pour l’agenda : chaque requête reçoit la réponse suivante de la liste.
+    fn fake_google(answers: Vec<serde_json::Value>) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for (stream, answer) in listener.incoming().zip(answers) {
+                let Ok(mut stream) = stream else { continue };
+                let mut data = Vec::new();
+                let mut buf = [0u8; 4096];
+                loop {
+                    let n = stream.read(&mut buf).unwrap_or(0);
+                    data.extend_from_slice(&buf[..n]);
+                    let text = String::from_utf8_lossy(&data).to_string();
+                    let len = text.lines().find_map(|l| l.to_lowercase().strip_prefix("content-length: ").and_then(|v| v.trim().parse::<usize>().ok())).unwrap_or(0);
+                    if n == 0 || text.find("\r\n\r\n").is_some_and(|end| data.len() >= end + 4 + len) {
+                        break;
+                    }
+                }
+                let body = answer.to_string();
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        base
+    }
+
+    #[gpui::test]
+    fn the_agenda_tools_import_export_time_and_link_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_agents::calendar::Endpoints;
+        use std::io::{Read, Write};
+        let dir = tempfile::tempdir().unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.go(View::Agenda, w, cx));
+        settle(cx);
+        let notice = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()).unwrap_or_default());
+
+        // Exporter sans rendez-vous : refusé comme la 0.8.2.
+        let ics = dir.path().join("Rendez-vous Asterelle.ics");
+        shell.update_in(cx, |s, _, cx| s.export_calendar_to(ics.clone(), cx));
+        assert_eq!(notice(&shell, cx), agenda_outils::NOTHING);
+        assert!(!ics.exists());
+
+        // Importer : vérification d’abord, import ensuite si le texte n’a pas changé.
+        let file = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:cours-1\r\nSUMMARY:Cours d’optique\r\nCATEGORIES:Cours\r\nDTSTART:20261216T090000\r\nDTEND:20261216T103000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:sport-1\r\nSUMMARY:Escalade\r\nDTSTART;VALUE=DATE:20261219\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        shell.update_in(cx, |s, _, cx| s.open_calendar_import(cx));
+        let editor = |s: &Shell| match s.agenda_tool.as_ref() {
+            Some(agenda_outils::Tool::Import(st)) => st.editor.clone(),
+            _ => panic!("import ouvert"),
+        };
+        shell.update_in(cx, |s, _, cx| {
+            editor(s).update(cx, |e, cx| e.set_text("pas un agenda", cx));
+            s.submit_calendar_import(cx);
+        });
+        let status = shell.read_with(cx, |s, _| match s.agenda_tool.as_ref() {
+            Some(agenda_outils::Tool::Import(st)) => st.status.clone(),
+            _ => String::new(),
+        });
+        assert_eq!(status, "Choisis un agenda ICS de moins de 2 Mo.");
+        let src = dir.path().join("cours.ics");
+        std::fs::write(&src, file).unwrap();
+        shell.update_in(cx, |s, _, cx| {
+            s.load_calendar_file(src.clone(), cx);
+            s.submit_calendar_import(cx);
+        });
+        settle(cx);
+        let (checked, count) = shell.read_with(cx, |s, _| match s.agenda_tool.as_ref() {
+            Some(agenda_outils::Tool::Import(st)) => (st.checked.is_some(), st.preview.as_ref().map(|p| p.entries.len())),
+            _ => (false, None),
+        });
+        assert_eq!((checked, count), (true, Some(2)), "aperçu avant l’import");
+        assert!(shell.read_with(cx, |s, _| s.events().is_empty()), "rien n’est écrit à la vérification");
+        shell.update_in(cx, |s, _, cx| s.submit_calendar_import(cx));
+        settle(cx);
+        let events = shell.read_with(cx, |s, _| s.events());
+        assert_eq!(events.iter().map(|e| (e.title.as_str(), e.day.as_str(), e.uid.as_str())).collect::<Vec<_>>(), [("Cours d’optique", "2026-12-16", "cours-1"), ("Escalade", "2026-12-19", "sport-1")]);
+        assert_ne!(events[0].id, events[1].id);
+        assert_eq!(shell.read_with(cx, |s, _| (s.agenda_tool.is_none(), s.agenda.day.clone())), (true, "2026-12-16".to_owned()));
+        // Le même fichier une deuxième fois : deux doublons, rien à importer.
+        shell.update_in(cx, |s, _, cx| {
+            s.open_calendar_import(cx);
+            editor(s).update(cx, |e, cx| e.set_text(file, cx));
+            s.submit_calendar_import(cx);
+        });
+        let dup = shell.read_with(cx, |s, _| match s.agenda_tool.as_ref() {
+            Some(agenda_outils::Tool::Import(st)) => st.preview.as_ref().map(|p| (p.entries.len(), p.duplicates, st.checked.is_some())),
+            _ => None,
+        });
+        assert_eq!(dup, Some((0, 2, false)));
+        shell.update_in(cx, |s, _, cx| s.close_agenda_tool(cx));
+
+        // Exporter : fichier ICS de la 0.8.2.
+        shell.update_in(cx, |s, _, cx| s.export_calendar_to(ics.clone(), cx));
+        assert_eq!(notice(&shell, cx), agenda_outils::EXPORTED);
+        let written = std::fs::read_to_string(&ics).unwrap();
+        assert!(written.starts_with("BEGIN:VCALENDAR") && written.contains("SUMMARY:Escalade") && written.contains("UID:cours-1"));
+
+        // Emploi du temps : semaine du jour choisi et catégories triées.
+        shell.update_in(cx, |s, _, cx| s.open_timetable(cx));
+        let (rows, cats) = shell.read_with(cx, |s, _| s.timetable(agenda_outils::monday("2026-12-16")));
+        assert_eq!((rows.len(), cats), (2, vec!["Cours".to_owned(), "Sans catégorie".to_owned()]));
+        shell.update_in(cx, |s, _, cx| s.shift_timetable(7, cx));
+        assert!(matches!(shell.read_with(cx, |s, _| match s.agenda_tool { Some(agenda_outils::Tool::Week { start, .. }) => Some(start), _ => None }), Some(d) if d == chrono::NaiveDate::from_ymd_opt(2026, 12, 21).unwrap()));
+        settle(cx);
+
+        // Minuteur : session, pause, fin et historique dans `focus-clock`.
+        shell.update_in(cx, |s, w, cx| {
+            s.set_focus_clock(1_000, cx);
+            s.open_focus_clock(w, cx);
+            if let Some(agenda_outils::Tool::Clock { title, minutes }) = s.agenda_tool.as_ref() {
+                title.update(cx, |e, cx| e.set_text("Réviser l’optique", cx));
+                minutes.update(cx, |e, cx| e.set_text("2", cx));
+            }
+            s.start_focus(cx);
+        });
+        settle(cx);
+        let stored = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.kv.lock().unwrap().raw(minuteur::KEY).cloned().unwrap());
+        let key = shell.read_with(cx, |s, _| s.vault_key.clone());
+        assert_eq!(stored(&shell, cx)["active"], serde_json::json!({"title": "Réviser l’optique", "duration": 120_000, "end": 121_000, "vault": key}));
+        shell.update_in(cx, |s, _, cx| {
+            s.set_focus_clock(31_000, cx);
+            s.toggle_focus(cx);
+        });
+        assert_eq!(stored(&shell, cx)["active"]["remaining"], 90_000);
+        shell.update_in(cx, |s, _, cx| {
+            s.set_focus_clock(500_000, cx);
+            s.toggle_focus(cx);
+            s.set_focus_clock(590_000, cx);
+        });
+        assert_eq!(notice(&shell, cx), "Session terminée · Réviser l’optique");
+        assert_eq!(stored(&shell, cx)["history"][0]["finished"], 590_000);
+        assert!(stored(&shell, cx)["active"].is_null());
+        settle(cx);
+
+        // Google Agenda : liaison PKCE, jeton protégé dans les réglages, import sans doublon.
+        let base = fake_google(vec![
+            serde_json::json!({"access_token": "a1", "refresh_token": "r1", "expires_in": 3600}),
+            serde_json::json!({"items": [
+                {"id": "g1", "summary": "Concert", "start": {"dateTime": "2026-12-18T19:00:00Z"}, "end": {"dateTime": "2026-12-18T21:00:00Z"}},
+                {"id": "g2", "summary": "Vacances", "start": {"date": "2026-12-22"}}
+            ]}),
+        ]);
+        shell.update_in(cx, |s, _, cx| {
+            s.calendar = agenda_outils::calendar_client(
+                Endpoints { consent: "https://accounts.example/auth".into(), token: format!("{base}/token"), events: format!("{base}/events") },
+                s.settings(),
+                s.secrets,
+            );
+            s.open_calendar_link(cx);
+            s.connect_calendar(serde_json::json!({"web": {}}), cx);
+        });
+        let line = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| {
+            shell.read_with(cx, |s, _| match s.agenda_tool.as_ref() {
+                Some(agenda_outils::Tool::Google(g)) => g.line.clone(),
+                _ => String::new(),
+            })
+        };
+        assert_eq!(line(&shell, cx), asterelle_agents::calendar::BAD_CLIENT);
+        shell.update_in(cx, |s, _, cx| s.connect_calendar(serde_json::json!({"installed": {"client_id": "1-a.apps.googleusercontent.com", "client_secret": "secret"}}), cx));
+        assert_eq!(line(&shell, cx), agenda_outils::WAITING);
+        // Le navigateur revient sur l’adresse locale avec le bon état.
+        assert!(shell.read_with(cx, |s, _| s.calendar.status().connecting));
+        let opened = shell.read_with(cx, |s, _| match s.agenda_tool.as_ref() {
+            Some(agenda_outils::Tool::Google(g)) => g.opened.clone(),
+            _ => String::new(),
+        });
+        assert!(opened.starts_with("https://accounts.example/auth?"));
+        let q: std::collections::HashMap<String, String> = url::Url::parse(&opened).unwrap().query_pairs().into_owned().collect();
+        let (redirect, state) = (q["redirect_uri"].clone(), q["state"].clone());
+        let target = url::Url::parse(&redirect).unwrap();
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", target.port().unwrap())).unwrap();
+        write!(stream, "GET {}?code=abc&state={state} HTTP/1.1\r\nHost: x\r\n\r\n", target.path()).unwrap();
+        let mut page = String::new();
+        stream.read_to_string(&mut page).unwrap();
+        assert!(page.ends_with(asterelle_agents::calendar::LINKED_PAGE), "{page}");
+        shell.update_in(cx, |s, _, cx| assert!(!s.calendar_poll(cx)));
+        let saved = shell.read_with(cx, |s, _| s.settings().unwrap().lock().unwrap().values["calendarOAuth"].as_str().unwrap().to_owned());
+        assert!(saved.starts_with("test:") && saved.contains("\"refresh\":\"r1\""), "protégé par le système");
+        assert!(shell.read_with(cx, |s, _| matches!(s.agenda_tool.as_ref(), Some(agenda_outils::Tool::Google(g)) if g.status.linked)));
+        shell.update_in(cx, |s, w, cx| s.list_calendar_events(w, cx));
+        settle(cx);
+        let listed = shell.read_with(cx, |s, _| match s.agenda_tool.as_ref() {
+            Some(agenda_outils::Tool::Google(g)) => g.events.iter().map(|e| (e.day.clone(), e.title.clone())).collect::<Vec<_>>(),
+            _ => Vec::new(),
+        });
+        assert_eq!(listed.len(), 2);
+        shell.update_in(cx, |s, _, cx| s.commit_calendar_events(cx));
+        assert_eq!(line(&shell, cx), "2 événements importés.");
+        shell.update_in(cx, |s, _, cx| s.commit_calendar_events(cx));
+        assert_eq!(line(&shell, cx), "0 événements importés.");
+        settle(cx);
+        let uids: Vec<String> = shell.read_with(cx, |s, _| s.events().into_iter().map(|e| e.uid).collect());
+        assert_eq!(uids, ["cours-1", "sport-1", "google:g1", "google:g2"]);
+        shell.update_in(cx, |s, _, cx| s.disconnect_calendar(cx));
+        assert!(!shell.read_with(cx, |s, _| s.settings().unwrap().lock().unwrap().values.contains_key("calendarOAuth")));
         settle(cx);
     }
 

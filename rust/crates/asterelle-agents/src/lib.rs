@@ -2,6 +2,7 @@
 //!
 //! Portage de `natif/os/renderer/{memory,matches}.mjs` (branche `codex/asterelle-os`).
 
+pub mod calendar;
 pub mod connection;
 pub mod conversation;
 pub mod jobs;

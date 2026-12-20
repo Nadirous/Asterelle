@@ -6,7 +6,12 @@ publish.workspace = true
 description = "Mémoire locale, correspondances et agents simulés d’Asterelle"
 
 [dependencies]
+base64 = "0.22"
+chrono.workspace = true
+getrandom = "0.3"
 regex = "1"
+sha2 = "0.10"
+url = "2"
 serde_json.workspace = true
 tempfile = "3"
 ureq = { version = "2", default-features = false, features = ["tls"] }

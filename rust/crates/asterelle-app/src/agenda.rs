@@ -290,6 +290,7 @@ impl Shell {
                             .on_click(cx.listener(move |this, _, w, cx| this.open_form(Kind::Event { existing: None, day: day_for_new.clone() }, w, cx))),
                     ),
             )
+            .child(self.agenda_actions(cx))
             .child(section_label("Au programme", cx))
             .child(
                 div()
@@ -305,7 +306,11 @@ impl Shell {
                     .child(task_list),
             );
 
-        div().id("agenda").size_full().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().gap(space::S4).child(month_pane).child(day_pane)
+        let right = match self.render_agenda_tool(cx) {
+            Some(tool) => tool,
+            None => day_pane.into_any_element(),
+        };
+        div().id("agenda").size_full().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().gap(space::S4).child(month_pane).child(right)
     }
 }
 

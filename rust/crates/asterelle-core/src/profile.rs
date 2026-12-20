@@ -161,6 +161,13 @@ pub fn import_stable(stable: &Settings, preview: &mut Settings, reprotect: impl 
         preview.set_backup(&config);
         taken.push("sauvegardes");
     }
+    // Liaison Google Agenda (`calendarOAuth`), chiffrée par `safeStorage` dans la 0.8.3.
+    if !preview.values.contains_key("calendarOAuth")
+        && let Some(p) = stable.values.get("calendarOAuth").and_then(Value::as_str).and_then(&reprotect)
+    {
+        preview.values.insert("calendarOAuth".into(), Value::String(p));
+        taken.push("Google Agenda");
+    }
     if let Some(Value::Object(tokens)) = stable.values.get("tokens") {
         let mut any = false;
         for (id, value) in tokens {
@@ -356,12 +363,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let stable_dir = dir.path().join("Asterelle");
         fs::create_dir(&stable_dir).unwrap();
-        let original = r#"{"root":"D:\\Coffre","tokens":{"openai":"QUJD"},"backup":{"root":"D:\\Coffre","folder":"E:\\Copies","hours":6,"salt":"c2Vs","key":"Y2xl","enabled":true,"last":0},"inconnu":1}"#;
+        let original = r#"{"root":"D:\\Coffre","tokens":{"openai":"QUJD"},"backup":{"root":"D:\\Coffre","folder":"E:\\Copies","hours":6,"salt":"c2Vs","key":"Y2xl","enabled":true,"last":0},"calendarOAuth":"R09P","inconnu":1}"#;
         fs::write(stable_dir.join("settings.json"), original).unwrap();
         let stable = Settings::load(&stable_dir);
         let mut preview = Settings::load(&dir.path().join("Aperçu"));
         let taken = import_stable(&stable, &mut preview, |v| Some(format!("re:{v}")));
-        assert_eq!(taken, ["coffre", "sauvegardes", "clés"]);
+        assert_eq!(taken, ["coffre", "sauvegardes", "Google Agenda", "clés"]);
+        assert_eq!(preview.values["calendarOAuth"], "re:R09P");
         assert_eq!(preview.root(), Some(PathBuf::from("D:\\Coffre")));
         assert_eq!(preview.token("openai"), Some("re:QUJD"));
         assert_eq!(preview.backup().unwrap().key, "re:Y2xl");

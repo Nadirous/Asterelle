@@ -367,12 +367,48 @@ fn main() -> Result<()> {
             h.shot(window, &out.join(format!("agenda-{theme}-{tag}.jpg")))?;
             h.with_shell(window, &shell, |s, w, cx| s.open_form(asterelle_app::forms::Kind::Event { existing: None, day: "2026-12-15".into() }, w, cx))?;
             h.shot(window, &out.join(format!("agenda-formulaire-{theme}-{tag}.jpg")))?;
+            // Outils de l’agenda 0.8.2 : emploi du temps, import ICS vérifié, minuteur, Google Agenda.
             h.with_shell(window, &shell, |s, w, cx| {
                 s.close_form_public(w, cx);
+                s.open_timetable(cx);
+            })?;
+            h.shot(window, &out.join(format!("agenda-semaine-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.open_calendar_import(cx);
+                if let Some(asterelle_app::agenda_outils::Tool::Import(st)) = s.agenda_tool_ref() {
+                    let ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:td-1\r\nSUMMARY:TD d’optique\r\nDTSTART:20261217T140000\r\nDTEND:20261217T160000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:club-1\r\nSUMMARY:Club d’astronomie\r\nDTSTART:20261218T190000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+                    st.editor.update(cx, |e, cx| e.set_text(ics, cx));
+                }
+                s.submit_calendar_import(cx);
+            })?;
+            h.shot(window, &out.join(format!("agenda-import-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.set_focus_clock(0, cx);
+                s.open_focus_clock(w, cx);
+                s.start_focus(cx);
+                s.set_focus_clock(7 * 60_000 + 18_000, cx);
+            })?;
+            h.shot(window, &out.join(format!("agenda-minuteur-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.stop_focus(cx);
+                s.open_calendar_link(cx);
+            })?;
+            h.shot(window, &out.join(format!("agenda-google-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.close_agenda_tool(cx);
                 s.go(View::Journal, w, cx);
             })?;
             h.shot(window, &out.join(format!("journal-{theme}-{tag}.jpg")))?;
-            h.with_shell(window, &shell, |s, w, cx| s.go(View::Espaces, w, cx))?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.journal_phase(asterelle_app::journal::Phase::Evening, cx);
+                s.toggle_journal_focus(cx);
+            })?;
+            h.shot(window, &out.join(format!("journal-concentration-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.toggle_journal_focus(cx);
+                s.journal_phase(asterelle_app::journal::Phase::Morning, cx);
+                s.go(View::Espaces, w, cx);
+            })?;
             h.shot(window, &out.join(format!("espaces-{theme}-{tag}.jpg")))?;
             // Lot 5 : Mon atelier, trois projets créés avec les modèles de la 0.8.2.
             h.with_shell(window, &shell, |s, w, cx| {

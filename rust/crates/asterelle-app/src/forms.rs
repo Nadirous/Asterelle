@@ -1416,6 +1416,16 @@ pub fn clock(input: &str) -> Option<String> {
     (h < 24 && m < 60).then(|| format!("{h:02}:{m:02}"))
 }
 
+/// Identifiants distincts pour une série créée d’un coup (import d’agenda).
+pub(crate) fn uuid_like_counter() -> impl FnMut() -> String {
+    let base = uuid_like();
+    let mut n = 0u32;
+    move || {
+        n += 1;
+        format!("{base}-{n}")
+    }
+}
+
 pub(crate) fn uuid_like() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
     let n = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
