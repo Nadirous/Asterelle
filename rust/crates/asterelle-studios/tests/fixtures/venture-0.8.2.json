@@ -1,0 +1,1946 @@
+{
+ "schema": {
+  "problems": {
+   "group": "test",
+   "title": "Problèmes clients",
+   "add": "Décrire un problème",
+   "fields": {
+    "title": {
+     "label": "Frustration",
+     "max": 180,
+     "required": true
+    },
+    "segment": {
+     "label": "Public ou segment",
+     "max": 180,
+     "required": true
+    },
+    "situation": {
+     "label": "Situation observée",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "effect": {
+     "label": "Conséquence",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "proof": {
+     "label": "Preuve du cahier",
+     "link": "proofs",
+     "required": false
+    }
+   }
+  },
+  "interviews": {
+   "group": "test",
+   "title": "Entretiens",
+   "add": "Noter un entretien",
+   "fields": {
+    "title": {
+     "label": "Intitulé",
+     "max": 180,
+     "required": true
+    },
+    "participant": {
+     "label": "Personne ou source",
+     "max": 180,
+     "required": true
+    },
+    "day": {
+     "label": "Date",
+     "date": true
+    },
+    "questions": {
+     "label": "Questions ouvertes, une par ligne",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "answers": {
+     "label": "Réponses et citations",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "note": {
+     "label": "Document lié",
+     "link": "notes",
+     "required": false
+    }
+   }
+  },
+  "invitations": {
+   "group": "test",
+   "title": "Recruter des participants",
+   "add": "Suivre une invitation",
+   "fields": {
+    "title": {
+     "label": "Participant",
+     "max": 180,
+     "required": true
+    },
+    "segment": {
+     "label": "Public ou segment",
+     "max": 180,
+     "required": true
+    },
+    "channel": {
+     "label": "Canal",
+     "options": {
+      "site": "Site",
+      "email": "Courriel",
+      "social": "Réseaux sociaux",
+      "direct": "Contact direct",
+      "event": "Événement",
+      "other": "Autre"
+     }
+    },
+    "state": {
+     "label": "Réponse",
+     "options": {
+      "invite": "À inviter",
+      "sent": "Invitation envoyée",
+      "yes": "A accepté",
+      "no": "A décliné"
+     }
+    },
+    "day": {
+     "label": "Prochain contact ou entretien",
+     "date": true
+    },
+    "context": {
+     "label": "Contexte",
+     "max": 2000,
+     "required": false,
+     "multiline": true
+    }
+   }
+  },
+  "values": {
+   "group": "test",
+   "title": "Propositions de valeur",
+   "add": "Écrire une proposition",
+   "fields": {
+    "title": {
+     "label": "Titre",
+     "max": 180,
+     "required": true
+    },
+    "segment": {
+     "label": "Public ou segment",
+     "max": 180,
+     "required": true
+    },
+    "need": {
+     "label": "Besoin du public",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "promise": {
+     "label": "Promesse concrète",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "alternative": {
+     "label": "Alternative utilisée aujourd’hui",
+     "max": 2000,
+     "required": false,
+     "multiline": true
+    },
+    "proof": {
+     "label": "Preuve du cahier",
+     "link": "proofs",
+     "required": false
+    }
+   }
+  },
+  "pages": {
+   "group": "test",
+   "title": "Préinscriptions",
+   "add": "Maquetter une page",
+   "fields": {
+    "title": {
+     "label": "Titre de la page",
+     "max": 180,
+     "required": true
+    },
+    "promise": {
+     "label": "Promesse affichée",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "cta": {
+     "label": "Texte du bouton",
+     "max": 72,
+     "required": true
+    },
+    "context": {
+     "label": "Informations demandées au visiteur",
+     "max": 2000,
+     "required": false,
+     "multiline": true
+    }
+   }
+  },
+  "phases": {
+   "group": "launch",
+   "title": "Plan de lancement",
+   "add": "Préparer une étape",
+   "fields": {
+    "title": {
+     "label": "Phase",
+     "max": 180,
+     "required": true
+    },
+    "owner": {
+     "label": "Responsable",
+     "max": 180,
+     "required": true
+    },
+    "day": {
+     "label": "Échéance",
+     "date": true
+    },
+    "work": {
+     "label": "Travaux à faire",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "validation": {
+     "label": "Validation attendue",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "state": {
+     "label": "État",
+     "options": {
+      "todo": "À faire",
+      "going": "En cours",
+      "done": "Terminé",
+      "blocked": "Bloqué"
+     }
+    }
+   }
+  },
+  "pilots": {
+   "group": "launch",
+   "title": "Pilote",
+   "add": "Ajouter une condition du pilote",
+   "fields": {
+    "title": {
+     "label": "Élément du pilote",
+     "max": 180,
+     "required": true
+    },
+    "owner": {
+     "label": "Responsable",
+     "max": 180,
+     "required": true
+    },
+    "success": {
+     "label": "Condition de réussite",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "blocker": {
+     "label": "Obstacle principal",
+     "max": 2000,
+     "required": false,
+     "multiline": true
+    },
+    "state": {
+     "label": "État",
+     "options": {
+      "todo": "À faire",
+      "going": "En cours",
+      "done": "Terminé",
+      "blocked": "Bloqué"
+     }
+    }
+   }
+  },
+  "canvas": {
+   "group": "launch",
+   "title": "Canvas d’activité",
+   "add": "Relier un élément à sa preuve",
+   "fields": {
+    "title": {
+     "label": "Élément du modèle",
+     "max": 180,
+     "required": true
+    },
+    "part": {
+     "label": "Partie du modèle",
+     "options": {
+      "partners": "Partenaires",
+      "resources": "Ressources",
+      "revenue": "Revenus",
+      "channel": "Canaux",
+      "value": "Valeur",
+      "cost": "Coûts"
+     }
+    },
+    "description": {
+     "label": "Description",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "proof": {
+     "label": "Preuve du cahier",
+     "link": "proofs",
+     "required": true
+    }
+   }
+  },
+  "suppliers": {
+   "group": "launch",
+   "title": "Dépendances fournisseurs",
+   "add": "Renseigner une prestation",
+   "fields": {
+    "title": {
+     "label": "Prestation",
+     "max": 180,
+     "required": true
+    },
+    "supplier": {
+     "label": "Fournisseur",
+     "max": 180,
+     "required": true
+    },
+    "fallback": {
+     "label": "Solution de remplacement",
+     "max": 2000,
+     "required": false,
+     "multiline": true
+    },
+    "impact": {
+     "label": "Impact en cas d’arrêt",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "note": {
+     "label": "Document lié",
+     "link": "notes",
+     "required": false
+    }
+   }
+  },
+  "cohorts": {
+   "group": "launch",
+   "title": "Cohortes clients",
+   "add": "Ajouter une cohorte",
+   "fields": {
+    "title": {
+     "label": "Nom de la fiche",
+     "max": 180,
+     "required": true
+    },
+    "day": {
+     "label": "Date d’arrivée",
+     "date": true
+    },
+    "joined": {
+     "label": "Arrivées",
+     "min": 1,
+     "max": 1000000,
+     "step": 1
+    },
+    "active7": {
+     "label": "Actifs à 7 jours",
+     "min": 0,
+     "max": 1000000,
+     "step": 1
+    },
+    "active30": {
+     "label": "Actifs à 30 jours",
+     "min": 0,
+     "max": 1000000,
+     "step": 1
+    },
+    "context": {
+     "label": "Contexte",
+     "max": 2000,
+     "required": false,
+     "multiline": true
+    }
+   }
+  },
+  "prices": {
+   "group": "launch",
+   "title": "Décisions de prix",
+   "add": "Noter une décision de prix",
+   "fields": {
+    "title": {
+     "label": "Offre ou variante",
+     "max": 180,
+     "required": true
+    },
+    "day": {
+     "label": "Date de décision",
+     "date": true
+    },
+    "currency": {
+     "label": "Devise",
+     "options": {
+      "EUR": "EUR",
+      "USD": "USD",
+      "CAD": "CAD",
+      "CHF": "CHF",
+      "GBP": "GBP"
+     }
+    },
+    "before": {
+     "label": "Ancien tarif",
+     "min": 0,
+     "max": 100000000,
+     "step": 0.01
+    },
+    "after": {
+     "label": "Tarif retenu",
+     "min": 0,
+     "max": 100000000,
+     "step": 0.01
+    },
+    "reason": {
+     "label": "Raison et contexte",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "measure": {
+     "label": "Mesure à l’appui",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "proof": {
+     "label": "Preuve du cahier",
+     "link": "proofs",
+     "required": false
+    }
+   }
+  },
+  "contacts": {
+   "group": "sales",
+   "title": "Prospects",
+   "add": "Ajouter un prospect",
+   "fields": {
+    "title": {
+     "label": "Nom ou organisation",
+     "max": 180,
+     "required": true
+    },
+    "origin": {
+     "label": "Origine du contact",
+     "max": 180,
+     "required": true
+    },
+    "context": {
+     "label": "Pourquoi ce contact est pertinent",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "contact": {
+     "label": "Coordonnée de contact",
+     "max": 250,
+     "required": false
+    },
+    "note": {
+     "label": "Document lié",
+     "link": "notes",
+     "required": false
+    }
+   }
+  },
+  "deals": {
+   "group": "sales",
+   "title": "Opportunités",
+   "add": "Créer une opportunité",
+   "fields": {
+    "title": {
+     "label": "Nom de l’opportunité",
+     "max": 180,
+     "required": true
+    },
+    "contact": {
+     "label": "Prospect",
+     "link": "contacts",
+     "required": false
+    },
+    "stage": {
+     "label": "Étape",
+     "link": "stages",
+     "required": true
+    },
+    "amount": {
+     "label": "Montant estimé",
+     "min": 0,
+     "max": 100000000,
+     "step": 0.01
+    },
+    "currency": {
+     "label": "Devise",
+     "options": {
+      "EUR": "EUR",
+      "USD": "USD",
+      "CAD": "CAD",
+      "CHF": "CHF",
+      "GBP": "GBP"
+     }
+    },
+    "day": {
+     "label": "Prochaine échéance",
+     "date": true
+    },
+    "next": {
+     "label": "Prochaine action",
+     "max": 2000,
+     "required": false,
+     "multiline": true
+    }
+   }
+  },
+  "products": {
+   "group": "sales",
+   "title": "Catalogue",
+   "add": "Ajouter une variante produit",
+   "fields": {
+    "title": {
+     "label": "Produit",
+     "max": 180,
+     "required": true
+    },
+    "variant": {
+     "label": "Nom de la variante",
+     "max": 180,
+     "required": true
+    },
+    "options": {
+     "label": "Options, tailles ou couleurs",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "amount": {
+     "label": "Prix unitaire HT",
+     "min": 0,
+     "max": 100000000,
+     "step": 0.01
+    },
+    "currency": {
+     "label": "Devise",
+     "options": {
+      "EUR": "EUR",
+      "USD": "USD",
+      "CAD": "CAD",
+      "CHF": "CHF",
+      "GBP": "GBP"
+     }
+    },
+    "note": {
+     "label": "Document lié",
+     "link": "notes",
+     "required": false
+    }
+   }
+  },
+  "onboarding": {
+   "group": "sales",
+   "title": "Accueil des clients",
+   "add": "Préparer un dossier d’accueil",
+   "fields": {
+    "title": {
+     "label": "Client et dossier",
+     "max": 180,
+     "required": true
+    },
+    "owner": {
+     "label": "Personne référente",
+     "max": 180,
+     "required": true
+    },
+    "tasks": {
+     "label": "Étapes à faire, une par ligne",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "access": {
+     "label": "Accès à demander ou vérifier",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "documents": {
+     "label": "Documents à réunir",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "note": {
+     "label": "Document lié",
+     "link": "notes",
+     "required": false
+    }
+   }
+  },
+  "quotes": {
+   "group": "sales",
+   "title": "Devis",
+   "add": "Préparer un devis",
+   "fields": {
+    "title": {
+     "label": "Nom du devis",
+     "max": 180,
+     "required": true
+    },
+    "client": {
+     "label": "Client ou organisation",
+     "max": 180,
+     "required": true
+    },
+    "currency": {
+     "label": "Devise",
+     "options": {
+      "EUR": "EUR",
+      "USD": "USD",
+      "CAD": "CAD",
+      "CHF": "CHF",
+      "GBP": "GBP"
+     }
+    },
+    "day": {
+     "label": "Date de création",
+     "date": true
+    },
+    "valid": {
+     "label": "Valable jusqu’au",
+     "date": true
+    },
+    "terms": {
+     "label": "Conditions convenues",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "tax": {
+     "label": "Taux de taxe (%)",
+     "min": 0,
+     "max": 100,
+     "step": 0.01
+    }
+   }
+  },
+  "campaigns": {
+   "group": "market",
+   "title": "Calendrier des campagnes",
+   "add": "Programmer une publication",
+   "fields": {
+    "title": {
+     "label": "Sujet",
+     "max": 180,
+     "required": true
+    },
+    "day": {
+     "label": "Date de publication",
+     "date": true
+    },
+    "channel": {
+     "label": "Canal",
+     "options": {
+      "site": "Site",
+      "email": "Courriel",
+      "social": "Réseaux sociaux",
+      "direct": "Contact direct",
+      "event": "Événement",
+      "other": "Autre"
+     }
+    },
+    "owner": {
+     "label": "Responsable",
+     "max": 180,
+     "required": true
+    },
+    "state": {
+     "label": "État",
+     "options": {
+      "todo": "À faire",
+      "going": "En cours",
+      "done": "Terminé",
+      "blocked": "Bloqué"
+     }
+    },
+    "note": {
+     "label": "Document lié",
+     "link": "notes",
+     "required": false
+    }
+   }
+  },
+  "briefs": {
+   "group": "market",
+   "title": "Briefs de contenu",
+   "add": "Préparer un brief",
+   "fields": {
+    "title": {
+     "label": "Sujet",
+     "max": 180,
+     "required": true
+    },
+    "segment": {
+     "label": "Public ou segment",
+     "max": 180,
+     "required": true
+    },
+    "objective": {
+     "label": "Objectif mesurable",
+     "max": 2000,
+     "required": true,
+     "multiline": true
+    },
+    "tone": {
+     "label": "Ton recherché",
+     "max": 180,
+     "required": true
+    },
+    "format": {
+     "label": "Format du support",
+     "max": 180,
+     "required": true
+    },
+    "cta": {
+     "label": "Appel à l’action",
+     "max": 180,
+     "required": true
+    },
+    "note": {
+     "label": "Document lié",
+     "link": "notes",
+     "required": false
+    }
+   }
+  },
+  "funnels": {
+   "group": "market",
+   "title": "Conversions par canal",
+   "add": "Relever les conversions",
+   "fields": {
+    "title": {
+     "label": "Période ou campagne",
+     "max": 180,
+     "required": true
+    },
+    "day": {
+     "label": "Date du relevé",
+     "date": true
+    },
+    "channel": {
+     "label": "Canal",
+     "options": {
+      "site": "Site",
+      "email": "Courriel",
+      "social": "Réseaux sociaux",
+      "direct": "Contact direct",
+      "event": "Événement",
+      "other": "Autre"
+     }
+    },
+    "visits": {
+     "label": "Visites",
+     "min": 0,
+     "max": 1000000,
+     "step": 1
+    },
+    "requests": {
+     "label": "Demandes",
+     "min": 0,
+     "max": 1000000,
+     "step": 1
+    },
+    "sales": {
+     "label": "Ventes",
+     "min": 0,
+     "max": 1000000,
+     "step": 1
+    }
+   }
+  }
+ },
+ "groups": {
+  "test": "Comprendre le marché",
+  "launch": "Préparer le lancement",
+  "sales": "Suivre les clients",
+  "market": "Faire connaître le projet"
+ },
+ "defaultStages": [
+  {
+   "id": "decouverte",
+   "label": "Découverte"
+  },
+  {
+   "id": "proposition",
+   "label": "Proposition"
+  },
+  {
+   "id": "accord",
+   "label": "Accord"
+  }
+ ],
+ "channels": {
+  "label": "Canal",
+  "options": {
+   "site": "Site",
+   "email": "Courriel",
+   "social": "Réseaux sociaux",
+   "direct": "Contact direct",
+   "event": "Événement",
+   "other": "Autre"
+  }
+ },
+ "cards": [
+  [
+   "problems",
+   {
+    "title": "Trop de paperasse",
+    "segment": "Artisans",
+    "situation": "Le soir",
+    "effect": "Fatigue",
+    "proof": ""
+   },
+   {
+    "id": "id1",
+    "title": "Trop de paperasse",
+    "segment": "Artisans",
+    "situation": "Le soir",
+    "effect": "Fatigue",
+    "proof": ""
+   }
+  ],
+  [
+   "problems",
+   {
+    "title": "",
+    "segment": "Artisans",
+    "situation": "x",
+    "effect": "y"
+   },
+   {
+    "error": "Renseigne « Frustration »."
+   }
+  ],
+  [
+   "interviews",
+   {
+    "title": "Entretien 1",
+    "participant": "Lina",
+    "day": "2026-12-31",
+    "questions": "Pourquoi ?",
+    "answers": "« Trop long »",
+    "note": "Notes/Lina.md"
+   },
+   {
+    "id": "id3",
+    "title": "Entretien 1",
+    "participant": "Lina",
+    "day": "2026-12-31",
+    "questions": "Pourquoi ?",
+    "answers": "« Trop long »",
+    "note": "Notes/Lina.md"
+   }
+  ],
+  [
+   "interviews",
+   {
+    "title": "Entretien 2",
+    "participant": "Lina",
+    "day": "2026-02-30",
+    "questions": "a",
+    "answers": "b"
+   },
+   {
+    "error": "Vérifie la date."
+   }
+  ],
+  [
+   "invitations",
+   {
+    "title": "Marc",
+    "segment": "Artisans",
+    "channel": "email",
+    "state": "sent",
+    "day": "2027-01-05",
+    "context": ""
+   },
+   {
+    "id": "id5",
+    "title": "Marc",
+    "segment": "Artisans",
+    "channel": "email",
+    "state": "sent",
+    "day": "2027-01-05",
+    "context": ""
+   }
+  ],
+  [
+   "invitations",
+   {
+    "title": "Marc",
+    "segment": "Artisans",
+    "channel": "pigeon",
+    "state": "sent",
+    "day": "2027-01-05"
+   },
+   {
+    "error": "Choisis « Canal »."
+   }
+  ],
+  [
+   "pages",
+   {
+    "title": "Page",
+    "promise": "Gagne une heure",
+    "cta": "Je m’inscris",
+    "context": "",
+    "views": "12",
+    "signups": [
+     {
+      "contact": "a@b.fr",
+      "day": "2026-12-01"
+     },
+     {
+      "contact": "",
+      "day": "2026-12-01"
+     },
+     {
+      "contact": "c@d.fr",
+      "day": "hier"
+     }
+    ]
+   },
+   {
+    "id": "id7",
+    "title": "Page",
+    "promise": "Gagne une heure",
+    "cta": "Je m’inscris",
+    "context": "",
+    "views": 12,
+    "signups": [
+     {
+      "contact": "a@b.fr",
+      "day": "2026-12-01"
+     }
+    ]
+   }
+  ],
+  [
+   "phases",
+   {
+    "title": "Bêta",
+    "owner": "Nadir",
+    "day": "2027-01-10",
+    "work": "Tests",
+    "validation": "10 clients",
+    "state": "going"
+   },
+   {
+    "id": "id8",
+    "title": "Bêta",
+    "owner": "Nadir",
+    "day": "2027-01-10",
+    "work": "Tests",
+    "validation": "10 clients",
+    "state": "going"
+   }
+  ],
+  [
+   "canvas",
+   {
+    "title": "Abonnement",
+    "part": "revenue",
+    "description": "Mensuel",
+    "proof": ""
+   },
+   {
+    "error": "Renseigne « Preuve du cahier »."
+   }
+  ],
+  [
+   "cohorts",
+   {
+    "title": "Décembre",
+    "day": "2026-12-01",
+    "joined": "20",
+    "active7": "15",
+    "active30": "9",
+    "context": ""
+   },
+   {
+    "id": "id10",
+    "title": "Décembre",
+    "day": "2026-12-01",
+    "joined": 20,
+    "active7": 15,
+    "active30": 9,
+    "context": ""
+   }
+  ],
+  [
+   "cohorts",
+   {
+    "title": "Décembre",
+    "day": "2026-12-01",
+    "joined": "20",
+    "active7": "25",
+    "active30": "9"
+   },
+   {
+    "error": "Les clients actifs ne peuvent pas dépasser les arrivées."
+   }
+  ],
+  [
+   "cohorts",
+   {
+    "title": "Décembre",
+    "day": "2026-12-01",
+    "joined": "2.5",
+    "active7": "1",
+    "active30": "1"
+   },
+   {
+    "error": "Vérifie « Arrivées »."
+   }
+  ],
+  [
+   "cohorts",
+   {
+    "title": "Décembre",
+    "day": "2026-12-01",
+    "joined": "0",
+    "active7": "0",
+    "active30": "0"
+   },
+   {
+    "error": "Vérifie « Arrivées »."
+   }
+  ],
+  [
+   "prices",
+   {
+    "title": "Pro",
+    "day": "2026-12-01",
+    "currency": "EUR",
+    "before": "19,999",
+    "after": "24.5",
+    "reason": "Valeur",
+    "measure": "Conversions",
+    "proof": ""
+   },
+   {
+    "id": "id14",
+    "title": "Pro",
+    "day": "2026-12-01",
+    "currency": "EUR",
+    "before": 20,
+    "after": 24.5,
+    "reason": "Valeur",
+    "measure": "Conversions",
+    "proof": ""
+   }
+  ],
+  [
+   "prices",
+   {
+    "title": "Pro",
+    "day": "2026-12-01",
+    "currency": "EUR",
+    "before": "-1",
+    "after": "24.5",
+    "reason": "Valeur",
+    "measure": "Conversions"
+   },
+   {
+    "error": "Vérifie « Ancien tarif »."
+   }
+  ],
+  [
+   "deals",
+   {
+    "title": "Boulangerie",
+    "contact": "",
+    "stage": "decouverte",
+    "amount": "1200",
+    "currency": "EUR",
+    "day": "2027-01-02",
+    "next": ""
+   },
+   {
+    "id": "id16",
+    "title": "Boulangerie",
+    "contact": "",
+    "stage": "decouverte",
+    "amount": 1200,
+    "currency": "EUR",
+    "day": "2027-01-02",
+    "next": ""
+   }
+  ],
+  [
+   "deals",
+   {
+    "title": "Boulangerie",
+    "contact": "",
+    "stage": "",
+    "amount": "1200",
+    "currency": "EUR",
+    "day": "2027-01-02"
+   },
+   {
+    "error": "Renseigne « Étape »."
+   }
+  ],
+  [
+   "products",
+   {
+    "title": "Bougie",
+    "variant": "Grande",
+    "options": "Rouge\nBleue",
+    "amount": "12.345",
+    "currency": "EUR",
+    "note": ""
+   },
+   {
+    "id": "id18",
+    "title": "Bougie",
+    "variant": "Grande",
+    "options": "Rouge\nBleue",
+    "amount": 12.35,
+    "currency": "EUR",
+    "note": ""
+   }
+  ],
+  [
+   "onboarding",
+   {
+    "title": "Client A",
+    "owner": "Léo",
+    "tasks": "Contrat\nAccès\n\nFormation",
+    "access": "Drive",
+    "documents": "Kbis",
+    "note": "",
+    "done": [
+     "Accès",
+     "Autre"
+    ]
+   },
+   {
+    "id": "id19",
+    "title": "Client A",
+    "owner": "Léo",
+    "tasks": "Contrat\nAccès\n\nFormation",
+    "access": "Drive",
+    "documents": "Kbis",
+    "note": "",
+    "done": [
+     "Accès"
+    ]
+   }
+  ],
+  [
+   "quotes",
+   {
+    "title": "Devis 1",
+    "client": "Mairie",
+    "currency": "EUR",
+    "day": "2026-12-10",
+    "valid": "2027-01-10",
+    "terms": "30 jours",
+    "tax": "20",
+    "lines": [
+     {
+      "id": "l1",
+      "label": "Atelier",
+      "quantity": "2",
+      "unit": "150.005"
+     },
+     {
+      "id": "l2",
+      "label": "Déplacement",
+      "quantity": 1,
+      "unit": 45.5
+     },
+     {
+      "id": "bad id",
+      "label": "x",
+      "quantity": 1,
+      "unit": 1
+     },
+     {
+      "id": "l4",
+      "label": "Zéro",
+      "quantity": 0,
+      "unit": 1
+     }
+    ]
+   },
+   {
+    "id": "id20",
+    "title": "Devis 1",
+    "client": "Mairie",
+    "currency": "EUR",
+    "day": "2026-12-10",
+    "valid": "2027-01-10",
+    "terms": "30 jours",
+    "tax": 20,
+    "lines": [
+     {
+      "id": "l1",
+      "label": "Atelier",
+      "quantity": 2,
+      "unit": 150.01
+     },
+     {
+      "id": "l2",
+      "label": "Déplacement",
+      "quantity": 1,
+      "unit": 45.5
+     }
+    ]
+   }
+  ],
+  [
+   "quotes",
+   {
+    "title": "Devis 2",
+    "client": "Mairie",
+    "currency": "EUR",
+    "day": "2026-12-10",
+    "valid": "2026-12-01",
+    "terms": "30 jours",
+    "tax": "20"
+   },
+   {
+    "error": "La validité précède la création du devis."
+   }
+  ],
+  [
+   "funnels",
+   {
+    "title": "Novembre",
+    "day": "2026-11-30",
+    "channel": "site",
+    "visits": "1000",
+    "requests": "40",
+    "sales": "8"
+   },
+   {
+    "id": "id22",
+    "title": "Novembre",
+    "day": "2026-11-30",
+    "channel": "site",
+    "visits": 1000,
+    "requests": 40,
+    "sales": 8
+   }
+  ],
+  [
+   "funnels",
+   {
+    "title": "Novembre",
+    "day": "2026-11-30",
+    "channel": "site",
+    "visits": "10",
+    "requests": "40",
+    "sales": "8"
+   },
+   {
+    "error": "Les ventes, demandes et visites doivent être dans l’ordre du parcours."
+   }
+  ],
+  [
+   "campaigns",
+   {
+    "title": "Post Noël",
+    "day": "2026-12-20",
+    "channel": "social",
+    "owner": "Inès",
+    "state": "todo",
+    "note": ""
+   },
+   {
+    "id": "id24",
+    "title": "Post Noël",
+    "day": "2026-12-20",
+    "channel": "social",
+    "owner": "Inès",
+    "state": "todo",
+    "note": ""
+   }
+  ],
+  [
+   "nope",
+   {},
+   {
+    "error": "Choisis une fiche du projet."
+   }
+  ]
+ ],
+ "badId": {
+  "error": "Choisis une fiche du projet."
+ },
+ "raw": {
+  "problems": [
+   {
+    "id": "id1",
+    "title": "Trop de paperasse",
+    "segment": "Artisans",
+    "situation": "Le soir",
+    "effect": "Fatigue",
+    "proof": ""
+   },
+   {
+    "id": "x",
+    "title": ""
+   }
+  ],
+  "quotes": [
+   {
+    "id": "id20",
+    "title": "Devis 1",
+    "client": "Mairie",
+    "currency": "EUR",
+    "day": "2026-12-10",
+    "valid": "2027-01-10",
+    "terms": "30 jours",
+    "tax": 20,
+    "lines": [
+     {
+      "id": "l1",
+      "label": "Atelier",
+      "quantity": 2,
+      "unit": 150.01
+     },
+     {
+      "id": "l2",
+      "label": "Déplacement",
+      "quantity": 1,
+      "unit": 45.5
+     }
+    ]
+   }
+  ],
+  "funnels": [
+   {
+    "id": "id22",
+    "title": "Novembre",
+    "day": "2026-11-30",
+    "channel": "site",
+    "visits": 1000,
+    "requests": 40,
+    "sales": 8
+   },
+   {
+    "id": "f2",
+    "title": "Novembre",
+    "day": "2026-11-30",
+    "channel": "email",
+    "visits": 50,
+    "requests": 5,
+    "sales": 1
+   },
+   {
+    "id": "f3",
+    "title": "Novembre",
+    "day": "2026-11-30",
+    "channel": "site",
+    "visits": 500,
+    "requests": 10,
+    "sales": 2
+   }
+  ],
+  "deals": [
+   {
+    "id": "id16",
+    "title": "Boulangerie",
+    "contact": "",
+    "stage": "decouverte",
+    "amount": 1200,
+    "currency": "EUR",
+    "day": "2027-01-02",
+    "next": ""
+   },
+   {
+    "id": "d2",
+    "title": "Boulangerie",
+    "contact": "",
+    "stage": "gone",
+    "amount": 1200,
+    "currency": "EUR",
+    "day": "2027-01-02",
+    "next": ""
+   }
+  ],
+  "stages": [
+   {
+    "id": "decouverte",
+    "label": "Découverte"
+   },
+   {
+    "id": "bad id",
+    "label": "X"
+   },
+   {
+    "id": "nego",
+    "label": "Négociation"
+   }
+  ],
+  "pages": "non"
+ },
+ "data": {
+  "problems": [
+   {
+    "id": "id1",
+    "title": "Trop de paperasse",
+    "segment": "Artisans",
+    "situation": "Le soir",
+    "effect": "Fatigue",
+    "proof": ""
+   }
+  ],
+  "interviews": [],
+  "invitations": [],
+  "values": [],
+  "pages": [],
+  "phases": [],
+  "pilots": [],
+  "canvas": [],
+  "suppliers": [],
+  "cohorts": [],
+  "prices": [],
+  "contacts": [],
+  "deals": [
+   {
+    "id": "id16",
+    "title": "Boulangerie",
+    "contact": "",
+    "stage": "decouverte",
+    "amount": 1200,
+    "currency": "EUR",
+    "day": "2027-01-02",
+    "next": ""
+   },
+   {
+    "id": "d2",
+    "title": "Boulangerie",
+    "contact": "",
+    "stage": "gone",
+    "amount": 1200,
+    "currency": "EUR",
+    "day": "2027-01-02",
+    "next": ""
+   }
+  ],
+  "products": [],
+  "onboarding": [],
+  "quotes": [
+   {
+    "id": "id20",
+    "title": "Devis 1",
+    "client": "Mairie",
+    "currency": "EUR",
+    "day": "2026-12-10",
+    "valid": "2027-01-10",
+    "terms": "30 jours",
+    "tax": 20,
+    "lines": [
+     {
+      "id": "l1",
+      "label": "Atelier",
+      "quantity": 2,
+      "unit": 150.01
+     },
+     {
+      "id": "l2",
+      "label": "Déplacement",
+      "quantity": 1,
+      "unit": 45.5
+     }
+    ]
+   }
+  ],
+  "campaigns": [],
+  "briefs": [],
+  "funnels": [
+   {
+    "id": "id22",
+    "title": "Novembre",
+    "day": "2026-11-30",
+    "channel": "site",
+    "visits": 1000,
+    "requests": 40,
+    "sales": 8
+   },
+   {
+    "id": "f2",
+    "title": "Novembre",
+    "day": "2026-11-30",
+    "channel": "email",
+    "visits": 50,
+    "requests": 5,
+    "sales": 1
+   },
+   {
+    "id": "f3",
+    "title": "Novembre",
+    "day": "2026-11-30",
+    "channel": "site",
+    "visits": 500,
+    "requests": 10,
+    "sales": 2
+   }
+  ],
+  "stages": [
+   {
+    "id": "decouverte",
+    "label": "Découverte"
+   },
+   {
+    "id": "nego",
+    "label": "Négociation"
+   }
+  ]
+ },
+ "empty": {
+  "problems": [],
+  "interviews": [],
+  "invitations": [],
+  "values": [],
+  "pages": [],
+  "phases": [],
+  "pilots": [],
+  "canvas": [],
+  "suppliers": [],
+  "cohorts": [],
+  "prices": [],
+  "contacts": [],
+  "deals": [],
+  "products": [],
+  "onboarding": [],
+  "quotes": [],
+  "campaigns": [],
+  "briefs": [],
+  "funnels": [],
+  "stages": [
+   {
+    "id": "decouverte",
+    "label": "Découverte"
+   },
+   {
+    "id": "proposition",
+    "label": "Proposition"
+   },
+   {
+    "id": "accord",
+    "label": "Accord"
+   }
+  ]
+ },
+ "stages": [
+  {
+   "problems": [
+    {
+     "id": "id1",
+     "title": "Trop de paperasse",
+     "segment": "Artisans",
+     "situation": "Le soir",
+     "effect": "Fatigue",
+     "proof": ""
+    }
+   ],
+   "interviews": [],
+   "invitations": [],
+   "values": [],
+   "pages": [],
+   "phases": [],
+   "pilots": [],
+   "canvas": [],
+   "suppliers": [],
+   "cohorts": [],
+   "prices": [],
+   "contacts": [],
+   "deals": [
+    {
+     "id": "id16",
+     "title": "Boulangerie",
+     "contact": "",
+     "stage": "decouverte",
+     "amount": 1200,
+     "currency": "EUR",
+     "day": "2027-01-02",
+     "next": ""
+    },
+    {
+     "id": "d2",
+     "title": "Boulangerie",
+     "contact": "",
+     "stage": "decouverte",
+     "amount": 1200,
+     "currency": "EUR",
+     "day": "2027-01-02",
+     "next": ""
+    }
+   ],
+   "products": [],
+   "onboarding": [],
+   "quotes": [
+    {
+     "id": "id20",
+     "title": "Devis 1",
+     "client": "Mairie",
+     "currency": "EUR",
+     "day": "2026-12-10",
+     "valid": "2027-01-10",
+     "terms": "30 jours",
+     "tax": 20,
+     "lines": [
+      {
+       "id": "l1",
+       "label": "Atelier",
+       "quantity": 2,
+       "unit": 150.01
+      },
+      {
+       "id": "l2",
+       "label": "Déplacement",
+       "quantity": 1,
+       "unit": 45.5
+      }
+     ]
+    }
+   ],
+   "campaigns": [],
+   "briefs": [],
+   "funnels": [
+    {
+     "id": "id22",
+     "title": "Novembre",
+     "day": "2026-11-30",
+     "channel": "site",
+     "visits": 1000,
+     "requests": 40,
+     "sales": 8
+    },
+    {
+     "id": "f2",
+     "title": "Novembre",
+     "day": "2026-11-30",
+     "channel": "email",
+     "visits": 50,
+     "requests": 5,
+     "sales": 1
+    },
+    {
+     "id": "f3",
+     "title": "Novembre",
+     "day": "2026-11-30",
+     "channel": "site",
+     "visits": 500,
+     "requests": 10,
+     "sales": 2
+    }
+   ],
+   "stages": [
+    {
+     "id": "decouverte",
+     "label": "Découverte"
+    },
+    {
+     "id": "nego",
+     "label": "Négociation"
+    },
+    {
+     "id": "id26",
+     "label": "Signature"
+    }
+   ]
+  },
+  {
+   "problems": [
+    {
+     "id": "id1",
+     "title": "Trop de paperasse",
+     "segment": "Artisans",
+     "situation": "Le soir",
+     "effect": "Fatigue",
+     "proof": ""
+    }
+   ],
+   "interviews": [],
+   "invitations": [],
+   "values": [],
+   "pages": [],
+   "phases": [],
+   "pilots": [],
+   "canvas": [],
+   "suppliers": [],
+   "cohorts": [],
+   "prices": [],
+   "contacts": [],
+   "deals": [
+    {
+     "id": "id16",
+     "title": "Boulangerie",
+     "contact": "",
+     "stage": "decouverte",
+     "amount": 1200,
+     "currency": "EUR",
+     "day": "2027-01-02",
+     "next": ""
+    },
+    {
+     "id": "d2",
+     "title": "Boulangerie",
+     "contact": "",
+     "stage": "decouverte",
+     "amount": 1200,
+     "currency": "EUR",
+     "day": "2027-01-02",
+     "next": ""
+    }
+   ],
+   "products": [],
+   "onboarding": [],
+   "quotes": [
+    {
+     "id": "id20",
+     "title": "Devis 1",
+     "client": "Mairie",
+     "currency": "EUR",
+     "day": "2026-12-10",
+     "valid": "2027-01-10",
+     "terms": "30 jours",
+     "tax": 20,
+     "lines": [
+      {
+       "id": "l1",
+       "label": "Atelier",
+       "quantity": 2,
+       "unit": 150.01
+      },
+      {
+       "id": "l2",
+       "label": "Déplacement",
+       "quantity": 1,
+       "unit": 45.5
+      }
+     ]
+    }
+   ],
+   "campaigns": [],
+   "briefs": [],
+   "funnels": [
+    {
+     "id": "id22",
+     "title": "Novembre",
+     "day": "2026-11-30",
+     "channel": "site",
+     "visits": 1000,
+     "requests": 40,
+     "sales": 8
+    },
+    {
+     "id": "f2",
+     "title": "Novembre",
+     "day": "2026-11-30",
+     "channel": "email",
+     "visits": 50,
+     "requests": 5,
+     "sales": 1
+    },
+    {
+     "id": "f3",
+     "title": "Novembre",
+     "day": "2026-11-30",
+     "channel": "site",
+     "visits": 500,
+     "requests": 10,
+     "sales": 2
+    }
+   ],
+   "stages": [
+    {
+     "id": "decouverte",
+     "label": "Premier appel"
+    },
+    {
+     "id": "nego",
+     "label": "Négociation"
+    }
+   ]
+  },
+  {
+   "error": "Renseigne entre une et douze étapes du pipeline."
+  },
+  {
+   "error": "Renseigne entre une et douze étapes du pipeline."
+  },
+  {
+   "problems": [
+    {
+     "id": "id1",
+     "title": "Trop de paperasse",
+     "segment": "Artisans",
+     "situation": "Le soir",
+     "effect": "Fatigue",
+     "proof": ""
+    }
+   ],
+   "interviews": [],
+   "invitations": [],
+   "values": [],
+   "pages": [],
+   "phases": [],
+   "pilots": [],
+   "canvas": [],
+   "suppliers": [],
+   "cohorts": [],
+   "prices": [],
+   "contacts": [],
+   "deals": [
+    {
+     "id": "id16",
+     "title": "Boulangerie",
+     "contact": "",
+     "stage": "decouverte",
+     "amount": 1200,
+     "currency": "EUR",
+     "day": "2027-01-02",
+     "next": ""
+    },
+    {
+     "id": "d2",
+     "title": "Boulangerie",
+     "contact": "",
+     "stage": "decouverte",
+     "amount": 1200,
+     "currency": "EUR",
+     "day": "2027-01-02",
+     "next": ""
+    }
+   ],
+   "products": [],
+   "onboarding": [],
+   "quotes": [
+    {
+     "id": "id20",
+     "title": "Devis 1",
+     "client": "Mairie",
+     "currency": "EUR",
+     "day": "2026-12-10",
+     "valid": "2027-01-10",
+     "terms": "30 jours",
+     "tax": 20,
+     "lines": [
+      {
+       "id": "l1",
+       "label": "Atelier",
+       "quantity": 2,
+       "unit": 150.01
+      },
+      {
+       "id": "l2",
+       "label": "Déplacement",
+       "quantity": 1,
+       "unit": 45.5
+      }
+     ]
+    }
+   ],
+   "campaigns": [],
+   "briefs": [],
+   "funnels": [
+    {
+     "id": "id22",
+     "title": "Novembre",
+     "day": "2026-11-30",
+     "channel": "site",
+     "visits": 1000,
+     "requests": 40,
+     "sales": 8
+    },
+    {
+     "id": "f2",
+     "title": "Novembre",
+     "day": "2026-11-30",
+     "channel": "email",
+     "visits": 50,
+     "requests": 5,
+     "sales": 1
+    },
+    {
+     "id": "f3",
+     "title": "Novembre",
+     "day": "2026-11-30",
+     "channel": "site",
+     "visits": 500,
+     "requests": 10,
+     "sales": 2
+    }
+   ],
+   "stages": [
+    {
+     "id": "decouverte",
+     "label": "Découverte"
+    },
+    {
+     "id": "nego",
+     "label": "Accord"
+    }
+   ]
+  }
+ ],
+ "totals": {
+  "net": 345.52,
+  "tax": 69.1,
+  "total": 414.62
+ },
+ "report": "# Devis 1\n\nClient · Mairie\nÉmis le 2026-12-10\nValable jusqu’au 2027-01-10\n\n- Atelier · 2 × 150,01 € · 300,02 €\n- Déplacement · 1 × 45,50 € · 45,50 €\n\nTotal HT · 345,52 €\nTaxe 20 % · 69,10 €\nTotal · 414,62 €\n\n## Conditions\n\n30 jours\n",
+ "funnels": [
+  {
+   "label": "Site",
+   "visits": 1500,
+   "requests": 50,
+   "sales": 10
+  },
+  {
+   "label": "Courriel",
+   "visits": 50,
+   "requests": 5,
+   "sales": 1
+  }
+ ],
+ "rates": [
+  75,
+  33.3,
+  66.7,
+  0
+ ],
+ "money": [
+  "1 234,50 €",
+  "0,10 $US",
+  "-12,00 CHF",
+  "1 000 000,00 £GB",
+  "3,01 $CA"
+ ]
+}

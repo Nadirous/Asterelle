@@ -100,6 +100,7 @@ impl Shell {
             Submit::Layout { base, outcome } => self.save_layout(*base, *outcome, window, cx),
             Submit::LayoutPair { title, body } => self.set_layout_pair(title, body, cx),
             Submit::Finance { base, data, active } => self.save_finance(*base, *data, active, window, cx),
+            Submit::Venture { base, data, active, done } => self.save_venture(*base, *data, active, done, window, cx),
             Submit::FinancePreview { base, entries, duplicates } => self.preview_finance(*base, entries, duplicates, window, cx),
             Submit::Version { name, kind } => self.create_version(&name, &kind, cx),
             Submit::VersionRestore => self.restore_versions(cx),
@@ -141,7 +142,8 @@ impl Shell {
             let ok = result.is_ok();
             match result {
                 Ok(()) => {
-                    self.notice = Some(Notice { text: done.into(), problem: false });
+                    // Un enregistrement silencieux (`done` vide) n’affiche pas de bulle vide.
+                    self.notice = (!done.is_empty()).then(|| Notice { text: done.into(), problem: false });
                     if let Some(path) = open {
                         self.open_path(&path, window, cx);
                     }
@@ -173,16 +175,16 @@ impl Shell {
                     this.apply(loaded, catalog, cx);
                 }
                 let ok = matches!(outcome, Ok(None));
-                this.notice = Some(match outcome {
+                this.notice = match outcome {
                     Ok(None) => {
                         if let Some(path) = open {
                             this.open_path(&path, window, cx);
                         }
-                        Notice { text: done.into(), problem: false }
+                        (!done.is_empty()).then(|| Notice { text: done.into(), problem: false })
                     }
-                    Ok(Some(problem)) => Notice { text: problem.into(), problem: true },
-                    Err(e) => Notice { text: e.to_string().into(), problem: true },
-                });
+                    Ok(Some(problem)) => Some(Notice { text: problem.into(), problem: true }),
+                    Err(e) => Some(Notice { text: e.to_string().into(), problem: true }),
+                };
                 if let Some(then) = then {
                     then(this, ok, cx);
                 }

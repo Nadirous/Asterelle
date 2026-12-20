@@ -35,6 +35,7 @@ pub mod ressources;
 pub mod sortie;
 pub mod versions;
 pub mod tableau;
+pub mod activite;
 pub mod banque;
 pub mod budget;
 pub mod devoirs;
@@ -3068,6 +3069,189 @@ mod tests {
         settle(cx);
         assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(devoirs::CHANGED));
     }
+    #[gpui::test]
+    fn developing_the_activity_keeps_cards_pipeline_quotes_and_signups_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        use forms::{Kind, Submit};
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Accueil.md"), "# Accueil\n").unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Stand".into(), template: Template::Business }, w, cx));
+        settle(cx);
+        // Un cahier de la 0.8.2 avec une hypothèse et un élément observé, et une clé inconnue.
+        let path = "Projets/Business/Stand/Cahier de tests.md".to_owned();
+        let cahier = "# Cahier de tests\n\n```asterelle-business\n{\"version\":1,\"hypotheses\":[{\"id\":\"h1\",\"title\":\"Les artisans paieraient\",\"missing\":\"Cinq clients\",\"state\":\"todo\"}],\"proofs\":[{\"id\":\"p1\",\"hypothesis\":\"h1\",\"kind\":\"said\",\"detail\":\"Trois artisans intéressés\",\"source\":\"Salon\",\"on\":\"2026-12-01\",\"note\":\"\"}],\"trials\":[],\"decisions\":[],\"futur\":{\"garde\":true}}\n```\n";
+        shell.update_in(cx, |s, w, cx| s.apply_op(actions::Op::Write { path: path.clone(), text: cahier.into(), expected: None }, None, "", w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.open_business("Projets/Business/Stand/Stand.md", w, cx));
+        shell.update(cx, |s, _| s.set_business_today("2026-12-20"));
+        shell.update(cx, |s, cx| s.open_venture(cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.venture_tool()), Some("problems"));
+        let notice = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        let form_of = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+        let fill = |shell: &Entity<Shell>, op: &'static str, id: &str, values: &[&str], picks: &[usize], cx: &mut gpui::VisualTestContext| {
+            shell.update_in(cx, |s, w, cx| s.ask_venture(op, id, w, cx));
+            let form = form_of(shell, cx);
+            form.update(cx, |f, cx| {
+                for (i, v) in values.iter().enumerate() {
+                    f.set_field(i, v, cx);
+                }
+                if let Kind::Venture { choices, .. } = &mut f.kind {
+                    for (c, p) in choices.iter_mut().zip(picks) {
+                        c.1.selected = *p;
+                    }
+                }
+                f.reset_picks();
+                f.submit(cx);
+            });
+            form
+        };
+        let error = |form: &Entity<forms::Form>, cx: &mut gpui::VisualTestContext| form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()));
+        let data = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.venture_data().unwrap().1);
+        let close = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+
+        // Problème client relié à l’élément observé du cahier.
+        let form = fill(&shell, "edit", "", &["", "Artisans", "Le soir", "Fatigue"], &[], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("Renseigne « Frustration »."));
+        let options = form.read_with(cx, |f, _| match &f.kind {
+            Kind::Venture { choices, .. } => choices[0].1.options.clone(),
+            _ => vec![],
+        });
+        assert_eq!(options, vec![(String::new(), "Sélectionner".into()), ("p1".into(), "Salon · Trois artisans intéressés".into())]);
+        close(&shell, cx);
+        fill(&shell, "edit", "", &["Trop de paperasse", "Artisans", "Le soir", "Fatigue"], &[1], cx);
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Fiche enregistrée"));
+        let d = data(&shell, cx);
+        assert_eq!((d["problems"][0]["title"].as_str(), d["problems"][0]["proof"].as_str()), (Some("Trop de paperasse"), Some("p1")));
+        let text = std::fs::read_to_string(coffre.join(&path)).unwrap();
+        assert!(text.contains("\"futur\":{\"garde\":true},\"venture\":{\"problems\":[{\"id\":"), "{text}");
+        assert!(text.contains("\"hypotheses\":[{\"id\":\"h1\""), "le reste du cahier est gardé");
+
+        // Opportunité : l’étape est obligatoire, puis le pipeline change d’étapes.
+        shell.update(cx, |s, cx| s.set_venture_group("sales", cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.venture_tool()), Some("contacts"));
+        shell.update(cx, |s, cx| s.set_venture_tool("deals", cx));
+        let form = fill(&shell, "edit", "", &["Boulangerie", "1200,5", "2027-01-02", ""], &[0, 0, 0], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("Renseigne « Étape »."));
+        form.update(cx, |f, cx| {
+            if let Kind::Venture { choices, .. } = &mut f.kind {
+                choices[1].1.selected = 2;
+            }
+            f.reset_picks();
+            f.submit(cx);
+        });
+        settle(cx);
+        let d = data(&shell, cx);
+        assert_eq!((d["deals"][0]["stage"].as_str(), d["deals"][0]["amount"].as_f64()), (Some("proposition"), Some(1200.5)));
+        fill(&shell, "stages", "", &["Découverte\nSignature"], &[], cx);
+        settle(cx);
+        let d = data(&shell, cx);
+        let stages = d["stages"].as_array().unwrap();
+        assert_eq!((stages[0]["id"].as_str(), stages[1]["label"].as_str()), (Some("decouverte"), Some("Signature")));
+        assert_eq!(stages[1]["id"], d["deals"][0]["stage"], "l’opportunité suit l’étape renommée à sa place");
+
+        // Devis : dates dans l’ordre, lignes ajoutées et retirées.
+        shell.update(cx, |s, cx| s.set_venture_tool("quotes", cx));
+        let form = fill(&shell, "edit", "", &["Devis 1", "Mairie", "2026-12-10", "2026-12-01", "30 jours", "20"], &[0], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("La validité précède la création du devis."));
+        form.update(cx, |f, cx| {
+            f.set_field(3, "2027-01-10", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        let quote = data(&shell, cx)["quotes"][0]["id"].as_str().unwrap().to_owned();
+        let form = fill(&shell, "line", &quote, &["Atelier", "0", "1"], &[], cx);
+        assert_eq!(error(&form, cx).as_deref(), Some("Vérifie le libellé et le prix."));
+        close(&shell, cx);
+        fill(&shell, "line", &quote, &["Atelier", "2", "150,005"], &[], cx);
+        settle(cx);
+        fill(&shell, "line", &quote, &["Déplacement", "1", "45,5"], &[], cx);
+        settle(cx);
+        let d = data(&shell, cx);
+        assert_eq!(asterelle_studios::venture::quote_markdown(&d["quotes"][0]).lines().nth(6), Some("- Atelier · 2 × 150,01\u{a0}€ · 300,02\u{a0}€"));
+        let t = asterelle_studios::venture::totals(&d["quotes"][0]);
+        assert_eq!((t.net, t.tax, t.total), (345.52, 69.1, 414.62));
+        let line = d["quotes"][0]["lines"][1]["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, w, cx| s.remove_venture_line(&quote, &line, w, cx));
+        settle(cx);
+        assert_eq!(data(&shell, cx)["quotes"][0]["lines"].as_array().unwrap().len(), 1);
+
+        // Accueil : les étapes se cochent.
+        shell.update(cx, |s, cx| s.set_venture_tool("onboarding", cx));
+        fill(&shell, "edit", "", &["Client A", "Léo", "Contrat\nAccès", "Drive", "Kbis"], &[], cx);
+        settle(cx);
+        let card = data(&shell, cx)["onboarding"][0]["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, w, cx| s.tick_venture(&card, 1, w, cx));
+        settle(cx);
+        assert_eq!(data(&shell, cx)["onboarding"][0]["done"], serde_json::json!(["Accès"]));
+
+        // Maquette : chaque ouverture compte une vue ; une adresse ne s’inscrit qu’une fois.
+        shell.update(cx, |s, cx| s.set_venture_group("test", cx));
+        shell.update(cx, |s, cx| s.set_venture_tool("pages", cx));
+        fill(&shell, "edit", "", &["Page", "Gagne une heure", "Je m’inscris", ""], &[], cx);
+        settle(cx);
+        let page = data(&shell, cx)["pages"][0]["id"].as_str().unwrap().to_owned();
+        // La vue est comptée dès l’ouverture ; le formulaire part du cahier à jour.
+        shell.update_in(cx, |s, w, cx| s.ask_venture("landing", &page, w, cx));
+        settle(cx);
+        assert_eq!(notice(&shell, cx), None, "pas de bulle vide");
+        assert_eq!(data(&shell, cx)["pages"][0]["views"].as_i64(), Some(1));
+        form_of(&shell, cx).update(cx, |f, cx| {
+            f.set_field(0, " Lea@Mail.fr ", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Demande enregistrée."));
+        shell.update_in(cx, |s, w, cx| s.ask_venture("landing", &page, w, cx));
+        settle(cx);
+        let form = form_of(&shell, cx);
+        form.update(cx, |f, cx| {
+            f.set_field(0, "lea@mail.fr", cx);
+            f.submit(cx);
+        });
+        assert_eq!(error(&form, cx).as_deref(), Some("Cette adresse a déjà laissé une demande."));
+        close(&shell, cx);
+        let d = data(&shell, cx);
+        assert_eq!((d["pages"][0]["views"].as_i64(), d["pages"][0]["signups"][0]["contact"].as_str()), (Some(2), Some("lea@mail.fr")));
+
+        // Fiche retirée ; un cahier changé entre-temps n’est pas écrasé.
+        shell.update(cx, |s, cx| s.set_venture_tool("problems", cx));
+        let problem = data(&shell, cx)["problems"][0]["id"].as_str().unwrap().to_owned();
+        shell.update_in(cx, |s, w, cx| s.ask_venture("edit", &problem, w, cx));
+        let form = form_of(&shell, cx);
+        let rev = shell.read_with(cx, |s, _| s.revs.get(s.note_at(&path).unwrap().0).cloned());
+        let outside = std::fs::read_to_string(coffre.join(&path)).unwrap().replace("Les artisans paieraient", "Les artisans paieront");
+        shell.update_in(cx, |s, w, cx| s.apply_op(actions::Op::Write { path: path.clone(), text: outside, expected: rev }, None, "", w, cx));
+        settle(cx);
+        let submit = form.read_with(cx, |f, cx| f.build_venture(true, cx)).unwrap();
+        shell.update_in(cx, |s, w, cx| {
+            s.close_form(w, cx);
+            s.run_submit(submit, w, cx);
+        });
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some(activite::CHANGED));
+        assert_eq!(data(&shell, cx)["problems"].as_array().unwrap().len(), 1);
+        shell.update_in(cx, |s, w, cx| s.ask_venture("edit", &problem, w, cx));
+        let submit = form_of(&shell, cx).read_with(cx, |f, cx| f.build_venture(true, cx)).unwrap();
+        shell.update_in(cx, |s, w, cx| {
+            s.close_form(w, cx);
+            s.run_submit(submit, w, cx);
+        });
+        settle(cx);
+        assert_eq!(notice(&shell, cx).as_deref(), Some("Fiche retirée"));
+        assert!(data(&shell, cx)["problems"].as_array().unwrap().is_empty());
+    }
+
     #[gpui::test]
     fn bank_and_administration_keep_reserves_statements_and_sheets_like_0_8_2(cx: &mut TestAppContext) {
         use asterelle_studios::projects::Template;

@@ -629,8 +629,57 @@ fn main() -> Result<()> {
                 }
                 h.with_shell(window, &shell, |s, w, cx| s.edit_business(Some(B::Trial), None, w, cx))?;
                 h.shot(window, &out.join(format!("cahier-essai-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, w, cx| s.close_form_public(w, cx))?;
+                // Développer mon activité : prospects, pipeline d’opportunités, catalogue et devis.
+                let venture = serde_json::json!({
+                    "contacts": [
+                        {"id": "c1", "title": "Résidence universitaire Lumière", "origin": "Stand du jeudi", "context": "Cent vingt vélos dans le local, aucun atelier sur place", "contact": "accueil@residence-lumiere.fr", "note": ""},
+                        {"id": "c2", "title": "Mairie du 7e", "origin": "Forum des associations", "context": "Cherche un atelier pour la semaine de la mobilité", "contact": "", "note": ""}
+                    ],
+                    "deals": [
+                        {"id": "d1", "title": "Révision des vélos de la résidence", "contact": "c1", "stage": "decouverte", "amount": 480, "currency": "EUR", "day": "2026-03-20", "next": "Envoyer la grille des tarifs"},
+                        {"id": "d2", "title": "Atelier mobilité de la mairie", "contact": "c2", "stage": "proposition", "amount": 1200, "currency": "EUR", "day": "2026-03-25", "next": "Relancer après la commission"},
+                        {"id": "d3", "title": "Forfait entretien du club de triathlon", "contact": "", "stage": "accord", "amount": 650, "currency": "EUR", "day": "2026-03-18", "next": ""},
+                        {"id": "d4", "title": "Stand au forum de rentrée", "contact": "", "stage": "decouverte", "amount": 150, "currency": "EUR", "day": "2026-04-02", "next": "Réserver l’emplacement"}
+                    ],
+                    "products": [
+                        {"id": "p1", "title": "Révision", "variant": "Révision complète", "options": "Freins, dérailleur, pneus", "amount": 35, "currency": "EUR", "note": ""}
+                    ],
+                    "quotes": [
+                        {"id": "q1", "title": "Atelier mobilité de printemps", "client": "Mairie du 7e", "currency": "EUR", "day": "2026-03-12", "valid": "2026-04-12", "terms": "Paiement à trente jours après l’atelier", "tax": 20, "lines": [
+                            {"id": "l1", "label": "Atelier réparation, demi-journée", "quantity": 2, "unit": 280},
+                            {"id": "l2", "label": "Kit de pièces détachées", "quantity": 15, "unit": 12.5},
+                            {"id": "l3", "label": "Déplacement du matériel", "quantity": 1, "unit": 45}
+                        ]}
+                    ]
+                });
+                let base = h.cx.update(|cx| shell.read(cx).business_book().and_then(|b| b.2)).ok_or_else(|| anyhow::anyhow!("cahier de démonstration illisible"))?;
                 h.with_shell(window, &shell, |s, w, cx| {
-                    s.close_form_public(w, cx);
+                    s.run_submit(asterelle_app::forms::Submit::Venture { base: Box::new(base.clone()), data: Box::new(venture.clone()), active: None, done: "" }, w, cx);
+                })?;
+                h.settle(window)?;
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.open_venture(cx);
+                    s.set_venture_group("sales", cx);
+                    s.set_venture_tool("deals", cx);
+                    s.notice = None;
+                })?;
+                h.settle(window)?;
+                h.shot(window, &out.join(format!("activite-{theme}-{tag}.jpg")))?;
+                let deals = h.cx.update(|cx| shell.read(cx).venture_data().map(|(_, d)| d["deals"].as_array().map_or(0, Vec::len)));
+                if deals != Some(4) {
+                    failures.push(format!("Développer mon activité : {deals:?} opportunités au lieu de 4 en {tag} ({theme})"));
+                }
+                if tag == "1440x900" {
+                    h.with_shell(window, &shell, |s, _, cx| {
+                        s.set_venture_tool("quotes", cx);
+                        s.toggle_venture_row("q1", cx);
+                    })?;
+                    h.settle(window)?;
+                    h.shot(window, &out.join(format!("activite-devis-{theme}-{tag}.jpg")))?;
+                }
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.close_venture(cx);
                     s.close_business(cx);
                 })?;
             }

@@ -25,6 +25,8 @@ pub(crate) struct BusinessState {
     pub busy: bool,
     /// Date du jour (AAAA-MM-JJ), réglable pour les tests.
     pub today: String,
+    /// « Développer mon activité » ouvert.
+    pub venture: Option<crate::activite::VentureState>,
 }
 
 const BROKEN: &str = "Le cahier ne peut pas être lu. Consulte sa note pour récupérer le contenu.";
@@ -48,7 +50,7 @@ fn plain(v: f64) -> String {
 impl Shell {
     pub fn open_business(&mut self, project: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.projets.open = Some(project.to_owned());
-        self.projets.business = Some(BusinessState { project: project.to_owned(), selected: None, busy: false, today: today_iso() });
+        self.projets.business = Some(BusinessState { project: project.to_owned(), selected: None, busy: false, today: today_iso(), venture: None });
         if let Some((_, _, Some(book))) = self.business_book() {
             let first = book["hypotheses"].as_array().and_then(|a| a.first()).map(|h| s(&h["id"]));
             if let Some(st) = self.projets.business.as_mut() {
@@ -227,8 +229,12 @@ impl Shell {
     pub(crate) fn render_business(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let Some(st) = self.projets.business.as_ref() else { return div().into_any_element() };
+        if st.venture.is_some() {
+            return self.render_venture(cx);
+        }
         let Some(project) = Project::from_path(&st.project) else { return div().into_any_element() };
         let selected = st.selected.clone();
+        let readable = matches!(self.business_book(), Some((_, _, Some(_))));
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
@@ -247,14 +253,27 @@ impl Shell {
                     .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Cahier de tests"))
                     .child(meta(project.title.clone(), cx)),
             )
-            .when(selected.is_some(), |d| {
-                d.child(
-                    button("preparer-bilan", "Préparer le bilan", ButtonKind::Secondary, cx)
-                        .child(icon(Icon::Download, 16., t.text_secondary))
-                        .flex_row_reverse()
-                        .on_click(cx.listener(|this, _, w, cx| this.edit_business(None, None, w, cx))),
-                )
-            });
+            .child(
+                div()
+                    .flex()
+                    .gap(space::S2)
+                    .when(readable, |d| {
+                        d.child(
+                            button("developper-activite", "Développer mon activité", ButtonKind::Secondary, cx)
+                                .child(icon(Icon::Target, 16., t.text_secondary))
+                                .flex_row_reverse()
+                                .on_click(cx.listener(|this, _, _, cx| this.open_venture(cx))),
+                        )
+                    })
+                    .when(selected.is_some(), |d| {
+                        d.child(
+                            button("preparer-bilan", "Préparer le bilan", ButtonKind::Secondary, cx)
+                                .child(icon(Icon::Download, 16., t.text_secondary))
+                                .flex_row_reverse()
+                                .on_click(cx.listener(|this, _, w, cx| this.edit_business(None, None, w, cx))),
+                        )
+                    }),
+            );
         let page = div()
             .id("cahier")
             .size_full()

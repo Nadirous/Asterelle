@@ -41,6 +41,7 @@ const FILES: &[(&str, &[u8])] = embed![
     "icons/terminal.svg",
     "icons/send.svg",
     "icons/square.svg",
+    "icons/target.svg",
     "icons/globe.svg",
     "icons/brain.svg",
     "icons/share-2.svg",
@@ -205,6 +206,7 @@ pub enum Icon {
     LogOut,
     Hammer,
     Square,
+    Target,
     SquareCheck,
     ArchiveRestore,
 }
@@ -290,6 +292,7 @@ impl Icon {
             Icon::LogOut => "icons/log-out.svg",
             Icon::Hammer => "icons/hammer.svg",
             Icon::Square => "icons/square.svg",
+            Icon::Target => "icons/target.svg",
             Icon::SquareCheck => "icons/square-check-big.svg",
             Icon::ArchiveRestore => "icons/archive-restore.svg",
         }

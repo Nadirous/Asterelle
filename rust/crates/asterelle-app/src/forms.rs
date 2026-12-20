@@ -72,6 +72,13 @@ pub enum Submit {
         active: Option<String>,
     },
     /// Relevé contrôlé, à valider.
+    /// Partie `venture` du cahier de tests, écrite si le cahier n’a pas changé.
+    Venture {
+        base: Box<Value>,
+        data: Box<Value>,
+        active: Option<String>,
+        done: &'static str,
+    },
     FinancePreview {
         base: Box<asterelle_studios::budget::Book>,
         entries: Vec<serde_json::Value>,
@@ -317,6 +324,22 @@ pub enum Kind {
         base: Box<asterelle_studios::budget::Book>,
         /// Transactions contrôlées, en attente de « Valider l’import ».
         staged: Vec<serde_json::Value>,
+    },
+    /// Fiche de « Développer mon activité » (`op` : edit, stages, line, landing).
+    Venture {
+        op: &'static str,
+        tool: &'static str,
+        id: String,
+        title: String,
+        /// Clé, libellé, valeur, plusieurs lignes.
+        values: Vec<(String, String, String, bool)>,
+        choices: Vec<(String, Choice)>,
+        notes: Vec<String>,
+        confirm: String,
+        removable: bool,
+        /// Cahier lu à l’ouverture.
+        base: Box<Value>,
+        today: String,
     },
     Stock {
         op: &'static str,
@@ -583,7 +606,7 @@ impl Form {
                 .collect(),
             Kind::Budget { inputs, .. } => inputs.iter().map(|(_, label, value, hint)| make(label, value, hint)).collect(),
             Kind::Stock { inputs, .. } => inputs.iter().map(|(_, label, value)| make(label, value, "")).collect(),
-            Kind::Homework { values, .. } | Kind::Layout { values, .. } | Kind::Finance { values, .. } => values
+            Kind::Homework { values, .. } | Kind::Layout { values, .. } | Kind::Finance { values, .. } | Kind::Venture { values, .. } => values
                 .iter()
                 .map(|(_, label, value, long)| {
                     let editor = cx.new(|cx| {
@@ -614,7 +637,8 @@ impl Form {
             | Kind::Stock { choices, .. }
             | Kind::Homework { choices, .. }
             | Kind::Layout { choices, .. }
-            | Kind::Finance { choices, .. } => {
+            | Kind::Finance { choices, .. }
+            | Kind::Venture { choices, .. } => {
                 choices.iter().map(|(_, c)| c.selected).collect()
             }
             _ => Vec::new(),
@@ -835,6 +859,7 @@ impl Form {
             }
             Kind::Layout { .. } => self.build_layout(false, cx),
             Kind::Finance { .. } => self.build_finance(false, cx),
+            Kind::Venture { .. } => self.build_venture(false, cx),
             Kind::RobloxPlace => {
                 let label = self.text(0, cx);
                 if label.is_empty() || label.encode_utf16().count() > 72 {
@@ -1068,7 +1093,8 @@ impl Form {
             | Kind::Stock { choices, .. }
             | Kind::Homework { choices, .. }
             | Kind::Layout { choices, .. }
-            | Kind::Finance { choices, .. } => {
+            | Kind::Finance { choices, .. }
+            | Kind::Venture { choices, .. } => {
                 self.picks = choices.iter().map(|(_, c)| c.selected).collect()
             }
             _ => {}
@@ -1089,6 +1115,16 @@ impl Form {
         let command = asterelle_studios::layout::Command { op, target, board, object, checked, fields: &fields, remove };
         let outcome = asterelle_studios::layout::apply(base, &command, &mut uuid_like)?;
         Ok(Submit::Layout { base: base.clone(), outcome: Box::new(outcome) })
+    }
+
+    /// Formulaire de « Développer mon activité » (« Retirer cette fiche » : `remove`).
+    pub(crate) fn build_venture(&self, remove: bool, cx: &App) -> Result<Submit, String> {
+        let Kind::Venture { op, tool, id, values, choices, base, today, .. } = &self.kind else { return Err(String::new()) };
+        let mut fields: Vec<(String, String)> = values.iter().enumerate().map(|(i, (k, ..))| (k.clone(), self.raw(i, cx))).collect();
+        for ((k, c), &p) in choices.iter().zip(&self.picks) {
+            fields.push((k.clone(), c.options.get(p).map(|o| o.0.clone()).unwrap_or_default()));
+        }
+        crate::activite::build(op, tool, id, base, &fields, remove, today, &mut asterelle_studios::levels::fresh_id)
     }
 
     /// Formulaire de « Banque et administration » (« Retirer cette fiche » : `remove`).
@@ -1132,7 +1168,7 @@ impl Form {
             Kind::Version { .. } => "Enregistrer un point de retour".into(),
             Kind::VersionRestore { .. } => "Restaurer les fichiers sélectionnés".into(),
             Kind::Routines { .. } => "Routines du jour".into(),
-            Kind::Budget { title, .. } | Kind::Stock { title, .. } | Kind::Homework { title, .. } | Kind::Layout { title, .. } | Kind::Finance { title, .. } => {
+            Kind::Budget { title, .. } | Kind::Stock { title, .. } | Kind::Homework { title, .. } | Kind::Layout { title, .. } | Kind::Finance { title, .. } | Kind::Venture { title, .. } => {
                 title.clone().into()
             }
             Kind::Forecast { tab: "projection", .. } => "Relier les hypothèses".into(),
@@ -1196,8 +1232,11 @@ impl Form {
         }
     }
 
-    fn confirm_label(&self) -> &'static str {
-        match self.kind {
+    fn confirm_label(&self) -> SharedString {
+        if let Kind::Venture { confirm, .. } = &self.kind {
+            return confirm.clone().into();
+        }
+        let label: &'static str = match self.kind {
             Kind::GameTest { .. } | Kind::Carnet { .. } => "Enregistrer",
             Kind::NewNote => "Créer",
             Kind::Rename { .. } => "Renommer",
@@ -1228,8 +1267,9 @@ impl Form {
             Kind::Portfolio { op: PortfolioOp::Template, .. } => "Enregistrer le modèle",
             Kind::Portfolio { op: PortfolioOp::Apply, .. } => "Créer la fiche de rôles",
             Kind::Business { op: None, .. } => "Exporter le bilan",
-            Kind::Business { .. } => "Enregistrer",
-        }
+            Kind::Business { .. } | Kind::Venture { .. } => "Enregistrer",
+        };
+        label.into()
     }
 }
 
@@ -1480,7 +1520,8 @@ impl Render for Form {
             | Kind::Stock { choices, .. }
             | Kind::Homework { choices, .. }
             | Kind::Layout { choices, .. }
-            | Kind::Finance { choices, .. } => {
+            | Kind::Finance { choices, .. }
+            | Kind::Venture { choices, .. } => {
                 choices.iter().map(|(_, c)| c).collect()
             }
             _ => Vec::new(),
@@ -1491,7 +1532,7 @@ impl Render for Form {
             (Kind::Stock { op: "move", .. }, Some(1)) => Some(2),
             _ => None,
         };
-        if let Kind::Budget { notes, .. } | Kind::Homework { notes, .. } | Kind::Finance { notes, .. } = &self.kind {
+        if let Kind::Budget { notes, .. } | Kind::Homework { notes, .. } | Kind::Finance { notes, .. } | Kind::Venture { notes, .. } = &self.kind {
             for n in notes {
                 body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child(n.clone()));
             }
@@ -1714,6 +1755,20 @@ impl Render for Form {
                     .into_any_element(),
             );
         }
+        if let Kind::Venture { removable: true, .. } = &self.kind {
+            actions.insert(
+                0,
+                button("retirer-activite", "Retirer cette fiche", ButtonKind::Ghost, cx)
+                    .on_click(cx.listener(|this, _, _, cx| match this.build_venture(true, cx) {
+                        Ok(s) => cx.emit(FormEvent::Submit(s)),
+                        Err(e) => {
+                            this.error = Some(e.into());
+                            cx.notify();
+                        }
+                    }))
+                    .into_any_element(),
+            );
+        }
         if let Kind::Finance { removable: true, .. } = &self.kind {
             actions.insert(
                 0,
@@ -1792,6 +1847,10 @@ pub fn size(kind: &Kind) -> (f32, f32) {
                 640.,
                 (200. + 74. * values.len() as f32 + 90. * long + 70. * choices.len() as f32 + 32. * toggles.len() as f32 + 22. * notes.len() as f32).min(860.),
             )
+        }
+        Kind::Venture { values, choices, notes, .. } => {
+            let long = values.iter().filter(|v| v.3).count() as f32;
+            (640., (200. + 74. * values.len() as f32 + 90. * long + 70. * choices.len() as f32 + 22. * notes.len() as f32).min(860.))
         }
         Kind::Layout { values, choices, .. } => {
             let long = values.iter().filter(|v| v.3).count() as f32;
