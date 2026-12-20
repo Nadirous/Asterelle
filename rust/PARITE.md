@@ -30,7 +30,7 @@ Un seul shell : barre supérieure, dock, feuilles modales. Chaque vue ci-dessous
 | Réglages et thèmes | `preferences.mjs`, `preferences.css` | ui, core | 3 | P1 | lecture du profil Electron existant, capture par thème | à faire |
 | Musique | `music-dock.mjs`, `music-links.mjs` | app | 3 | P2 | test des liens (`test/music-links.test.mjs`) | fait : validation des liens traduite, favoris repris de la 0.8.3, ouverture chez le service (D-19) ; `music::tests`, `music_favorites_follow_the_0_8_3_rules_and_storage` |
 | Guide de premier démarrage | `update-guide.mjs`, action `getting-started` | app | 3 | P1 | parcours clavier complet | fait : cinq étapes, Précédent, Suivant, Passer, bouton d’étape, une fois par édition (`rust:guide`), « Premiers pas » dans la palette, Tab gardé dans le guide ; `first_launch_guide_opens_once_and_works_with_the_keyboard` |
-| Assistant | `assistant.mjs`, `assistant-checks.mjs`, `desktop/providers.mjs` | agents | 4 | P1 | serveur SSE simulé | fait : quatre fournisseurs au format de la 0.8.2, flux SSE et lignes Ollama, arrêt, comparaison, contexte choisi, origine, export, cas de vérification, clés protégées (`providers::tests`, `conversation::tests`, `assistant::tests`) ; projets, connecteurs Google/Notion et lecture à voix haute restent à faire |
+| Assistant | `assistant.mjs`, `assistant-checks.mjs`, `desktop/providers.mjs` | agents | 4 | P1 | serveur SSE simulé | fait : quatre fournisseurs au format de la 0.8.2, flux SSE et lignes Ollama, arrêt, comparaison, contexte choisi, origine, export, cas de vérification, clés protégées, conversation propre à chaque projet sous la clé `project-conversation:[coffre, fiche]` de la 0.8.2 (`providers::tests`, `conversation::tests`, `assistant::tests`) ; connecteurs Google/Notion et lecture à voix haute restent à faire |
 | Coworking et missions | `coworking*.mjs`, `cowork-*.mjs`, `natif/os/renderer/missions.mjs` | agents, ui | 4 | P1 | client Claude Code simulé | fait (missions, outils, connexion ; sous-dossiers de projet au lot 5) |
 | Mémoire | `natif/os/renderer/memory.mjs` | core, agents | 4 | P1 | `natif/os/test/memory.test.mjs` traduit | fait (7 tests traduits, feuille « Ma mémoire ») |
 | Correspondances | `natif/os/renderer/matches.mjs` | search | 4 | P1 | `natif/os/test/matches.test.mjs` traduit + défaut n° 4 | fait (4 tests traduits, onglet Correspondances) |
@@ -395,11 +395,11 @@ Générée par `node rust/outils/parite-exigences.mjs` depuis `docs/MATRICE.md`.
 | ID | Exigence | État 0.8.3 | Crate cible | Lot | Priorité | Preuve prévue |
 |---|---|---|---|---|---|---|
 | A17.01 | Compatibilité Unity | bloqué | asterelle-studios | 5 | P3 | projets Unity et Unreal générés comparés aux gabarits |
-| A17.02 | Template Unity | à auditer | asterelle-studios | 5 | P3 | projets Unity et Unreal générés comparés aux gabarits |
+| A17.02 | Template Unity | testé | asterelle-studios | 5 | P3 | fait : `engine::export` octet par octet contre `tests/fixtures/engine-0.8.2.json` (`tests/engine.rs`), écriture sans écrasement et lancement testés (`unity_and_unreal_projects_are_zipped_written_and_launched_like_0_8_2`), captures `moteur-*` |
 | A17.03 | Outils Unity | bloqué | asterelle-studios | 5 | P3 | projets Unity et Unreal générés comparés aux gabarits |
 | A17.04 | Build Unity | bloqué | asterelle-studios | 5 | P3 | projets Unity et Unreal générés comparés aux gabarits |
 | A17.05 | Compatibilité Unreal | bloqué | asterelle-studios | 5 | P3 | projets Unity et Unreal générés comparés aux gabarits |
-| A17.06 | Template Unreal | à auditer | asterelle-studios | 5 | P3 | projets Unity et Unreal générés comparés aux gabarits |
+| A17.06 | Template Unreal | testé | asterelle-studios | 5 | P3 | fait : `engine::export` octet par octet contre `tests/fixtures/engine-0.8.2.json` (`tests/engine.rs`), écriture sans écrasement et lancement testés (`unity_and_unreal_projects_are_zipped_written_and_launched_like_0_8_2`), captures `moteur-*` |
 | A17.07 | Blueprints et C++ | bloqué | asterelle-studios | 5 | P3 | projets Unity et Unreal générés comparés aux gabarits |
 | A17.08 | Packaging Unreal | bloqué | asterelle-studios | 5 | P3 | projets Unity et Unreal générés comparés aux gabarits |
 | A17.09 | Comparaison moteur | à auditer | asterelle-studios | 5 | P3 | projets Unity et Unreal générés comparés aux gabarits |

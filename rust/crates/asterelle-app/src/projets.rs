@@ -83,6 +83,8 @@ pub(crate) struct ProjetsState {
     pub homework: Option<crate::devoirs::HomeworkState>,
     /// « Mise en page » (projets Dessin).
     pub layout: Option<crate::mise_en_page::LayoutState>,
+    /// « Unity et Unreal » (projets Jeu).
+    pub engine: Option<crate::moteur::EngineState>,
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
     pub bridge: Option<asterelle_studios::bridge::Bridge>,
     cache: RefCell<Option<CardCache>>,
@@ -255,6 +257,9 @@ impl Shell {
         }
         if self.projets.layout.is_some() {
             return self.render_layout(window, cx);
+        }
+        if self.projets.engine.is_some() {
+            return self.render_engine(window, cx);
         }
         if self.projets.studio.is_some() {
             return self.render_studio(window, cx);
@@ -695,6 +700,8 @@ impl Shell {
             Stock,
             Homework,
             Layout,
+            Engine,
+            Conversation,
         }
         let t = cx.theme().clone();
         let mut groups: Vec<(&str, Vec<(&str, Tool)>)> = Vec::new();
@@ -707,6 +714,9 @@ impl Shell {
         }
         if project.template == Template::Art {
             groups.push(("Atelier", vec![("Mise en page", Tool::Layout)]));
+        }
+        if project.template == Template::Game {
+            groups.push(("Atelier", vec![("Unity et Unreal", Tool::Engine)]));
         }
         if matches!(project.template, Template::Game | Template::Roblox) {
             groups.push((
@@ -738,6 +748,7 @@ impl Shell {
                 ("Ouvrir le budget", Tool::Budget),
             ],
         ));
+        groups.push(("Collaborer", vec![("Conversation du projet", Tool::Conversation)]));
         let mut out = section("autres-outils", cx).child(card_title(Icon::Panels, "Autres outils du projet", cx));
         let mut n = 0usize;
         for (group, tools) in groups {
@@ -755,6 +766,8 @@ impl Shell {
                     Tool::Stock => this.open_stocks(&fiche, w, cx),
                     Tool::Homework => this.open_homework(&fiche, w, cx),
                     Tool::Layout => this.open_layout(&fiche, w, cx),
+                    Tool::Engine => this.open_engine(&fiche, w, cx),
+                    Tool::Conversation => this.open_project_conversation(&fiche, cx),
                 })));
                 n += 1;
             }

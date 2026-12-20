@@ -17,6 +17,7 @@ use asterelle_agents::runners::Cancel;
 use asterelle_core::kv::Kv;
 use asterelle_core::profile::Settings;
 use asterelle_core::Vault;
+use asterelle_studios::projects::Project;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, chip, icon, icon_button, meta, segmented};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -35,6 +36,26 @@ use crate::reglages::Secrets;
 pub type Audit = (usize, Vec<(String, Vec<conversation::Check>)>);
 
 pub const CHECKS_KEY: &str = "conversation:checks";
+pub const GENERAL: &str = "Conversation générale";
+
+/// Brouillon d’une conversation quittée (`sessionDrafts` de la 0.8.2) : message, contexte choisi.
+#[derive(Default)]
+struct Draft {
+    prompt: String,
+    notes: Vec<String>,
+    facts: BTreeSet<String>,
+    attachments: Vec<Attachment>,
+    history: bool,
+}
+
+/// Clé de l’historique : `conversation`, ou `project-conversation:["<coffre>","<fiche>"]`.
+pub fn conversation_key(vault_key: &str, project: &str) -> String {
+    if project.is_empty() {
+        HISTORY_KEY.to_owned()
+    } else {
+        format!("project-conversation:{}", serde_json::json!([vault_key, project]))
+    }
+}
 pub const NO_VAULT_KEYS: &str = "Le coffre de clés du système est indisponible.";
 const MAX_ATTACHMENT: usize = 200_000;
 
@@ -144,6 +165,12 @@ pub struct Assistant {
     vault: Arc<Vault>,
     /// Note affichée dans le Shell, proposée comme contexte.
     pub current: Option<String>,
+    /// Clé du coffre, pour séparer les conversations de projet d’un coffre à l’autre.
+    pub vault_key: String,
+    /// Fiche du projet de la conversation, vide pour la conversation générale.
+    pub project: String,
+    conversation: String,
+    drafts: HashMap<String, Draft>,
     pub reduced_motion: bool,
     pub tab: Tab,
     pub params: Params,
@@ -223,6 +250,10 @@ impl Assistant {
             ends,
             vault,
             current: None,
+            vault_key: String::new(),
+            project: String::new(),
+            conversation: HISTORY_KEY.to_owned(),
+            drafts: HashMap::new(),
             reduced_motion: false,
             tab: Tab::Conversation,
             params,
@@ -254,10 +285,18 @@ impl Assistant {
         }
     }
 
-    pub fn set_vault(&mut self, vault: Arc<Vault>, current: Option<String>, cx: &mut Context<Self>) {
+    pub fn set_vault(&mut self, vault: Arc<Vault>, vault_key: &str, current: Option<String>, cx: &mut Context<Self>) {
         self.notes.retain(|p| vault.notes().iter().any(|n| &n.path == p));
         self.vault = vault;
         self.current = current;
+        if self.vault_key != vault_key && self.job.is_none() {
+            // Autre coffre : on revient à la conversation générale, commune à tous les coffres.
+            self.switch_conversation("", cx);
+            self.drafts.retain(|k, _| k == HISTORY_KEY);
+            self.vault_key = vault_key.to_owned();
+        } else if !self.project.is_empty() && Project::from_path(&self.project).is_none_or(|p| !self.vault.notes().iter().any(|n| n.path == p.path)) {
+            self.switch_conversation("", cx);
+        }
         cx.notify();
     }
 
@@ -273,7 +312,53 @@ impl Assistant {
 
     fn save_history(&mut self) {
         conversation::trim(&mut self.history);
-        self.write(HISTORY_KEY, &self.history);
+        let key = self.conversation.clone();
+        self.write(&key, &self.history);
+    }
+
+    fn checks_key(&self) -> String {
+        format!("{}:checks", self.conversation)
+    }
+
+    /// Projets du coffre, dans l’ordre des notes (`projects` de la 0.8.2).
+    pub fn projects(&self) -> Vec<Project> {
+        self.vault.notes().iter().filter_map(|n| Project::from_path(&n.path)).collect()
+    }
+
+    /// Note retenue pour cette conversation : celles du projet, ou tout le coffre.
+    fn in_context(&self, path: &str) -> bool {
+        Project::from_path(&self.project).is_none_or(|p| p.contains(path))
+    }
+
+    /// `switchConversation` : garde le brouillon de la conversation quittée, relit l’autre.
+    pub fn switch_conversation(&mut self, project: &str, cx: &mut Context<Self>) {
+        if self.job.is_some() {
+            return;
+        }
+        let project = self.projects().into_iter().find(|p| p.path == project).map(|p| p.path).unwrap_or_default();
+        let key = conversation_key(&self.vault_key, &project);
+        self.project = project;
+        if key == self.conversation {
+            return cx.notify();
+        }
+        let leaving = Draft {
+            prompt: self.prompt.read(cx).text().to_owned(),
+            notes: std::mem::take(&mut self.notes),
+            facts: std::mem::take(&mut self.chosen_facts),
+            attachments: std::mem::take(&mut self.attachments),
+            history: self.include_history,
+        };
+        self.drafts.insert(std::mem::replace(&mut self.conversation, key.clone()), leaving);
+        let draft = self.drafts.remove(&key).unwrap_or_default();
+        self.prompt.update(cx, |p, cx| p.set_text(&draft.prompt, cx));
+        (self.notes, self.chosen_facts, self.attachments, self.include_history) = (draft.notes, draft.facts, draft.attachments, draft.history);
+        (self.history, self.cases) = {
+            let kv = self.kv.lock().expect("stockage local");
+            (kv.read::<Vec<Entry>>(&key).unwrap_or_default(), kv.read::<Vec<Case>>(&format!("{key}:checks")).unwrap_or_default())
+        };
+        self.audit = None;
+        self.error = None;
+        cx.notify();
     }
 
     pub fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
@@ -312,7 +397,7 @@ impl Assistant {
     }
 
     pub fn add_current_note(&mut self, cx: &mut Context<Self>) {
-        if let Some(path) = self.current.clone().filter(|p| !self.notes.contains(p)) {
+        if let Some(path) = self.current.clone().filter(|p| !self.notes.contains(p) && self.in_context(p)) {
             self.notes.push(path);
             cx.notify();
         }
@@ -412,10 +497,10 @@ impl Assistant {
             plan.push((*p, model, key));
         }
         let notes: Vec<(String, String)> =
-            self.vault.notes().iter().filter(|n| self.notes.contains(&n.path)).map(|n| (n.path.clone(), n.text.clone())).collect();
+            self.vault.notes().iter().filter(|n| self.notes.contains(&n.path) && self.in_context(&n.path)).map(|n| (n.path.clone(), n.text.clone())).collect();
         let facts: Vec<&Fact> = self.facts.iter().filter(|f| self.chosen_facts.contains(&f.id)).collect();
         let length = self.params.length();
-        let sent = Sent { history: self.include_history.then_some(self.history.as_slice()), notes, facts, attachments: &self.attachments, project: String::new() };
+        let sent = Sent { history: self.include_history.then_some(self.history.as_slice()), notes, facts, attachments: &self.attachments, project: Project::from_path(&self.project).map(|p| p.title).unwrap_or_default() };
         let (messages, provenance) = match compose(&prompt, &sent, length) {
             Ok(r) => r,
             Err(e) => return self.fail(e, cx),
@@ -574,7 +659,7 @@ impl Assistant {
         match Case::new(new_id(), &name, &must, &avoid) {
             Ok(case) => {
                 self.cases.push(case);
-                self.write(CHECKS_KEY, &self.cases);
+                self.write(&self.checks_key(), &self.cases);
                 self.audit = None;
                 self.error = None;
                 for e in [&self.case_name, &self.case_must, &self.case_avoid] {
@@ -588,7 +673,7 @@ impl Assistant {
 
     pub fn remove_case(&mut self, id: &str, cx: &mut Context<Self>) {
         self.cases.retain(|c| c.id != id);
-        self.write(CHECKS_KEY, &self.cases);
+        self.write(&self.checks_key(), &self.cases);
         self.audit = None;
         cx.notify();
     }
@@ -647,7 +732,7 @@ impl Assistant {
             .border_color(t.hairline)
             .child(icon(Icon::Messages, 18., t.text_secondary))
             .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Assistant"))
-            .child(meta("Conversation générale", cx))
+            .child(meta(Project::from_path(&self.project).map_or_else(|| GENERAL.to_owned(), |p| p.title), cx))
             .child(div().flex_1())
             .child(segmented(
                 "assistant-onglets",
@@ -818,7 +903,7 @@ impl Assistant {
                     cx.notify();
                 })),
         );
-        if self.current.as_ref().is_some_and(|c| !self.notes.contains(c)) {
+        if self.current.as_ref().is_some_and(|c| !self.notes.contains(c) && self.in_context(c)) {
             context = context.child(
                 button("assistant-note", "Ajouter la note ouverte", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, _, cx| this.add_current_note(cx))),
             );
@@ -880,12 +965,30 @@ impl Assistant {
         context = context.child(field(&self.fact, 36., cx)).child(
             button("assistant-ajouter-fait", "Retenir ce fait", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, _, cx| this.add_fact(cx))),
         );
+        let conversations = std::iter::once((String::new(), GENERAL.to_owned())).chain(self.projects().into_iter().map(|p| (p.path, p.title))).enumerate().map(|(i, (path, title))| {
+            let selected = path == self.project;
+            div()
+                .id(("assistant-conversation", i))
+                .h(px(32.))
+                .px(space::S3)
+                .flex()
+                .items_center()
+                .rounded(radius::CONTROL)
+                .text_size(px(14.))
+                .text_color(if selected { t.text } else { t.text_secondary })
+                .when(selected, |d| d.bg(t.raised).border_1().border_color(t.hairline_strong))
+                .when(!busy, |d| d.cursor_pointer().hover(|s| s.bg(t.raised)))
+                .aria_selected(selected)
+                .child(div().truncate().child(title))
+                .on_click(cx.listener(move |this, _, _, cx| this.switch_conversation(&path, cx)))
+        });
         div()
             .w(px(300.))
             .flex_none()
             .flex()
             .flex_col()
             .gap(space::S5)
+            .child(div().flex().flex_col().gap(space::S2).child(side_title("Conversation", cx)).child(div().flex().flex_col().gap(px(2.)).children(conversations)))
             .child(
                 div()
                     .flex()
@@ -1185,6 +1288,58 @@ mod tests {
             assert_eq!(saved.len(), 2, "historique gardé sous la clé de la 0.8.2");
         });
         assert!(seen.lock().unwrap()[0].line.starts_with("POST /api/chat"));
+    }
+
+    #[gpui::test]
+    fn each_project_keeps_its_own_conversation_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_core::Note;
+        let (base, seen) = simulated::serve(simulated::assistant(0));
+        let mut kv = Kv::memory();
+        kv.write(HISTORY_KEY, serde_json::json!([{"role":"user","text":"Général","date":1}])).unwrap();
+        let (a, cx) = open(cx, Endpoints::all(&base), kv);
+        let fiche = "Projets/Jeux/Phare/Phare.md";
+        a.update(cx, |a, cx| {
+            let vault = Arc::new(Vault::new(vec![
+                Note::new(fiche, "# Phare\n", 1),
+                Note::new("Projets/Jeux/Phare/Idées.md", "# Idées\nUn phare dans la brume", 2),
+                Note::new("Journal/Lundi.md", "# Lundi\n", 3),
+            ]));
+            a.set_vault(vault, "coffre-a", Some("Journal/Lundi.md".into()), cx);
+            assert_eq!(a.projects().iter().map(|p| p.title.as_str()).collect::<Vec<_>>(), ["Phare"]);
+            a.prompt.update(cx, |p, cx| p.set_text("Brouillon général", cx));
+            a.include_history = true;
+            a.switch_conversation(fiche, cx);
+            assert_eq!(a.project, fiche);
+            assert!(a.history.is_empty(), "la conversation du projet part vide");
+            assert!(a.prompt.read(cx).text().is_empty() && !a.include_history, "le brouillon reste dans la conversation générale");
+            a.add_current_note(cx);
+            assert!(a.notes.is_empty(), "une note hors du projet n’entre pas dans son contexte");
+            a.current = Some("Projets/Jeux/Phare/Idées.md".into());
+            a.add_current_note(cx);
+            assert_eq!(a.notes, ["Projets/Jeux/Phare/Idées.md"]);
+            a.set_model("llama3.2:3b", cx);
+            a.prompt.update(cx, |p, cx| p.set_text("Propose un niveau", cx));
+            a.send(cx);
+        });
+        wait(cx, &a);
+        let key = conversation_key("coffre-a", fiche);
+        assert_eq!(key, r#"project-conversation:["coffre-a","Projets/Jeux/Phare/Phare.md"]"#);
+        a.update(cx, |a, cx| {
+            assert_eq!(a.error, None);
+            let origin = a.history[1].provenance.as_ref().unwrap();
+            assert_eq!((origin.project.as_str(), origin.notes.len()), ("Phare", 1));
+            assert_eq!(a.kv.lock().unwrap().read::<Vec<Entry>>(&key).unwrap().len(), 2);
+            assert_eq!(a.kv.lock().unwrap().read::<Vec<Entry>>(HISTORY_KEY).unwrap().len(), 1, "la conversation générale ne bouge pas");
+            a.switch_conversation("", cx);
+            assert_eq!((a.history.len(), a.prompt.read(cx).text(), a.include_history), (1, "Brouillon général", true));
+            a.switch_conversation(fiche, cx);
+            assert_eq!(a.history.len(), 2);
+            // Un autre coffre ramène à la conversation générale.
+            let other = Arc::new(Vault::new(vec![Note::new(fiche, "# Phare\n", 1)]));
+            a.set_vault(other, "coffre-b", None, cx);
+            assert_eq!((a.project.as_str(), a.history.len()), ("", 1));
+        });
+        assert!(seen.lock().unwrap()[0].body.contains("NOTE Projets/Jeux/Phare/Idées.md"));
     }
 
     #[gpui::test]

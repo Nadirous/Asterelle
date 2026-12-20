@@ -444,6 +444,18 @@ fn main() -> Result<()> {
                 s.close_form_public(w, cx);
                 s.close_levels(w, cx);
             })?;
+            // « Unity et Unreal » : le projet de moteur prêt à créer, Unreal choisi.
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.open_engine("Projets/Jeux/Lucioles/Lucioles.md", w, cx);
+                s.set_engine(asterelle_studios::engine::Engine::Unreal, cx);
+                s.notice = None;
+            })?;
+            h.shot(window, &out.join(format!("moteur-{theme}-{tag}.jpg")))?;
+            let found = h.cx.update(|cx| shell.read(cx).engine_levels().len());
+            if found == 0 {
+                failures.push(format!("Unity et Unreal : aucun niveau trouvé en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, _, cx| s.close_engine(cx))?;
             // Cartes de révision du partiel d’optique, puis une séance.
             h.with_shell(window, &shell, |s, w, cx| {
                 s.open_study("Projets/Révisions/Partiel d’optique/Partiel d’optique.md", w, cx);

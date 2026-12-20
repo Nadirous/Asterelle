@@ -40,6 +40,7 @@ pub mod banque;
 pub mod budget;
 pub mod devoirs;
 pub mod mise_en_page;
+pub mod moteur;
 pub mod stocks;
 pub mod prevision;
 pub mod essais;
@@ -605,14 +606,26 @@ impl Shell {
                 a
             }
         };
-        let vault = self.vault.clone();
-        entity.update(cx, |a, cx| a.set_vault(vault, current, cx));
+        let (vault, key) = (self.vault.clone(), self.vault_key.clone());
+        entity.update(cx, |a, cx| a.set_vault(vault, &key, current, cx));
         self.memoire = None;
         self.duo_open = false;
         self.assistant_open = true;
         self.coworking_open = false;
         self.focus_sheet = true;
         cx.notify();
+    }
+
+    /// « Conversation du projet » : l’Assistant ouvert sur la conversation propre au projet
+    /// (sauf pendant une réponse, comme la 0.8.2).
+    pub fn open_project_conversation(&mut self, project: &str, cx: &mut Context<Self>) {
+        if self.assistant.as_ref().is_some_and(|a| a.read(cx).job.is_some()) {
+            return;
+        }
+        self.open_assistant(cx);
+        if let Some(a) = self.assistant.clone() {
+            a.update(cx, |a, cx| a.switch_conversation(project, cx));
+        }
     }
 
     /// Feuille Coworking : missions Claude Code, gardée d’une ouverture à l’autre.
@@ -748,7 +761,8 @@ impl Shell {
         }
         if let Some(a) = self.assistant.clone() {
             let (vault, current) = (self.vault.clone(), self.vault.notes().get(self.note.0).map(|n| n.path.clone()));
-            a.update(cx, |a, cx| a.set_vault(vault, current, cx));
+            let key = self.vault_key.clone();
+            a.update(cx, |a, cx| a.set_vault(vault, &key, current, cx));
         }
     }
 
@@ -3069,6 +3083,90 @@ mod tests {
         settle(cx);
         assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(devoirs::CHANGED));
     }
+    #[gpui::test]
+    fn unity_and_unreal_projects_are_zipped_written_and_launched_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_studios::engine::{self, Engine};
+        use asterelle_studios::levels::{Level, new_level_note};
+        use asterelle_studios::projects::Template;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("Coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewProject { title: "Forêt d’Élise".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let fiche = "Projets/Jeux/Forêt d’Élise/Forêt d’Élise.md";
+        shell.update_in(cx, |s, w, cx| s.open_engine(fiche, w, cx));
+        settle(cx);
+        let status = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.projets.engine.as_ref().unwrap().status.clone());
+        let before = shell.read_with(cx, |s, _| s.engine_levels().len());
+        let zip = dir.path().join("projet.zip");
+        if before == 0 {
+            shell.update_in(cx, |s, _, cx| s.export_engine_zip_to(zip.clone(), cx));
+            settle(cx);
+            assert_eq!(status(&shell, cx), engine::NOTHING);
+            assert!(!zip.exists());
+        }
+        let level = Level::starter(18, 12, "parcours-1").unwrap();
+        let (path, text) = new_level_note("Projets/Jeux/Forêt d’Élise", "Parcours", &level, |_| false).unwrap();
+        shell.update_in(cx, |s, w, cx| s.apply_op(actions::Op::Write { path, text, expected: None }, None, "", w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.engine_levels().len()), before + 1);
+        shell.update_in(cx, |s, _, cx| s.export_engine_zip_to(zip.clone(), cx));
+        settle(cx);
+        assert_eq!(status(&shell, cx), "Le ZIP du projet est prêt.");
+        let bytes = std::fs::read(&zip).unwrap();
+        let needle = b"Foret-d-Elise-Unity/Assets/Asterelle/Projet.json";
+        assert!(bytes.windows(needle.len()).any(|w| w == needle));
+        // Unreal avec un exécutable retenu : le projet est créé dans un dossier neuf puis lancé.
+        let bin = dir.path().join("moteur");
+        std::fs::create_dir_all(&bin).unwrap();
+        let program = bin.join("UnrealEditor");
+        let trace = dir.path().join("lance.txt");
+        std::fs::write(&program, format!("#!/bin/sh\necho \"$@\" > '{}'\n", trace.display())).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let wrong = bin.join("Unity");
+        std::fs::write(&wrong, "pas un programme").unwrap();
+        assert_eq!(moteur::checked_executable(Engine::Unity, &wrong), None, "un fichier non exécutable est refusé");
+        shell.update_in(cx, |s, _, cx| {
+            s.set_engine(Engine::Unreal, cx);
+            assert!(s.remember_engine_executable(Engine::Unreal, &program));
+        });
+        assert_eq!(shell.read_with(cx, |s, _| s.engine_executable(Engine::Unreal)), Some(program.clone()));
+        let dest = dir.path().join("Jeux exportés");
+        std::fs::create_dir_all(&dest).unwrap();
+        shell.update_in(cx, |s, _, cx| s.create_engine_project_in(dest.clone(), cx));
+        settle(cx);
+        assert_eq!(status(&shell, cx), "Projet créé. Le moteur s’ouvre.");
+        let made: Vec<std::path::PathBuf> = std::fs::read_dir(&dest).unwrap().map(|e| e.unwrap().path()).collect();
+        assert_eq!(made.len(), 1);
+        assert!(made[0].file_name().unwrap().to_str().unwrap().starts_with("Foret-d-Elise-Unreal-"));
+        assert!(made[0].join("AsterelleGame.uproject").is_file());
+        #[cfg(unix)]
+        {
+            let mut seen = String::new();
+            for _ in 0..100 {
+                seen = std::fs::read_to_string(&trace).unwrap_or_default();
+                if !seen.is_empty() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            assert_eq!(seen.trim(), made[0].join("AsterelleGame.uproject").display().to_string());
+        }
+        shell.update_in(cx, |s, _, cx| s.close_engine(cx));
+        assert!(shell.read_with(cx, |s, _| s.projets.engine.is_none()));
+    }
+
     #[gpui::test]
     fn developing_the_activity_keeps_cards_pipeline_quotes_and_signups_like_0_8_2(cx: &mut TestAppContext) {
         use asterelle_studios::projects::Template;
