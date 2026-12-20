@@ -89,6 +89,7 @@ impl Shell {
                             store.root().file_name().map(|n| SharedString::from(n.to_string_lossy().into_owned())).unwrap_or_else(|| "Coffre".into())
                         };
                         this.store = Some(store.clone());
+                        *this.projets.live.lock().unwrap() = Some(store.clone());
                         this.editor = None;
                         this.journal.reset();
                         Self::watch(store, cx);

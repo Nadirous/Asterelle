@@ -102,6 +102,7 @@ impl Shell {
             Submit::Finance { base, data, active } => self.save_finance(*base, *data, active, window, cx),
             Submit::Venture { base, data, active, done } => self.save_venture(*base, *data, active, done, window, cx),
             Submit::Team { base, book, active, check } => self.save_team(*base, *book, active, check, window, cx),
+            Submit::Share { title, role, expires, host } => self.create_invitation(title, role, expires, host, cx),
             Submit::FinancePreview { base, entries, duplicates } => self.preview_finance(*base, entries, duplicates, window, cx),
             Submit::Version { name, kind } => self.create_version(&name, &kind, cx),
             Submit::VersionRestore => self.restore_versions(cx),

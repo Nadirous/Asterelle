@@ -99,7 +99,7 @@ Les 102 canaux de `desktop/bridge-contract.json` (0.8.2) deviennent des appels d
 | Réglages et secrets | `settings:read`, `settings:secret`, `settings:shortcut` | core | 2 | P0 | lecture du profil existant, DPAPI |
 | Agenda Google | `calendar-oauth:*` (4) | core | 3 | P2 | OAuth simulé |
 | Projets et moteurs | `project:*`, `engine:open-project`, `assets:*` (6) | studios | 5 | P2 | projet temporaire, Blender simulé |
-| Partage d’équipe | `team-share:*` (5) | core | 3 | P2 | invitation relue, révocation |
+| Partage d’équipe | `team-share:*` (5) | core | 3 | P2 | fait : `share::tests` (invitation relue, révocation, rejeu, expiration), échange croisé avec `team-sharing.mjs` 0.8.2, `a_project_is_shared_on_the_private_network_like_0_8_2` |
 | Voix | `voice:transcribe` | agents | 4 | P3 | à décider (voir section 8) |
 | Assistant | `assistant:send`, `cancel`, `chunk`, `test` | agents | 4 | P1 | SSE simulé |
 | Claude Code | `claude:*` (19) | agents | 4 | P1 | CLI `claude` simulé, dossier temporaire vide, confirmation · fait sauf `claude:subfolders`/`claude:workspace` (lot 5) |

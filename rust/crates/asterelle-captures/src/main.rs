@@ -1573,6 +1573,68 @@ fn main() -> Result<()> {
         }
     }
 
+    // « Inviter dans ce projet » : deux invitations, puis le partage ouvert par la personne invitée.
+    for (w, hgt, tag) in [(1440., 900., "1440x900"), (1920., 1080., "1920x1080"), (1024., 700., "1024x700")] {
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let base = std::env::temp_dir().join(format!("asterelle-captures-partage-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&base);
+            let root = base.join("Coffre");
+            std::fs::create_dir_all(&root)?;
+            std::fs::write(root.join("Accueil.md"), "# Accueil\n")?;
+            let (store, loaded) = asterelle_core::store::Store::open(&root, &base.join("Récupération"))?;
+            let options = Options { store: Some((store, loaded.revs)), ..options(loaded.vault) };
+            let handle = h.cx.open_window(size(px(w), px(hgt)), |_, cx| cx.new(|cx| Shell::new(options, cx)))?;
+            let shell = handle.entity(&h.cx).context("fenêtre sans vue")?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.run_submit(asterelle_app::forms::Submit::NewProject { title: "Lucioles".into(), template: asterelle_studios::projects::Template::Game }, w, cx)
+            })?;
+            h.settle(window)?;
+            let folder = std::fs::canonicalize(&root)?.join("Projets/Jeux/Lucioles");
+            std::fs::write(
+                folder.join("Plan de la démo.md"),
+                "# Plan de la démo\n\n- Niveau 1 : la forêt au crépuscule\n- Niveau 2 : la rivière des lucioles\n- Montrer le halo autour du joueur\n\nDurée visée : 6 minutes\n",
+            )?;
+            let fiche = "Projets/Jeux/Lucioles/Lucioles.md";
+            h.with_shell(window, &shell, |s, w, cx| s.open_share(fiche, w, cx))?;
+            let ends = [asterelle_app::partage::tomorrow(), (chrono::Local::now() + chrono::Duration::days(7)).format("%Y-%m-%dT18:00").to_string()];
+            for (title, role, end) in [("Relecture de Zoé", "reader", &ends[0]), ("Atelier du mercredi", "editor", &ends[1])] {
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.run_submit(
+                        asterelle_app::forms::Submit::Share { title: title.into(), role: role.into(), expires: end.clone(), host: "127.0.0.1".into() },
+                        w,
+                        cx,
+                    )
+                })?;
+            }
+            let file = base.join("Invitation Asterelle.json");
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.export_invitation_to(file.clone(), cx);
+                s.notice = None;
+            })?;
+            h.settle(window)?;
+            h.shot(window, &out.join(format!("partage-{theme}-{tag}.jpg")))?;
+            let listed = h.cx.update(|cx| shell.read(cx).share_count());
+            if listed != 2 {
+                failures.push(format!("Inviter dans ce projet : {listed} invitations au lieu de 2 en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, w, cx| s.join_invitation_file(file.clone(), w, cx))?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, w, cx| s.read_shared("Plan de la démo.md", w, cx))?;
+            h.settle(window)?;
+            h.shot(window, &out.join(format!("partage-invite-{theme}-{tag}.jpg")))?;
+            let opened = h.cx.update(|cx| shell.read(cx).shared_note());
+            if opened.as_deref() != Some("Plan de la démo.md") {
+                failures.push(format!("Ouvrir une invitation : note {opened:?} en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, _, _| s.stop_sharing())?;
+            h.close(window)?;
+            let _ = std::fs::remove_dir_all(&base);
+        }
+    }
+
     // Tableau des tâches : projet d’organisation, colonnes, chrono en pause et routines.
     for (w, hgt, tag) in [(1440., 900., "1440x900"), (1920., 1080., "1920x1080"), (1024., 700., "1024x700")] {
         for matter in [Matter::Nuit, Matter::Papier] {

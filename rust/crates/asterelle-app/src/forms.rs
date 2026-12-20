@@ -79,6 +79,13 @@ pub enum Submit {
         active: Option<String>,
         check: Option<(String, String)>,
     },
+    /// « Créer le fichier d’invitation » (fin au format `datetime-local`).
+    Share {
+        title: String,
+        role: String,
+        expires: String,
+        host: String,
+    },
     /// Partie `venture` du cahier de tests, écrite si le cahier n’a pas changé.
     Venture {
         base: Box<Value>,
@@ -1156,6 +1163,9 @@ impl Form {
         let mut fields: Vec<(String, String)> = values.iter().enumerate().map(|(i, (k, ..))| (k.clone(), self.raw(i, cx))).collect();
         for ((k, c), &p) in choices.iter().zip(&self.picks) {
             fields.push((k.clone(), c.options.get(p).map(|o| o.0.clone()).unwrap_or_default()));
+        }
+        if *op == "share" {
+            return crate::partage::build(&fields);
         }
         crate::equipe::build(op, tab, id, base, &fields, &mut asterelle_studios::levels::fresh_id)
     }

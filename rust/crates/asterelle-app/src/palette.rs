@@ -34,6 +34,7 @@ pub enum Command {
     Capture,
     Music,
     Guide,
+    Invitation,
     Note(NoteId),
     Ask(String),
 }
@@ -99,6 +100,7 @@ fn commands(paper: bool) -> Vec<Item> {
         item(Icon::Brain, "Ma mémoire", Command::Memoire(crate::memoire::Tab::Vue)),
         item(Icon::Link, "Relier deux idées", Command::Memoire(crate::memoire::Tab::Relier)),
         item(Icon::Network, "Correspondances", Command::Memoire(crate::memoire::Tab::Correspondances)),
+        item(Icon::Link, "Ouvrir une invitation", Command::Invitation),
         item(Icon::Music, "Musique", Command::Music),
         item(Icon::BookOpen, "Premiers pas", Command::Guide),
         if paper {

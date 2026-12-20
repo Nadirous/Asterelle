@@ -42,6 +42,7 @@ pub mod devoirs;
 pub mod mise_en_page;
 pub mod moteur;
 pub mod equipe;
+pub mod partage;
 pub mod stocks;
 pub mod prevision;
 pub mod essais;
@@ -779,6 +780,7 @@ impl Shell {
             Command::Duo => self.open_duo(None, cx),
             Command::Assistant => self.open_assistant(cx),
             Command::Coworking => self.open_coworking(cx),
+            Command::Invitation => self.open_invitation(window, cx),
             Command::Memoire(tab) => self.open_memoire(tab, cx),
             Command::ToggleTheme => self.toggle_theme(cx),
             Command::NewNote => self.open_form(forms::Kind::NewNote, window, cx),
@@ -3084,6 +3086,115 @@ mod tests {
         settle(cx);
         assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(devoirs::CHANGED));
     }
+    #[gpui::test]
+    fn a_project_is_shared_on_the_private_network_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_core::share;
+        use asterelle_studios::projects::Template;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("Coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewProject { title: "Phare".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        std::fs::write(coffre.join("Privé.md"), "secret").unwrap();
+        let fiche = "Projets/Jeux/Phare/Phare.md";
+        shell.update_in(cx, |s, w, cx| s.open_share(fiche, w, cx));
+        settle(cx);
+        let interfaces = shell.read_with(cx, |s, _| s.projets.share.as_ref().unwrap().interfaces.clone());
+        assert_eq!(interfaces[0], "127.0.0.1");
+        let invite = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, title: &str, role: usize| -> Option<String> {
+            shell.update_in(cx, |s, w, cx| s.ask_invitation(w, cx));
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+            let title = title.to_owned();
+            form.update(cx, |f, cx| {
+                if let forms::Kind::Team { choices, .. } = &mut f.kind {
+                    assert_eq!(choices[1].1.title, "Adresse réseau");
+                    choices[0].1.selected = role;
+                    choices[1].1.selected = 0;
+                }
+                f.reset_picks();
+                f.set_field(0, &title, cx);
+                f.submit(cx);
+            });
+            settle(cx);
+            shell.read_with(cx, |s, _| s.projets.share.as_ref().unwrap().status.clone()).into()
+        };
+        // Sans nom : le message de la 0.8.2.
+        assert_eq!(invite(&shell, cx, "   ", 0).as_deref(), Some(share::NO_TITLE));
+        // Lecture seule, puis export du fichier.
+        invite(&shell, cx, "Relecture", 0);
+        let file = dir.path().join("Invitation Asterelle.json");
+        shell.update_in(cx, |s, _, cx| s.export_invitation_to(file.clone(), cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.share.as_ref().unwrap().status.clone()), partage::EXPORTED);
+        let exported: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!((exported["role"].as_str(), exported["title"].as_str(), exported["version"].as_i64()), (Some("reader"), Some("Relecture"), Some(1)));
+        let listed = shell.read_with(cx, |s, _| s.projets.share.as_ref().unwrap().invitations.clone());
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].role, "reader");
+
+        // La personne invitée ouvre le fichier : seules les notes du projet.
+        shell.update_in(cx, |s, w, cx| s.join_invitation_file(file.clone(), w, cx));
+        settle(cx);
+        let notes = shell.read_with(cx, |s, _| s.projets.guest.as_ref().map(|g| g.joined.notes.clone()).expect("partage ouvert"));
+        assert_eq!(notes.iter().map(|n| n.0.as_str()).collect::<Vec<_>>(), ["Phare.md"]);
+        shell.update_in(cx, |s, w, cx| s.read_shared("Phare.md", w, cx));
+        settle(cx);
+        let read = shell.read_with(cx, |s, _| s.projets.guest.as_ref().unwrap().note.clone().unwrap());
+        assert!(read.text.starts_with("---") || read.text.contains("Phare"), "{}", read.text);
+        shell.update_in(cx, |s, w, cx| s.save_shared(w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.guest.as_ref().unwrap().status.clone()), share::READ_ONLY);
+
+        // Droits de modification : la note est réécrite dans le coffre.
+        shell.update_in(cx, |s, _, cx| s.close_guest(cx));
+        invite(&shell, cx, "Écriture", 1);
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.share.as_ref().unwrap().last.clone().unwrap()["role"].clone()), "editor");
+        shell.update_in(cx, |s, _, cx| s.export_invitation_to(file.clone(), cx));
+        shell.update_in(cx, |s, w, cx| s.join_invitation_file(file.clone(), w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.read_shared("Phare.md", w, cx));
+        settle(cx);
+        let editor = shell.read_with(cx, |s, _| s.projets.guest.as_ref().unwrap().editor.clone().unwrap());
+        editor.update(cx, |e, cx| e.set_text("# Phare\n\nÉcrit par l’invitée\n", cx));
+        // Changement non enregistré : pas d’autre note.
+        shell.update_in(cx, |s, w, cx| s.read_shared("Phare.md", w, cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.guest.as_ref().unwrap().status.clone()), partage::UNSAVED);
+        shell.update_in(cx, |s, w, cx| s.save_shared(w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.guest.as_ref().unwrap().status.clone()), partage::SAVED);
+        assert_eq!(std::fs::read_to_string(coffre.join("Projets/Jeux/Phare/Phare.md")).unwrap(), "# Phare\n\nÉcrit par l’invitée\n");
+        assert_eq!(std::fs::read_to_string(coffre.join("Privé.md")).unwrap(), "secret");
+
+        // Autre coffre ouvert : le partage ne répond plus.
+        let live = shell.read_with(cx, |s, _| s.projets.live.clone());
+        let before = live.lock().unwrap().take();
+        shell.update_in(cx, |s, w, cx| s.read_shared("Phare.md", w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.guest.as_ref().unwrap().status.clone()), share::GONE);
+        *live.lock().unwrap() = before;
+
+        // Révoquer retire l’invitation de la liste.
+        let ids: Vec<String> = shell.read_with(cx, |s, _| s.projets.share.as_ref().unwrap().invitations.iter().map(|i| i.id.clone()).collect());
+        assert_eq!(ids.len(), 2);
+        shell.update_in(cx, |s, _, cx| s.revoke_invitation(&ids[1], cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.share.as_ref().unwrap().invitations.len()), 1);
+        shell.update_in(cx, |s, w, cx| s.read_shared("Phare.md", w, cx));
+        settle(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.guest.as_ref().unwrap().status.clone()), share::GONE);
+
+        // Fichier qui n’est pas une invitation.
+        std::fs::write(dir.path().join("faux.json"), "pas du json").unwrap();
+        shell.update_in(cx, |s, w, cx| s.join_invitation_file(dir.path().join("faux.json"), w, cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(partage::BAD_FILE));
+        shell.read_with(cx, |s, _| s.projets.sharing.shutdown());
+    }
+
     #[gpui::test]
     fn team_work_keeps_threads_votes_steps_and_faq_like_0_8_2(cx: &mut TestAppContext) {
         use asterelle_studios::projects::Template;

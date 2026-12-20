@@ -85,6 +85,14 @@ pub(crate) struct ProjetsState {
     pub layout: Option<crate::mise_en_page::LayoutState>,
     /// « Travail d’équipe » (tous les projets).
     pub team: Option<crate::equipe::TeamState>,
+    /// « Inviter dans ce projet ».
+    pub share: Option<crate::partage::ShareState>,
+    /// Partage ouvert depuis un fichier d’invitation.
+    pub guest: Option<crate::partage::GuestState>,
+    /// Invitations, serveurs et partages ouverts de la session.
+    pub sharing: asterelle_core::share::Sharing,
+    /// Coffre ouvert, vu par les invitations.
+    pub live: crate::partage::Live,
     /// « Unity et Unreal » (projets Jeu).
     pub engine: Option<crate::moteur::EngineState>,
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
@@ -265,6 +273,12 @@ impl Shell {
         }
         if self.projets.team.is_some() {
             return self.render_team(window, cx);
+        }
+        if self.projets.guest.is_some() {
+            return self.render_guest(window, cx);
+        }
+        if self.projets.share.is_some() {
+            return self.render_share(window, cx);
         }
         if self.projets.studio.is_some() {
             return self.render_studio(window, cx);
@@ -708,6 +722,7 @@ impl Shell {
             Engine,
             Conversation,
             Team,
+            Share,
         }
         let t = cx.theme().clone();
         let mut groups: Vec<(&str, Vec<(&str, Tool)>)> = Vec::new();
@@ -754,7 +769,7 @@ impl Shell {
                 ("Ouvrir le budget", Tool::Budget),
             ],
         ));
-        groups.push(("Collaborer", vec![("Conversation du projet", Tool::Conversation), ("Travail d’équipe", Tool::Team)]));
+        groups.push(("Collaborer", vec![("Conversation du projet", Tool::Conversation), ("Travail d’équipe", Tool::Team), ("Inviter dans ce projet", Tool::Share)]));
         let mut out = section("autres-outils", cx).child(card_title(Icon::Panels, "Autres outils du projet", cx));
         let mut n = 0usize;
         for (group, tools) in groups {
@@ -775,6 +790,7 @@ impl Shell {
                     Tool::Engine => this.open_engine(&fiche, w, cx),
                     Tool::Conversation => this.open_project_conversation(&fiche, cx),
                     Tool::Team => this.open_team(&fiche, w, cx),
+                    Tool::Share => this.open_share(&fiche, w, cx),
                 })));
                 n += 1;
             }

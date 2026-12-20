@@ -12,6 +12,7 @@ pub mod demo;
 pub mod profile;
 pub mod store;
 pub mod synthetic;
+pub mod share;
 pub mod shortcut;
 pub mod tags;
 mod vault;
