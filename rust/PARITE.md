@@ -17,7 +17,7 @@ Un seul shell : barre supérieure, dock, feuilles modales. Chaque vue ci-dessous
 | Vue | Origine 0.8.3 / OS | Crate | Lot | Priorité | Preuve prévue | État |
 |---|---|---|---|---|---|---|
 | Bureau (scène planète, cartes, dock) | `natif/os/renderer/desktop.mjs`, `home.mjs`, `sky.mjs` | ui, app | 1, 3 | P0 | captures 1024×700 → 2560×1440 sans défilement ; scène calculée hors fil d’interface (mesure) | démo |
-| Accueil « Mon atelier » | `src/main.mjs` (`home`), `productivity.mjs` | ui | 3 | P1 | capture + test des actions (nouvelle note, projet, capture) | à faire |
+| Accueil « Mon atelier » | `src/main.mjs` (`home`), `productivity.mjs` | ui | 3 | P1 | capture + test des actions (nouvelle note, projet, capture) | fait : `accueil::tests`, `the_workshop_home_keeps_its_layout_and_widgets_like_0_8_2`, captures `atelier-*` |
 | Notes : liste, dossiers, note ouverte | `src/main.mjs` (`notes`), `note-reading.mjs`, `note-blocks.mjs`, `note-organizer.mjs` | core, ui | 1, 3 | P0 | test d’éditeur (IME, accents, sélection) + aller-retour octet | démo |
 | Atlas : Galaxie | `galaxy-atlas.mjs`, `galaxy-canvas.mjs`, `galaxy-model.mjs`, `galaxy-layers.mjs` | atlas | 1, 3 | P0 | 10 000 étoiles ≥ 60 i/s (iGPU), projection déterministe | démo |
 | Atlas : Univers, Cerveau | `atlas.mjs`, `dist/assets/atlas-3d-*.js` | atlas | 3 | P0 | test de projection + capture | fait : `universe_and_brain_follow_the_0_8_3_formulas`, captures `atlas-univers-*`, `atlas-cerveau-*` |

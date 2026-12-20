@@ -411,6 +411,19 @@ fn main() -> Result<()> {
                 s.go(View::Projets, w, cx);
             })?;
             h.shot(window, &out.join(format!("atelier-{theme}-{tag}.jpg")))?;
+            // La suite de l’accueil : les premiers blocs masqués par « Disposition », puis rétablis.
+            h.with_shell(window, &shell, |s, _, cx| {
+                for id in ["welcome", "today", "start", "metrics"] {
+                    s.arrange_home(id, "hide", cx);
+                }
+            })?;
+            h.shot(window, &out.join(format!("atelier-suite-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.toggle_arranging(cx);
+                s.arrange_home("", "reset", cx);
+            })?;
+            h.shot(window, &out.join(format!("atelier-disposition-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, _, cx| s.toggle_arranging(cx))?;
             let cards = h.cx.update(|cx| shell.read(cx).project_cards().len());
             if cards != 3 {
                 failures.push(format!("Mon atelier : {cards} projets au lieu de 3 en {tag} ({theme})"));

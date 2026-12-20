@@ -350,6 +350,10 @@ impl Coworking {
         self.refresh(cx);
     }
 
+    pub fn is_busy(&self) -> bool {
+        self.busy()
+    }
+
     fn busy(&self) -> bool {
         matches!(self.snapshot.state, State::Starting | State::Working | State::Stopping)
     }

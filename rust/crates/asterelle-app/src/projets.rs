@@ -297,10 +297,121 @@ impl Shell {
     }
 
     fn render_atelier(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let viewport = f32::from(window.viewport_size().width);
+        let width = viewport - 48.;
+        let narrow = viewport <= 950.;
+        let col = (width - 16. * 11.) / 12.;
+        let mut body = div().flex().flex_col().gap(space::S4).child(self.home_header(cx));
+        if self.home.arranging {
+            body = body.child(self.home_arrange(cx));
+        }
+        for row in crate::accueil::rows(&self.home_layout(), narrow) {
+            let mut line = div().flex().gap(space::S4);
+            for (id, span) in row {
+                let w = span as f32 * col + (span as f32 - 1.) * 16.;
+                let widget = match id.as_str() {
+                    "welcome" => self.widget_welcome(cx),
+                    "today" => self.widget_today(cx),
+                    "start" => self.widget_start(cx),
+                    "metrics" => self.widget_metrics(cx),
+                    "projects" => self.widget_projects(w, cx),
+                    "priorities" => self.widget_priorities(cx),
+                    "recent" => self.widget_recent(cx),
+                    "team" => self.widget_team(cx),
+                    "music" => self.widget_music(cx),
+                    _ => self.widget_shortcuts(cx),
+                };
+                line = line.child(div().w(px(w)).flex_none().flex().flex_col().child(widget));
+            }
+            body = body.child(line);
+        }
+        div()
+            .id("projets")
+            .size_full()
+            .overflow_y_scroll()
+            .pt(px(TOP_BAR + 16.))
+            .pb(px(DOCK_ZONE))
+            .px(space::S6)
+            .child(body)
+    }
+
+    /// Bloc d’accueil : titre, coffre, reprise du dernier projet, nouveau projet.
+    fn widget_welcome(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let t = cx.theme().clone();
+        let active = self.project_cards().iter().filter(|c| !c.overview.archived).count();
+        let demo = self.store.as_ref().is_none_or(|s| s.is_demo());
+        let resume = self.home_resume();
+        let mut actions = div().flex().flex_wrap().gap(space::S2);
+        if let Some(p) = resume.clone() {
+            let path = p.path.clone();
+            actions = actions.child(
+                button("reprendre-projet", format!("Reprendre {}", p.title), ButtonKind::Primary, cx)
+                    .on_click(cx.listener(move |this, _, w, cx| this.open_project(&path, w, cx))),
+            );
+        }
+        actions = actions.child(
+            button("nouveau-projet", "Nouveau projet", if resume.is_some() { ButtonKind::Secondary } else { ButtonKind::Primary }, cx)
+                .child(icon(Icon::Plus, 16., t.text_secondary))
+                .flex_row_reverse()
+                .on_click(cx.listener(|this, _, w, cx| this.open_form(Kind::NewProject { template: None }, w, cx))),
+        );
+        let text = div()
+            .flex_1()
+            .min_w(px(260.))
+            .flex()
+            .flex_col()
+            .justify_center()
+            .gap(space::S3)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(space::S2)
+                    .child(div().size(px(6.)).rounded_full().bg(if demo { t.text_muted } else { t.accent }))
+                    .child(div().text_size(px(12.)).text_color(t.text_secondary).child(if demo { "Démonstration" } else { "Coffre local" })),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_baseline()
+                    .gap(space::S3)
+                    .child(div().font_family(font::DISPLAY).text_size(px(36.)).line_height(px(42.)).text_color(t.text).child("Mon atelier"))
+                    .child(meta(
+                        match active {
+                            0 => "Aucun projet actif".to_owned(),
+                            1 => "1 projet actif".to_owned(),
+                            n => format!("{n} projets actifs"),
+                        },
+                        cx,
+                    )),
+            )
+            .child(div().text_size(px(14.)).text_color(t.text_secondary).child(if demo {
+                "Explore des exemples ou lance ton propre projet."
+            } else {
+                "Retrouve tes projets, tes notes et la prochaine étape."
+            }))
+            .child(actions);
+        div()
+            .id("bloc-accueil")
+            .size_full()
+            .min_h(px(240.))
+            .p(space::S3)
+            .rounded(radius::CARD)
+            .bg(t.card)
+            .border_1()
+            .border_color(t.hairline)
+            .flex()
+            .gap(space::S5)
+            .child(div().flex_1().flex().p(space::S2).child(text))
+            .child(div().flex_1().min_w(px(200.)).child(asterelle_ui::scene::cover(&self.scene, radius::CONTROL, cx)))
+            .into_any_element()
+    }
+
+    /// « Mes projets » : modèles, filtres et six projets (puis tous sur demande).
+    fn widget_projects(&mut self, width: f32, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let cards = self.project_cards();
         let family = FAMILIES[self.projets.family.min(FAMILIES.len() - 1)];
-        let active = cards.iter().filter(|c| !c.overview.archived).count();
         let shown: Vec<&Card> = cards.iter().filter(|c| family.shows(&c.project, c.overview.archived)).collect();
 
         let mut starters = div().flex().flex_wrap().gap(space::S2);
@@ -324,14 +435,20 @@ impl Shell {
             self.projets.family,
             cx,
         );
-
-        let width = f32::from(window.viewport_size().width) - 48.;
-        let columns = ((width + 16.) / (300. + 16.)).floor().clamp(1., 4.) as usize;
-        let card_w = (width - 16. * (columns as f32 - 1.)) / columns as f32;
+        let inner = width - 40.;
+        let columns = ((inner + 16.) / (280. + 16.)).floor().clamp(1., 3.) as usize;
+        let card_w = (inner - 16. * (columns as f32 - 1.)) / columns as f32;
+        let limit = if self.home.all_projects { usize::MAX } else { 6 };
         let mut grid = div().flex().flex_wrap().gap(space::S4);
-        for (ci, card) in shown.iter().enumerate() {
+        for (ci, card) in shown.iter().take(limit).enumerate() {
             grid = grid.child(self.project_card(ci, card, card_w, cx));
         }
+        let more = (shown.len() > 6 && !self.home.all_projects).then(|| {
+            button("tous-projets", format!("Afficher les {} projets", shown.len()), ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, _, cx| {
+                this.home.all_projects = true;
+                cx.notify();
+            }))
+        });
         let empty = shown.is_empty().then(|| {
             let (title, text) = match family {
                 Family::Archive => ("Aucun projet archivé", "Un projet archivé garde ses notes. Tu peux le réactiver depuis sa page."),
@@ -340,48 +457,41 @@ impl Shell {
             };
             div()
                 .id("projets-vide")
-                .p(space::S6)
+                .p(space::S5)
                 .rounded(radius::CARD)
                 .border_1()
                 .border_color(t.hairline)
-                .bg(t.card)
                 .flex()
                 .flex_col()
                 .gap(space::S2)
                 .child(div().text_size(px(16.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(title))
                 .child(div().text_size(px(14.)).text_color(t.text_secondary).child(text))
         });
-
-        self.page("projets")
+        let count = shown.len();
+        div()
+            .id("bloc-projets")
+            .size_full()
+            .p(space::S5)
+            .rounded(radius::CARD)
+            .bg(t.card)
+            .border_1()
+            .border_color(t.hairline)
+            .flex()
+            .flex_col()
+            .gap(space::S3)
             .child(
                 div()
                     .flex()
-                    .items_end()
+                    .items_center()
                     .justify_between()
-                    .gap(space::S4)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(space::S1)
-                            .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Mon atelier"))
-                            .child(meta(
-                                match active {
-                                    0 => "Aucun projet actif".to_owned(),
-                                    1 => "1 projet actif".to_owned(),
-                                    n => format!("{n} projets actifs"),
-                                },
-                                cx,
-                            )),
-                    )
-                    .child(
-                        button("nouveau-projet", "Nouveau projet", ButtonKind::Primary, cx)
-                            .on_click(cx.listener(|this, _, w, cx| this.open_form(Kind::NewProject { template: None }, w, cx))),
-                    ),
+                    .child(card_title(Icon::Hammer, "Mes projets", cx))
+                    .when(count > 0, |d| d.child(meta(if count == 1 { "1 projet".to_owned() } else { format!("{count} projets") }, cx))),
             )
             .child(starters)
             .child(div().flex().child(filters))
-            .child(div().id("projets-grille").flex_1().min_h(px(0.)).overflow_y_scroll().child(grid).children(empty))
+            .child(div().id("projets-grille").child(grid).children(empty))
+            .children(more.map(|b| div().flex().child(b)))
+            .into_any_element()
     }
 
     fn project_card(&self, ci: usize, card: &Card, w: f32, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
@@ -414,15 +524,18 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_between()
+                    .gap(space::S3)
                     .child(
                         div()
                             .flex()
+                            .flex_1()
+                            .min_w_0()
                             .items_center()
                             .gap(space::S2)
                             .child(icon(template_icon(card.project.template), 16., t.text_secondary))
-                            .child(div().text_size(px(13.)).text_color(t.text_secondary).child(label)),
+                            .child(div().min_w_0().whitespace_nowrap().overflow_hidden().text_ellipsis().text_size(px(13.)).text_color(t.text_secondary).child(label)),
                     )
-                    .child(meta(asterelle_core::date::day_label_fr(card.modified), cx)),
+                    .child(div().flex_none().child(meta(asterelle_core::date::day_label_fr(card.modified), cx))),
             )
             .child(
                 div()

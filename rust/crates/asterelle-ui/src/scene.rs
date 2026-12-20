@@ -154,6 +154,24 @@ pub fn backdrop(scene: &Entity<Scene>, cx: &App) -> impl IntoElement {
     )
 }
 
+/// La scène en illustration : elle couvre la surface sans se déformer (recadrée au centre).
+pub fn cover(scene: &Entity<Scene>, radius: Pixels, cx: &App) -> impl IntoElement {
+    let images = scene.read(cx).current.clone();
+    div().size_full().rounded(radius).bg(placeholder()).child(
+        canvas(|_, _, _| (), move |bounds, _, window, _| {
+            let Some(images) = &images else { return };
+            let (iw, ih) = (images.size.0.max(1) as f32, images.size.1.max(1) as f32);
+            let (bw, bh) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+            let k = (bw / iw).max(bh / ih);
+            let (w, h) = (iw * k, ih * k);
+            let origin = gpui::point(bounds.origin.x + gpui::px((bw - w) / 2.), bounds.origin.y + gpui::px((bh - h) / 2.));
+            let target = Bounds { origin, size: gpui::size(gpui::px(w), gpui::px(h)) };
+            let _ = window.paint_image(bounds, target, Corners::all(radius), images.sharp.clone(), 0, false);
+        })
+        .size_full(),
+    )
+}
+
 /// Verre dépoli : la même scène, floutée, peinte exactement sous la surface `bounds`.
 /// `window_bounds` est le rectangle de la scène dans la fenêtre.
 pub fn paint_frost(

@@ -41,6 +41,7 @@ pub mod budget;
 pub mod devoirs;
 pub mod mise_en_page;
 pub mod moteur;
+pub mod accueil;
 pub mod equipe;
 pub mod partage;
 pub mod stocks;
@@ -274,6 +275,8 @@ pub struct Shell {
     pub form: Option<Entity<forms::Form>>,
     form_subscription: Option<Subscription>,
     pub(crate) agenda: agenda::AgendaState,
+    /// Accueil « Mon atelier » : disposition ouverte, projets tous affichés.
+    pub(crate) home: accueil::HomeState,
     pub(crate) journal: journal::JournalState,
     pub(crate) atlas: atlas::AtlasState,
     pub(crate) music: music::MusicState,
@@ -401,6 +404,7 @@ impl Shell {
             form: None,
             form_subscription: None,
             agenda: agenda::AgendaState::today(),
+            home: accueil::HomeState::default(),
             journal: journal::JournalState::today(),
             atlas: atlas::AtlasState::new(cx),
             music: music::MusicState::new(favorites, cx),
@@ -3086,6 +3090,57 @@ mod tests {
         settle(cx);
         assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some(devoirs::CHANGED));
     }
+    #[gpui::test]
+    fn the_workshop_home_keeps_its_layout_and_widgets_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("Coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewProject { title: "Phare".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| {
+            s.apply_op(
+                actions::Op::Write { path: "Cours/Optique.md".into(), text: "# Optique\n\n- [ ] Rendre le TP @2020-01-02\n- [x] Lire le chapitre\n".into(), expected: None },
+                None,
+                "",
+                w,
+                cx,
+            )
+        });
+        settle(cx);
+        let data = shell.read_with(cx, |s, _| s.home_data());
+        assert_eq!(data.due.first().map(|t| t.label.as_str()), Some("Rendre le TP"), "échéance passée en tête");
+        assert_eq!(data.recent.first().map(|r| (r.1.as_str(), r.2.as_str())), Some(("Optique", "Cours")), "fiches de projet écartées");
+        assert_eq!(data.metrics.iter().map(|m| m.label).collect::<Vec<_>>(), ["Projets", "Notes", "Liens", "Tâches terminées"]);
+        assert_eq!(shell.read_with(cx, |s, _| s.home_resume().map(|p| p.title)), Some("Phare".into()));
+
+        // Disposition : la même clé et le même format que la 0.8.2.
+        shell.update_in(cx, |s, w, cx| {
+            s.projets.open = None;
+            s.go(View::Projets, w, cx);
+            s.toggle_arranging(cx);
+            s.arrange_home("music", "hide", cx);
+            s.arrange_home("recent", "up", cx);
+            s.arrange_home("today", "wide", cx);
+        });
+        settle(cx);
+        let saved = shell.read_with(cx, |s, _| s.kv.lock().unwrap().raw(accueil::LAYOUT_KEY).cloned().unwrap());
+        let layout = accueil::layout(Some(&saved));
+        assert!(layout.iter().find(|w| w.id == "music").unwrap().hidden);
+        assert_eq!(layout.iter().position(|w| w.id == "recent"), Some(5));
+        assert_eq!(layout.iter().find(|w| w.id == "today").unwrap().size, "wide");
+        shell.update_in(cx, |s, _, cx| s.arrange_home("", "reset", cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.kv.lock().unwrap().raw(accueil::LAYOUT_KEY).cloned()), Some(serde_json::json!([])));
+        settle(cx);
+    }
+
     #[gpui::test]
     fn a_project_is_shared_on_the_private_network_like_0_8_2(cx: &mut TestAppContext) {
         use asterelle_core::share;
