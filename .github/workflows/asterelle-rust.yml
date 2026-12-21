@@ -1,4 +1,4 @@
-name: Asterelle en Rust · démo du Lot 1
+name: Asterelle en Rust
 on:
   push:
     branches: ['claude/asterelle-rust']
@@ -41,8 +41,8 @@ jobs:
         run: cargo run --release -p asterelle-captures -- ../tests/.artefacts/rust
       - name: Taille du binaire Linux
         run: |
-          cargo build --release -p asterelle-app
-          ls -l target/release/asterelle | tee ../tests/.artefacts/rust/taille-linux.txt
+          cargo build --release -p asterelle-app -p asterelle-launcher
+          ls -l target/release/asterelle target/release/asterelle-lanceur | tee ../tests/.artefacts/rust/taille-linux.txt
       - name: Captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -66,7 +66,7 @@ jobs:
       - name: Tests
         run: cargo test --workspace --exclude asterelle-captures
       - name: Exécutable de démonstration
-        run: cargo build --release -p asterelle-app
+        run: cargo build --release -p asterelle-app -p asterelle-launcher
       - name: Démarrage, mémoire au repos et taille
         shell: pwsh
         run: |
@@ -81,9 +81,17 @@ jobs:
           "Taille de asterelle.exe : $taille Mo" | Tee-Object -FilePath mesures-windows.txt -Append
           Stop-Process -Id $p.Id
           New-Item -ItemType Directory -Force livraison | Out-Null
-          Copy-Item $exe livraison/
           Copy-Item mesures-windows.txt livraison/
-      - name: Exécutable Windows
+      - name: Archive de l’aperçu (moins de 40 Mo, licences, empreinte)
+        env:
+          PYTHONUTF8: 1
+        run: python outils/paquet.py livraison
+      - name: Installation, mise à jour ratée, retour arrière et désinstallation
+        shell: pwsh
+        run: ./outils/essai-installateur.ps1 livraison | Tee-Object -FilePath livraison/essai-installateur.txt
+      # Artefact de CI seulement : rien n’est publié dans les releases.
+      - name: Aperçu Windows
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Asterelle-rust-demo-windows

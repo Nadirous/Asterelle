@@ -17,6 +17,7 @@ asterelle-ui.workspace = true
 asterelle-app.workspace = true
 asterelle-atlas.workspace = true
 asterelle-studios.workspace = true
+asterelle-launcher = { path = "../asterelle-launcher" }
 
 [lints]
 workspace = true

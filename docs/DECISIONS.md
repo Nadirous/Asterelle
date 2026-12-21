@@ -116,3 +116,12 @@ La 0.8.3 jouait les favoris dans un lecteur web (iframe Spotify, Apple Music ou 
 - « Écouter » ouvre l’adresse officielle dans l’application ou le navigateur du service. Rien n’est lu dans Asterelle.
 - Le panneau s’ouvre depuis la barre du haut ou la palette (« Musique »), Échap le ferme.
 
+## D-20 — Lanceur Rust, installateur et canaux
+
+- Un seul exécutable sert de lanceur et d’installateur : lancé depuis n’importe où, il propose « Installer », puis se copie à côté des versions.
+- Les versions vivent côte à côte dans `%LOCALAPPDATA%\Programs\Asterelle Rust Aperçu\Versions`. La version active est un numéro dans `lanceur.json` ; la précédente est gardée. Aucun droit d’administrateur.
+- L’aperçu est publié en préversion `vX.Y.Z-rust.N`. `releases/latest` ignore les préversions : le lanceur actuel et ses utilisateurs ne voient rien changer.
+- L’adresse du fichier est reconstruite à partir du numéro, celle du catalogue n’est pas suivie. Sans empreinte SHA-256, rien n’est installé.
+- `--ouvrir` ouvre d’abord, met à jour ensuite : la nouvelle version sert à l’ouverture suivante.
+- Une nouvelle version qui s’arrête en erreur dans les 5 premières secondes de son premier démarrage est écartée et la précédente reprend.
+- Trois profils séparés : « Asterelle » (0.8.3), « Asterelle Rust Aperçu », « Asterelle Rust » (version finale). Chaque passage copie, sans modifier la source.

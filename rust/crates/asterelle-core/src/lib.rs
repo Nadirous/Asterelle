@@ -8,6 +8,7 @@ pub mod date;
 pub mod disk;
 pub mod journal;
 pub mod kv;
+pub mod migration;
 pub mod demo;
 pub mod preferences;
 pub mod profile;

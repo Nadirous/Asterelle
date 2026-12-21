@@ -426,12 +426,12 @@ Générée par `node rust/outils/parite-exigences.mjs` depuis `docs/MATRICE.md`.
 |---|---|---|---|---|---|---|
 | A19.01 | Coffres Obsidian | testé | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) |
 | A19.02 | Sauvegardes et récupération | testé | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) |
-| A19.03 | Import et migration | à auditer | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) |
+| A19.03 | Import et migration | testé | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) · fait (Rust) : reprise du profil 0.8.3 puis de l’aperçu, copie sans modifier la source, retour arrière (`migration.rs`, `store.rs`) |
 | A19.04 | Secrets et chiffrement | testé | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) |
 | A19.05 | Sécurité des fichiers | testé | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) |
 | A19.06 | Menaces liées aux IA | testé | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) |
 | A19.07 | Réseau et confidentialité | testé | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) |
-| A19.08 | Installateur Windows | bloqué | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) |
+| A19.08 | Installateur Windows | testé en local, essai Windows en CI | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) · fait (Rust) : `asterelle-launcher`, `tests/lifecycle.rs`, `outils/essai-installateur.ps1` ; exécutables non signés faute de certificat |
 | A19.09 | Version portable | testé | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) |
 | A19.10 | Mises à jour et intégrité | testé | asterelle-core + asterelle-launcher | 2, 6 | P0 | tests DPAPI, chemins réservés, écriture atomique, empreintes SHA-256 (Windows CI) |
 

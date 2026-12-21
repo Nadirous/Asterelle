@@ -15,8 +15,15 @@ use crate::disk::atomic_write;
 
 /// Nom du dossier de profil de l’aperçu Rust.
 pub const PREVIEW: &str = "Asterelle Rust Aperçu";
+/// Nom du dossier de profil de la version finale, séparé des deux autres.
+pub const FINAL: &str = "Asterelle Rust";
 /// Nom du dossier de profil de la version Electron.
 pub const STABLE: &str = "Asterelle";
+
+/// Profil d’une version : `X.Y.Z-rust.N` est un aperçu, `X.Y.Z` la version finale.
+pub fn folder_for(version: &str) -> &'static str {
+    if version.contains("-rust.") { PREVIEW } else { FINAL }
+}
 
 /// Dossier des profils : `%APPDATA%` sous Windows, `~/.config` sous Linux.
 pub fn base_dir() -> Option<PathBuf> {

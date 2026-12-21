@@ -136,12 +136,63 @@ fn bureau_fits(p: &Probe) -> (bool, Value) {
     (ok, json!({ "hero": b(p.hero), "contenu": b(p.hero_content), "cartes": b(p.cards), "dock": b(p.dock), "ok": ok }))
 }
 
+/// Lanceur dans ses états principaux, sans réseau ni installation.
+fn lanceur(h: &mut Harness, out: &Path) -> Result<()> {
+    use asterelle_launcher::catalog::{Channel, Release};
+    use asterelle_launcher::place::Place;
+    use asterelle_launcher::system::Machine;
+    use asterelle_launcher::ui::{Host, Launcher, Phase, Screen};
+    use asterelle_launcher::version::Version;
+    use asterelle_launcher::web::Web;
+    use std::sync::atomic::AtomicU64;
+    let v = |t: &str| Version::parse(t).context("version");
+    let release = |channel, version: Version, size| Release { channel, file: String::new(), version, size, sha256: String::new() };
+    let stable = release(Channel::Stable, v("0.8.3")?, 98_400_000);
+    let preview = release(Channel::Preview, v("0.9.0-rust.2")?, 21_300_000);
+    for (w, height, tag) in [(880., 640., "880x640"), (800., 560., "800x560")] {
+        for state in ["premier", "telechargement", "installe", "retour", "retirer"] {
+            let place = Place::new(std::env::temp_dir().join("asterelle-captures-lanceur"));
+            let host = Arc::new(Host { web: Web::new(), place, profiles: None, system: Box::new(Machine), removed: false.into() });
+            let screen = if state == "retirer" { Screen::Uninstall } else { Screen::Versions };
+            let handle = h.cx.open_window(size(px(w), px(height)), |_, cx| cx.new(|cx| Launcher::new(host, screen, None, cx)))?;
+            let view = handle.entity(&h.cx).context("fenêtre sans vue")?;
+            let window: AnyWindowHandle = handle.into();
+            let (one, two) = (v("0.9.0-rust.1")?, v("0.9.0-rust.2")?);
+            h.cx.update(|cx| {
+                view.update(cx, |l, _| {
+                    l.rows[0].latest = Some(stable.clone());
+                    l.rows[1].latest = Some(preview.clone());
+                    if state != "premier" {
+                        l.rows[0].installed = Some(stable.version.clone());
+                    }
+                    match state {
+                        "telechargement" => l.rows[1].phase = Phase::Downloading { done: Arc::new(AtomicU64::new(8_700_000)), total: 21_300_000 },
+                        "installe" => (l.rows[1].installed, l.previous) = (Some(two), Some(one)),
+                        "retour" => {
+                            l.rows[1].message = Some((asterelle_launcher::ui::fell_back(&two, &one), true));
+                            (l.rows[1].installed, l.rows[1].latest) = (Some(one), None);
+                        }
+                        _ => {}
+                    }
+                });
+            });
+            h.shot(window, &out.join(format!("lanceur-{state}-{tag}.jpg")))?;
+            h.close(window)?;
+        }
+    }
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let out = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| "captures/apres".into()));
     std::fs::create_dir_all(&out)?;
     let mut h = Harness::new()?;
     let mut report = serde_json::Map::new();
     let mut layout = Vec::new();
+    lanceur(&mut h, &out)?;
+    if std::env::var("ASTERELLE_CAPTURES").is_ok_and(|only| only.split(',').all(|p| p.starts_with("lanceur"))) {
+        return Ok(());
+    }
     let mut failures = Vec::new();
 
     // 1. Premier dessin, changement de vue, captures par thème et par taille.

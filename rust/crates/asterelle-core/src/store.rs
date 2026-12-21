@@ -179,10 +179,17 @@ pub struct Startup {
     pub kv: crate::kv::Kv,
 }
 
-/// Prépare le profil de l’aperçu, reprend celui de la 0.8.3 au premier
-/// lancement, puis ouvre le dernier coffre ou la démonstration.
+/// Prépare le profil de cette version, reprend celui de l’aperçu ou de la 0.8.3 au
+/// premier lancement, puis ouvre le dernier coffre ou la démonstration.
 pub fn startup(base: &Path) -> Result<Startup> {
-    let profile = base.join(profile::PREVIEW);
+    startup_in(base, profile::folder_for(env!("CARGO_PKG_VERSION")))
+}
+
+fn startup_in(base: &Path, folder: &str) -> Result<Startup> {
+    if folder == profile::FINAL {
+        crate::migration::prepare(base)?;
+    }
+    let profile = base.join(folder);
     std::fs::create_dir_all(&profile)?;
     let marker = RunMarker::start(&profile)?;
     let mut settings = Settings::load(&profile);
@@ -269,6 +276,24 @@ mod tests {
         assert!(second.loaded.vault.len() >= 40);
         drop(second.marker);
         assert!(startup(dir.path()).unwrap().crashed, "la session précédente ne s’est pas fermée");
+    }
+
+    #[test]
+    fn the_final_version_takes_over_the_preview_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("Mes notes");
+        fs::create_dir_all(&coffre).unwrap();
+        fs::write(coffre.join("Une.md"), "# Une").unwrap();
+        let mut preview = startup_in(dir.path(), profile::PREVIEW).unwrap();
+        preview.settings.set_root(Some(&coffre));
+        preview.settings.persist().unwrap();
+        preview.kv.write("theme", "Forest").unwrap();
+        let first = startup_in(dir.path(), profile::FINAL).unwrap();
+        assert_eq!((first.loaded.demo, first.loaded.vault.len(), first.crashed), (false, 1, false));
+        assert_eq!(first.kv.read::<String>("theme").as_deref(), Some("Forest"));
+        assert!(first.profile.ends_with(profile::FINAL));
+        assert_eq!(startup_in(dir.path(), profile::PREVIEW).unwrap().loaded.vault.len(), 1, "l’aperçu s’ouvre toujours");
+        assert_eq!((profile::folder_for("0.9.0-rust.4"), profile::folder_for("0.9.0")), (profile::PREVIEW, profile::FINAL));
     }
 
     #[test]

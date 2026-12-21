@@ -12,7 +12,8 @@
 | 3 | Shell : Agenda, Journal, Espaces, Réglages, formulaires (nouvelle note, renommer, corbeille, rendez-vous, capture rapide, sauvegardes), cases du Bureau | fait : vues, Atlas (4 projections, filtre, repères, voisinage, touches), musique, guide de premier démarrage, raccourci global Ctrl+Alt+N (prouvé sous X11, Windows en CI au Lot 7) |
 | 4 | Mémoire, Relier deux idées, Correspondances, Mode Duo Claude Code + Codex | en cours : mémoire, correspondances, bureau des consultations et lanceurs portés avec leurs tests ; feuille « Ma mémoire » ; Duo branché sur le vrai bureau. Assistant (4 fournisseurs, flux, clés, vérification) porté. Coworking porté : missions Claude Code avec chaque outil validé, connexion officielle, demandes par agent. Restent les extras de l’Assistant (projets, connecteurs, voix) |
 | 5 | Ateliers | en cours : projets et modèles portés (« Mon atelier », page projet, tâches, consignes découpées, archives). Restent les ateliers par type (Jeu, Roblox, cours, dessin, montage, business) |
-| 6–7 | Distribution, parité | à faire |
+| 6 | Lanceur, mises à jour, installateur, migration du profil | code et tests faits ; essai réel sous Windows en CI (`outils/essai-installateur.ps1`) ; rien n’est publié, l’accord de Nadir est attendu |
+| 7 | Parité, passe visuelle, accessibilité, budgets Windows | à faire |
 
 Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aperçu dans le launcher, en préversion séparée qui laisse la 0.8.3 par défaut.
 
@@ -20,7 +21,7 @@ Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aper�
 
 ```sh
 cd rust
-cargo test --workspace                                   # 349 tests
+cargo test --workspace                                   # 369 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
 xvfb-run -a cargo run -p asterelle-app --example raccourci_x11   # raccourci global réel
@@ -41,6 +42,7 @@ Toolchain épinglée : Rust 1.100.0 (`rust/rust-toolchain.toml`), GPUI 0.3.0. So
 - `asterelle-ui` : jetons (`theme`), composants, Markdown rendu, éditeur (IME, graphèmes, UTF-16), scène planète portée de `sky.mjs` (tiny-skia, tâche de fond, cache disque), verre dépoli.
 - `asterelle-atlas` : modèle de galaxie déterministe, caméra, sélection, textures cuites et quads.
 - `asterelle-app` : shell unique (barre, dock, feuilles), Bureau, Notes, Atlas, palette, Mode Duo.
+- `asterelle-launcher` : lanceur, installateur et mises à jour (catalogue, téléchargement contrôlé, versions côte à côte, système Windows, fenêtre).
 - `asterelle-captures` : outil de captures et de mesures headless, jamais livré.
 
 ## Ce que le Lot 1 prouve
@@ -147,7 +149,20 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 | Mise en page | `layout` : document ```` ```asterelle-design ```` de `Mise en page.md` validé comme la 0.8.2 (plans de travail, fond perdu, marges, colonnes, éléments rectangle, ellipse, ligne, texte et image, identité, styles, histoires chaînées, clés d’animation et courbes, repères), réécrit en gardant les fins de ligne ; aimantation et répartition, coupure des lignes et suite d’une histoire de cadre en cadre, sommaire, contrôles de publication en mm ; témoins `tests/fixtures/layout-0.8.2.json` ; exports PDF 1.7 (un plan par page, TrimBox et BleedBox, polices Liberation embarquées et lisibles par `pdftotext`, images et opacité), SVG et ZIP ; formulaires plan, élément, identité, histoire, répartition, clé, repère et durée avec les messages de la 0.8.2 ; écran `mise_en_page.rs` (quatre onglets, plan peint par GPUI, glisser aimanté, lecture de l’animation, courbe, contrôles) ; refus si le document a changé ou dépasse 4 Mo ; groupe « Atelier » des projets Dessin ; test d’app ; captures `mise-en-page-*` |
 | Interface | vue « Mon atelier » (dock, Ctrl+7, palette « Mon atelier » et « Nouveau projet »), page projet (Reprendre, Tâches avec « Une tâche à la fois », Terminées, Notes du projet), feuilles Nouveau projet, Ajouter une tâche, Découper une consigne ; captures `atelier-*`, `projet-*`, `nouveau-projet-*` |
 
+## Ce que le Lot 6 prouve
+
+- `asterelle-launcher` : fenêtre GPUI avec la version stable (proposée d’abord) et « Asterelle Rust Aperçu ». Mise à jour automatique au choix, recherche toutes les 15 minutes, retour à la version précédente.
+- L’aperçu se lit dans les préversions `vX.Y.Z-rust.N` : le lanceur actuel et `releases/latest` ne les voient pas, la 0.8.3 reste donc la version par défaut.
+- Téléchargement en HTTPS vers GitHub seulement, taille et SHA-256 contrôlés. Archive dépliée dans un dossier d’attente puis renommée ; une seule installation à la fois.
+- `tests/lifecycle.rs`, contre un serveur local : mise à jour, fichier altéré, coupure, redirection étrangère, chemin qui sort de l’archive, coupure pendant la copie, état illisible, version écartée jamais reproposée, version qui s’arrête au démarrage remplacée par la précédente, désinstallation qui ne touche pas aux notes, fenêtre complète avec une machine simulée.
+- `asterelle_core::migration` : au premier lancement de la version finale, le profil de l’aperçu est copié (jamais déplacé) vers « Asterelle Rust » ; le retour arrière met ce profil de côté sans l’effacer.
+- `outils/paquet.py` : archive avec application, lanceur, licences de toutes les bibliothèques et `SHA256SUMS.txt` ; échec au-delà de 40 Mo.
+- `outils/essai-installateur.ps1`, sur une machine Windows jetable : installation, entrée « Applications installées », raccourcis, ouverture, mauvaise version, retour automatique, désinstallation, profil gardé.
+- Captures `lanceur-*` en 880×640 et 800×560.
+
 ## Limites connues
+
+- Lanceur : les exécutables ne sont pas signés (aucun certificat), SmartScreen peut donc afficher un avertissement. L’installation silencieuse de la version stable passe par son propre programme et n’est pas essayée en CI.
 
 - Hors Windows, le stockage de clés du système manque : les sauvegardes chiffrées s’activent seulement sous Windows (comme `safeStorage` dans la 0.8.3). La restauration marche partout.
 - Le Duo appelle Claude Code (profil Éco : Haiku, un tour, sans outils, budget 0,25 USD) et Codex installés par l’utilisateur. Aucun appel réel n’a été fait ici : les tests utilisent de faux exécutables et des clients simulés.
