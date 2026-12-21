@@ -252,7 +252,7 @@ impl Shell {
             .child(div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Emplacement")).child(places))
             .child(div().max_w(px(420.)).child(field("Rechercher un article", search.clone(), cx)));
         if shown.is_empty() {
-            items = items.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucun article à afficher."));
+            items = items.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucun article à afficher"));
         } else {
             let rows = shown
                 .iter()
@@ -294,7 +294,7 @@ impl Shell {
             book.moves.iter().filter(|m| shown.iter().any(|i| i.id == m.item) && place.as_ref().is_none_or(|p| m.from == *p || m.to == *p)).collect();
         let mut journal = card("stock-journal").child(card_title(Icon::History, "Journal des mouvements", cx));
         if journal_moves.is_empty() {
-            journal = journal.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucun mouvement enregistré pour cette vue."));
+            journal = journal.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucun mouvement enregistré pour cette vue"));
         } else {
             let rows = journal_moves
                 .iter()

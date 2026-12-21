@@ -1147,7 +1147,7 @@ impl Shell {
                     .child(line("Triangles", format!("{} / {}", fr(stats.triangles as f64), fr(budget)), over))
                     .child(line("Mémoire graphique estimée", format!("{} Ko", fr(stats.bytes as f64 / 1024.)), false)),
             )
-            .when(over, |d| d.child(div().text_size(px(13.)).text_color(t.negative).child("Le budget de triangles est dépassé.")));
+            .when(over, |d| d.child(div().text_size(px(13.)).text_color(t.negative).child("Le budget de triangles est dépassé")));
         if !stats.copies.is_empty() {
             out = out.child(self.scene_details("copies", format!("Géométries identiques ({})", stats.copies.len()), cx));
             if self.projets.scene.as_ref().is_some_and(|st| st.open.contains("copies")) {

@@ -247,7 +247,7 @@ impl Shell {
             return;
         }
         let draft = matches!((&editing, &open), (Some(text), Some((path, saved))) if text != saved && selection.iter().any(|(f, _)| f == path));
-        if draft {
+        if draft || selection.iter().any(|(f, _)| self.drafts.get(f).is_some()) {
             return self.versions_notice("Enregistre ou résous le brouillon des fichiers choisis avant de les restaurer.", true, cx);
         }
         let folder = Project::from_path(&st.project).map(|p| p.folder).unwrap_or_default();
@@ -383,7 +383,7 @@ impl Shell {
                     div()
                         .text_size(px(15.))
                         .text_color(t.text_secondary)
-                        .child("La sauvegarde des versions de code et de médias est disponible pour un coffre ouvert sur le disque."),
+                        .child("La sauvegarde des versions de code et de médias est disponible pour un coffre ouvert sur le disque"),
                 )
                 .into_any_element();
         }
@@ -414,7 +414,7 @@ impl Shell {
         let mut out = card("versions-liste", "Versions", cx).w(px(340.)).flex_none().aria_label("Points de retour");
         let Some(st) = self.projets.versions.as_ref() else { return out };
         if st.versions.is_empty() {
-            return out.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Aucun point de retour pour ce projet."));
+            return out.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Aucun point de retour pour ce projet"));
         }
         for (i, v) in st.versions.iter().enumerate() {
             let on = v.id == st.selected;
@@ -453,7 +453,7 @@ impl Shell {
             return card("versions-comparaison", "Comparaison", cx)
                 .flex_1()
                 .min_w(px(420.))
-                .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Enregistre une version du projet pour comparer ses fichiers."));
+                .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Enregistre une version du projet pour comparer ses fichiers"));
         };
         let short = |file: &str| file.get(folder.len() + 1..).unwrap_or(file).to_owned();
         let current = st.reference == "current";

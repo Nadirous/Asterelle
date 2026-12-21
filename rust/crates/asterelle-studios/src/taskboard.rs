@@ -158,7 +158,7 @@ impl Card {
 }
 
 /// `_i` : remplace la case de la ligne `index`, fin de ligne gardée.
-fn rewrite(text: &str, index: usize, f: impl FnOnce(&regex::Captures, &str) -> Result<String, String>) -> Result<String, String> {
+pub(crate) fn rewrite(text: &str, index: usize, f: impl FnOnce(&regex::Captures, &str) -> Result<String, String>) -> Result<String, String> {
     let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
     let Some(raw) = lines.get(index) else { return Err(CHANGED.into()) };
     let (line, cr) = match raw.strip_suffix('\r') {

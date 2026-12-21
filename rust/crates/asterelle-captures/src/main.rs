@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
+use asterelle_app::agenda::Mode;
 use asterelle_app::duo::Stage;
 use asterelle_app::forms::Track;
 use asterelle_app::memoire::Tab;
@@ -418,6 +419,37 @@ fn main() -> Result<()> {
             h.shot(window, &out.join(format!("agenda-{theme}-{tag}.jpg")))?;
             h.with_shell(window, &shell, |s, w, cx| s.open_form(asterelle_app::forms::Kind::Event { existing: None, day: "2026-12-15".into() }, w, cx))?;
             h.shot(window, &out.join(format!("agenda-formulaire-{theme}-{tag}.jpg")))?;
+            for (mode, label) in [(Mode::Week, "semaine"), (Mode::Day, "journee")] {
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.close_form_public(w, cx);
+                    s.set_agenda_mode(mode, cx);
+                })?;
+                h.shot(window, &out.join(format!("agenda-vue-{label}-{theme}-{tag}.jpg")))?;
+            }
+            // Tâches de tout le coffre, puis créneau réservé pour l’une d’elles.
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.set_agenda_mode(Mode::Month, cx);
+                s.open_task_list(cx);
+                s.edit_task_list(|l| (l.expanded, l.filters.status) = (true, "active".into()), cx);
+            })?;
+            h.shot(window, &out.join(format!("agenda-taches-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                let open = s.vault_tasks().iter().find(|c| !c.task.done).map(|c| (c.task.path.clone(), c.task.line));
+                if let Some((path, line)) = open {
+                    s.open_task_slot(&path, line, w, cx);
+                }
+                s.find_slots(cx);
+            })?;
+            h.shot(window, &out.join(format!("agenda-creneau-{theme}-{tag}.jpg")))?;
+            // Cartes d’un cours, réponse montrée.
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.close_form_public(w, cx);
+                s.close_agenda_tool(cx);
+                s.open_course("Études/Cartes mémoire.md", None, w, cx);
+                s.show_course_answer(cx);
+            })?;
+            h.shot(window, &out.join(format!("agenda-cours-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| s.close_course(w, cx))?;
             // Outils de l’agenda 0.8.2 : emploi du temps, import ICS vérifié, minuteur, Google Agenda.
             h.with_shell(window, &shell, |s, w, cx| {
                 s.close_form_public(w, cx);
@@ -1562,6 +1594,39 @@ fn main() -> Result<()> {
                 s.show_preferences_tab("style", cx);
                 s.prefs.scroll.set_offset(gpui::Point::default());
             })?;
+            // Préférences appliquées : palettes, dock, contraste et outils de lecture.
+            if tag.contains("1440") {
+                let before = h.cx.update(|cx| shell.read(cx).prefs.values.clone());
+                for (name, view, set) in [
+                    ("foret-bureau", View::Bureau, json!({ "palette": "Forest", "railNarrow": true })),
+                    ("or-notes", View::Notes, json!({ "palette": "Gold", "surface": "dots", "order": ["journal", "notes", "atlas"], "pins": ["journal", "notes", "atlas"] })),
+                    ("spectre-agenda", View::Agenda, json!({ "palette": "Spectrum", "surface": "grid", "density": "compact" })),
+                    ("contraste-notes", View::Notes, json!({ "contrast": true, "targets": true, "librarySide": "right" })),
+                    ("gris-atlas", View::Atlas, json!({ "vision": "mono", "inspectorSide": "left" })),
+                    ("lecture-notes", View::Notes, json!({ "font": "serif", "leading": 1.9, "width": 60, "sections": true, "guide": true, "pages": "section" })),
+                ] {
+                    h.with_shell(window, &shell, |s, w, cx| {
+                        if let Some(note) = s.vault_note_titled("Optique") {
+                            s.open_note(note, w, cx);
+                            s.finish_editing(cx);
+                        }
+                        s.prefs.values = before.clone();
+                        for (k, v) in set.as_object().unwrap() {
+                            s.set_preference(k, v.clone(), cx);
+                        }
+                        s.go(view, w, cx);
+                    })?;
+                    h.shot(window, &out.join(format!("pref-{name}-{theme}-{tag}.jpg")))?;
+                }
+                h.with_shell(window, &shell, |s, _, cx| s.set_reading_alone(true, cx))?;
+                h.shot(window, &out.join(format!("pref-lecture-seule-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.set_reading_alone(false, cx);
+                    s.prefs.values = before.clone();
+                    let palette = before["palette"].clone();
+                    s.set_preference("palette", palette, cx);
+                })?;
+            }
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.
             h.with_shell(window, &shell, |s, w, cx| {
                 s.go(View::Bureau, w, cx);
@@ -2046,7 +2111,17 @@ fn main() -> Result<()> {
                     {"title": "Problématique claire", "points": 4, "source": "Grille du professeur", "id": "c1", "done": false},
                     {"title": "Arguments illustrés", "points": 6.5, "source": "Grille du professeur", "id": "c2", "done": false}],
                  "questions": [{"id": "q1", "title": "Peut-on citer Spinoza en introduction ?", "done": false}],
-                 "receipts": [], "feedback": [], "correction": ""},
+                 "receipts": [], "feedback": [], "correction": "",
+                 "practice": {
+                    "hints": [{"id": "h1", "title": "Le sens du mot", "body": "Distingue être libre et se croire libre."}, {"id": "h2", "title": "Un exemple", "body": "Pense à la pierre de Spinoza."}],
+                    "reasons": [{"id": "r1", "title": "Du doute à la liberté", "rule": "Cogito", "body": "Douter montre déjà un choix."}],
+                    "examples": [{"id": "e1", "title": "Le joueur d’échecs", "body": "Il choisit, mais dans des règles.", "type": "example"}],
+                    "arguments": [
+                        {"id": "a1", "title": "La liberté semble une illusion", "evidence": "Lettre à Schuller", "source": "", "draft": "Nous croyons choisir parce que nous ignorons les causes qui nous poussent."},
+                        {"id": "a2", "title": "La liberté se construit", "evidence": "", "source": "", "draft": "Comprendre une cause permet déjà de lui répondre."}],
+                    "rephrase": {"points": ["La liberté suppose un choix", "Le déterminisme explique nos actes"], "answer": "La liberté suppose de pouvoir faire un choix."},
+                    "lab": {"question": "", "hypothesis": "", "equipment": "", "observations": "", "conclusion": ""},
+                    "drafts": {"original": "La liberté est un sentiment. La liberté est un choix. La liberté se prouve.", "alternative": ""}}},
                 {"id": "histoire", "title": "Exposé sur la Révolution", "subject": "Histoire", "topic": "1789", "format": "Diaporama", "channel": "platform", "due": "2026-12-16", "minutes": 90,
                  "statement": "Préparer un exposé de dix minutes.", "method": "oral",
                  "steps": [{"id": "o1", "title": "Rechercher les exemples", "days": 7, "done": true}], "parts": [{"id": "o2", "title": "Support de présentation", "done": true}],
@@ -2054,7 +2129,16 @@ fn main() -> Result<()> {
                 {"id": "maths", "title": "Suites numériques", "subject": "Maths", "topic": "Suites", "format": "Feuille", "channel": "email", "due": "2026-12-21", "minutes": 45,
                  "statement": "Exercices 3 à 7 page 112.", "method": "calculation",
                  "steps": [{"id": "m1", "title": "Relever les données et les unités", "days": 3, "done": false}], "parts": [], "instructions": [], "criteria": [], "questions": [], "receipts": [], "feedback": [], "correction": ""}
-            ]});
+            ], "school": {
+                "timeline": [
+                    {"id": "t1", "title": "Révolution française", "from": 1789, "to": 1799, "description": "Des états généraux au coup d’État de Brumaire"},
+                    {"id": "t2", "title": "Premier Empire", "from": 1804, "to": 1814, "description": ""},
+                    {"id": "t3", "title": "Révolution de Juillet", "from": 1830, "to": "", "description": "Les Trois Glorieuses"}],
+                "scores": [
+                    {"id": "n1", "subject": "Maths", "skill": "Suites", "title": "Interrogation", "day": "2026-10-02", "earned": 9.5, "total": 20},
+                    {"id": "n2", "subject": "Maths", "skill": "Suites", "title": "Devoir sur table", "day": "2026-11-06", "earned": 13, "total": 20},
+                    {"id": "n3", "subject": "Maths", "skill": "Suites", "title": "Bac blanc", "day": "2026-12-11", "earned": 15.5, "total": 20}]
+            }});
             h.with_shell(window, &shell, |s, w, cx| {
                 s.open_homework(fiche, w, cx);
                 s.save_homework_public(book.clone(), w, cx);
@@ -2078,6 +2162,26 @@ fn main() -> Result<()> {
                     s.select_homework("histoire", cx);
                 })?;
                 h.shot(window, &out.join(format!("devoirs-remise-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.toggle_homework_panel("receipt", cx);
+                    s.toggle_homework_panel("rubric", cx);
+                    s.select_homework("philo", cx);
+                    s.toggle_homework_panel("practice", cx);
+                    s.reveal_homework_hint("philo", true, cx);
+                })?;
+                h.shot(window, &out.join(format!("devoirs-entrainement-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.toggle_homework_panel("practice", cx);
+                    s.toggle_homework_panel("writing", cx);
+                })?;
+                h.shot(window, &out.join(format!("devoirs-texte-{theme}-{tag}.jpg")))?;
+                for section in ["timeline", "scores"] {
+                    h.with_shell(window, &shell, |s, _, cx| {
+                        s.open_school_journal(cx);
+                        s.set_school_section(section, cx);
+                    })?;
+                    h.shot(window, &out.join(format!("devoirs-suivi-{section}-{theme}-{tag}.jpg")))?;
+                }
             }
             h.close(window)?;
         }

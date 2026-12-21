@@ -506,7 +506,7 @@ impl Shell {
             }
             list = list.child(lanes);
         } else if shown.is_empty() {
-            list = list.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucune fiche à afficher."));
+            list = list.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucune fiche à afficher"));
         } else {
             let table = |caption: &str, heads: &[&str], rows: Vec<Vec<String>>, t: &Theme| {
                 let cell = |s: String, first: bool| div().flex_1().min_w(px(90.)).when(first, |d| d.flex_grow(1.4)).child(s);

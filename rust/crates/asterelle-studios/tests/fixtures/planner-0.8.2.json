@@ -1,0 +1,748 @@
+{
+ "source": "app-0.8.2",
+ "notes": [
+  {
+   "path": "Cours/Optique.md",
+   "text": "# Optique\n- [ ] Rendre le devoir @2026-12-16 <!-- asterelle-task %7B%22id%22%3A%22a1%22%2C%22minutes%22%3A10%2C%22energy%22%3A%22low%22%7D -->\n- [ ] Relire la leçon demain <!-- asterelle-task %7B%22minutes%22%3A45%2C%22energy%22%3A%22high%22%2C%22excerpt%22%3A%22Relire%20p.%2012%22%7D -->\r\n- [x] Finir le schéma <!-- asterelle-task %7B%22minutes%22%3A15%7D -->\n- [ ] préparer\n- [ ] Exercices 3 et 4 avant vendredi <!-- asterelle-task %7B%22minutes%22%3A30%2C%22energy%22%3A%22medium%22%7D -->\n"
+  },
+  {
+   "path": "Projets/Atlas/Notes.md",
+   "text": "- [ ] Dessiner la carte des étoiles du nord <!-- asterelle-task %7B%22minutes%22%3A90%7D -->\n- [ ] Dessiner la carte des étoiles\n* [ ] idée ?\n1. [ ] Appeler le garage <!-- asterelle-task %7B%22clarify%22%3Atrue%2C%22energy%22%3A%22low%22%7D -->\n```\n- [ ] pas une tâche\n```\n"
+  },
+  {
+   "path": "Racine.md",
+   "text": "- [ ] Rendre le dévoir\n- [ ] Acheter du pain <!-- asterelle-task %7B%22minutes%22%3A16%7D -->\n- [ ] Dessiner carte étoiles nord\n- [ ] Réviser la semaine prochaine @2026-13-40\n- [ ] Voir pour la date @2026-02-30 demain\n"
+  }
+ ],
+ "tasks": [
+  {
+   "path": "Cours/Optique.md",
+   "line": 1,
+   "label": "Rendre le devoir",
+   "needs": false,
+   "vague": null
+  },
+  {
+   "path": "Cours/Optique.md",
+   "line": 2,
+   "label": "Relire la leçon demain",
+   "needs": false,
+   "vague": "demain"
+  },
+  {
+   "path": "Cours/Optique.md",
+   "line": 3,
+   "label": "Finir le schéma",
+   "needs": false,
+   "vague": null
+  },
+  {
+   "path": "Cours/Optique.md",
+   "line": 4,
+   "label": "préparer",
+   "needs": true,
+   "vague": null
+  },
+  {
+   "path": "Cours/Optique.md",
+   "line": 5,
+   "label": "Exercices 3 et 4 avant vendredi",
+   "needs": false,
+   "vague": "avant vendredi"
+  },
+  {
+   "path": "Projets/Atlas/Notes.md",
+   "line": 0,
+   "label": "Dessiner la carte des étoiles du nord",
+   "needs": false,
+   "vague": null
+  },
+  {
+   "path": "Projets/Atlas/Notes.md",
+   "line": 1,
+   "label": "Dessiner la carte des étoiles",
+   "needs": false,
+   "vague": null
+  },
+  {
+   "path": "Projets/Atlas/Notes.md",
+   "line": 2,
+   "label": "idée ?",
+   "needs": true,
+   "vague": null
+  },
+  {
+   "path": "Projets/Atlas/Notes.md",
+   "line": 3,
+   "label": "Appeler le garage",
+   "needs": true,
+   "vague": null
+  },
+  {
+   "path": "Racine.md",
+   "line": 0,
+   "label": "Rendre le dévoir",
+   "needs": false,
+   "vague": null
+  },
+  {
+   "path": "Racine.md",
+   "line": 1,
+   "label": "Acheter du pain",
+   "needs": false,
+   "vague": null
+  },
+  {
+   "path": "Racine.md",
+   "line": 2,
+   "label": "Dessiner carte étoiles nord",
+   "needs": false,
+   "vague": null
+  },
+  {
+   "path": "Racine.md",
+   "line": 3,
+   "label": "Réviser la semaine prochaine",
+   "needs": false,
+   "vague": "la semaine prochaine"
+  },
+  {
+   "path": "Racine.md",
+   "line": 4,
+   "label": "Voir pour la date demain",
+   "needs": false,
+   "vague": "demain"
+  }
+ ],
+ "filters": [
+  {
+   "raw": {},
+   "clean": {
+    "status": "all",
+    "minutes": "",
+    "energy": "",
+    "order": "note"
+   },
+   "groups": [
+    {
+     "label": "",
+     "entries": [
+      "Cours/Optique.md:1",
+      "Cours/Optique.md:2",
+      "Cours/Optique.md:3",
+      "Cours/Optique.md:4",
+      "Cours/Optique.md:5",
+      "Projets/Atlas/Notes.md:0",
+      "Projets/Atlas/Notes.md:1",
+      "Projets/Atlas/Notes.md:2",
+      "Projets/Atlas/Notes.md:3",
+      "Racine.md:0",
+      "Racine.md:1",
+      "Racine.md:2",
+      "Racine.md:3",
+      "Racine.md:4"
+     ]
+    }
+   ]
+  },
+  {
+   "raw": {
+    "status": "active"
+   },
+   "clean": {
+    "status": "active",
+    "minutes": "",
+    "energy": "",
+    "order": "note"
+   },
+   "groups": [
+    {
+     "label": "",
+     "entries": [
+      "Cours/Optique.md:1",
+      "Cours/Optique.md:2",
+      "Cours/Optique.md:4",
+      "Cours/Optique.md:5",
+      "Projets/Atlas/Notes.md:0",
+      "Projets/Atlas/Notes.md:1",
+      "Projets/Atlas/Notes.md:2",
+      "Projets/Atlas/Notes.md:3",
+      "Racine.md:0",
+      "Racine.md:1",
+      "Racine.md:2",
+      "Racine.md:3",
+      "Racine.md:4"
+     ]
+    }
+   ]
+  },
+  {
+   "raw": {
+    "status": "done"
+   },
+   "clean": {
+    "status": "done",
+    "minutes": "",
+    "energy": "",
+    "order": "note"
+   },
+   "groups": [
+    {
+     "label": "",
+     "entries": [
+      "Cours/Optique.md:3"
+     ]
+    }
+   ]
+  },
+  {
+   "raw": {
+    "status": "clarify"
+   },
+   "clean": {
+    "status": "clarify",
+    "minutes": "",
+    "energy": "",
+    "order": "note"
+   },
+   "groups": [
+    {
+     "label": "",
+     "entries": [
+      "Cours/Optique.md:4",
+      "Projets/Atlas/Notes.md:2",
+      "Projets/Atlas/Notes.md:3"
+     ]
+    }
+   ]
+  },
+  {
+   "raw": {
+    "status": "quick"
+   },
+   "clean": {
+    "status": "quick",
+    "minutes": "",
+    "energy": "",
+    "order": "note"
+   },
+   "groups": [
+    {
+     "label": "",
+     "entries": [
+      "Cours/Optique.md:1"
+     ]
+    }
+   ]
+  },
+  {
+   "raw": {
+    "minutes": "30"
+   },
+   "clean": {
+    "status": "all",
+    "minutes": "30",
+    "energy": "",
+    "order": "note"
+   },
+   "groups": [
+    {
+     "label": "",
+     "entries": [
+      "Cours/Optique.md:1",
+      "Cours/Optique.md:3",
+      "Cours/Optique.md:5",
+      "Racine.md:1"
+     ]
+    }
+   ]
+  },
+  {
+   "raw": {
+    "minutes": "030",
+    "order": "minutes"
+   },
+   "clean": {
+    "status": "all",
+    "minutes": "30",
+    "energy": "",
+    "order": "minutes"
+   },
+   "groups": [
+    {
+     "label": "15 min ou moins",
+     "entries": [
+      "Cours/Optique.md:1",
+      "Cours/Optique.md:3"
+     ]
+    },
+    {
+     "label": "16 à 30 min",
+     "entries": [
+      "Racine.md:1",
+      "Cours/Optique.md:5"
+     ]
+    }
+   ]
+  },
+  {
+   "raw": {
+    "energy": "low",
+    "order": "energy"
+   },
+   "clean": {
+    "status": "all",
+    "minutes": "",
+    "energy": "low",
+    "order": "energy"
+   },
+   "groups": [
+    {
+     "label": "Légère",
+     "entries": [
+      "Cours/Optique.md:1",
+      "Projets/Atlas/Notes.md:3"
+     ]
+    }
+   ]
+  },
+  {
+   "raw": {
+    "order": "minutes"
+   },
+   "clean": {
+    "status": "all",
+    "minutes": "",
+    "energy": "",
+    "order": "minutes"
+   },
+   "groups": [
+    {
+     "label": "15 min ou moins",
+     "entries": [
+      "Cours/Optique.md:1",
+      "Cours/Optique.md:3"
+     ]
+    },
+    {
+     "label": "16 à 30 min",
+     "entries": [
+      "Racine.md:1",
+      "Cours/Optique.md:5"
+     ]
+    },
+    {
+     "label": "31 à 60 min",
+     "entries": [
+      "Cours/Optique.md:2"
+     ]
+    },
+    {
+     "label": "Plus d’une heure",
+     "entries": [
+      "Projets/Atlas/Notes.md:0"
+     ]
+    },
+    {
+     "label": "Sans estimation",
+     "entries": [
+      "Cours/Optique.md:4",
+      "Projets/Atlas/Notes.md:1",
+      "Projets/Atlas/Notes.md:2",
+      "Projets/Atlas/Notes.md:3",
+      "Racine.md:0",
+      "Racine.md:2",
+      "Racine.md:3",
+      "Racine.md:4"
+     ]
+    }
+   ]
+  },
+  {
+   "raw": {
+    "order": "energy",
+    "status": "active"
+   },
+   "clean": {
+    "status": "active",
+    "minutes": "",
+    "energy": "",
+    "order": "energy"
+   },
+   "groups": [
+    {
+     "label": "Légère",
+     "entries": [
+      "Cours/Optique.md:1",
+      "Projets/Atlas/Notes.md:3"
+     ]
+    },
+    {
+     "label": "Moyenne",
+     "entries": [
+      "Cours/Optique.md:5"
+     ]
+    },
+    {
+     "label": "Soutenue",
+     "entries": [
+      "Cours/Optique.md:2"
+     ]
+    },
+    {
+     "label": "Énergie non renseignée",
+     "entries": [
+      "Cours/Optique.md:4",
+      "Projets/Atlas/Notes.md:0",
+      "Projets/Atlas/Notes.md:1",
+      "Projets/Atlas/Notes.md:2",
+      "Racine.md:0",
+      "Racine.md:1",
+      "Racine.md:2",
+      "Racine.md:3",
+      "Racine.md:4"
+     ]
+    }
+   ]
+  },
+  {
+   "raw": {
+    "status": "rien",
+    "minutes": "9999",
+    "energy": "max",
+    "order": "x"
+   },
+   "clean": {
+    "status": "all",
+    "minutes": "",
+    "energy": "",
+    "order": "note"
+   },
+   "groups": [
+    {
+     "label": "",
+     "entries": [
+      "Cours/Optique.md:1",
+      "Cours/Optique.md:2",
+      "Cours/Optique.md:3",
+      "Cours/Optique.md:4",
+      "Cours/Optique.md:5",
+      "Projets/Atlas/Notes.md:0",
+      "Projets/Atlas/Notes.md:1",
+      "Projets/Atlas/Notes.md:2",
+      "Projets/Atlas/Notes.md:3",
+      "Racine.md:0",
+      "Racine.md:1",
+      "Racine.md:2",
+      "Racine.md:3",
+      "Racine.md:4"
+     ]
+    }
+   ]
+  }
+ ],
+ "folders": [
+  {
+   "folder": "",
+   "list": [
+    "Cours/Optique.md:1",
+    "Cours/Optique.md:2",
+    "Cours/Optique.md:3",
+    "Cours/Optique.md:4",
+    "Cours/Optique.md:5",
+    "Projets/Atlas/Notes.md:0",
+    "Projets/Atlas/Notes.md:1",
+    "Projets/Atlas/Notes.md:2",
+    "Projets/Atlas/Notes.md:3",
+    "Racine.md:0",
+    "Racine.md:1",
+    "Racine.md:2",
+    "Racine.md:3",
+    "Racine.md:4"
+   ]
+  },
+  {
+   "folder": "/",
+   "list": [
+    "Racine.md:0",
+    "Racine.md:1",
+    "Racine.md:2",
+    "Racine.md:3",
+    "Racine.md:4"
+   ]
+  },
+  {
+   "folder": "Projets",
+   "list": [
+    "Projets/Atlas/Notes.md:0",
+    "Projets/Atlas/Notes.md:1",
+    "Projets/Atlas/Notes.md:2",
+    "Projets/Atlas/Notes.md:3"
+   ]
+  },
+  {
+   "folder": "Projets/Atlas",
+   "list": [
+    "Projets/Atlas/Notes.md:0",
+    "Projets/Atlas/Notes.md:1",
+    "Projets/Atlas/Notes.md:2",
+    "Projets/Atlas/Notes.md:3"
+   ]
+  }
+ ],
+ "similar": [
+  [
+   "Cours/Optique.md:1",
+   "Racine.md:0"
+  ],
+  [
+   "Projets/Atlas/Notes.md:0",
+   "Racine.md:2"
+  ],
+  [
+   "Projets/Atlas/Notes.md:0",
+   "Projets/Atlas/Notes.md:1"
+  ],
+  [
+   "Projets/Atlas/Notes.md:1",
+   "Racine.md:2"
+  ]
+ ],
+ "forms": [
+  {
+   "fields": {
+    "title": " Relire ",
+    "due": "2026-12-20",
+    "minutes": "25",
+    "energy": "high"
+   },
+   "ok": "# Optique\n- [ ] Rendre le devoir @2026-12-16 <!-- asterelle-task %7B%22id%22%3A%22a1%22%2C%22minutes%22%3A10%2C%22energy%22%3A%22low%22%7D -->\n- [ ] Relire @2026-12-20 <!-- asterelle-task %7B%22id%22%3A%22id%2D1%22%2C%22minutes%22%3A25%2C%22energy%22%3A%22high%22%2C%22excerpt%22%3A%22Relire%20p.%2012%22%7D -->\r\n- [x] Finir le schéma <!-- asterelle-task %7B%22minutes%22%3A15%7D -->\n- [ ] préparer\n- [ ] Exercices 3 et 4 avant vendredi <!-- asterelle-task %7B%22minutes%22%3A30%2C%22energy%22%3A%22medium%22%7D -->\n"
+  },
+  {
+   "fields": {
+    "title": "Sans rien"
+   },
+   "ok": "# Optique\n- [ ] Rendre le devoir @2026-12-16 <!-- asterelle-task %7B%22id%22%3A%22a1%22%2C%22minutes%22%3A10%2C%22energy%22%3A%22low%22%7D -->\n- [ ] Sans rien <!-- asterelle-task %7B%22id%22%3A%22id%2D1%22%2C%22excerpt%22%3A%22Relire%20p.%2012%22%7D -->\r\n- [x] Finir le schéma <!-- asterelle-task %7B%22minutes%22%3A15%7D -->\n- [ ] préparer\n- [ ] Exercices 3 et 4 avant vendredi <!-- asterelle-task %7B%22minutes%22%3A30%2C%22energy%22%3A%22medium%22%7D -->\n"
+  },
+  {
+   "fields": {
+    "title": "X",
+    "clarify": "yes"
+   },
+   "ok": "# Optique\n- [ ] Rendre le devoir @2026-12-16 <!-- asterelle-task %7B%22id%22%3A%22a1%22%2C%22minutes%22%3A10%2C%22energy%22%3A%22low%22%7D -->\n- [ ] X <!-- asterelle-task %7B%22id%22%3A%22id%2D1%22%2C%22clarify%22%3Atrue%2C%22excerpt%22%3A%22Relire%20p.%2012%22%7D -->\r\n- [x] Finir le schéma <!-- asterelle-task %7B%22minutes%22%3A15%7D -->\n- [ ] préparer\n- [ ] Exercices 3 et 4 avant vendredi <!-- asterelle-task %7B%22minutes%22%3A30%2C%22energy%22%3A%22medium%22%7D -->\n"
+  },
+  {
+   "fields": {
+    "title": ""
+   },
+   "error": "Écris un intitulé de 180 caractères maximum sur une ligne."
+  },
+  {
+   "fields": {
+    "title": "a",
+    "minutes": "0"
+   },
+   "error": "Indique une durée entre 1 et 1 440 minutes."
+  },
+  {
+   "fields": {
+    "title": "a",
+    "minutes": "1441"
+   },
+   "error": "Indique une durée entre 1 et 1 440 minutes."
+  },
+  {
+   "fields": {
+    "title": "a",
+    "due": "2026-02-30"
+   },
+   "error": "Choisis une échéance valide."
+  },
+  {
+   "fields": {
+    "title": "a",
+    "energy": "max"
+   },
+   "error": "Choisis un niveau d’énergie."
+  }
+ ],
+ "events": [
+  {
+   "day": "2026-12-16",
+   "time": "10:00",
+   "duration": 60,
+   "bufferBefore": 15,
+   "bufferAfter": 10
+  },
+  {
+   "day": "2026-12-16",
+   "time": "14:00"
+  },
+  {
+   "day": "2026-12-17",
+   "time": ""
+  },
+  {
+   "day": "2026-12-18",
+   "time": "23:30",
+   "duration": 90
+  }
+ ],
+ "slots": [
+  {
+   "day": "2026-12-16",
+   "from": "09:00",
+   "to": "12:00",
+   "duration": 30,
+   "bufferBefore": 0,
+   "bufferAfter": 0,
+   "ok": [
+    "09:00",
+    "09:15",
+    "11:15",
+    "11:30"
+   ]
+  },
+  {
+   "day": "2026-12-16",
+   "from": "09:00",
+   "to": "18:00",
+   "duration": 60,
+   "bufferBefore": 15,
+   "bufferAfter": 15,
+   "ok": [
+    "11:30",
+    "11:45",
+    "12:00",
+    "12:15",
+    "12:30",
+    "12:45",
+    "14:45",
+    "15:00",
+    "15:15",
+    "15:30",
+    "15:45",
+    "16:00",
+    "16:15",
+    "16:30",
+    "16:45"
+   ]
+  },
+  {
+   "day": "2026-12-17",
+   "from": "09:00",
+   "to": "18:00",
+   "duration": 30,
+   "bufferBefore": 0,
+   "bufferAfter": 0,
+   "ok": []
+  },
+  {
+   "day": "2026-12-15",
+   "from": "23:00",
+   "to": "23:59",
+   "duration": 20,
+   "bufferBefore": 0,
+   "bufferAfter": 0,
+   "ok": [
+    "23:00",
+    "23:15",
+    "23:30"
+   ]
+  },
+  {
+   "day": "2026-12-16",
+   "from": "12:00",
+   "to": "12:00",
+   "duration": 30,
+   "bufferBefore": 0,
+   "bufferAfter": 0,
+   "error": "Choisis une plage dont la fin suit le début."
+  },
+  {
+   "day": "2026-12-16",
+   "from": "09:00",
+   "to": "18:00",
+   "duration": 0,
+   "bufferBefore": 0,
+   "bufferAfter": 0,
+   "error": "Vérifie la durée et les marges."
+  }
+ ],
+ "free": [
+  {
+   "day": "2026-12-16",
+   "time": "10:30",
+   "duration": 30,
+   "bufferBefore": 0,
+   "bufferAfter": 0,
+   "ok": false
+  },
+  {
+   "day": "2026-12-16",
+   "time": "11:15",
+   "duration": 30,
+   "bufferBefore": 5,
+   "bufferAfter": 0,
+   "ok": true
+  },
+  {
+   "day": "2026-12-16",
+   "time": "11:15",
+   "duration": 30,
+   "bufferBefore": 10,
+   "bufferAfter": 0,
+   "ok": false
+  },
+  {
+   "day": "2026-12-16",
+   "time": "23:45",
+   "duration": 30,
+   "bufferBefore": 0,
+   "bufferAfter": 0,
+   "ok": false
+  },
+  {
+   "day": "2026-12-16",
+   "time": "00:00",
+   "duration": 30,
+   "bufferBefore": 5,
+   "bufferAfter": 0,
+   "ok": false
+  },
+  {
+   "day": "2026-12-17",
+   "time": "09:00",
+   "duration": 30,
+   "bufferBefore": 0,
+   "bufferAfter": 0,
+   "ok": false
+  },
+  {
+   "day": "2026-12-18",
+   "time": "22:00",
+   "duration": 90,
+   "bufferBefore": 0,
+   "bufferAfter": 0,
+   "ok": true
+  }
+ ],
+ "minutes": [
+  [
+   5,
+   "5 min"
+  ],
+  [
+   60,
+   "1 h"
+  ],
+  [
+   75,
+   "1 h 15 min"
+  ],
+  [
+   1440,
+   "24 h"
+  ]
+ ]
+}

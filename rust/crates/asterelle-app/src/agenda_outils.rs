@@ -73,6 +73,7 @@ pub enum Tool {
     Week { start: NaiveDate, filter: String },
     Clock { title: Entity<TextEditor>, minutes: Entity<TextEditor> },
     Google(GoogleState),
+    Tasks(crate::taches::TaskList),
 }
 
 /// Liaison Google gardée dans les réglages, protégée par le système (`settings.calendarOAuth`).
@@ -582,6 +583,7 @@ impl Shell {
             .flex()
             .flex_wrap()
             .gap(space::S2)
+            .child(button("agenda-taches", "Tâches du coffre", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, _, cx| this.open_task_list(cx))))
             .child(button("agenda-semaine", "Emploi du temps", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, _, cx| this.open_timetable(cx))))
             .child(button("agenda-minuteur", "Minuteur", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, w, cx| this.open_focus_clock(w, cx))))
             .child(button("agenda-importer", "Importer un agenda", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, _, cx| this.open_calendar_import(cx))))
@@ -593,12 +595,14 @@ impl Shell {
 
     pub(crate) fn render_agenda_tool(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let t = cx.theme().clone();
+        let tasks = matches!(self.agenda_tool, Some(Tool::Tasks(_))).then(|| self.tasks_body(cx));
         let tool = self.agenda_tool.as_ref()?;
         let (title, body): (&str, AnyElement) = match tool {
             Tool::Import(st) => ("Importer un agenda ICS", self.import_body(st, cx)),
             Tool::Week { start, filter } => ("Emploi du temps", self.week_body(*start, filter, cx)),
             Tool::Clock { title, minutes } => (minuteur::TITLE, self.clock_body(title.clone(), minutes.clone(), cx)),
             Tool::Google(g) => ("Relier Google Agenda", self.google_body(g, cx)),
+            Tool::Tasks(_) => ("Tâches du coffre", tasks?),
         };
         let close = button("agenda-outil-fermer", "Revenir au jour", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
@@ -771,9 +775,9 @@ impl Shell {
     fn google_body(&self, g: &GoogleState, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let small = |s: &str| div().text_size(px(14.)).line_height(px(22.)).text_color(t.text_secondary).child(s.to_owned());
-        let mut col = div().flex().flex_col().gap(space::S3).max_w(px(640.)).child(small("L’accès en lecture se renouvelle lorsque tu consultes ton agenda depuis Asterelle."));
+        let mut col = div().flex().flex_col().gap(space::S3).max_w(px(640.)).child(small("L’accès en lecture se renouvelle lorsque tu consultes ton agenda depuis Asterelle"));
         if g.status.linked {
-            col = col.child(small("Google Agenda est relié.")).child(
+            col = col.child(small("Google Agenda est relié")).child(
                 div()
                     .flex()
                     .flex_wrap()
@@ -786,18 +790,18 @@ impl Shell {
                     .child(button("google-deconnecter", "Déconnecter Google Agenda", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, _, cx| this.disconnect_calendar(cx)))),
             );
         } else {
-            col = col.child(small("Choisis le fichier JSON d’un client OAuth Google de type Application de bureau, puis autorise la lecture dans ton navigateur."));
+            col = col.child(small("Choisis le fichier JSON d’un client OAuth Google de type Application de bureau, puis autorise la lecture dans ton navigateur"));
             col = if g.available {
                 col.child(div().flex().child(
                     button("google-config", "Choisir la configuration OAuth", ButtonKind::Primary, cx).on_click(cx.listener(|this, _, w, cx| this.choose_calendar_config(w, cx))),
                 ))
             } else {
-                col.child(small("Le coffre de clés du système est indisponible."))
+                col.child(small("Le coffre de clés du système est indisponible"))
             };
         }
         if g.listed {
             if g.events.is_empty() {
-                col = col.child(small("Aucun événement dans cette période."));
+                col = col.child(small("Aucun événement dans cette période"));
             } else {
                 let mut list = div().flex().flex_col().gap(space::S1);
                 for e in &g.events {

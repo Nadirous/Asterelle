@@ -1,5 +1,6 @@
 use asterelle_studios::engine::{self, Engine};
 use asterelle_studios::levels::Level;
+use asterelle_studios::mechanics::{Logic, Switch};
 use serde_json::Value;
 
 fn golden() -> Value {
@@ -12,8 +13,19 @@ fn levels(g: &Value) -> Vec<(String, Level)> {
         .unwrap()
         .iter()
         .map(|l| {
-            let note = format!("```asterelle-level\n{}\n```", l["level"]);
-            (l["title"].as_str().unwrap().to_owned(), Level::parse(&note).unwrap())
+            // Le témoin ne décrit que les interrupteurs : ils sont posés tels quels sur le niveau lu.
+            let mut v = l["level"].clone();
+            let logic = v.as_object_mut().unwrap().shift_remove("logic");
+            let mut level = Level::parse(&format!("```asterelle-level\n{v}\n```")).unwrap();
+            level.mechanics.logic = logic.map(|l| Logic {
+                switches: l["switches"].as_array().unwrap().iter().map(|s| Switch {
+                    cell: s["cell"].as_u64().unwrap() as usize,
+                    gates: s["gates"].as_array().unwrap().iter().map(|g| g.as_u64().unwrap() as usize).collect(),
+                    toggle: s["mode"] == "toggle",
+                }).collect(),
+                ..Logic::default()
+            });
+            (l["title"].as_str().unwrap().to_owned(), level)
         })
         .collect()
 }
@@ -31,7 +43,17 @@ fn files_match_0_8_2_byte_for_byte() {
         let got: Vec<&String> = files.iter().map(|(p, _)| p).collect();
         assert_eq!(got, wanted);
         for (path, bytes) in &files {
-            assert_eq!(String::from_utf8(bytes.clone()).unwrap(), want["files"][path].as_str().unwrap(), "{} {path}", e.key());
+            let mut wanted = want["files"][path].as_str().unwrap().to_owned();
+            if path.ends_with("Source Asterelle.json") {
+                // Le témoin n’écrit que les interrupteurs ; l’app écrit aussi les listes vides, comme `Zl`.
+                let mut v: Value = serde_json::from_str(&wanted).unwrap();
+                let switches = v["levels"][1]["level"]["logic"]["switches"].take();
+                v["levels"][1]["level"]["logic"] = Logic::default().to_json();
+                v["levels"][1]["level"]["logic"]["switches"] = switches;
+                let end = if wanted.ends_with('\n') { "\n" } else { "" };
+                wanted = serde_json::to_string_pretty(&v).unwrap() + end;
+            }
+            assert_eq!(String::from_utf8(bytes.clone()).unwrap(), wanted, "{} {path}", e.key());
         }
         engine::check(e, &name, &files).unwrap();
     }

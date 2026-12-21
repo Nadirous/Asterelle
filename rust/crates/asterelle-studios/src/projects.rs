@@ -347,6 +347,11 @@ pub const BAD_DUE: &str = "Choisis une échéance valide.";
 
 /// `Im()` : ajoute une tâche en tête de fiche, après le titre.
 pub fn add_task(text: &str, title: &str, due: Option<&str>) -> Result<String, String> {
+    add_task_with(text, title, due, "")
+}
+
+/// Comme `add_task`, avec le commentaire `asterelle-task` de fin de ligne.
+pub(crate) fn add_task_with(text: &str, title: &str, due: Option<&str>, meta: &str) -> Result<String, String> {
     let title = title.trim();
     if title.is_empty() || title.chars().count() > 180 || title.contains(['\r', '\n']) {
         return Err(BAD_TASK.into());
@@ -367,7 +372,7 @@ pub fn add_task(text: &str, title: &str, due: Option<&str>) -> Result<String, St
     let sep = if sep == "\n\n" { format!("{eol}{eol}") } else { sep.to_owned() };
     let due = due.map(|d| format!(" @{d}")).unwrap_or_default();
     let gap = if LEADING_TASK.is_match(rest) { "" } else { eol };
-    Ok(format!("{head}{sep}- [ ] {title}{due}{eol}{gap}{rest}"))
+    Ok(format!("{head}{sep}- [ ] {title}{due}{meta}{eol}{gap}{rest}"))
 }
 
 pub const BAD_DIRECTIONS: &str = "Prépare jusqu’à 18 étapes de 230 caractères chacune.";

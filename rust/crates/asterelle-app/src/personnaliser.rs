@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use asterelle_core::preferences::{self as prefs, NAV, VIEWS};
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, icon_button, keycap, meta, segmented};
-use asterelle_ui::theme::{ActiveTheme, font, radius, space};
+use asterelle_ui::theme::{ActiveTheme, Mark, Surface, font, radius, space};
 use asterelle_ui::{Matter, Theme};
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -37,11 +37,15 @@ pub struct PrefState {
     pub system_reduced: bool,
     /// Défilement de la page des réglages.
     pub scroll: gpui::ScrollHandle,
+    /// Espace dont la teinte est appliquée.
+    applied: &'static str,
+    /// Dernier problème signalé par un son.
+    pub(crate) sounded: SharedString,
 }
 
 impl PrefState {
     pub fn new(system_reduced: bool) -> Self {
-        Self { values: prefs::normalize(&json!({})), profiles: Vec::new(), tab: "style", space: "home", system_reduced, scroll: gpui::ScrollHandle::new() }
+        Self { values: prefs::normalize(&json!({})), profiles: Vec::new(), tab: "style", space: "home", system_reduced, scroll: gpui::ScrollHandle::new(), applied: "home", sounded: SharedString::default() }
     }
 
     pub fn reduced(&self) -> bool {
@@ -73,31 +77,73 @@ fn hex(s: &str) -> Option<Hsla> {
     u32::from_str_radix(s.strip_prefix('#')?, 16).ok().filter(|_| s.len() == 7).map(|v| rgb(v).into())
 }
 
-/// Encre lisible sur une couleur choisie (même seuil que la 0.8.2).
-fn ink_on(s: &str) -> Hsla {
-    let lin = |i: usize| {
-        let v = u8::from_str_radix(&s[i..i + 2], 16).unwrap_or(0) as f64 / 255.;
-        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
-    };
-    let l = lin(1) * 0.2126 + lin(3) * 0.7152 + lin(5) * 0.0722;
-    if l > 0.179 { rgb(0x000000).into() } else { rgb(0xffffff).into() }
+fn mark(v: &Value, default: Mark) -> Mark {
+    match v.as_str() {
+        Some("circle") => Mark::Circle,
+        Some("diamond") => Mark::Diamond,
+        Some("square") => Mark::Square,
+        Some("triangle") => Mark::Triangle,
+        _ => default,
+    }
 }
 
-/// Thème de l’aperçu avec la couleur principale et le contraste choisis.
-pub fn themed(matter: Matter, values: &Value) -> Theme {
-    let mut t = Theme::for_matter(matter);
-    let accent = values["accent"].as_str().unwrap_or("");
-    if let Some(c) = hex(accent) {
-        t.accent = c;
-        t.on_accent = ink_on(accent);
-        t.accent_ink = if matter == Matter::Papier { Hsla { l: c.l.min(0.38), ..c } } else { c };
+/// Thème des préférences pour un espace : palette, couleur principale ou teinte de l’espace,
+/// contraste, verre, mesures des commandes, lecture et perception simulée.
+pub fn themed(matter: Matter, values: &Value, space: &str) -> Theme {
+    let v = values;
+    let on = |k: &str| v[k] == json!(true);
+    let number = |k: &str, default: f64| v[k].as_f64().unwrap_or(default) as f32;
+    let mut t = Theme::palette(v["palette"].as_str().unwrap_or("Signature"), matter);
+    if let Some(c) = hex(v["tints"][space].as_str().unwrap_or("")).or_else(|| hex(v["accent"].as_str().unwrap_or(""))) {
+        t.set_accent(c);
     }
-    if values["contrast"] == json!(true) {
+    // « Transparence du verre » : 70 % garde le voile d’origine, 0 % donne une surface pleine.
+    let glass = number("glass", 70.) / 70.;
+    t.glass_tint.a = (1. - (1. - t.glass_tint.a) * glass).clamp(0., 1.);
+    if on("contrast") || v["graphics"] == json!("economy") {
+        t.glass_tint = t.card;
+    }
+    if on("contrast") {
         t.text_muted = t.text_secondary;
         t.text_secondary = t.text;
-        t.hairline = t.hairline_strong;
+        t.hairline = Hsla { a: 0.28, ..t.text };
+        t.hairline_strong = Hsla { a: 0.45, ..t.text };
     }
-    t
+    let control = if on("touch") {
+        48.
+    } else if on("targets") {
+        44.
+    } else {
+        match v["density"].as_str() {
+            Some("compact") => 32.,
+            Some("large") => 44.,
+            _ => 36.,
+        }
+    };
+    let large = on("touch") || on("targets");
+    t.look.control = px(control);
+    t.look.square = px(if large { control } else { 32. });
+    t.look.row = px(if large { control } else { 36. });
+    t.look.compact_dock = on("railNarrow");
+    t.look.reflection = if on("contrast") { 0. } else { number("reflections", 65.) / 100. };
+    t.look.lighting = number("lighting", 70.) / 100.;
+    t.look.marks = [mark(&v["workMark"], Mark::Circle), mark(&v["waitMark"], Mark::Diamond), mark(&v["doneMark"], Mark::Square)];
+    t.look.surface = match v["surface"].as_str() {
+        Some("grid") => Surface::Grid,
+        Some("dots") => Surface::Dots,
+        _ => Surface::Solid,
+    };
+    t.look.reading.family = match v["font"].as_str() {
+        Some("serif") => "Georgia",
+        Some("human") => "Verdana",
+        Some("mono") => font::MONO,
+        _ => font::UI,
+    };
+    t.look.reading.leading = number("leading", 1.65);
+    t.look.reading.width = number("width", 75.);
+    t.look.reading.margin = number("margin", 24.);
+    t.look.reading.size = 15. * v["scale"]["notes"].as_f64().unwrap_or(100.) as f32 / 100.;
+    t.seen_as(v["vision"].as_str().unwrap_or("off"))
 }
 
 fn number_label(v: f64, step: f64) -> String {
@@ -133,11 +179,92 @@ impl Shell {
         if self.prefs.values["appearance"] == json!("day") { Matter::Papier } else { Matter::Nuit }
     }
 
-    /// Applique ce que l’aperçu sait rendre : apparence, couleur principale,
-    /// contraste et animations.
+    /// Espace de la 0.8.2 affiché : il porte sa teinte et ses raccourcis.
+    pub fn space_key(&self) -> &'static str {
+        match self.view {
+            View::Notes => "notes",
+            View::Atlas => "atlas",
+            View::Agenda => "agenda",
+            View::Journal => "journal",
+            View::Projets if self.projets.open.is_some() => "project",
+            View::Bureau | View::Projets | View::Espaces | View::Reglages => "home",
+        }
+    }
+
+    /// Change de teinte avec l’espace ; appelé au début du dessin.
+    pub(crate) fn follow_space(&mut self, cx: &mut Context<Self>) {
+        let space = self.space_key();
+        if space != std::mem::replace(&mut self.prefs.applied, space) {
+            let theme = themed(self.matter_of_preferences(), &self.prefs.values, space);
+            cx.set_global(theme);
+        }
+    }
+
+    /// Raccourci propre à l’espace affiché (`v5`) ; vrai s’il a servi.
+    pub(crate) fn space_shortcut(&mut self, k: &gpui::Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let m = &k.modifiers;
+        if (m.control as u8) + (m.alt as u8) + (m.shift as u8) < 2 || k.key.len() != 1 {
+            return false;
+        }
+        let mut typed = String::new();
+        for (on, name) in [(m.control, "Ctrl+"), (m.alt, "Alt+"), (m.shift, "Shift+")] {
+            if on {
+                typed.push_str(name);
+            }
+        }
+        typed.push_str(&k.key.to_uppercase());
+        let action = self.prefs.values["shortcuts"][self.space_key()].as_object().and_then(|m| m.iter().find(|(_, v)| v.as_str() == Some(typed.as_str())).map(|(k, _)| k.clone()));
+        match action.as_deref() {
+            Some("search") => self.open_palette("", window, cx),
+            Some("capture") => self.open_form(Kind::Capture, window, cx),
+            Some("new") => self.open_form(Kind::NewNote, window, cx),
+            Some("preferences") => {
+                self.go(View::Reglages, window, cx);
+                self.show_preferences_tab("style", cx);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    pub(crate) fn quiet_now(&self) -> bool {
+        prefs::quiet(&self.prefs.values, &self.clock.time)
+    }
+
+    /// Son bref pour un nouveau problème affiché, sauf pendant les horaires silencieux.
+    /// Renvoie la note à jouer.
+    pub(crate) fn alert_tone(&mut self) -> Option<u32> {
+        let text = self.notice.as_ref().filter(|n| n.problem).map(|n| n.text.clone()).unwrap_or_default();
+        let fresh = text != std::mem::replace(&mut self.prefs.sounded, text.clone()) && !text.is_empty();
+        (fresh && self.prefs.values["sound"] == json!(true) && !self.quiet_now()).then(|| match self.prefs.values["soundTone"].as_str() {
+            Some("clear") => 660,
+            Some("low") => 330,
+            _ => 440,
+        })
+    }
+
+    /// Onglets du dock : ceux du menu de la 0.8.2, dans l’ordre choisi, sans les retirés.
+    pub(crate) fn dock_spaces(&self) -> Vec<&'static str> {
+        let list = |k: &str| self.prefs.values[k].as_array().cloned().unwrap_or_default();
+        let pins = list("pins");
+        list("order").iter().filter(|v| pins.contains(v)).filter_map(|v| NAV.iter().copied().find(|n| *v == **n)).collect()
+    }
+
+    /// Panneau « Coffre » des Notes, fermé seulement si l’utilisateur l’a fermé.
+    pub fn library_open(&self) -> bool {
+        self.prefs.values["panels"]["notes"]["library"] != json!(false)
+    }
+
+    pub fn show_library(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.prefs.values["panels"]["notes"]["library"] = json!(on);
+        self.commit_preferences(cx);
+    }
+
+    /// Applique toutes les préférences que l’aperçu sait rendre.
     pub(crate) fn apply_preferences(&mut self, cx: &mut Context<Self>) {
-        let matter = self.matter_of_preferences();
-        cx.set_global(themed(matter, &self.prefs.values));
+        self.prefs.applied = self.space_key();
+        let theme = themed(self.matter_of_preferences(), &self.prefs.values, self.prefs.applied);
+        cx.set_global(theme);
         let reduced = self.prefs.reduced();
         if reduced != self.reduced_motion {
             self.reduced_motion = reduced;
@@ -471,21 +598,41 @@ impl Shell {
             div()
                 .flex()
                 .flex_col()
-                .child(self.pref_check("railNarrow", "Réduire le menu latéral", cx))
+                .child(self.pref_check("railNarrow", "Dock sans libellés", cx))
                 .child(self.pref_check("contrast", "Contraste renforcé", cx))
                 .child(self.pref_check("targets", "Grandes zones de clic et de toucher", cx))
-                .child(self.pref_check("touch", "Disposition tactile avec navigation en bas", cx))
+                .child(self.pref_check("touch", "Commandes tactiles, encore plus grandes", cx))
                 .into_any_element(),
             div()
                 .flex()
                 .flex_col()
                 .gap(space::S3)
                 .child(div().text_size(px(14.)).text_color(cx.theme().text).child("Repères d’état"))
+                .child(self.marks_sample(cx))
                 .child(self.pref_choice("workMark", "En cours", own(&prefs::MARKS), cx))
                 .child(self.pref_choice("waitMark", "En attente", own(&prefs::MARKS), cx))
                 .child(self.pref_choice("doneMark", "Terminé", own(&prefs::MARKS), cx))
                 .into_any_element(),
         ]
+    }
+
+    /// Les trois repères tels qu’ils apparaissent dans les listes.
+    fn marks_sample(&self, cx: &mut Context<Self>) -> gpui::Div {
+        use asterelle_ui::theme::State;
+        let t = cx.theme().clone();
+        let one = |state, color, label: &'static str| {
+            div()
+                .flex()
+                .items_center()
+                .gap(space::S2)
+                .child(asterelle_ui::components::state_mark(state, color, cx))
+                .child(div().text_size(px(13.)).text_color(t.text_secondary).child(label))
+        };
+        div().flex().gap(space::S5).children([
+            one(State::Work, t.accent, "En cours"),
+            one(State::Wait, t.text_muted, "En attente"),
+            one(State::Done, t.positive, "Terminé"),
+        ])
     }
 
     fn spaces_tab(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -503,6 +650,11 @@ impl Shell {
         let selected = VIEWS.iter().position(|(k, _)| *k == space).unwrap_or(0);
         let scale = v["scale"][space].as_f64().unwrap_or(100.);
         let tint = v["tints"][space].as_str().unwrap_or("").to_owned();
+        // Seule la lecture des notes se met à l’échelle : le réglage n’est montré que là où il agit.
+        let mut sizes = vec![self.pref_color("pref-teinte", "Couleur de cet espace", tint, cx, |s, c, cx| s.set_space_value("tints", json!(c), cx))];
+        if space == "notes" {
+            sizes.insert(0, self.pref_range("pref-taille", "Taille du texte des notes", scale, 80., 150., 5., " %", cx, |s, n, cx| s.set_space_value("scale", prefs::number(n), cx)));
+        }
         let mut out = vec![
             div()
                 .flex()
@@ -511,11 +663,7 @@ impl Shell {
                 .child(self.pref_label("Espace à personnaliser", cx))
                 .child(div().flex().child(segmented("pref-espace", spaces, selected, cx).flex_wrap()))
                 .into_any_element(),
-            Self::pref_grid(vec![
-                self.pref_range("pref-taille", "Taille dans cet espace", scale, 80., 150., 5., " %", cx, |s, n, cx| s.set_space_value("scale", prefs::number(n), cx)),
-                self.pref_color("pref-teinte", "Couleur de cet espace", tint, cx, |s, c, cx| s.set_space_value("tints", json!(c), cx)),
-            ])
-            .into_any_element(),
+            Self::pref_grid(sizes).into_any_element(),
         ];
         if NAV.contains(&space) {
             let name = v["names"][space].as_str().unwrap_or("").to_owned();
@@ -607,12 +755,7 @@ impl Shell {
         let t = cx.theme().clone();
         let v = &self.prefs.values;
         let (leading, width, margin) = (v["leading"].as_f64().unwrap_or(1.65), v["width"].as_f64().unwrap_or(75.), v["margin"].as_f64().unwrap_or(24.));
-        let family = match v["font"].as_str() {
-            Some("serif") => "Georgia",
-            Some("human") => "Verdana",
-            Some("mono") => font::MONO,
-            _ => font::UI,
-        };
+        let family = t.look.reading.family;
         vec![
             self.pref_choice("font", "Police de lecture", prefs::FONTS.iter().map(|(k, l)| (*k, (*l).to_string())).collect(), cx),
             Self::pref_grid(vec![
@@ -768,7 +911,7 @@ impl Shell {
             .flex_col()
             .gap(space::S4)
             .child(card_title(Icon::SlidersHorizontal, "Personnaliser Asterelle", cx))
-            .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Les changements s’appliquent au fur et à mesure."))
+            .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Les changements s’appliquent au fur et à mesure"))
             .child(div().flex().child(segmented("pref-onglets", tabs, selected, cx).flex_wrap()))
             .child(div().flex().flex_col().gap(space::S5).children(body))
     }
@@ -780,13 +923,34 @@ mod tests {
 
     #[test]
     fn a_chosen_accent_keeps_readable_ink() {
-        let t = themed(Matter::Nuit, &json!({ "accent": "#eed9ac", "contrast": true }));
-        assert_eq!(t.on_accent, Hsla::from(rgb(0x000000)));
+        let t = themed(Matter::Nuit, &json!({ "accent": "#eed9ac", "contrast": true }), "home");
+        assert!(asterelle_ui::theme::contrast(t.on_accent, t.accent) >= 7.);
         assert_eq!(t.text_secondary, Theme::for_matter(Matter::Nuit).text);
-        let t = themed(Matter::Papier, &json!({ "accent": "#6d4aa7" }));
+        let t = themed(Matter::Papier, &json!({ "accent": "#6d4aa7" }), "home");
         assert_eq!(t.on_accent, Hsla::from(rgb(0xffffff)));
-        assert!(t.accent_ink.l <= 0.38);
+        assert!(asterelle_ui::theme::contrast(t.accent_ink, t.page) >= 4.5);
         assert_eq!(start_view("journal"), View::Journal);
         assert_eq!(start_view("coworking"), View::Bureau);
+    }
+
+    #[test]
+    fn stored_preferences_reach_the_tokens() {
+        let base = themed(Matter::Nuit, &json!({}), "home");
+        assert_eq!(base.look, Theme::nuit().look, "sans choix, les mesures d’origine");
+        assert!((base.glass_tint.a - Theme::nuit().glass_tint.a).abs() < 1e-6);
+        let v = json!({
+            "palette": "Forest", "tints": { "atlas": "#acccf2" }, "density": "compact", "surface": "dots", "font": "serif", "leading": 2.0,
+            "width": 60, "margin": 40, "scale": { "notes": 120 }, "glass": 0, "workMark": "triangle", "railNarrow": true, "graphics": "balanced"
+        });
+        let t = themed(Matter::Nuit, &v, "atlas");
+        assert_eq!(t.page, Theme::palette("Forest", Matter::Nuit).page);
+        assert_eq!(t.accent, Hsla::from(rgb(0xacccf2)), "teinte propre à l’Atlas");
+        assert_eq!(themed(Matter::Nuit, &v, "notes").accent, Theme::palette("Forest", Matter::Nuit).accent);
+        assert_eq!((t.look.control, t.look.surface, t.look.compact_dock, t.look.marks[0]), (px(32.), Surface::Dots, true, Mark::Triangle));
+        assert_eq!((t.look.reading.family, t.look.reading.size, t.look.reading.measure()), ("Georgia", 18., px(648.)));
+        assert_eq!(t.glass_tint.a, 1., "verre à 0 % : surface pleine");
+        let t = themed(Matter::Papier, &json!({ "targets": true, "contrast": true, "vision": "mono" }), "home");
+        assert_eq!((t.look.square, t.look.row), (px(44.), px(44.)));
+        assert!(t.accent.s < 0.02 && t.hairline.a > 0.2);
     }
 }

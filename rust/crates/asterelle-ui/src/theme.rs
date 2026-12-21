@@ -48,6 +48,132 @@ pub struct Theme {
     pub negative: Hsla,
     /// Couleurs des familles de notes : réservées aux moments (Atlas, scène).
     pub constellations: [Hsla; 8],
+    /// Mesures choisies dans « Personnaliser Asterelle » : elles voyagent avec les couleurs.
+    pub look: Look,
+}
+
+/// Ce que l’utilisateur règle en plus des couleurs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Look {
+    /// Hauteur des boutons de commande.
+    pub control: Pixels,
+    /// Côté des boutons à icône seule.
+    pub square: Pixels,
+    /// Hauteur des lignes de liste.
+    pub row: Pixels,
+    pub reading: Reading,
+    /// Dock sans libellés.
+    pub compact_dock: bool,
+    /// Trait clair en haut des surfaces en verre, de 0 à 1.
+    pub reflection: f32,
+    /// Lumière de la scène, de 0 à 1.
+    pub lighting: f32,
+    /// Formes des repères : en cours, en attente, terminé.
+    pub marks: [Mark; 3],
+    pub surface: Surface,
+}
+
+/// Forme d’un repère d’état.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    Circle,
+    Diamond,
+    Square,
+    Triangle,
+}
+
+/// État montré par un repère ; l’ordre est celui de `Look::marks`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Work,
+    Wait,
+    Done,
+}
+
+/// Fond des espaces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Surface {
+    Solid,
+    Grid,
+    Dots,
+}
+
+/// Mise en page des notes ouvertes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reading {
+    pub family: &'static str,
+    /// Taille du texte courant.
+    pub size: f32,
+    pub leading: f32,
+    /// Largeur du texte, en caractères.
+    pub width: f32,
+    /// Marge intérieure, en pixels.
+    pub margin: f32,
+}
+
+impl Default for Reading {
+    fn default() -> Self {
+        Self { family: font::UI, size: 15., leading: 1.65, width: 75., margin: 24. }
+    }
+}
+
+impl Reading {
+    /// Largeur du texte en pixels : 0,6 cadratin par caractère.
+    pub fn measure(&self) -> Pixels {
+        px(self.width * self.size * 0.6)
+    }
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            control: px(36.),
+            square: px(32.),
+            row: px(36.),
+            reading: Reading::default(),
+            compact_dock: false,
+            reflection: 0.65,
+            lighting: 0.7,
+            marks: [Mark::Circle, Mark::Diamond, Mark::Square],
+            surface: Surface::Solid,
+        }
+    }
+}
+
+/// Teintes d’une palette de la 0.8.2 : teinte et force des surfaces, accent.
+struct Tint {
+    hue: f32,
+    /// Multiplie la saturation des surfaces de Signature.
+    chroma: f32,
+    accent: u32,
+}
+
+/// `(nuit, jour)` pour chaque palette. Les surfaces restent presque neutres ; c’est
+/// l’accent qui porte la couleur.
+fn tints(name: &str) -> Option<(Tint, Tint)> {
+    let t = |hue: f32, chroma: f32, accent: u32| Tint { hue, chroma, accent };
+    Some(match name {
+        "Midnight" => (t(240., 1., 0xefb799), t(250., 1., 0x6237b9)),
+        "Pearl" => (t(300., 0.8, 0xf1bccd), t(32., 1., 0x8a3553)),
+        "Forest" => (t(140., 0.6, 0xb4d6b0), t(50., 0.8, 0x315f49)),
+        "Obsidian" => (t(300., 0.2, 0xe4d5e0), t(260., 0.3, 0x57496b)),
+        "Aurora" => (t(172., 0.8, 0xa9e8cb), t(150., 0.6, 0x2f644c)),
+        "Spectrum" => (t(262., 1., 0xc9b6ea), t(260., 0.8, 0x6237b9)),
+        "Mono" => (t(225., 0.5, 0xdce1ed), t(240., 0.15, 0x464452)),
+        "Gold" => (t(28., 0.9, 0xf4cd8e), t(40., 1., 0x855124)),
+        "Ice" => (t(216., 1., 0xb9d8fa), t(214., 0.8, 0x3a557d)),
+        "Velours" => (t(345., 1.3, 0xf6bac8), t(34., 1.2, 0x7a1f35)),
+        _ => return None,
+    })
+}
+
+/// Éloigne la luminosité de `ink` du fond jusqu’au contraste demandé.
+fn readable(mut ink: Hsla, on: Hsla, ratio: f32) -> Hsla {
+    let up = on.l < 0.5;
+    while contrast(ink, on) < ratio && (0.0..1.0).contains(&ink.l) {
+        ink.l = (ink.l + if up { 0.01 } else { -0.01 }).clamp(0.0, 1.0);
+    }
+    ink
 }
 
 fn c(v: u32) -> Hsla {
@@ -89,6 +215,7 @@ impl Theme {
             constellations: [
                 c(0xffc4a3), c(0xf08a8a), c(0xb9a6ff), c(0x8fd3e8), c(0xf3d68b), c(0x9fe0b8), c(0xe7a3d6), c(0xd7c2b0),
             ],
+            look: Look::default(),
         }
     }
 
@@ -119,6 +246,7 @@ impl Theme {
             constellations: [
                 c(0xc0532d), c(0xb43a52), c(0x6a4fc4), c(0x2a7d99), c(0x9c7414), c(0x2f8a5a), c(0xa23f86), c(0x7c5f49),
             ],
+            look: Look::default(),
         }
     }
 
@@ -128,6 +256,104 @@ impl Theme {
             Matter::Papier => Self::papier(),
         }
     }
+
+    /// Une des onze palettes de la 0.8.2. Même échelle de clartés que Signature, dont le
+    /// contraste est vérifié : seules la teinte et la couleur d’accent changent.
+    pub fn palette(name: &str, matter: Matter) -> Self {
+        let mut t = Self::for_matter(matter);
+        let Some((night, day)) = tints(name) else { return t };
+        let tint = if matter == Matter::Nuit { night } else { day };
+        let turn = |h: Hsla| Hsla { h: tint.hue / 360., s: (h.s * tint.chroma).min(1.), ..h };
+        for role in [
+            &mut t.deep,
+            &mut t.page,
+            &mut t.card,
+            &mut t.raised,
+            &mut t.raised_hover,
+            &mut t.hairline,
+            &mut t.hairline_strong,
+            &mut t.text,
+            &mut t.text_secondary,
+            &mut t.text_muted,
+            &mut t.glass_tint,
+            &mut t.scrim,
+        ] {
+            *role = turn(*role);
+        }
+        t.text_secondary = readable(t.text_secondary, t.raised, 4.6);
+        t.text_muted = readable(t.text_muted, t.raised, 4.6);
+        t.set_accent(c(tint.accent));
+        t
+    }
+
+    /// Accent, encre posée dessus, encre d’accent sur la page et sélection.
+    pub fn set_accent(&mut self, accent: Hsla) {
+        self.accent = accent;
+        let (dark, light) = (c(0x1a1014), c(0xffffff));
+        self.on_accent = if contrast(dark, accent) >= contrast(light, accent) { dark } else { light };
+        self.accent_ink = readable(readable(accent, self.page, 4.6), self.raised, 4.6);
+        self.selection = with_alpha(accent, if self.matter == Matter::Nuit { 0.28 } else { 0.30 });
+    }
+
+    /// Encre pour ce qui se pose sur la scène, toujours nocturne.
+    pub fn over_scene(&self) -> Self {
+        if self.matter == Matter::Nuit { self.clone() } else { Self { look: self.look.clone(), ..Self::nuit() } }
+    }
+
+    /// Thème sans teinte (« Niveaux de gris »).
+    pub fn is_grey(&self) -> bool {
+        self.accent.s < 0.01
+    }
+
+    /// Simule une perception des couleurs (`data-vision`) sur tous les jetons.
+    pub fn seen_as(mut self, vision: &str) -> Self {
+        let Some(m) = vision_matrix(vision) else { return self };
+        let see = |h: Hsla| {
+            let v: Rgba = h.into();
+            let lin = |x: f32| if x <= 0.04045 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) };
+            let enc = |x: f32| if x <= 0.0031308 { x * 12.92 } else { 1.055 * x.powf(1. / 2.4) - 0.055 };
+            let i = [lin(v.r), lin(v.g), lin(v.b)];
+            let o = |k: usize| enc((m[k][0] * i[0] + m[k][1] * i[1] + m[k][2] * i[2]).clamp(0., 1.));
+            Rgba { r: o(0), g: o(1), b: o(2), a: v.a }.into()
+        };
+        for role in [
+            &mut self.deep,
+            &mut self.page,
+            &mut self.card,
+            &mut self.raised,
+            &mut self.raised_hover,
+            &mut self.hairline,
+            &mut self.hairline_strong,
+            &mut self.text,
+            &mut self.text_secondary,
+            &mut self.text_muted,
+            &mut self.accent,
+            &mut self.on_accent,
+            &mut self.accent_ink,
+            &mut self.selection,
+            &mut self.glass_tint,
+            &mut self.scrim,
+            &mut self.positive,
+            &mut self.negative,
+        ]
+        .into_iter()
+        .chain(self.constellations.iter_mut())
+        {
+            *role = see(*role);
+        }
+        self
+    }
+}
+
+/// Matrices de Machado, Oliveira et Fernandes (2009), sévérité 1, en RGB linéaire.
+fn vision_matrix(vision: &str) -> Option<[[f32; 3]; 3]> {
+    Some(match vision {
+        "deuter" => [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]],
+        "protan" => [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+        "tritan" => [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]],
+        "mono" => [[0.2126, 0.7152, 0.0722]; 3],
+        _ => return None,
+    })
 }
 
 impl Global for Theme {}
@@ -231,6 +457,46 @@ mod tests {
             assert!(contrast(theme.on_accent, theme.accent) >= 4.5, "{} accent", theme.name);
             assert!(contrast(theme.accent_ink, theme.page) >= 4.5, "{} encre", theme.name);
         }
+    }
+
+    #[test]
+    fn every_palette_of_0_8_2_stays_readable_day_and_night() {
+        let names = ["Signature", "Midnight", "Pearl", "Forest", "Obsidian", "Aurora", "Spectrum", "Mono", "Gold", "Ice", "Velours"];
+        let mut accents = std::collections::HashSet::new();
+        for name in names {
+            for matter in [Matter::Nuit, Matter::Papier] {
+                let t = Theme::palette(name, matter);
+                for surface in [t.page, t.card, t.raised] {
+                    assert!(contrast(t.text, surface) >= 7.0, "{name} {matter:?} texte");
+                    for (role, ink) in [("secondaire", t.text_secondary), ("discret", t.text_muted), ("accent en encre", t.accent_ink)] {
+                        assert!(contrast(ink, surface) >= 4.5 || name == "Signature" && role == "accent en encre", "{name} {matter:?} {role} {}", contrast(ink, surface));
+                    }
+                }
+                assert!(contrast(t.on_accent, t.accent) >= 4.5, "{name} {matter:?} sur l’accent");
+                // Les surfaces restent calmes : l’accent porte la couleur.
+                let page: Rgba = t.page.into();
+                let spread = page.r.max(page.g).max(page.b) - page.r.min(page.g).min(page.b);
+                assert!(spread < 0.09, "{name} {matter:?} page trop colorée {spread}");
+                let a: Rgba = t.accent.into();
+                accents.insert((matter == Matter::Nuit, (a.r * 255.) as u8, (a.g * 255.) as u8, (a.b * 255.) as u8));
+            }
+        }
+        assert!(accents.len() >= 21, "palettes trop proches : {}", accents.len());
+    }
+
+    #[test]
+    fn simulated_vision_changes_the_tokens_and_grey_has_no_hue() {
+        let t = Theme::nuit();
+        assert_eq!(format!("{:?}", t.clone().seen_as("off").accent), format!("{:?}", t.accent));
+        assert!(t.clone().seen_as("mono").is_grey() && !t.is_grey() && !t.clone().seen_as("deuter").is_grey());
+        let grey: Rgba = t.clone().seen_as("mono").negative.into();
+        assert!((grey.r - grey.g).abs() < 0.01 && (grey.g - grey.b).abs() < 0.01);
+        // Le rouge et le vert se rapprochent en deutéranopie.
+        let gap = |t: &Theme| {
+            let (p, n): (Rgba, Rgba) = (t.positive.into(), t.negative.into());
+            (p.r - n.r).abs() + (p.g - n.g).abs()
+        };
+        assert!(gap(&t.clone().seen_as("deuter")) < gap(&t));
     }
 
     #[test]

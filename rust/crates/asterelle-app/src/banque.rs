@@ -401,7 +401,7 @@ impl Shell {
         let project = Project::from_path(&st.project).map(|p| p.title).unwrap_or_default();
         let Some((book, data)) = self.finance_data() else {
             return page
-                .child(div().text_size(px(15.)).text_color(t.negative).child("Ouvre Budget.md dans Notes pour récupérer le contenu du budget."))
+                .child(div().text_size(px(15.)).text_color(t.negative).child("Ouvre Budget.md dans Notes pour récupérer le contenu du budget"))
                 .into_any_element();
         };
         let currency = book.currency.clone();
@@ -434,7 +434,7 @@ impl Shell {
         let mono = |s: String, t: &Theme| div().font_family(font::MONO).text_size(px(14.)).text_color(t.text).child(s);
         let mut list = div().id("banque-fiches").flex().flex_col().gap(space::S3);
         if shown.is_empty() {
-            list = list.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucune fiche à afficher."));
+            list = list.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucune fiche à afficher"));
         }
         if tab == "fx" && !shown.is_empty() {
             let owned: Vec<Value> = shown.iter().map(|v| (*v).clone()).collect();

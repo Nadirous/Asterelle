@@ -64,6 +64,7 @@ impl Shell {
             cx.notify();
             return;
         };
+        self.leave_editor(cx);
         let recovery = profile.join("Recupérations");
         let trash = self.store.as_ref().and_then(|s| s.trash_folder());
         let task = cx.background_spawn(async move {
@@ -94,6 +95,7 @@ impl Shell {
                         this.journal.reset();
                         Self::watch(store, cx);
                         this.apply(loaded, catalog, cx);
+                        this.load_drafts(cx);
                         this.notice = Some(Notice { text: format!("Coffre ouvert : {}", this.vault_name).into(), problem: false });
                         this.go(crate::View::Bureau, window, cx);
                     }

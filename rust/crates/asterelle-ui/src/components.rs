@@ -7,7 +7,7 @@ use gpui::{
 };
 
 use crate::assets::Icon;
-use crate::theme::{ActiveTheme, font, radius, space};
+use crate::theme::{ActiveTheme, Mark, State, font, radius, space};
 
 /// Icône Lucide en 16 ou 18 px, de la couleur du rôle de texte donné.
 pub fn icon(icon: Icon, size: f32, color: Hsla) -> Svg {
@@ -33,7 +33,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: Bu
         .role(Role::Button)
         .aria_label(label.clone())
         .tab_index(0)
-        .h(px(36.))
+        .h(t.look.control)
         .px(space::S4)
         .flex()
         .flex_none()
@@ -71,7 +71,7 @@ pub fn icon_button(id: impl Into<ElementId>, ic: Icon, label: impl Into<SharedSt
         .role(Role::Button)
         .aria_label(label.into())
         .tab_index(0)
-        .size(px(32.))
+        .size(t.look.square)
         .flex()
         .flex_none()
         .items_center()
@@ -81,6 +81,36 @@ pub fn icon_button(id: impl Into<ElementId>, ic: Icon, label: impl Into<SharedSt
         .hover(move |s| s.bg(hover))
         .focus_visible(|s| s.border_2().border_color(t.accent))
         .child(icon(ic, 16., t.text_secondary))
+}
+
+/// Repère d’état : la forme choisie dans « Personnaliser Asterelle », pour ne pas dépendre de la couleur.
+pub fn state_mark(state: State, color: Hsla, cx: &App) -> Div {
+    let shape = cx.theme().look.marks[state as usize];
+    let base = div().size(px(8.)).flex_none();
+    match shape {
+        Mark::Circle => base.rounded_full().bg(color),
+        Mark::Square => base.rounded(px(1.)).bg(color),
+        Mark::Diamond | Mark::Triangle => base.child(
+            gpui::canvas(|_, _, _| (), move |b, _, window, _| {
+                let (l, r, u, d, m) = (b.left(), b.right(), b.top(), b.bottom(), b.center());
+                let mut path = gpui::PathBuilder::fill();
+                path.move_to(gpui::point(m.x, u));
+                if shape == Mark::Diamond {
+                    path.line_to(gpui::point(r, m.y));
+                    path.line_to(gpui::point(m.x, d));
+                    path.line_to(gpui::point(l, m.y));
+                } else {
+                    path.line_to(gpui::point(r, d));
+                    path.line_to(gpui::point(l, d));
+                }
+                path.close();
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, color);
+                }
+            })
+            .size_full(),
+        ),
+    }
 }
 
 /// Touche de clavier, en chiffres tabulaires.
@@ -213,7 +243,7 @@ pub fn list_row(
         .role(Role::ListItem)
         .aria_label(label.clone())
         .tab_index(0)
-        .h(px(36.))
+        .h(t.look.row)
         .px(space::S3)
         .flex()
         .items_center()

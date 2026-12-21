@@ -386,7 +386,7 @@ impl Shell {
                 card()
                     .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Jours consécutifs"))
                     .child(div().font_family(font::MONO).text_size(px(40.)).line_height(px(44.)).text_color(t.text).child(n.to_string()))
-                    .child(div().text_size(px(13.)).text_color(t.text_muted).child("Une réponse ou une humeur compte comme un jour.")),
+                    .child(div().text_size(px(13.)).text_color(t.text_muted).child("Une réponse ou une humeur compte comme un jour")),
             )
             .child(card().child(div().text_size(px(14.)).text_color(t.text_secondary).child("Humeur · 30 derniers jours")).child(strip));
 

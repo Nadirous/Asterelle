@@ -627,7 +627,7 @@ impl Shell {
                 )
                 .child(div().text_size(px(12.)).text_color(t.text_muted).child(state))
                 .when(!used.is_empty() && used != code, |d| {
-                    d.child(div().text_size(px(13.)).text_color(t.negative).child("Le code relevé diffère du code attribué."))
+                    d.child(div().text_size(px(13.)).text_color(t.negative).child("Le code relevé diffère du code attribué"))
                 })
                 .when(!notes.is_empty(), |d| d.child(small(notes.clone(), cx)));
             let edit = self.edit_button(("modifier-groupe", i), "Modifier le groupe", Sheet::Group, s(&g["id"]), cx);

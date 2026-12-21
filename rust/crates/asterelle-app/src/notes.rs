@@ -9,7 +9,7 @@ use asterelle_core::NoteId;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, icon_button, list_row, meta};
 use asterelle_ui::editor::TextEditor;
-use asterelle_ui::markdown::{self, LinkHandler};
+use asterelle_ui::markdown::LinkHandler;
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -24,28 +24,24 @@ impl Shell {
         if self.vault.is_empty() {
             return;
         }
-        let text = self.vault.note(self.note).text.clone();
+        let text = self.written_text(self.note);
         let editor = cx.new(|cx| TextEditor::new(text, cx));
         window.focus(&editor.focus_handle(cx), cx);
+        self.begin_writing(&editor, cx);
+        self.lecture.focus = false;
         self.editor = Some(editor);
         self.more_open = false;
         cx.notify();
     }
 
-    fn finish_editing(&mut self, cx: &mut Context<Self>) {
-        self.save_editing(cx);
-        self.editor = None;
+    pub fn finish_editing(&mut self, cx: &mut Context<Self>) {
+        self.leave_editor(cx);
         cx.notify();
     }
 
     /// Ctrl+S : enregistre le texte en cours sans quitter l’édition.
     pub(crate) fn save_editing(&mut self, cx: &mut Context<Self>) {
-        if let Some(editor) = self.editor.clone() {
-            let text = editor.read(cx).text().to_owned();
-            if self.vault.notes().get(self.note.0).is_some_and(|n| n.text != text) {
-                self.persist(self.note, text, cx);
-            }
-        }
+        self.keep_writing(true, cx);
     }
 
     pub(crate) fn render_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -72,7 +68,7 @@ impl Shell {
         let list_pane = div()
             .id("liste-notes")
             .role(Role::List)
-            .w(px(280.))
+            .w(px(self.prefs.values["libraryWidth"].as_f64().unwrap_or(214.) as f32 + 66.))
             .flex_none()
             .h_full()
             .px(space::S3)
@@ -100,12 +96,21 @@ impl Shell {
             div().flex().gap(space::S2).child(
                 button("terminer", "Terminer", ButtonKind::Primary, cx).on_click(cx.listener(|this, _, _, cx| this.finish_editing(cx))),
             )
+        } else if self.reading_alone() {
+            div().flex().child(button("lecture-quitter", "Quitter la lecture", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, _, cx| this.set_reading_alone(false, cx))))
         } else {
             div()
                 .relative()
                 .flex()
                 .items_center()
                 .gap(space::S2)
+                .when(note.text.contains("## Cartes mémoire") && !asterelle_studios::course::cards(&note.path, &note.text, &Default::default()).is_empty(), |d| {
+                    let path = note.path.clone();
+                    d.child(
+                        button("reviser-cours", "Réviser ce cours", ButtonKind::Primary, cx)
+                            .on_click(cx.listener(move |this, _, w, cx| this.open_course(&path, None, w, cx))),
+                    )
+                })
                 .child(button("modifier", "Modifier", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, w, cx| this.start_editing(w, cx))))
                 .child(button("lier", "Lier", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, w, cx| {
                     this.go(View::Atlas, w, cx);
@@ -144,7 +149,10 @@ impl Shell {
 
         let body = match &editing {
             Some(editor) => div().child(editor.clone()).into_any_element(),
-            None => markdown::render("note-texte", note.body(), Some(on_link.clone()), cx).into_any_element(),
+            None => {
+                let written = asterelle_core::Note::new(note.path.clone(), self.written_text(current), note.modified);
+                self.render_reading(written.body(), on_link.clone(), cx)
+            }
         };
 
         let back = (!backlinks.is_empty() && editing.is_none()).then(|| {
@@ -181,6 +189,10 @@ impl Shell {
                 })))
         });
 
+        let alone = self.reading_alone();
+        let margin = px(t.look.reading.margin + 16.);
+        let measure = if editing.is_some() { px(720.) } else { t.look.reading.measure() };
+        let banner = self.draft_banner(cx);
         let note_pane = div()
             .id("note-ouverte")
             .relative()
@@ -193,30 +205,35 @@ impl Shell {
             .border_color(t.hairline)
             .flex()
             .flex_col()
-            .child(div().flex_none().px(space::S10).pt(space::S8).pb(space::S6).child(header))
+            .child(div().flex_none().px(margin).pt(space::S8).pb(space::S6).when(alone, |d| d.flex().justify_center()).child(div().w_full().when(alone, |d| d.max_w(measure)).child(header)))
             .child(
                 div()
-                    .id("note-defilement")
                     .relative()
-                    .track_focus(&self.content_focus)
                     .flex_1()
                     .min_h(px(0.))
+                    .on_mouse_move(cx.listener(|this, e: &gpui::MouseMoveEvent, _, cx| this.follow_pointer(e.position.y, cx)))
+                    .child(div()
+                    .id("note-defilement")
+                    .relative()
+                    .track_scroll(&self.lecture.scroll)
+                    .size_full()
+                    .track_focus(&self.content_focus)
                     .overflow_y_scroll()
-                    .px(space::S10)
+                    .px(margin)
                     .pb(space::S10)
                     .child(probe(&self.probe, |p, b| p.note_body = b))
-                    .child(div().max_w(px(720.)).child(body).children(back)),
+                    .child(div().max_w(measure).when(alone, |d| d.mx_auto()).children(banner).child(body).children(back)))
+                    .children(self.guide_band(cx)),
             );
 
         div()
             .id("notes")
             .size_full()
-            .pt(px(TOP_BAR + 16.))
-            .pb(px(DOCK_ZONE))
-            .px(space::S6)
+            .map(|d| if alone { d.p(space::S4) } else { d.pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6) })
             .flex()
+            .when(self.prefs.values["librarySide"] == serde_json::json!("right"), |d| d.flex_row_reverse())
             .gap(space::S4)
-            .child(list_pane)
+            .when(!alone && self.library_open(), |d| d.child(list_pane))
             .child(note_pane)
             .into_any_element()
     }
@@ -275,6 +292,19 @@ impl Shell {
             .border_1()
             .border_color(t.hairline_strong)
             .shadow_lg()
+            .child(entry("plus-lire", Icon::Eye, "Lire sans distractions").on_click(cx.listener(|this, _, _, cx| this.set_reading_alone(true, cx))))
+            .child(entry("plus-tache", Icon::SquareCheck, "Ajouter une tâche").on_click(cx.listener(|this, _, w, cx| {
+                let excerpt = this.picked_text(cx);
+                this.open_new_task(&excerpt, w, cx)
+            })))
+            .child(entry("plus-plan", Icon::Clock, "Planifier la lecture").on_click(cx.listener(|this, _, _, cx| this.plan_reading(true, cx))))
+            .child({
+                let open = self.library_open();
+                entry("plus-liste", Icon::Panels, if open { "Masquer la liste" } else { "Afficher la liste" }).on_click(cx.listener(move |this, _, _, cx| {
+                    this.more_open = false;
+                    this.show_library(!open, cx);
+                }))
+            })
             .child(entry("plus-duo", Icon::Compare, "Faire relire en Mode Duo").on_click(cx.listener(|this, _, _, cx| {
                 this.more_open = false;
                 this.open_duo(None, cx);
@@ -286,6 +316,9 @@ impl Shell {
             })))
             .child(entry("plus-renommer", Icon::Pencil, "Renommer ou déplacer").on_click(cx.listener(|this, _, w, cx| {
                 this.more_open = false;
+                if this.draft_blocks(cx) {
+                    return;
+                }
                 let note = this.note;
                 let path = this.vault.note(note).path.clone();
                 this.open_form(crate::forms::Kind::Rename { note, path }, w, cx);
@@ -296,6 +329,9 @@ impl Shell {
             })))
             .child(entry("plus-corbeille", Icon::Trash, "Mettre à la corbeille").on_click(cx.listener(|this, _, w, cx| {
                 this.more_open = false;
+                if this.draft_blocks(cx) {
+                    return;
+                }
                 let note = this.note;
                 let title = this.vault.note(note).title.clone();
                 this.open_form(crate::forms::Kind::Trash { note, title }, w, cx);
@@ -306,28 +342,5 @@ impl Shell {
                 this.more_open = false;
                 cx.notify();
             })))
-    }
-}
-
-/// 14000 → « 14 000 » (espace insécable, à la française).
-pub(crate) fn milliers(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push('\u{a0}');
-        }
-        out.push(c);
-    }
-    out
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn thousands_are_grouped_the_french_way() {
-        assert_eq!(super::milliers(14000), "14\u{a0}000");
-        assert_eq!(super::milliers(999), "999");
-        assert_eq!(super::milliers(1_234_567), "1\u{a0}234\u{a0}567");
     }
 }

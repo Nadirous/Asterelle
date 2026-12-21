@@ -36,6 +36,8 @@ pub fn notes() -> Vec<Note> {
             }
             let next = if i == 0 {
                 "\n## À faire\n\n- [ ] Préparer la prochaine séance\n- [x] Consigner les premières idées\n"
+            } else if *name == "Cartes mémoire" {
+                "\n## Cartes mémoire\n\n### Indice de réfraction\n\nn = c / v, le rapport de deux vitesses\n\n### Loi de Snell-Descartes\n\nn₁ sin i₁ = n₂ sin i₂\n\n### Interfrange\n\ni = λD / a\n"
             } else {
                 ""
             };

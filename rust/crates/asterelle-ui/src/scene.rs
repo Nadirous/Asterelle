@@ -16,6 +16,7 @@ use image::{Frame, RgbaImage};
 use smallvec::SmallVec;
 
 use crate::sky;
+use crate::theme::{ActiveTheme, Surface};
 
 /// Les deux images de la scène pour une taille : nette et dépolie.
 pub struct SceneImages {
@@ -144,14 +145,43 @@ fn placeholder() -> gpui::Background {
 /// La scène plein cadre.
 pub fn backdrop(scene: &Entity<Scene>, cx: &App) -> impl IntoElement {
     let images = scene.read(cx).current.clone();
+    // « Éclairage ambiant » : voile sombre sous 70 %, clair au-dessus.
+    let light = cx.theme().look.lighting;
+    let veil = if light < 0.7 { gpui::black().opacity((0.7 - light) * 0.6) } else { gpui::white().opacity((light - 0.7) * 0.2) };
     div().absolute().inset_0().bg(placeholder()).child(
         canvas(|_, _, _| (), move |bounds, _, window, _| {
             if let Some(images) = &images {
                 let _ = window.paint_image(bounds, bounds, Corners::default(), images.sharp.clone(), 0, false);
             }
+            if veil.a > 0.001 {
+                window.paint_quad(gpui::fill(bounds, veil));
+            }
         })
         .size_full(),
     )
+}
+
+/// Fond quadrillé ou pointillé des espaces, au pas de 24 px.
+pub fn ruled(surface: Surface, ink: Hsla) -> impl IntoElement {
+    canvas(|_, _, _| (), move |b, _, window, _| {
+        let step = 24.;
+        let (w, h) = (f32::from(b.size.width), f32::from(b.size.height));
+        let (cols, rows) = ((w / step) as usize + 1, (h / step) as usize + 1);
+        let mut dot = |x: f32, y: f32, w: f32, h: f32, round: f32| {
+            let area = Bounds::new(gpui::point(b.left() + gpui::px(x), b.top() + gpui::px(y)), gpui::size(gpui::px(w), gpui::px(h)));
+            window.paint_quad(gpui::fill(area, ink).corner_radii(gpui::px(round)));
+        };
+        match surface {
+            Surface::Solid => {}
+            Surface::Grid => {
+                (1..cols).for_each(|i| dot(i as f32 * step, 0., 1., h, 0.));
+                (1..rows).for_each(|j| dot(0., j as f32 * step, w, 1., 0.));
+            }
+            Surface::Dots => (1..rows).for_each(|j| (1..cols).for_each(|i| dot(i as f32 * step - 1., j as f32 * step - 1., 2., 2., 1.))),
+        }
+    })
+    .absolute()
+    .inset_0()
 }
 
 /// La scène en illustration : elle couvre la surface sans se déformer (recadrée au centre).
@@ -190,11 +220,17 @@ pub fn paint_frost(
 
 /// Fond de surface en verre : à placer en premier enfant (absolu) d’une surface arrondie.
 pub fn frost_layer(scene: &Entity<Scene>, radius: Pixels, tint: Hsla, cx: &App) -> impl IntoElement {
-    let images = scene.read(cx).current.clone();
+    // Verre opaque (contraste renforcé, économie) : inutile de peindre ce qu’il cache.
+    let images = scene.read(cx).current.clone().filter(|_| tint.a < 0.999);
+    let shine = gpui::white().opacity(cx.theme().look.reflection * 0.12);
     canvas(|_, _, _| (), move |bounds, _, window, _| {
         let viewport = window.viewport_size();
         let full = Bounds::new(gpui::point(gpui::px(0.), gpui::px(0.)), viewport);
         paint_frost(bounds, full, radius, images.as_ref(), tint, window);
+        if shine.a > 0.001 {
+            let line = Bounds::new(gpui::point(bounds.left() + radius, bounds.top()), gpui::size(bounds.size.width - radius * 2., gpui::px(1.)));
+            window.paint_quad(gpui::fill(line, shine));
+        }
     })
     .absolute()
     .inset_0()

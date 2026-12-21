@@ -53,13 +53,14 @@ fn odd_values_are_bounded_the_same_way() {
 #[test]
 fn advanced_fields_survive_an_edit() {
     let mut v = Level::empty(6, 6, "avance").unwrap().to_json();
-    v["logic"] = serde_json::json!({ "slots": 2, "rules": [{ "trigger": "begin", "action": "message", "message": "Bonjour" }] });
-    v["people"] = serde_json::json!({ "player": "heros", "variants": [], "actors": [] });
+    v["logic"] = serde_json::json!({ "variables": [], "zones": [], "switches": [], "collectibles": [], "items": [], "slots": 2,
+        "rules": [{ "id": "r", "trigger": "begin", "action": "message", "message": "Bonjour" }] });
+    v["people"] = serde_json::json!({ "player": "heros", "variants": [{ "id": "heros", "name": "Héros" }], "actors": [] });
     let text = format!("# A\n\n```asterelle-level\n{v}\n```\n");
     let mut level = Level::parse(&text).unwrap();
     level.paint(Layer::Ground, 0, tile_of("slate"));
     let again = Level::parse(&level.write_into(&text)).unwrap();
-    assert_eq!(again.extras["logic"]["rules"][0]["message"], "Bonjour");
-    assert_eq!(again.extras["people"]["player"], "heros");
+    assert_eq!(again.mechanics.logic.as_ref().unwrap().rules[0].message.as_deref(), Some("Bonjour"));
+    assert_eq!(again.mechanics.people.as_ref().unwrap().player, "heros");
     assert_eq!(again.cell(Layer::Ground, 0), Some("slate"));
 }

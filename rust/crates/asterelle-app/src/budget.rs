@@ -295,7 +295,7 @@ impl Shell {
                 return page
                     .child(div().flex().child(back))
                     .child(title)
-                    .child(div().text_size(px(15.)).text_color(t.negative).child("Ouvre Budget.md dans Notes pour récupérer le contenu du budget."))
+                    .child(div().text_size(px(15.)).text_color(t.negative).child("Ouvre Budget.md dans Notes pour récupérer le contenu du budget"))
                     .child(
                         div().flex().child(
                             button("ouvrir-budget", "Ouvrir la note", ButtonKind::Secondary, cx)

@@ -539,17 +539,17 @@ impl Coworking {
         let Some(status) = self.status.clone() else {
             return panel.child(meta("Client simulé : aucun service n’est appelé", cx)).into_any_element();
         };
-        let dot = match status.account {
-            Account::Ready => t.positive,
-            Account::Missing | Account::Error | Account::SignedOut => t.accent,
-            _ => t.text_muted,
+        let (state, dot) = match status.account {
+            Account::Ready => (asterelle_ui::theme::State::Done, t.positive),
+            Account::Missing | Account::Error | Account::SignedOut => (asterelle_ui::theme::State::Wait, t.accent),
+            _ => (asterelle_ui::theme::State::Work, t.text_muted),
         };
         panel = panel.child(
             div()
                 .flex()
                 .items_center()
                 .gap(space::S2)
-                .child(div().size(px(8.)).rounded(px(4.)).bg(dot))
+                .child(asterelle_ui::components::state_mark(state, dot, cx))
                 .child(div().text_size(px(14.)).text_color(t.text).child(status.account.label())),
         );
         if !status.error.is_empty() {

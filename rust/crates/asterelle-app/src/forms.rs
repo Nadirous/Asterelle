@@ -60,6 +60,19 @@ pub enum Submit {
         op: &'static str,
         id: String,
     },
+    /// Note réécrite avec sa tâche ajoutée ou modifiée.
+    Task {
+        source: Box<crate::taches::Source>,
+        text: String,
+        created: bool,
+    },
+    /// Créneau à réserver pour une tâche.
+    TaskSlot {
+        source: Box<crate::taches::Source>,
+        day: String,
+        time: String,
+        slot: asterelle_studios::planner::Slot,
+    },
     /// Scène 3D modifiée (`base` : scène à l’ouverture du formulaire).
     Scene {
         base: Box<serde_json::Value>,
@@ -242,6 +255,8 @@ pub enum Track {
 pub enum FormEvent {
     Close,
     Submit(Submit),
+    /// Heures libres demandées par la feuille « Réserver du temps ».
+    FindSlots,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -329,9 +344,25 @@ pub enum Kind {
         /// Consignes repérées : index, texte, cochée.
         toggles: Vec<(String, String, bool)>,
         notes: Vec<String>,
+        /// Fiche existante que l’on peut retirer.
+        removable: bool,
         confirm: &'static str,
         book: Box<serde_json::Value>,
         today: String,
+    },
+    /// Tâche d’une note (`op` : create, edit) ou créneau à lui réserver (slot).
+    Planner {
+        op: &'static str,
+        title: String,
+        /// Clé, libellé, valeur, plusieurs lignes.
+        values: Vec<(String, String, String, bool)>,
+        choices: Vec<(String, Choice)>,
+        toggles: Vec<(String, String, bool)>,
+        notes: Vec<String>,
+        confirm: &'static str,
+        source: Box<crate::taches::Source>,
+        /// Heures libres trouvées pour ce jour.
+        found: Option<Vec<String>>,
     },
     /// Formulaire de l’atelier de mise en page (`op` : board, object, identity, pairs, story, distribute, key, marker, duration).
     Layout {
@@ -678,7 +709,7 @@ impl Form {
                 .collect(),
             Kind::Budget { inputs, .. } => inputs.iter().map(|(_, label, value, hint)| make(label, value, hint)).collect(),
             Kind::Stock { inputs, .. } => inputs.iter().map(|(_, label, value)| make(label, value, "")).collect(),
-            Kind::Homework { values, .. } | Kind::Scene { values, .. } | Kind::Layout { values, .. } | Kind::Finance { values, .. } | Kind::Venture { values, .. } | Kind::Team { values, .. } => values
+            Kind::Homework { values, .. } | Kind::Planner { values, .. } | Kind::Scene { values, .. } | Kind::Layout { values, .. } | Kind::Finance { values, .. } | Kind::Venture { values, .. } | Kind::Team { values, .. } => values
                 .iter()
                 .map(|(_, label, value, long)| {
                     let editor = cx.new(|cx| {
@@ -708,6 +739,7 @@ impl Form {
             Kind::Budget { choices, .. }
             | Kind::Stock { choices, .. }
             | Kind::Homework { choices, .. }
+            | Kind::Planner { choices, .. }
             | Kind::Scene { choices, .. }
             | Kind::Layout { choices, .. }
             | Kind::Finance { choices, .. }
@@ -727,6 +759,24 @@ impl Form {
     /// Texte exact d’un champ (une phrase secrète garde ses espaces).
     fn raw(&self, i: usize, cx: &App) -> String {
         self.fields.get(i).map(|(_, e)| e.read(cx).text().to_owned()).unwrap_or_default()
+    }
+
+    /// Cherche les heures libres du jour saisi parmi les rendez-vous donnés par le Shell.
+    pub fn find_slots(&mut self, events: impl Fn(&str) -> Vec<Event>, cx: &mut Context<Self>) {
+        let [day, _, duration, before, after, from, to] = std::array::from_fn(|i| self.text(i, cx));
+        let slots = if agenda::parse_day(&day).is_none() {
+            Err("Choisis une date valide".to_owned())
+        } else {
+            asterelle_studios::planner::Slot::read(&duration, &before, &after)
+                .and_then(|slot| asterelle_studios::planner::free_slots(&events(&day), &day, &from, &to, slot))
+        };
+        if let Kind::Planner { found, .. } = &mut self.kind {
+            match slots {
+                Ok(list) => (*found, self.error) = (Some(list), None),
+                Err(e) => (*found, self.error) = (None, Some(e.into())),
+            }
+        }
+        cx.notify();
     }
 
     /// Valide le formulaire et renvoie ce qu’il faut faire, ou un message d’erreur.
@@ -951,15 +1001,31 @@ impl Form {
                 inv::validate(&b.to_json())?;
                 Ok(Submit::Stock { base: book.clone(), book: Box::new(b) })
             }
-            Kind::Homework { op, work, kind, id, values, choices, toggles, book, today, .. } => {
-                let mut f: Vec<(String, String)> = values.iter().enumerate().map(|(i, (k, ..))| (k.clone(), self.raw(i, cx))).collect();
-                for ((k, c), &p) in choices.iter().zip(&self.picks) {
-                    f.push((k.clone(), c.options.get(p).map(|o| o.0.clone()).unwrap_or_default()));
+            Kind::Homework { .. } => self.build_homework(false, cx),
+            Kind::Planner { op, values, choices, toggles, source, .. } => {
+                let get = |k: &str| match values.iter().position(|v| v.0 == k) {
+                    Some(i) => self.text(i, cx),
+                    None => choices.iter().zip(&self.picks).find(|((c, _), _)| c == k).and_then(|((_, c), p)| c.options.get(*p)).map(|o| o.0.clone()).unwrap_or_default(),
+                };
+                if *op == "slot" {
+                    let (day, time) = (get("day"), get("time"));
+                    if agenda::parse_day(&day).is_none() {
+                        return Err("Choisis une date valide".into());
+                    }
+                    if agenda::time_minutes(&time).is_none() {
+                        return Err("Écris l’heure de début, par exemple 09:00".into());
+                    }
+                    let slot = asterelle_studios::planner::Slot::read(&get("duration"), &get("before"), &get("after"))?;
+                    return Ok(Submit::TaskSlot { source: source.clone(), day, time, slot });
                 }
-                f.extend(toggles.iter().filter(|t| t.2).map(|t| ("candidate".to_owned(), t.0.clone())));
-                let fields = crate::devoirs::fields(work, kind, id, f);
-                let (next, id) = asterelle_studios::homework::apply(book, op, &fields, today, &mut uuid_like)?;
-                Ok(Submit::Homework { base: book.clone(), book: Box::new(next), op, id })
+                let fields = crate::taches::fields(get, toggles.iter().any(|t| t.0 == "clarify" && t.2));
+                let created = *op == "create";
+                let text = if created {
+                    asterelle_studios::planner::create(&source.text, &fields, &source.excerpt, &uuid_like())?
+                } else {
+                    asterelle_studios::planner::update(&source.text, source.line, &fields, &uuid_like())?
+                };
+                Ok(Submit::Task { source: source.clone(), text, created })
             }
             Kind::Scene { .. } => self.build_scene(false, cx),
             Kind::Layout { .. } => self.build_layout(false, cx),
@@ -1198,6 +1264,7 @@ impl Form {
             Kind::Budget { choices, .. }
             | Kind::Stock { choices, .. }
             | Kind::Homework { choices, .. }
+            | Kind::Planner { choices, .. }
             | Kind::Scene { choices, .. }
             | Kind::Layout { choices, .. }
             | Kind::Finance { choices, .. }
@@ -1210,6 +1277,69 @@ impl Form {
     }
 
     /// Formulaire de mise en page : champs saisis, choix, puis `layout::apply` (« Retirer » : `remove`).
+    /// Fichier de critères versé dans la zone de texte, comme le champ fichier de la 0.8.2.
+    pub fn load_rubric(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+        let size = std::fs::metadata(path).ok().filter(|m| m.is_file()).map(|m| m.len());
+        let read = match size {
+            None => Err("Ce fichier ne peut pas être lu."),
+            Some(n) if n > 64_000 => Err("La grille dépasse 64 Ko."),
+            Some(_) => std::fs::read(path).map_err(|_| "Ce fichier ne peut pas être lu.").and_then(|b| String::from_utf8(b).map_err(|_| "Choisis une grille enregistrée en UTF-8.")),
+        };
+        match read {
+            Ok(text) => {
+                self.error = None;
+                self.set_field(0, text.trim_start_matches('\u{feff}'), cx);
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                self.set_field(1, &name, cx);
+            }
+            Err(e) => self.error = Some(e.into()),
+        }
+        cx.notify();
+    }
+
+    fn choose_rubric(&mut self, cx: &mut Context<Self>) {
+        let answer = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Choisir une grille".into()) });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = answer.await
+                && let Some(path) = paths.into_iter().next()
+            {
+                let _ = this.update(cx, |this, cx| this.load_rubric(&path, cx));
+            }
+        })
+        .detach();
+    }
+
+    /// Retire la fiche d’entraînement ou de suivi ouverte.
+    pub fn remove_homework(&mut self, cx: &mut Context<Self>) {
+        match self.build_homework(true, cx) {
+            Ok(s) => cx.emit(FormEvent::Submit(s)),
+            Err(e) => {
+                self.error = Some(e.into());
+                cx.notify();
+            }
+        }
+    }
+
+    fn build_homework(&self, remove: bool, cx: &App) -> Result<Submit, String> {
+        let Kind::Homework { op, work, kind, id, values, choices, toggles, book, today, .. } = &self.kind else { return Err(String::new()) };
+        let mut f: Vec<(String, String)> = values.iter().enumerate().map(|(i, (k, ..))| (k.clone(), self.raw(i, cx))).collect();
+        for ((k, c), &p) in choices.iter().zip(&self.picks) {
+            f.push((k.clone(), c.options.get(p).map(|o| o.0.clone()).unwrap_or_default()));
+        }
+        if *op == "school" {
+            let get = |k: &str| f.iter().find(|v| v.0 == k).map(|v| v.1.clone()).unwrap_or_default();
+            let next = asterelle_studios::school::apply(book, kind, id, get, remove, &uuid_like())?;
+            return Ok(Submit::Homework { base: book.clone(), book: Box::new(next), op, id: String::new() });
+        }
+        f.extend(toggles.iter().filter(|t| t.2).map(|t| ("candidate".to_owned(), t.0.clone())));
+        if remove {
+            f.push(("remove".into(), "1".into()));
+        }
+        let fields = crate::devoirs::fields(work, kind, id, f);
+        let (next, id) = asterelle_studios::homework::apply(book, op, &fields, today, &mut uuid_like)?;
+        Ok(Submit::Homework { base: book.clone(), book: Box::new(next), op, id })
+    }
+
     pub(crate) fn build_layout(&self, remove: bool, cx: &App) -> Result<Submit, String> {
         let Kind::Layout { op, target, values, choices, base, board, object, checked, .. } = &self.kind else { return Err(String::new()) };
         let mut fields: Vec<(String, String)> = values.iter().enumerate().map(|(i, (k, ..))| (k.clone(), self.raw(i, cx))).collect();
@@ -1301,7 +1431,7 @@ impl Form {
             Kind::Version { .. } => "Enregistrer un point de retour".into(),
             Kind::VersionRestore { .. } => "Restaurer les fichiers sélectionnés".into(),
             Kind::Routines { .. } => "Routines du jour".into(),
-            Kind::Budget { title, .. } | Kind::Stock { title, .. } | Kind::Homework { title, .. } | Kind::Scene { title, .. } | Kind::Layout { title, .. } | Kind::Finance { title, .. } | Kind::Venture { title, .. } | Kind::Team { title, .. } => {
+            Kind::Budget { title, .. } | Kind::Stock { title, .. } | Kind::Homework { title, .. } | Kind::Planner { title, .. } | Kind::Scene { title, .. } | Kind::Layout { title, .. } | Kind::Finance { title, .. } | Kind::Venture { title, .. } | Kind::Team { title, .. } => {
                 title.clone().into()
             }
             Kind::Forecast { tab: "projection", .. } => "Relier les hypothèses".into(),
@@ -1384,7 +1514,7 @@ impl Form {
             Kind::Forecast { .. } => "Enregistrer",
             Kind::Budget { confirm, .. } => confirm,
             Kind::Stock { .. } => "Enregistrer",
-            Kind::Homework { confirm, .. } | Kind::Scene { confirm, .. } | Kind::Layout { confirm, .. } | Kind::Finance { confirm, .. } => confirm,
+            Kind::Homework { confirm, .. } | Kind::Planner { confirm, .. } | Kind::Scene { confirm, .. } | Kind::Layout { confirm, .. } | Kind::Finance { confirm, .. } => confirm,
             Kind::RobloxPlace => "Ajouter la place",
             Kind::Backup => "Choisir le dossier",
             Kind::Restore => "Choisir la sauvegarde",
@@ -1549,7 +1679,7 @@ impl Render for Form {
             }
             Kind::VersionRestore { files } => {
                 body =
-                    body.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Asterelle crée un point de retour juste avant le remplacement."));
+                    body.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Asterelle crée un point de retour juste avant le remplacement"));
                 let shown = files.len().min(12);
                 for f in &files[..shown] {
                     body = body.child(div().text_size(px(14.)).text_color(t.text).child(f.clone()));
@@ -1667,6 +1797,7 @@ impl Render for Form {
             Kind::Budget { choices, .. }
             | Kind::Stock { choices, .. }
             | Kind::Homework { choices, .. }
+            | Kind::Planner { choices, .. }
             | Kind::Scene { choices, .. }
             | Kind::Layout { choices, .. }
             | Kind::Finance { choices, .. }
@@ -1682,7 +1813,7 @@ impl Render for Form {
             (Kind::Stock { op: "move", .. }, Some(1)) => Some(2),
             _ => None,
         };
-        if let Kind::Budget { notes, .. } | Kind::Homework { notes, .. } | Kind::Scene { notes, .. } | Kind::Finance { notes, .. } | Kind::Venture { notes, .. } | Kind::Team { notes, .. } = &self.kind {
+        if let Kind::Budget { notes, .. } | Kind::Homework { notes, .. } | Kind::Planner { notes, .. } | Kind::Scene { notes, .. } | Kind::Finance { notes, .. } | Kind::Venture { notes, .. } | Kind::Team { notes, .. } = &self.kind {
             for n in notes {
                 body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child(n.clone()));
             }
@@ -1721,7 +1852,7 @@ impl Render for Form {
             let mut deps = div().flex().flex_col().gap(space::S1);
             let mut done = None;
             if n == 1 {
-                deps = deps.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun autre jalon."));
+                deps = deps.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun autre jalon"));
             }
             for (i, (_, label, on)) in toggles.iter().enumerate() {
                 let row = div()
@@ -1762,7 +1893,7 @@ impl Render for Form {
                 )
                 .children(done);
         }
-        if let Kind::Homework { toggles, .. } | Kind::Finance { toggles, .. } = &self.kind {
+        if let Kind::Homework { toggles, .. } | Kind::Planner { toggles, .. } | Kind::Finance { toggles, .. } = &self.kind {
             let mut checks = div().flex().flex_col().gap(space::S1);
             for (i, (_, label, on)) in toggles.iter().enumerate() {
                 checks = checks.child(
@@ -1778,7 +1909,7 @@ impl Render for Form {
                         .gap(space::S2)
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Kind::Homework { toggles, .. } | Kind::Finance { toggles, .. } = &mut this.kind
+                            if let Kind::Homework { toggles, .. } | Kind::Planner { toggles, .. } | Kind::Finance { toggles, .. } = &mut this.kind
                                 && let Some(t) = toggles.get_mut(i)
                             {
                                 t.2 = !t.2;
@@ -1790,6 +1921,30 @@ impl Render for Form {
                 );
             }
             body = body.child(checks);
+        }
+        if let Kind::Planner { op: "slot", found, .. } = &self.kind {
+            let hours = found.iter().flatten().take(24).enumerate().map(|(i, h)| {
+                let hour = h.clone();
+                button(("creneau", i), h.clone(), ButtonKind::Ghost, cx).aria_label(format!("Choisir {h}")).on_click(cx.listener(move |this, _, _, cx| {
+                    let hour = hour.clone();
+                    this.fields[1].1.update(cx, |e, cx| e.set_text(hour, cx));
+                    cx.notify();
+                }))
+            });
+            let hours: Vec<_> = hours.collect();
+            body = body
+                .child(div().flex().child(button("chercher-creneaux", "Chercher les créneaux libres", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, _, cx| {
+                    cx.emit(FormEvent::FindSlots);
+                    this.error = None;
+                    cx.notify();
+                }))))
+                .when(found.as_ref().is_some_and(Vec::is_empty), |d| {
+                    d.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun créneau libre dans cette plage"))
+                })
+                .when(!hours.is_empty(), |d| {
+                    d.child(div().flex().flex_wrap().gap(space::S1).children(hours))
+                        .child(div().text_size(px(13.)).text_color(t.text_muted).child("Un rendez-vous sans durée occupe 30 minutes dans cette recherche"))
+                });
         }
         if matches!(self.kind, Kind::Event { .. }) {
             let mut row = div().flex().gap(space::S2);
@@ -1883,8 +2038,15 @@ impl Render for Form {
             }
             body = body.child(row);
         }
+        if let Kind::Homework { op: "rubric", .. } = &self.kind {
+            body = body.child(
+                div().flex().child(
+                    button("fichier-grille", "Choisir un fichier TXT ou TSV", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, _, cx| this.choose_rubric(cx))),
+                ),
+            );
+        }
         if let Some(error) = &self.error {
-            body = body.child(div().text_size(px(13.)).text_color(t.negative).child(error.clone()));
+            body = body.child(div().text_size(px(13.)).text_color(t.negative).child(crate::chrome::short(error)));
         }
         let mut actions =
             vec![button("annuler", "Annuler", ButtonKind::Ghost, cx).on_click(cx.listener(|_, _, _, cx| cx.emit(FormEvent::Close))).into_any_element()];
@@ -1919,6 +2081,14 @@ impl Render for Form {
                             cx.notify();
                         }
                     }))
+                    .into_any_element(),
+            );
+        }
+        if let Kind::Homework { removable: true, .. } = &self.kind {
+            actions.insert(
+                0,
+                button("retirer-fiche", "Retirer la fiche", ButtonKind::Ghost, cx)
+                    .on_click(cx.listener(|this, _, _, cx| this.remove_homework(cx)))
                     .into_any_element(),
             );
         }
@@ -1997,6 +2167,11 @@ impl Render for Form {
 /// Champs par ligne : la « Scène 3D » range côte à côte les nombres d’une même mesure.
 fn scene_rows(kind: &Kind, count: usize) -> Vec<usize> {
     const GROUPS: [&[&str]; 7] = [&["x", "y", "z"], &["angle", "scale"], &["w", "h", "d"], &["color", "sides"], &["sky", "color"], &["power", "fill"], &["azimuth", "height"]];
+    match kind {
+        Kind::Planner { op: "slot", .. } => return vec![3, 2, 2],
+        Kind::Planner { .. } => return vec![1, 2],
+        _ => {}
+    }
     let Kind::Scene { values, .. } = kind else { return vec![1; count] };
     let mut out = Vec::new();
     let mut at = 0;
@@ -2022,7 +2197,8 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::RobloxPlace => (560., 340.),
         Kind::Routines { .. } => (600., 400.),
         Kind::Stock { inputs, choices, .. } => (600., (200. + 74. * inputs.len() as f32 + 70. * choices.len() as f32).min(820.)),
-        Kind::Homework { values, choices, toggles, notes, .. } => {
+        Kind::Planner { op: "slot", .. } => (640., 640.),
+        Kind::Homework { values, choices, toggles, notes, .. } | Kind::Planner { values, choices, toggles, notes, .. } => {
             let long = values.iter().filter(|v| v.3).count() as f32;
             (
                 640.,

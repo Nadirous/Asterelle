@@ -10,12 +10,12 @@ use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta, segmented};
 use asterelle_ui::editor::{Changed, TextEditor};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
+use gpui::prelude::FluentBuilder;
 use gpui::{
     AppContext, Context, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
     StatefulInteractiveElement, Styled, Subscription, Window, div, px,
 };
 
-use crate::notes::milliers;
 use crate::{DOCK_ZONE, Shell, TOP_BAR};
 
 /// Clé de la 0.8.3 pour la projection choisie (`galaxy`, `space`, `brain`, `network`).
@@ -120,8 +120,6 @@ impl Shell {
             galaxy.update(cx, |g, _| g.inset_left = inset);
         }
         let g = galaxy.read(cx);
-        let stars = g.model().stars.len();
-        let paint_ms = g.last_paint_ms;
         let projection = g.projection();
         let waiting = projection == Projection::Reseau && !g.network_ready();
         let kept = g.filtered_count();
@@ -129,21 +127,6 @@ impl Shell {
         let near = g.neighbourhood();
         let selected = if self.large_atlas { None } else { g.selected_note() };
 
-        let sizes = segmented(
-            "atlas-taille",
-            [
-                (
-                    SharedString::from(format!("{} notes", self.vault.len())),
-                    div().id("atlas-demo").on_click(cx.listener(|this, _, _, cx| this.set_large_atlas(false, cx))),
-                ),
-                (
-                    SharedString::from("10\u{a0}000 notes"),
-                    div().id("atlas-grand").on_click(cx.listener(|this, _, _, cx| this.set_large_atlas(true, cx))),
-                ),
-            ],
-            usize::from(self.large_atlas),
-            cx,
-        );
         let projections = segmented(
             "atlas-projection",
             Projection::ALL.map(|p| {
@@ -153,17 +136,15 @@ impl Shell {
             Projection::ALL.iter().position(|p| *p == projection).unwrap_or(0),
             cx,
         );
-        let status = if waiting {
-            "Disposition en cours".to_owned()
-        } else {
-            format!("{} étoiles, dessin {} ms", milliers(stars), format!("{paint_ms:.1}").replace('.', ","))
-        };
         let glass = || div().rounded(radius::CARD).bg(t.deep.opacity(0.82)).border_1().border_color(t.hairline);
 
+        // « Côté du panneau d’informations » : la fiche passe à gauche, les outils à droite.
+        let swap = self.prefs.values["inspectorSide"] == serde_json::json!("left");
+        let info_width = px(self.prefs.values["inspectorWidth"].as_f64().unwrap_or(235.) as f32 + 85.);
         let mut left = div()
             .absolute()
             .top(px(TOP_BAR + 16.))
-            .left(space::S6)
+            .map(|d| if swap { d.right(space::S6) } else { d.left(space::S6) })
             .w(px(360.))
             .flex()
             .flex_col()
@@ -174,8 +155,8 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(space::S2)
-                    .child(div().flex().items_center().gap(space::S3).child(sizes).child(meta(status, cx)))
-                    .child(div().flex().child(projections)),
+                    .child(div().flex().child(projections))
+                    .when(waiting, |d| d.child(meta("Disposition en cours", cx).px(space::S2))),
             );
 
         if !self.large_atlas {
@@ -192,7 +173,7 @@ impl Shell {
                     .child(meta(if filtering { format!("{kept} sur {total}") } else { String::new() }, cx)),
             );
             // Les repères tiennent entre le filtre et la barre d’aide ; les listes raccourcissent sinon.
-            let room = view_h - TOP_BAR - 16.0 - 172.0 - DOCK_ZONE - 56.0;
+            let room = view_h - TOP_BAR - 16.0 - if waiting { 152.0 } else { 128.0 } - DOCK_ZONE - 56.0;
             if projection != Projection::Galaxie && room >= 140.0 {
                 left = left.child(self.render_insights(room, cx));
             }
@@ -205,8 +186,8 @@ impl Shell {
             let mut card = div()
                 .absolute()
                 .top(px(TOP_BAR + 16.))
-                .right(space::S6)
-                .w(px(320.))
+                .map(|d| if swap { d.left(space::S6) } else { d.right(space::S6) })
+                .w(info_width)
                 .p(space::S5)
                 .rounded(radius::CARD)
                 .bg(t.card)

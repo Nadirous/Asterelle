@@ -446,7 +446,7 @@ impl Shell {
         let s = self.projets.study.as_ref().expect("révisions ouvertes");
         let mut list = section("cartes", cx).child(div().text_size(px(16.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child("Cartes"));
         if deck.cards.is_empty() {
-            return list.child(div().text_size(px(14.)).text_color(t.text_muted).child("Crée une première carte pour commencer."));
+            return list.child(div().text_size(px(14.)).text_color(t.text_muted).child("Crée une première carte pour commencer"));
         }
         let hover = t.raised;
         for (i, card) in deck.cards.iter().filter(|c| s.chapter.is_empty() || c.chapter() == s.chapter).enumerate() {

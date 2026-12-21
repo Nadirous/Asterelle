@@ -1,0 +1,177 @@
+{
+ "source": "app-0.8.2",
+ "today": "2026-12-15",
+ "notes": [
+  {
+   "text": "# Optique\n\n## Cartes mémoire\n\n### Indice de réfraction\n\nn = c / v\n\n### Loi de Snell\r\n\r\nn1 sin i1 = n2 sin i2\r\n- **exemple**\r\n\r\n#### détail\nsuite\n\n## Suite\n\n### pas une carte\nnon\n",
+   "cards": [
+    {
+     "label": "Indice de réfraction",
+     "answer": "n = c / v"
+    },
+    {
+     "label": "Loi de Snell",
+     "answer": "n1 sin i1 = n2 sin i2\r\n- **exemple**\r\n\r\n#### détail\nsuite"
+    }
+   ]
+  },
+  {
+   "text": "## Cartes mémoire  \r\n### A\r\nun\r\n### B\r\n\r\n### C\r\ntrois",
+   "cards": [
+    {
+     "label": "A",
+     "answer": "un"
+    },
+    {
+     "label": "C",
+     "answer": "trois"
+    }
+   ]
+  },
+  {
+   "text": "## Cartes mémoire\n###sans espace\nx\n### Fin",
+   "cards": []
+  },
+  {
+   "text": "## Cartes mémoires\n### A\nun\n",
+   "cards": []
+  },
+  {
+   "text": "rien",
+   "cards": []
+  },
+  {
+   "text": "intro\n## Cartes mémoire\n### A \"g\"\nun\n##\n### B\ndeux\n",
+   "cards": [
+    {
+     "label": "A \"g\"",
+     "answer": "un"
+    }
+   ]
+  },
+  {
+   "text": "## Cartes mémoire\n### A\nun\n## Cartes mémoire\n### B\ndeux\n",
+   "cards": [
+    {
+     "label": "A",
+     "answer": "un"
+    }
+   ]
+  }
+ ],
+ "progress": {
+  "Cours/Optique · Révisions.md": {
+   "a": {
+    "due": "2026-12-10",
+    "interval": 1
+   },
+   "b": {
+    "due": "2026-12-15",
+    "interval": 3
+   },
+   "c": {
+    "due": "2026-12-20",
+    "interval": 7
+   }
+  },
+  "Cours/Algèbre.md": {
+   "a": {
+    "due": "2026-12-20",
+    "interval": 3
+   }
+  },
+  "Éthique.md": {
+   "a": {
+    "due": ""
+   }
+  }
+ },
+ "reminders": [
+  {
+   "day": "2026-12-15",
+   "list": [
+    {
+     "path": "Cours/Optique · Révisions.md",
+     "title": "Optique",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "day": "2026-12-20",
+   "list": [
+    {
+     "path": "Cours/Algèbre.md",
+     "title": "Algèbre",
+     "count": 1
+    },
+    {
+     "path": "Cours/Optique · Révisions.md",
+     "title": "Optique",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "day": "2026-12-10",
+   "list": [
+    {
+     "path": "Cours/Optique · Révisions.md",
+     "title": "Optique",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "day": "2026-12-16",
+   "list": []
+  }
+ ],
+ "days": [
+  "2026-12-10",
+  "2026-12-15",
+  "2026-12-20"
+ ],
+ "rates": [
+  {
+   "interval": 0,
+   "known": false,
+   "out": {
+    "due": "2026-12-16",
+    "interval": 1
+   }
+  },
+  {
+   "interval": 0,
+   "known": true,
+   "out": {
+    "due": "2026-12-18",
+    "interval": 3
+   }
+  },
+  {
+   "interval": 3,
+   "known": true,
+   "out": {
+    "due": "2026-12-21",
+    "interval": 6
+   }
+  },
+  {
+   "interval": 2000,
+   "known": true,
+   "out": {
+    "due": "2036-12-12",
+    "interval": 3650
+   }
+  },
+  {
+   "interval": 90,
+   "known": false,
+   "out": {
+    "due": "2026-12-16",
+    "interval": 1
+   }
+  }
+ ]
+}

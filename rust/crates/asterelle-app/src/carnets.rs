@@ -992,7 +992,7 @@ impl Shell {
                 body = body.child(small(line, cx));
             }
             if bar.is_some_and(|(_, repeat)| repeat) {
-                body = body.child(div().text_size(px(13.)).text_color(t.negative).child("Même récompense que le palier précédent."));
+                body = body.child(div().text_size(px(13.)).text_color(t.negative).child("Même récompense que le palier précédent"));
             }
             let edit = id.clone();
             out = out.child(

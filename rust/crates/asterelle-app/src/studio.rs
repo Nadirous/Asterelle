@@ -1087,7 +1087,7 @@ impl Shell {
     fn audit_result(&mut self, snap: &Value, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let Some(report) = Some(&snap["audit"]).filter(|v| v.is_object()) else {
-            return div().text_size(px(13.)).text_color(t.text_secondary).child("Aucun contrôle enregistré pour cette place.").into_any_element();
+            return div().text_size(px(13.)).text_color(t.text_secondary).child("Aucun contrôle enregistré pour cette place").into_any_element();
         };
         let stats = &report["stats"];
         let fmt = |v: &Value| v.as_f64().map_or("Indisponible".to_owned(), number_fr);
@@ -1118,7 +1118,7 @@ impl Shell {
         let findings = report["findings"].as_array().cloned().unwrap_or_default();
         let mut list = div().flex().flex_col().gap(space::S2);
         if findings.is_empty() {
-            list = list.child(div().text_size(px(14.)).text_color(t.text).child("Aucun problème repéré par les contrôles de cette carte."));
+            list = list.child(div().text_size(px(14.)).text_color(t.text).child("Aucun problème repéré par les contrôles de cette carte"));
         }
         for f in &findings {
             let kind = AUDIT_LABELS.iter().find(|(k, _)| f["kind"] == *k).map_or("", |(_, l)| l);
@@ -1167,7 +1167,7 @@ impl Shell {
                 d.child(div().text_size(px(12.)).text_color(t.text_muted).child(format!("Caméra dans Studio · {}", coords(&report["viewport"]))))
             })
             .when(report["partial"] == true, |d| {
-                d.child(div().text_size(px(12.)).text_color(t.text_muted).child("La carte dépasse le nombre d’objets examinés par contrôle."))
+                d.child(div().text_size(px(12.)).text_color(t.text_muted).child("La carte dépasse le nombre d’objets examinés par contrôle"))
             })
             .child(list)
             .into_any_element()
@@ -1176,7 +1176,7 @@ impl Shell {
     fn scenario_result(&mut self, snap: &Value, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let Some(run) = Some(&snap["scenario"]).filter(|v| v.is_object()) else {
-            return div().text_size(px(13.)).text_color(t.text_secondary).child("Aucun scénario exécuté pour cette place.").into_any_element();
+            return div().text_size(px(13.)).text_color(t.text_secondary).child("Aucun scénario exécuté pour cette place").into_any_element();
         };
         let verdict = |passed: bool| if passed { "Réussi" } else { "À corriger" };
         let mut steps = div().flex().flex_col().gap(space::S2);

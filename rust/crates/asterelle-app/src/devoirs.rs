@@ -52,9 +52,12 @@ pub(crate) struct HomeworkState {
     pub filter: Filter,
     /// Panneaux ouverts (`statement`, `preparation`, `rubric`, `receipt`, `workload`, `methods`).
     pub open: HashSet<&'static str>,
+    /// Indices révélés, par devoir, pour la durée de la visite.
+    pub hints: std::collections::HashMap<String, usize>,
+    pub journal: Option<crate::suivi::Journal>,
 }
 
-fn s<'a>(v: &'a Value, k: &str) -> &'a str {
+pub(crate) fn s<'a>(v: &'a Value, k: &str) -> &'a str {
     v.get(k).and_then(Value::as_str).unwrap_or("")
 }
 
@@ -160,6 +163,7 @@ fn editor(book: &Value, op: &'static str, work: Option<&Value>, kind: &str, id: 
         toggles,
         notes,
         confirm,
+        removable: false,
         book: Box::new(book.clone()),
         today: today.to_owned(),
     })
@@ -180,6 +184,8 @@ impl Shell {
             selected: String::new(),
             filter: Filter::All,
             open: ["statement", "preparation"].into_iter().collect(),
+            hints: Default::default(),
+            journal: None,
         });
         self.go(crate::View::Projets, window, cx);
     }
@@ -255,6 +261,20 @@ impl Shell {
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         let work = if op == "work" && id.is_empty() { None } else { self.homework_selected() };
         let work = if op == "work" { work.filter(|w| s(w, "id") == id) } else { work };
+        if op == "school" {
+            let Some(sec) = asterelle_studios::school::section(kind) else { return };
+            let school = asterelle_studios::school::clean(book.get("school"));
+            let entry = school[kind].as_array().and_then(|a| a.iter().find(|e| s(e, "id") == id));
+            let (title, values, choices) = crate::suivi::journal_form(sec, entry, &today);
+            let sheet = crate::suivi::sheet(op, &book, "", kind, id, &today, (title, values, choices, vec![]));
+            return self.open_form(sheet, window, cx);
+        }
+        if op == "practice" {
+            let Some(w) = work else { return };
+            let Some(parts) = crate::suivi::drill_form(&w, kind, id, &self.homework_sources()) else { return };
+            let sheet = crate::suivi::sheet(op, &book, s(&w, "id"), kind, id, &today, parts);
+            return self.open_form(sheet, window, cx);
+        }
         if let Some(kind) = editor(&book, op, work.as_ref(), kind, if op == "work" { "" } else { id }, &today) {
             self.open_form(kind, window, cx);
         }
@@ -316,10 +336,11 @@ impl Shell {
 
     pub(crate) fn render_homework(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
-        let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
+        let journal = self.projets.homework.as_ref().is_some_and(|st| st.journal.is_some());
+        let back = button("retour-projet", if journal { "Revenir aux devoirs" } else { "Revenir au projet" }, ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
-            .on_click(cx.listener(|this, _, _, cx| this.close_homework(cx)));
+            .on_click(cx.listener(move |this, _, _, cx| if journal { this.close_school_journal(cx) } else { this.close_homework(cx) }));
         let page = div().id("devoirs").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some(st) = self.projets.homework.as_ref() else { return div().into_any_element() };
         let (filter, open) = (st.filter, st.open.clone());
@@ -333,7 +354,13 @@ impl Shell {
                 .aria_selected(open.contains("methods"))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_homework_panel("methods", cx))),
         );
-        if book.is_some() {
+        if book.is_some() && !journal {
+            actions = actions.child(
+                button("cahier-suivi", "Cahier de suivi", ButtonKind::Secondary, cx)
+                    .child(icon(Icon::NotebookPen, 16., t.text_secondary))
+                    .flex_row_reverse()
+                    .on_click(cx.listener(|this, _, _, cx| this.open_school_journal(cx))),
+            );
             actions = actions.child(
                 button("nouveau-devoir", "Nouveau devoir", ButtonKind::Primary, cx)
                     .child(icon(Icon::Plus, 16., t.on_accent))
@@ -351,7 +378,7 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(space::S1)
-                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Devoirs"))
+                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(if journal { "Cahier de suivi scolaire" } else { "Devoirs" }))
                     .child(meta(project.title.clone(), cx)),
             )
             .child(actions);
@@ -382,7 +409,7 @@ impl Shell {
                         .id("devoirs-illisible")
                         .text_size(px(15.))
                         .text_color(t.negative)
-                        .child("Ouvre Devoirs.md dans Notes pour récupérer le contenu du cahier."),
+                        .child("Ouvre Devoirs.md dans Notes pour récupérer le contenu du cahier"),
                 )
                 .child(
                     div().flex().child(
@@ -392,6 +419,9 @@ impl Shell {
                 )
                 .into_any_element();
         };
+        if journal {
+            return page.child(self.render_school(cx)).into_any_element();
+        }
         let works = self.homework_works();
         let selected = self.homework_selected();
         let selected_id = selected.as_ref().map(|w| s(w, "id").to_owned()).unwrap_or_default();
@@ -409,7 +439,7 @@ impl Shell {
         let mut rail =
             card("devoirs-liste", &t).w(px(300.)).flex_none().child(div().text_size(px(13.)).text_color(t.text_secondary).child("Afficher")).child(filters);
         if works.is_empty() {
-            rail = rail.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucun devoir dans cette liste."));
+            rail = rail.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucun devoir dans cette liste"));
         } else {
             let mut list = div().flex().flex_col().gap(space::S1);
             for (i, w) in works.iter().enumerate() {
@@ -443,7 +473,7 @@ impl Shell {
             div().flex().flex_col().gap(space::S2).child(panel_head("devoirs-charge", "Charge par semaine", open.contains("workload"), "workload", cx));
         if open.contains("workload") {
             if weeks.is_empty() {
-                load = load.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun devoir à préparer."));
+                load = load.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun devoir à préparer"));
             }
             let all = book["works"].as_array().cloned().unwrap_or_default();
             for (wi, week) in weeks.iter().enumerate() {
@@ -493,7 +523,7 @@ impl Shell {
                     "Aucun devoir à afficher"
                 }));
                 if empty {
-                    c = c.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Rassemble l’énoncé, les étapes et la remise au même endroit."));
+                    c = c.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Rassemble l’énoncé, les étapes et la remise au même endroit"));
                 }
                 c.into_any_element()
             }
@@ -643,11 +673,16 @@ impl Shell {
                 add_button("ajouter-retour", "Ajouter un retour", cx, |this, win, cx| this.ask_homework("feedback", "", "", win, cx)),
                 &t,
             ));
-        let panels: [(&'static str, &str, AnyElement); 4] = [
+        let shut = || div().into_any_element();
+        let practice = if open.contains("practice") { self.practice_panel(w, cx) } else { shut() };
+        let writing = if open.contains("writing") { self.writing_panel(w, cx) } else { shut() };
+        let panels: [(&'static str, &str, AnyElement); 6] = [
             ("statement", "Énoncé et consignes", statement.into_any_element()),
             ("preparation", "Préparation", preparation.into_any_element()),
             ("rubric", "Pièces et grille d’évaluation", rubric.into_any_element()),
             ("receipt", "Remises et corrections", handed.into_any_element()),
+            ("practice", "S’entraîner sur le devoir", practice),
+            ("writing", "Construire et relire le texte", writing),
         ];
         let mut out = div().flex().flex_col().gap(space::S4).child(identity);
         for (key, label, body) in panels {
@@ -712,21 +747,21 @@ impl Shell {
 }
 
 fn kind_index(kind: &str) -> usize {
-    ["steps", "instructions", "parts", "questions", "criteria", "feedback", "statement", "preparation", "rubric", "receipt"]
+    ["steps", "instructions", "parts", "questions", "criteria", "feedback", "statement", "preparation", "rubric", "receipt", "practice", "writing"]
         .iter()
         .position(|k| *k == kind)
         .unwrap_or(99)
 }
 
-fn card(id: &'static str, t: &Theme) -> gpui::Stateful<Div> {
+pub(crate) fn card(id: &'static str, t: &Theme) -> gpui::Stateful<Div> {
     div().id(id).p(space::S5).rounded(radius::CARD).bg(t.card).border_1().border_color(t.hairline).flex().flex_col().gap(space::S4)
 }
 
-fn prose(text: &str, t: &Theme) -> Div {
+pub(crate) fn prose(text: &str, t: &Theme) -> Div {
     div().text_size(px(14.)).line_height(px(22.)).text_color(t.text_secondary).children(text.split('\n').map(|l| div().min_h(px(22.)).child(l.to_owned())))
 }
 
-fn section(title: &str, body: AnyElement, action: AnyElement, t: &Theme) -> Div {
+pub(crate) fn section(title: &str, body: AnyElement, action: AnyElement, t: &Theme) -> Div {
     div()
         .flex()
         .flex_col()
@@ -743,7 +778,7 @@ fn section(title: &str, body: AnyElement, action: AnyElement, t: &Theme) -> Div 
         .child(body)
 }
 
-fn add_button(
+pub(crate) fn add_button(
     id: impl Into<gpui::ElementId>,
     label: &'static str,
     cx: &mut Context<Shell>,

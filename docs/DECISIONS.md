@@ -125,3 +125,10 @@ La 0.8.3 jouait les favoris dans un lecteur web (iframe Spotify, Apple Music ou 
 - `--ouvrir` ouvre d’abord, met à jour ensuite : la nouvelle version sert à l’ouverture suivante.
 - Une nouvelle version qui s’arrête en erreur dans les 5 premières secondes de son premier démarrage est écartée et la précédente reprend.
 - Trois profils séparés : « Asterelle » (0.8.3), « Asterelle Rust Aperçu », « Asterelle Rust » (version finale). Chaque passage copie, sans modifier la source.
+
+## D-21 — Préférences rendues par les jetons du thème
+
+- Une palette ne change que la teinte, la saturation et l’accent. Les écarts de clarté restent ceux de Signature : le contraste est vérifié une fois pour toutes, dans les deux matières.
+- « Forest » de nuit reçoit sa teinte verte et un accent vert doux. Dans la 0.8.2 elle était identique à Signature.
+- GPUI n’a ni filtre de couleur ni zoom par vue. La perception des couleurs transforme donc les jetons (mêmes matrices que la 0.8.2) et la taille n’agit que sur le texte des notes.
+- Un brouillon de note suit le format de la 0.8.2 : passer d’une version à l’autre garde le texte. En cas de conflit, rien n’est écrasé et une copie part dans « Recupérations ».

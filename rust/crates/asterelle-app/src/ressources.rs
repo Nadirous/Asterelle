@@ -6,8 +6,8 @@ use asterelle_studios::carnet;
 use asterelle_studios::game_assets as ga;
 use asterelle_studios::projects::Project;
 use asterelle_ui::assets::Icon;
-use asterelle_ui::components::{ButtonKind, button, field, icon, meta};
-use asterelle_ui::theme::{ActiveTheme, space};
+use asterelle_ui::components::{ButtonKind, button, field, icon, meta, state_mark};
+use asterelle_ui::theme::{ActiveTheme, State, space};
 use gpui::{AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, px};
 use serde_json::{Value, json};
 
@@ -153,9 +153,9 @@ impl Shell {
         let tag = SharedString::from(if file { format!("fichier-{}", s(it, "path")) } else { format!("ressource-{}", s(it, "id")) });
         let stage = s(it, "stage");
         let mark = match stage {
-            "approved" | "integrated" => t.positive,
-            "making" => t.accent,
-            _ => t.text_muted,
+            "approved" | "integrated" => state_mark(State::Done, t.positive, cx),
+            "making" => state_mark(State::Work, t.accent, cx),
+            _ => state_mark(State::Wait, t.text_muted, cx),
         };
         let mut tags = div()
             .flex()
@@ -168,7 +168,7 @@ impl Shell {
         tags = if file {
             tags.child("Fichier du projet")
         } else {
-            tags.child(div().flex().items_center().gap(space::S1).child(div().size(px(8.)).rounded_full().bg(mark)).child(carnet::label(&ga::STAGES, stage)))
+            tags.child(div().flex().items_center().gap(space::S1).child(mark).child(carnet::label(&ga::STAGES, stage)))
         };
         if !s(it, "scene").is_empty() {
             tags = tags.child(s(it, "scene").to_owned());

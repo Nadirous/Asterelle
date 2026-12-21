@@ -224,8 +224,10 @@ impl Shell {
             _ => None,
         };
         match (facing, key) {
-            (Some(f), _) => play.step(&level, f),
-            (None, "r") => play.back(),
+            (Some(f), _) => {
+                play.step(&level, f);
+            }
+            (None, "r") => play.back(&level),
             (None, "escape") => s.play = None,
             _ => return false,
         }
@@ -485,8 +487,8 @@ impl Shell {
             let left = (u64::from(level.timer) * 1000).saturating_sub(play.elapsed) / 1000;
             p = p.child(meta(format!("Temps {}:{:02}", left / 60, left % 60), cx));
         }
-        if !play.inventory.is_empty() {
-            let items: Vec<String> = play.inventory.iter().enumerate().map(|(i, x)| format!("{} · {}", i + 1, x.as_deref().unwrap_or("Vide"))).collect();
+        if !play.shared.inventory.is_empty() {
+            let items: Vec<String> = play.shared.inventory.iter().enumerate().map(|(i, x)| format!("{} · {}", i + 1, x.as_ref().map_or("Vide", |x| x.label.as_str()))).collect();
             p = p.child(div().text_size(px(13.)).text_color(t.text_secondary).child(format!("Sac : {}", items.join(", "))));
         }
         if !play.hint.is_empty() {

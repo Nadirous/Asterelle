@@ -326,7 +326,7 @@ impl Shell {
         let page = page.child(div().flex().items_center().justify_between().gap(space::S4).flex_wrap().child(tabs).child(add));
         let rows = team::ordered(&book, tab);
         if rows.is_empty() {
-            return page.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Aucune fiche dans cette rubrique.")).into_any_element();
+            return page.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Aucune fiche dans cette rubrique")).into_any_element();
         }
         let mut list = div().flex().flex_col().gap(space::S3).max_w(px(960.));
         let mut n = 0usize;

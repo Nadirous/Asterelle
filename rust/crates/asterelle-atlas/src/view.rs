@@ -740,14 +740,17 @@ fn paint_frame(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &
     let center = free.center();
     let scale = camera.scale(free.size, model.extent);
     let project = |p: [f32; 3]| camera.project(p, center, scale);
-    let colors: Vec<Hsla> = (0..model.groups.len().max(1)).map(|g| bake::hsla(bake::constellation(g))).collect();
+    // « Niveaux de gris » : voiles et étoiles perdent leur teinte, comme `.map-stage` en 0.8.2.
+    let grey = theme.is_grey();
+    let seen = |c: Hsla| if grey { c.grayscale() } else { c };
+    let colors: Vec<Hsla> = (0..model.groups.len().max(1)).map(|g| seen(bake::hsla(bake::constellation(g)))).collect();
 
     // Voiles et poussière : l’image suit la caméra, le GPU l’étire.
     let ext = model.extent * COVER;
     let image_bounds = Bounds::from_corners(project([-ext, ext / 1.6, 0.0]), project([ext, -ext / 1.6, 0.0]));
     if galaxy_look {
         if let Some(layers) = nebula {
-            let _ = window.paint_image(bounds, image_bounds, Corners::default(), layers.background.clone(), 0, false);
+            let _ = window.paint_image(bounds, image_bounds, Corners::default(), layers.background.clone(), 0, grey);
         }
     } else {
         // Hors Galaxie : seul le ciel lointain reste, en points.
@@ -755,7 +758,7 @@ fn paint_frame(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &
             let p = project([a.pos[0], a.pos[1], 0.0]);
             if bounds.contains(&p) {
                 let d = px(a.size);
-                window.paint_quad(fill(Bounds::centered_at(p, size(d, d)), bake::hsla(a.tint).opacity(a.alpha)).corner_radii(d / 2.));
+                window.paint_quad(fill(Bounds::centered_at(p, size(d, d)), seen(bake::hsla(a.tint)).opacity(a.alpha)).corner_radii(d / 2.));
             }
         }
     }
@@ -859,7 +862,7 @@ fn paint_frame(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &
     let as_sprites = if baked { visible.len() <= QUAD_BUDGET } else { bright <= QUAD_BUDGET };
     if let Some(layers) = nebula {
         if baked && !as_sprites && let Some(stars) = layers.stars.clone() {
-            let _ = window.paint_image(bounds, image_bounds, Corners::default(), stars, 0, false);
+            let _ = window.paint_image(bounds, image_bounds, Corners::default(), stars, 0, grey);
         }
         let grow = 0.85 + 0.15 * camera.zoom.clamp(1.0, 4.0);
         if !baked || as_sprites {
@@ -876,7 +879,7 @@ fn paint_frame(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &
                 } else if as_sprites {
                     let d = px(s.size * NOTE_PT * grow * glow[i].max(1.0).sqrt());
                     let flare = layers.flares[s.group as usize % layers.flares.len()].clone();
-                    let _ = window.paint_image(bounds, Bounds::centered_at(p, size(d, d)), Corners::default(), flare, 0, false);
+                    let _ = window.paint_image(bounds, Bounds::centered_at(p, size(d, d)), Corners::default(), flare, 0, grey);
                 } else {
                     let d = px(3.5 + s.size * 0.12);
                     window.paint_quad(fill(Bounds::centered_at(p, size(d, d)), color.opacity(0.9)).corner_radii(d / 2.));
@@ -895,7 +898,7 @@ fn paint_frame(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &
                     .border_color(colors[g].opacity(0.55)),
             );
             let flare = layers.flares[g % layers.flares.len()].clone();
-            let _ = window.paint_image(bounds, Bounds::centered_at(*hub, size(px(20.), px(20.))), Corners::default(), flare, 0, false);
+            let _ = window.paint_image(bounds, Bounds::centered_at(*hub, size(px(20.), px(20.))), Corners::default(), flare, 0, grey);
         }
     }
 

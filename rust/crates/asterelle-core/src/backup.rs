@@ -165,10 +165,17 @@ pub fn restore_folder(parent: &Path, bytes: &[u8], passphrase: &str) -> Result<(
     Ok((folder, content.notes.len(), content.on))
 }
 
+/// Chemin réel, même si la fin n’existe pas encore : un lien ou un nom court de Windows
+/// (`RUNNER~1`) désigne le même dossier.
+fn real(path: &Path) -> PathBuf {
+    let known = path.ancestors().find_map(|p| Some((p, dunce::canonicalize(p).ok()?)));
+    known.map_or_else(|| path.to_owned(), |(p, real)| path.strip_prefix(p).map_or(real.clone(), |rest| real.join(rest)))
+}
+
 /// Refuse un dossier de sauvegarde situé dans le coffre.
 pub fn destination(root: &Path, folder: &Path) -> Result<PathBuf> {
     let target = std::path::absolute(folder)?;
-    if target.starts_with(root) {
+    if target.starts_with(root) || real(&target).starts_with(real(root)) {
         bail!("Choisis un dossier de sauvegarde hors du coffre.");
     }
     Ok(target)
@@ -422,6 +429,17 @@ mod tests {
         config.folder = root.join("dedans");
         assert!(write(&mut config, &snap, &key.key, |_| Ok(())).is_err());
         assert!(config.failure.as_ref().unwrap().message.contains("hors du coffre"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_into_the_vault_is_refused_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Coffre");
+        fs::create_dir_all(&root).unwrap();
+        std::os::unix::fs::symlink(&root, dir.path().join("raccourci")).unwrap();
+        assert!(destination(&root, &dir.path().join("raccourci/copies")).is_err());
+        assert_eq!(destination(&root, &dir.path().join("Copies")).unwrap(), dir.path().join("Copies"));
     }
 
     #[test]

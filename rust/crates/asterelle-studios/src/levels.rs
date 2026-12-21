@@ -2,14 +2,17 @@
 //! `<projet>/Niveaux/`) et essai jouable au clavier.
 //!
 //! Le format est celui de `Pu`, `Fu`, `Ru` et `Bu` du bundle 0.8.2, comparé octet pour octet
-//! dans `tests/levels.rs`. Les champs avancés (logique, sprites, caméra, saut, plateformes,
-//! effets, police, personnages) sont gardés tels quels : rien n’est perdu à l’enregistrement.
+//! dans `tests/levels.rs`. Les mécaniques (règles, saut, plateformes…) sont dans `mechanics`, l’essai
+//! dans `play`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use regex::Regex;
 use serde_json::{Map, Value, json};
+
+use crate::mechanics::Mechanics;
+pub use crate::play::Play;
 
 /// Calques dans l’ordre de `jc`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -123,9 +126,6 @@ impl Facing {
 /// Bulles d’aide `Fc`, dans leur ordre.
 pub const HINTS: [(&str, &str); 4] = [("spawn", "Au départ"), ("crystal", "Au premier cristal"), ("checkpoint", "Au premier repère"), ("exit", "À la première sortie")];
 
-/// Champs avancés gardés tels quels, dans l’ordre où `Ru` les relit.
-const EXTRAS: [&str; 8] = ["logic", "sprites", "camera", "jump", "platforms", "effects", "font", "people"];
-
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Minimap {
     pub enabled: bool,
@@ -168,8 +168,8 @@ pub struct Level {
     pub hud: Hud,
     pub timer: u32,
     pub score: Score,
-    /// Champs avancés, tels qu’ils étaient dans la note.
-    pub extras: Map<String, Value>,
+    /// Règles, saut, plateformes, personnages, caméra, effets, police et animations.
+    pub mechanics: Mechanics,
 }
 
 pub const BAD_SIZE: &str = "Choisis une taille de 6 à 40 cases.";
@@ -231,7 +231,7 @@ impl Level {
             hud: hud_from(None),
             timer: 0,
             score: Score::default(),
-            extras: Map::new(),
+            mechanics: Mechanics::default(),
         })
     }
 
@@ -327,13 +327,7 @@ impl Level {
             .collect();
         let minimap = o.get("minimap");
         let score = o.get("score");
-        let mut extras = Map::new();
-        for k in EXTRAS {
-            if let Some(v) = o.get(k) {
-                extras.insert(k.into(), v.clone());
-            }
-        }
-        Some(Self {
+        let mut level = Self {
             id,
             width,
             height,
@@ -353,8 +347,10 @@ impl Level {
                 checkpoint: bounded(score.and_then(|s| s.get("checkpoint")), 9999),
                 exit: bounded(score.and_then(|s| s.get("exit")), 9999),
             },
-            extras,
-        })
+            mechanics: Mechanics::default(),
+        };
+        level.mechanics = Mechanics::read(&v, &level).ok()?;
+        Some(level)
     }
 
     /// L’objet JSON, dans l’ordre des clés de la 0.8.2.
@@ -388,18 +384,23 @@ impl Level {
         );
         o.insert("timer".into(), json!(self.timer));
         o.insert("score".into(), json!({ "crystal": self.score.crystal, "checkpoint": self.score.checkpoint, "exit": self.score.exit }));
-        for k in EXTRAS {
-            if let Some(v) = self.extras.get(k) {
-                o.insert(k.into(), v.clone());
-            }
-        }
+        self.mechanics.write(&mut o);
         Value::Object(o)
+    }
+
+    /// Relit les mécaniques contre le terrain actuel : une porte effacée perd ses règles.
+    pub fn settle(&mut self) {
+        if let Ok(m) = Mechanics::read(&self.to_json(), self) {
+            self.mechanics = m;
+        }
     }
 
     /// `Bu` : remplace le bloc de la note, ou l’ajoute à la fin.
     pub fn write_into(&self, text: &str) -> String {
+        let mut settled = self.clone();
+        settled.settle();
         let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
-        let block = format!("```asterelle-level{eol}{}{eol}```", self.to_json());
+        let block = format!("```asterelle-level{eol}{}{eol}```", settled.to_json());
         match BLOCK.find(text) {
             Some(m) => format!("{}{block}{}", &text[..m.start()], &text[m.end()..]),
             None => format!("{text}{}{block}{eol}", if text.ends_with(eol) { eol.to_owned() } else { format!("{eol}{eol}") }),
@@ -449,20 +450,156 @@ impl Level {
         out
     }
 
-    fn xy(&self, index: usize) -> (i64, i64) {
+    pub fn xy(&self, index: usize) -> (i64, i64) {
         ((index % self.width) as i64, (index / self.width) as i64)
     }
 
-    fn neighbour(&self, index: usize, facing: Facing) -> Option<usize> {
+    pub fn neighbour(&self, index: usize, facing: Facing) -> Option<usize> {
         let (x, y) = self.xy(index);
         let (dx, dy) = facing.delta();
         let (nx, ny) = (x + dx, y + dy);
         (nx >= 0 && ny >= 0 && nx < self.width as i64 && ny < self.height as i64).then(|| ny as usize * self.width + nx as usize)
     }
 
-    /// `zc` sans logique : une case est bloquée si une tuile solide l’occupe.
-    fn blocked(&self, index: usize) -> bool {
-        index >= self.width * self.height || self.layers.iter().any(|l| l[index].and_then(tile_of).is_some_and(|t| t.solid))
+    /// Case comptée à partir de 1, comme à l’écran : « 3, 2 ».
+    pub fn spot(&self, index: usize) -> String {
+        let (x, y) = self.xy(index);
+        format!("{}, {}", x + 1, y + 1)
+    }
+
+    /// `zc` : une tuile solide bloque, sauf une porte ouverte ou l’eau sous une plateforme.
+    pub fn blocked(&self, index: usize, play: Option<&Play>) -> bool {
+        index >= self.width * self.height
+            || self.layers.iter().any(|l| {
+                let Some(t) = l[index].and_then(tile_of).filter(|t| t.solid) else { return false };
+                match t.key {
+                    "gate" => !play.is_some_and(|p| p.open_gates.contains(&index)),
+                    "water" => !play.is_some_and(|p| p.carries(self, index)),
+                    _ => true,
+                }
+            })
+    }
+
+    /// `Gu` : sol tiré d’une graine.
+    pub fn generate_ground(&mut self, seed: &str) {
+        const MIX: [&str; 8] = ["grass", "grass", "moss", "clay", "slate", "grass", "grass", "moss"];
+        let mut n = seed.chars().fold(0x811c_9dc5u32, |h, c| (h ^ c as u32).wrapping_mul(16_777_619));
+        for cell in &mut self.layers[0] {
+            n = n.wrapping_mul(1_664_525).wrapping_add(0x3c6e_f35f);
+            *cell = Some(MIX[(n >> 29) as usize]);
+        }
+        self.seed = seed.chars().take(120).collect();
+    }
+
+    /// `Vu` : cases d’un segment entre deux cases.
+    pub fn segment(&self, from: usize, to: usize) -> Vec<usize> {
+        let ((mut x, mut y), (tx, ty)) = (self.xy(from), self.xy(to));
+        let (dx, dy) = ((tx - x).abs(), -(ty - y).abs());
+        let (sx, sy) = (if x < tx { 1 } else { -1 }, if y < ty { 1 } else { -1 });
+        let mut e = dx + dy;
+        let mut out = Vec::new();
+        loop {
+            out.push(y as usize * self.width + x as usize);
+            if x == tx && y == ty {
+                return out;
+            }
+            let d = 2 * e;
+            if d >= dy {
+                e += dy;
+                x += sx;
+            }
+            if d <= dx {
+                e += dx;
+                y += sy;
+            }
+        }
+    }
+
+    /// `Hu` : pose une tuile sur plusieurs cases, avec l’orientation d’un départ.
+    pub fn mark(&mut self, layer: Layer, cells: &[usize], tile: Option<&'static Tile>, facing: Facing) -> bool {
+        let mut changed = false;
+        for &c in cells {
+            changed |= self.paint(layer, c, tile);
+            if tile.is_some_and(|t| t.key == "spawn") && c < self.width * self.height {
+                changed |= self.facings.insert(c, facing) != Some(facing);
+            }
+        }
+        changed
+    }
+
+    /// `Wu` : pose un motif, son coin haut gauche sur la case.
+    pub fn place(&mut self, stamp: &Stamp, at: usize) -> bool {
+        let (x, y) = self.xy(at);
+        let mut changed = false;
+        for (i, (tile, facing)) in stamp.cells.iter().enumerate() {
+            let (cx, cy) = (x + (i % stamp.width) as i64, y + (i / stamp.width) as i64);
+            if let Some(tile) = tile.and_then(tile_of)
+                && cx < self.width as i64
+                && cy < self.height as i64
+            {
+                changed |= self.mark(stamp.layer, &[cy as usize * self.width + cx as usize], Some(tile), *facing);
+            }
+        }
+        changed
+    }
+}
+
+/// Motif réutilisable d’un calque, 12 × 12 cases au plus (`Uu`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stamp {
+    pub id: String,
+    pub label: String,
+    pub layer: Layer,
+    pub width: usize,
+    pub height: usize,
+    pub cells: Vec<(Option<&'static str>, Facing)>,
+}
+
+impl Stamp {
+    pub fn cut(level: &Level, layer: Layer, a: Option<usize>, b: usize, label: &str, id: &str) -> Result<Self, &'static str> {
+        let all = level.width * level.height;
+        let Some(a) = a.filter(|a| *a < all && b < all) else { return Err("Choisis deux coins sur le même calque.") };
+        let ((ax, ay), (bx, by)) = (level.xy(a), level.xy(b));
+        let (width, height) = ((bx - ax).unsigned_abs() as usize + 1, (by - ay).unsigned_abs() as usize + 1);
+        let label: String = label.trim().chars().take(60).collect();
+        if label.is_empty() || width > 12 || height > 12 {
+            return Err("Nomme le motif et sélectionne au maximum 12 × 12 cases.");
+        }
+        let corner = ay.min(by) as usize * level.width + ax.min(bx) as usize;
+        let cells = (0..width * height)
+            .map(|i| {
+                let c = corner + i / width * level.width + i % width;
+                (level.cell(layer, c), level.facings.get(&c).copied().unwrap_or(Facing::Down))
+            })
+            .collect();
+        Ok(Self { id: id.into(), label, layer, width, height, cells })
+    }
+
+    pub fn to_json(&self) -> Value {
+        let cells: Vec<Value> = self
+            .cells
+            .iter()
+            .map(|(t, f)| if *t == Some("spawn") { json!({ "tile": t, "facing": f.key() }) } else { json!({ "tile": t }) })
+            .collect();
+        json!({ "id": self.id, "label": self.label, "layer": self.layer.key(), "width": self.width, "height": self.height, "cells": cells })
+    }
+
+    /// Relit un motif gardé par l’app ; `None` s’il est abîmé.
+    pub fn read(v: &Value) -> Option<Self> {
+        let layer = LAYERS.into_iter().find(|l| Some(l.key()) == v.get("layer").and_then(Value::as_str))?;
+        let side = |k: &str| v.get(k)?.as_u64().filter(|n| (1..=12).contains(n)).map(|n| n as usize);
+        let (width, height) = (side("width")?, side("height")?);
+        let cells: Vec<_> = v
+            .get("cells")?
+            .as_array()?
+            .iter()
+            .map(|c| {
+                let tile = c.get("tile").and_then(Value::as_str).and_then(tile_of).filter(|t| t.layer == layer).map(|t| t.key);
+                (tile, c.get("facing").and_then(Value::as_str).and_then(Facing::parse).unwrap_or(Facing::Down))
+            })
+            .collect();
+        (cells.len() == width * height).then_some(())?;
+        Some(Self { id: v.get("id")?.as_str()?.into(), label: v.get("label")?.as_str()?.into(), layer, width, height, cells })
     }
 }
 
@@ -507,144 +644,6 @@ pub fn fresh_id() -> String {
     format!("{}-{}-{}-{}-{}", &hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..])
 }
 
-/// Partie en cours (`Zc`, `Qc`, `$c`, `el` sans logique ni plateformes).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Play {
-    pub index: usize,
-    pub facing: Facing,
-    pub checkpoint: usize,
-    pub checkpoint_facing: Facing,
-    pub collected: BTreeSet<usize>,
-    pub checkpoints: BTreeSet<usize>,
-    pub won: bool,
-    pub expired: bool,
-    pub reason: String,
-    pub hint: String,
-    seen_hints: BTreeSet<&'static str>,
-    /// Millisecondes écoulées.
-    pub elapsed: u64,
-    /// Sac : `logic.slots` emplacements (4 par défaut) dès qu’un objet est posé.
-    pub inventory: Vec<Option<String>>,
-    pub picked: BTreeSet<usize>,
-}
-
-impl Play {
-    /// Commence au premier départ, ou `None` si le niveau n’en a pas de libre.
-    pub fn start(level: &Level) -> Option<Self> {
-        let index = level.layers[2].iter().position(|t| *t == Some("spawn"))?;
-        if level.blocked(index) {
-            return None;
-        }
-        let facing = level.facings.get(&index).copied().unwrap_or(Facing::Down);
-        let slots = level.extras.get("logic").and_then(|l| l.get("slots")).and_then(Value::as_u64).unwrap_or(4) as usize;
-        let mut play = Self {
-            index,
-            facing,
-            checkpoint: index,
-            checkpoint_facing: facing,
-            collected: BTreeSet::new(),
-            checkpoints: BTreeSet::new(),
-            won: false,
-            expired: false,
-            reason: String::new(),
-            hint: String::new(),
-            seen_hints: BTreeSet::new(),
-            elapsed: 0,
-            inventory: if level.layers[2].contains(&Some("item")) { vec![None; slots] } else { Vec::new() },
-            picked: BTreeSet::new(),
-        };
-        play.show_hint(level, Some("spawn"));
-        Some(play)
-    }
-
-    fn show_hint(&mut self, level: &Level, key: Option<&str>) {
-        if let Some((k, _)) = key.and_then(|k| HINTS.iter().find(|(h, _)| *h == k))
-            && let Some(h) = level.hints.get(k)
-            && self.seen_hints.insert(k)
-        {
-            self.hint = h.clone();
-        }
-    }
-
-    pub fn crystals(&self, level: &Level) -> (usize, usize) {
-        (self.collected.len(), level.count("crystal"))
-    }
-
-    /// Un pas dans une direction.
-    pub fn step(&mut self, level: &Level, facing: Facing) {
-        if self.won || self.expired {
-            return;
-        }
-        self.facing = facing;
-        self.hint.clear();
-        let Some(next) = level.neighbour(self.index, facing).filter(|n| !level.blocked(*n)) else {
-            self.reason = "Passage bloqué.".into();
-            return;
-        };
-        self.index = next;
-        self.reason.clear();
-        let object = level.cell(Layer::Objects, next);
-        self.show_hint(level, object);
-        match object {
-            Some("item") if !self.picked.contains(&next) => match self.inventory.iter().position(Option::is_none) {
-                Some(slot) => {
-                    let label = format!("Objet {}", next + 1);
-                    self.reason = format!("{label} placé dans le sac.");
-                    self.inventory[slot] = Some(label);
-                    self.picked.insert(next);
-                }
-                None => self.reason = "Le sac est plein.".into(),
-            },
-            Some("crystal") => {
-                self.collected.insert(next);
-            }
-            Some("checkpoint") => {
-                self.checkpoints.insert(next);
-                self.checkpoint = next;
-                self.checkpoint_facing = self.facing;
-                self.reason = "Point de retour activé.".into();
-            }
-            Some("exit") => {
-                self.won = self.collected.len() == level.count("crystal");
-                self.reason = if self.won { "Sortie atteinte" } else { "Ramasse tous les cristaux pour ouvrir la sortie." }.into();
-            }
-            _ => {}
-        }
-    }
-
-    /// Retour au dernier repère ; relance le chrono s’il était écoulé.
-    pub fn back(&mut self) {
-        self.index = self.checkpoint;
-        self.facing = self.checkpoint_facing;
-        self.won = false;
-        if self.expired {
-            self.elapsed = 0;
-            self.expired = false;
-        }
-        self.hint.clear();
-        self.reason = "Retour au dernier repère.".into();
-    }
-
-    /// Le temps passe ; un chrono écoulé arrête la partie.
-    pub fn tick(&mut self, level: &Level, ms: u64) {
-        if self.won || self.expired {
-            return;
-        }
-        self.elapsed += ms;
-        let limit = u64::from(level.timer) * 1000;
-        if level.timer > 0 && self.elapsed >= limit {
-            self.elapsed = limit;
-            self.expired = true;
-            self.reason = "Temps écoulé. Reviens au repère pour relancer le chrono.".into();
-        }
-    }
-
-    /// Points gagnés : cristaux, repères et sortie, selon `score`.
-    pub fn points(&self, level: &Level) -> u32 {
-        self.collected.len() as u32 * level.score.crystal + self.checkpoints.len() as u32 * level.score.checkpoint + u32::from(self.won) * level.score.exit
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -671,7 +670,7 @@ mod tests {
         assert_eq!(play.crystals(&level), (2, 2));
         assert!(play.won, "{}", play.reason);
         assert_eq!(play.points(&level), 45);
-        play.back();
+        play.back(&level);
         assert_eq!((play.index, play.won), (level.width + 16, false));
     }
 
@@ -686,7 +685,7 @@ mod tests {
         assert_eq!(play.reason, "Passage bloqué.");
         play.step(&level, Facing::Down);
         assert_eq!(play.reason, "Objet 14 placé dans le sac.");
-        assert_eq!(play.inventory.iter().flatten().count(), 1);
+        assert_eq!(play.shared.inventory.iter().flatten().count(), 1);
         play.step(&level, Facing::Down);
         play.step(&level, Facing::Right);
         play.step(&level, Facing::Right);
@@ -698,7 +697,7 @@ mod tests {
         assert!(late.expired);
         late.step(&level, Facing::Down);
         assert_eq!(late.index, 7, "plus de pas après le chrono");
-        late.back();
+        late.back(&level);
         assert_eq!((late.expired, late.elapsed), (false, 0));
     }
 

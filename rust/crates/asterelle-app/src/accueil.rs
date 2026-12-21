@@ -265,7 +265,7 @@ impl Shell {
 
     fn open_agenda_day(&mut self, day: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(date) = core_agenda::parse_day(day) {
-            self.agenda = crate::agenda::AgendaState::at(date);
+            self.agenda.jump(date);
         }
         self.go(View::Agenda, window, cx);
     }
@@ -529,7 +529,7 @@ impl Shell {
             .child(head)
             .child(week)
             .child(div().flex().flex_col().gap(px(2.)).children(items).when(empty, |d| {
-                d.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun rendez-vous ni échéance.")).child(
+                d.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun rendez-vous ni échéance")).child(
                     div().flex().child(
                         button("aujourdhui-ajouter", "Ajouter un rendez-vous", ButtonKind::Ghost, cx)
                             .child(icon(Icon::Plus, 16., t.text_secondary))
@@ -648,7 +648,7 @@ impl Shell {
             );
         }
         if data.due.is_empty() {
-            list = list.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune tâche arrivée à échéance."));
+            list = list.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune tâche arrivée à échéance"));
         }
         let ratio = if data.total == 0 { None } else { Some(((data.done as f64 / data.total as f64) * 100.).round() as usize) };
         self.widget_card("bloc-prioritaires", cx)
@@ -683,7 +683,7 @@ impl Shell {
             list = list.child(self.row_button(("recente", i), Icon::File, title.clone(), folder.clone(), cx).on_click(cx.listener(move |this, _, w, cx| this.open_path(&p, w, cx))));
         }
         if data.recent.is_empty() {
-            list = list.child(div().text_size(px(13.)).text_color(t.text_muted).child("Tes dernières notes apparaîtront ici."));
+            list = list.child(div().text_size(px(13.)).text_color(t.text_muted).child("Tes dernières notes apparaîtront ici"));
         }
         self.widget_card("bloc-recentes", cx)
             .child(card_title(Icon::NotebookPen, "Notes récentes", cx))

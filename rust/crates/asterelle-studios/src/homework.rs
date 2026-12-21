@@ -288,6 +288,54 @@ fn join_js(a: &[Value]) -> String {
         .join("\n")
 }
 
+/// Champs de la fiche d’expérience (`Y6`).
+pub const LAB: [(&str, &str); 5] = [
+    ("question", "Question à étudier"),
+    ("hypothesis", "Hypothèse"),
+    ("equipment", "Matériel et méthode"),
+    ("observations", "Mesures et observations"),
+    ("conclusion", "Conclusion et interprétation"),
+];
+
+/// Rubriques d’entraînement en liste.
+pub const DRILLS: [&str; 4] = ["hints", "reasons", "examples", "arguments"];
+
+/// Modifie une rubrique d’entraînement (`editor` de `qb`) : fiche ajoutée, remplacée ou retirée,
+/// reformulation, expérience ou variantes.
+fn drill(current: Option<&Value>, kind: &str, id: &str, f: &Fields, remove: bool, new_id: String) -> Result<Value, String> {
+    let mut p = practice(current.filter(|p| truthy(p)).unwrap_or(&json!({})))?;
+    let get = |k: &str| f.get(k);
+    match kind {
+        "rephrase" => {
+            let points: Vec<String> = get("points").lines().map(str::to_owned).collect();
+            p["rephrase"] = json!({"points": points, "answer": get("answer")});
+        }
+        "lab" => p["lab"] = Value::Object(LAB.iter().map(|(k, _)| ((*k).to_owned(), json!(get(k)))).collect()),
+        "drafts" => p["drafts"] = json!({"original": get("original"), "alternative": get("alternative")}),
+        k if DRILLS.contains(&k) => {
+            let list = p[k].as_array_mut().ok_or("Cette liste n’est plus disponible.")?;
+            let at = list.iter().position(|e| e["id"] == id);
+            if at.is_none() && !id.is_empty() {
+                return Err("Cette ligne a changé.".into());
+            }
+            if let (Some(i), true) = (at, remove) {
+                list.remove(i);
+            } else {
+                let mut e: Map<String, Value> =
+                    ["title", "body", "rule", "type", "evidence", "source", "draft"].iter().map(|k| ((*k).to_owned(), json!(get(k)))).collect();
+                e.insert("id".into(), json!(if at.is_some() { id.to_owned() } else { new_id }));
+                let e = practice_entry(k, &Value::Object(e))?;
+                match at {
+                    Some(i) => list[i] = e,
+                    None => list.push(e),
+                }
+            }
+        }
+        _ => return Err("Cette liste n’est plus disponible.".into()),
+    }
+    practice(&p)
+}
+
 /// `Z6` : normalise la partie « S’entraîner » d’un devoir.
 pub fn practice(e: &Value) -> Result<Value, String> {
     if e.is_null() {
@@ -476,7 +524,7 @@ pub fn candidates(statement: &str) -> Vec<String> {
     found.into_iter().take(40).map(|f| f.1).collect()
 }
 
-fn num(n: f64) -> Value {
+pub(crate) fn num(n: f64) -> Value {
     if n.fract() == 0. && n.abs() < 9e15 { json!(n as i64) } else { json!(n) }
 }
 
@@ -642,6 +690,7 @@ pub fn apply(book: &Value, op: &str, f: &Fields, today: &str, make_id: &mut dyn 
                     a.push(r);
                 }
             }
+            "practice" => c["practice"] = drill(c.get("practice"), &kind, &id, f, !f.get("remove").is_empty(), make_id())?,
             "correction" => c["correction"] = Value::String(f.get("correction")),
             "feedback" => {
                 let r = json!({"id": make_id(), "on": today, "title": f.get("title"), "quote": f.get("quote"), "done": false});
@@ -731,7 +780,7 @@ pub fn duration(minutes: i64) -> String {
 }
 
 /// `G6` : minuscules sans accents.
-fn fold(s: &str) -> String {
+pub(crate) fn fold(s: &str) -> String {
     s.nfd().filter(|c| !unicode_normalization::char::is_combining_mark(*c)).collect::<String>().to_lowercase()
 }
 
@@ -770,4 +819,19 @@ pub fn rephrase(points: &[String], answer: &str) -> Vec<Point> {
             Point { point: p.clone(), present, total, found: total > 0 && present as f64 >= (total as f64 * 0.55).ceil() }
         })
         .collect()
+}
+
+/// `tb` : mots de quatre lettres ou plus écrits au moins trois fois, seize au plus.
+pub fn repeated(s: &str) -> Vec<(String, usize)> {
+    let mut out: Vec<(String, usize)> = vec![];
+    for w in words(s).into_iter().filter(|w| w.encode_utf16().count() >= 4 && !STOP.contains(w)) {
+        match out.iter_mut().find(|o| o.0 == w) {
+            Some(o) => o.1 += 1,
+            None => out.push((w, 1)),
+        }
+    }
+    out.retain(|o| o.1 >= 3);
+    out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.replace('’', "").cmp(&b.0.replace('’', ""))));
+    out.truncate(16);
+    out
 }

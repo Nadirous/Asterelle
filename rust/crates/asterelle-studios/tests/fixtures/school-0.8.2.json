@@ -1,0 +1,646 @@
+{
+ "source": "app-0.8.2",
+ "repeated": [
+  {
+   "text": "",
+   "words": 0,
+   "list": []
+  },
+  {
+   "text": "La liberté, la liberté et encore la LIBERTÉ ; aussi aussi aussi. L’homme pense, l’homme doute, l’homme choisit. Raison raison raison raison.",
+   "words": 21,
+   "list": [
+    [
+     "raison",
+     4
+    ],
+    [
+     "l’homme",
+     3
+    ],
+    [
+     "liberte",
+     3
+    ]
+   ]
+  },
+  {
+   "text": "un deux trois",
+   "words": 3,
+   "list": []
+  }
+ ],
+ "forms": [
+  {
+   "section": "glossary",
+   "fields": {
+    "subject": "Physique",
+    "title": "Photon",
+    "definition": " Grain de lumière ",
+    "example": "Laser"
+   },
+   "ok": {
+    "id": "id-1",
+    "subject": "Physique",
+    "title": "Photon",
+    "definition": "Grain de lumière",
+    "example": "Laser"
+   }
+  },
+  {
+   "section": "glossary",
+   "fields": {
+    "subject": "Physique",
+    "title": "",
+    "definition": "x",
+    "example": "y"
+   },
+   "error": "Renseigne « Terme »."
+  },
+  {
+   "section": "glossary",
+   "fields": {
+    "subject": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "title": "T",
+    "definition": "d",
+    "example": "e"
+   },
+   "ok": {
+    "id": "id-1",
+    "subject": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "title": "T",
+    "definition": "d",
+    "example": "e"
+   }
+  },
+  {
+   "section": "concepts",
+   "fields": {
+    "subject": "Maths",
+    "title": "Suites",
+    "description": "Récurrence",
+    "expected": "Fonctions\nPuissances\n",
+    "known": "fonctions"
+   },
+   "ok": {
+    "id": "id-1",
+    "subject": "Maths",
+    "title": "Suites",
+    "description": "Récurrence",
+    "expected": "Fonctions\nPuissances",
+    "known": "fonctions"
+   }
+  },
+  {
+   "section": "timeline",
+   "fields": {
+    "title": "Révolution",
+    "from": "1789",
+    "to": "1799",
+    "description": ""
+   },
+   "ok": {
+    "id": "id-1",
+    "title": "Révolution",
+    "from": 1789,
+    "to": 1799,
+    "description": ""
+   }
+  },
+  {
+   "section": "timeline",
+   "fields": {
+    "title": "République",
+    "from": "-509",
+    "to": "",
+    "description": "Rome"
+   },
+   "ok": {
+    "id": "id-1",
+    "title": "République",
+    "from": -509,
+    "to": "",
+    "description": "Rome"
+   }
+  },
+  {
+   "section": "timeline",
+   "fields": {
+    "title": "x",
+    "from": "1800",
+    "to": "1700"
+   },
+   "error": "L’année de fin précède le début."
+  },
+  {
+   "section": "timeline",
+   "fields": {
+    "title": "x",
+    "from": "12.5"
+   },
+   "error": "Vérifie « Année de début »."
+  },
+  {
+   "section": "timeline",
+   "fields": {
+    "title": "x",
+    "from": "abc"
+   },
+   "error": "Vérifie « Année de début »."
+  },
+  {
+   "section": "scores",
+   "fields": {
+    "subject": "Maths",
+    "skill": "Calcul",
+    "title": "DS 1",
+    "day": "2026-10-02",
+    "earned": "12.5",
+    "total": "20"
+   },
+   "ok": {
+    "id": "id-1",
+    "subject": "Maths",
+    "skill": "Calcul",
+    "title": "DS 1",
+    "day": "2026-10-02",
+    "earned": 12.5,
+    "total": 20
+   }
+  },
+  {
+   "section": "scores",
+   "fields": {
+    "subject": "Maths",
+    "skill": "Calcul",
+    "title": "DS 1",
+    "day": "2026-10-02",
+    "earned": "22",
+    "total": "20"
+   },
+   "error": "Les points obtenus dépassent le barème."
+  },
+  {
+   "section": "scores",
+   "fields": {
+    "subject": "Maths",
+    "skill": "Calcul",
+    "title": "DS",
+    "day": "2026-13-02",
+    "earned": "2",
+    "total": "20"
+   },
+   "error": "Vérifie la date."
+  },
+  {
+   "section": "meetings",
+   "fields": {
+    "title": "Mme Roux",
+    "day": "2026-12-20",
+    "difficulties": "Optique",
+    "works": "TP",
+    "questions": "Oral ?"
+   },
+   "ok": {
+    "id": "id-1",
+    "title": "Mme Roux",
+    "day": "2026-12-20",
+    "difficulties": "Optique",
+    "works": "TP",
+    "questions": "Oral ?"
+   }
+  },
+  {
+   "section": "groups",
+   "fields": {
+    "title": "Intro",
+    "owner": "Lina",
+    "document": "Diapo 1",
+    "rehearsal": "2026-12-19",
+    "done": "done"
+   },
+   "ok": {
+    "id": "id-1",
+    "title": "Intro",
+    "owner": "Lina",
+    "document": "Diapo 1",
+    "rehearsal": "2026-12-19",
+    "done": "done"
+   }
+  },
+  {
+   "section": "groups",
+   "fields": {
+    "title": "Intro",
+    "owner": "Lina",
+    "document": "Diapo 1",
+    "rehearsal": "2026-12-19",
+    "done": "perdu"
+   },
+   "error": "Choisis état."
+  },
+  {
+   "section": "sessions",
+   "fields": {
+    "subject": "Maths",
+    "day": "2026-12-14",
+    "minutes": "45",
+    "effort": "hard"
+   },
+   "ok": {
+    "id": "id-1",
+    "subject": "Maths",
+    "day": "2026-12-14",
+    "minutes": 45,
+    "effort": "hard",
+    "description": ""
+   }
+  },
+  {
+   "section": "sessions",
+   "fields": {
+    "subject": "Maths",
+    "day": "2026-12-14",
+    "minutes": "900",
+    "effort": "hard"
+   },
+   "error": "Vérifie « Minutes travaillées »."
+  }
+ ],
+ "clean": {
+  "raw": {
+   "glossary": [
+    {
+     "id": "g1",
+     "subject": "P",
+     "title": "Photon",
+     "definition": "d",
+     "example": "e",
+     "junk": 1
+    },
+    {
+     "id": "g2"
+    }
+   ],
+   "timeline": [
+    {
+     "id": "a",
+     "title": "Révolution",
+     "from": 1789,
+     "to": 1799,
+     "description": ""
+    },
+    {
+     "id": "b",
+     "title": "République",
+     "from": -509,
+     "to": "",
+     "description": ""
+    },
+    {
+     "id": "c",
+     "title": "Empire",
+     "from": 1804,
+     "to": 1815,
+     "description": ""
+    },
+    {
+     "id": "d",
+     "title": "Alésia",
+     "from": -52,
+     "to": "",
+     "description": ""
+    }
+   ],
+   "scores": "x",
+   "sessions": [
+    {
+     "id": "w0",
+     "subject": "Maths",
+     "day": "2026-12-14",
+     "minutes": 45,
+     "effort": "hard",
+     "description": ""
+    },
+    {
+     "id": "w1",
+     "subject": "français",
+     "day": "2026-12-14",
+     "minutes": 60,
+     "effort": "easy",
+     "description": ""
+    },
+    {
+     "id": "w2",
+     "subject": "Francais",
+     "day": "2026-12-14",
+     "minutes": 10,
+     "effort": "medium",
+     "description": ""
+    },
+    {
+     "id": "w3",
+     "subject": "Maths",
+     "day": "2026-12-14",
+     "minutes": 30,
+     "effort": "hard",
+     "description": ""
+    }
+   ]
+  },
+  "out": {
+   "glossary": [
+    {
+     "id": "g1",
+     "subject": "P",
+     "title": "Photon",
+     "definition": "d",
+     "example": "e"
+    }
+   ],
+   "concepts": [],
+   "timeline": [
+    {
+     "id": "a",
+     "title": "Révolution",
+     "from": 1789,
+     "to": 1799,
+     "description": ""
+    },
+    {
+     "id": "b",
+     "title": "République",
+     "from": -509,
+     "to": "",
+     "description": ""
+    },
+    {
+     "id": "c",
+     "title": "Empire",
+     "from": 1804,
+     "to": 1815,
+     "description": ""
+    },
+    {
+     "id": "d",
+     "title": "Alésia",
+     "from": -52,
+     "to": "",
+     "description": ""
+    }
+   ],
+   "scores": [],
+   "meetings": [],
+   "groups": [],
+   "sessions": [
+    {
+     "id": "w0",
+     "subject": "Maths",
+     "day": "2026-12-14",
+     "minutes": 45,
+     "effort": "hard",
+     "description": ""
+    },
+    {
+     "id": "w1",
+     "subject": "français",
+     "day": "2026-12-14",
+     "minutes": 60,
+     "effort": "easy",
+     "description": ""
+    },
+    {
+     "id": "w2",
+     "subject": "Francais",
+     "day": "2026-12-14",
+     "minutes": 10,
+     "effort": "medium",
+     "description": ""
+    },
+    {
+     "id": "w3",
+     "subject": "Maths",
+     "day": "2026-12-14",
+     "minutes": 30,
+     "effort": "hard",
+     "description": ""
+    }
+   ]
+  }
+ },
+ "concept": {
+  "entry": {
+   "known": "fonctions\n Puissances ",
+   "expected": "Fonctions\nPuissances\nLimites"
+  },
+  "out": [
+   {
+    "name": "Fonctions",
+    "known": true
+   },
+   {
+    "name": "Puissances",
+    "known": true
+   },
+   {
+    "name": "Limites",
+    "known": false
+   }
+  ]
+ },
+ "timeline": {
+  "entries": [
+   {
+    "id": "a",
+    "title": "Révolution",
+    "from": 1789,
+    "to": 1799,
+    "description": ""
+   },
+   {
+    "id": "b",
+    "title": "République",
+    "from": -509,
+    "to": "",
+    "description": ""
+   },
+   {
+    "id": "c",
+    "title": "Empire",
+    "from": 1804,
+    "to": 1815,
+    "description": ""
+   },
+   {
+    "id": "d",
+    "title": "Alésia",
+    "from": -52,
+    "to": "",
+    "description": ""
+   }
+  ],
+  "out": [
+   {
+    "id": "b",
+    "title": "République",
+    "from": -509,
+    "to": "",
+    "description": "",
+    "position": 0,
+    "width": 0
+   },
+   {
+    "id": "d",
+    "title": "Alésia",
+    "from": -52,
+    "to": "",
+    "description": "",
+    "position": 19.66437177280551,
+    "width": 0
+   },
+   {
+    "id": "a",
+    "title": "Révolution",
+    "from": 1789,
+    "to": 1799,
+    "description": "",
+    "position": 98.88123924268503,
+    "width": 0.43029259896729777
+   },
+   {
+    "id": "c",
+    "title": "Empire",
+    "from": 1804,
+    "to": 1815,
+    "description": "",
+    "position": 99.52667814113597,
+    "width": 0.47332185886402756
+   }
+  ]
+ },
+ "scores": {
+  "entries": [
+   {
+    "id": "p0",
+    "subject": "Maths",
+    "skill": "Calcul",
+    "title": "DS 2",
+    "day": "2026-11-02",
+    "earned": 9,
+    "total": 20
+   },
+   {
+    "id": "p1",
+    "subject": "Maths",
+    "skill": "calcul ",
+    "title": "DS 1",
+    "day": "2026-10-02",
+    "earned": 12.5,
+    "total": 20
+   },
+   {
+    "id": "p2",
+    "subject": "Français",
+    "skill": "Écrit",
+    "title": "Rédaction",
+    "day": "2026-10-12",
+    "earned": 7,
+    "total": 9
+   }
+  ],
+  "out": [
+   {
+    "label": "Maths · Calcul",
+    "points": [
+     {
+      "id": "p1",
+      "subject": "Maths",
+      "skill": "calcul ",
+      "title": "DS 1",
+      "day": "2026-10-02",
+      "earned": 12.5,
+      "total": 20,
+      "percent": 62.5
+     },
+     {
+      "id": "p0",
+      "subject": "Maths",
+      "skill": "Calcul",
+      "title": "DS 2",
+      "day": "2026-11-02",
+      "earned": 9,
+      "total": 20,
+      "percent": 45
+     }
+    ]
+   },
+   {
+    "label": "Français · Écrit",
+    "points": [
+     {
+      "id": "p2",
+      "subject": "Français",
+      "skill": "Écrit",
+      "title": "Rédaction",
+      "day": "2026-10-12",
+      "earned": 7,
+      "total": 9,
+      "percent": 77.8
+     }
+    ]
+   }
+  ]
+ },
+ "sessions": {
+  "entries": [
+   {
+    "id": "w0",
+    "subject": "Maths",
+    "day": "2026-12-14",
+    "minutes": 45,
+    "effort": "hard",
+    "description": ""
+   },
+   {
+    "id": "w1",
+    "subject": "français",
+    "day": "2026-12-14",
+    "minutes": 60,
+    "effort": "easy",
+    "description": ""
+   },
+   {
+    "id": "w2",
+    "subject": "Francais",
+    "day": "2026-12-14",
+    "minutes": 10,
+    "effort": "medium",
+    "description": ""
+   },
+   {
+    "id": "w3",
+    "subject": "Maths",
+    "day": "2026-12-14",
+    "minutes": 30,
+    "effort": "hard",
+    "description": ""
+   }
+  ],
+  "out": [
+   {
+    "subject": "Maths",
+    "minutes": 75,
+    "easy": 0,
+    "medium": 0,
+    "hard": 2
+   },
+   {
+    "subject": "français",
+    "minutes": 70,
+    "easy": 1,
+    "medium": 1,
+    "hard": 0
+   }
+  ]
+ }
+}

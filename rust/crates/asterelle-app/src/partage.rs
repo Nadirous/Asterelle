@@ -439,7 +439,7 @@ impl Shell {
             );
         }
         if g.joined.notes.is_empty() {
-            notes = notes.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune note dans ce dossier."));
+            notes = notes.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune note dans ce dossier"));
         }
         let mut body = div().flex_1().min_w(px(320.)).flex().flex_col().gap(space::S3);
         if let (Some(note), Some(editor)) = (&g.note, &g.editor) {

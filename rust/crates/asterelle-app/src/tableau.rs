@@ -132,7 +132,7 @@ impl Shell {
         self.projets.session.as_ref().map(|s| (s.label.clone(), s.start.is_some()))
     }
 
-    fn rewrite_task(&mut self, path: &str, text: String, done: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn rewrite_task(&mut self, path: &str, text: String, done: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         let expected = self.vault.notes().iter().position(|n| n.path == path).and_then(|i| self.revs.get(i).cloned());
         self.apply_op(Op::Write { path: path.to_owned(), text, expected }, None, done, window, cx);
     }
@@ -442,7 +442,7 @@ impl Shell {
                 column = column.child(div().text_size(px(13.)).text_color(t.text_secondary).child("Limite atteinte"));
             }
             if rows.is_empty() {
-                column = column.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune tâche."));
+                column = column.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune tâche"));
             }
             for card in rows {
                 let mut moves = div().flex().flex_wrap().gap(space::S1);
@@ -554,7 +554,7 @@ impl Shell {
                 .gap(space::S3)
                 .child(card_title(Icon::SlidersHorizontal, "Limites des colonnes et durée de pause", cx))
                 .child(options)
-                .child(div().text_size(px(13.)).text_color(t.text_muted).child("Une limite de 0 laisse la colonne ouverte.")),
+                .child(div().text_size(px(13.)).text_color(t.text_muted).child("Une limite de 0 laisse la colonne ouverte")),
         );
 
         let mut lists = div().flex().flex_wrap().gap(space::S6);
@@ -567,7 +567,7 @@ impl Shell {
                 .min_w(px(260.))
                 .child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(*title));
             if routines[li].is_empty() {
-                col = col.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune étape."));
+                col = col.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune étape"));
             }
             for item in &routines[li] {
                 let on = checked.contains(&serde_json::to_string(&[*list, item.as_str()]).unwrap_or_default());

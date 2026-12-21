@@ -9,7 +9,7 @@ use asterelle_ui::Matter;
 use gpui::prelude::FluentBuilder;
 use gpui::{
     Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement, Styled,
-    div, px,
+    SharedString, div, px,
 };
 
 use crate::{DOCK_ZONE, Shell, TOP_BAR, View, probe};
@@ -55,7 +55,7 @@ impl Shell {
     /// Message sous la barre du haut. Un problème reste jusqu’à ce qu’on le ferme.
     pub(crate) fn notice_pill(&self, notice: crate::Notice, over_scene: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        let ink = if over_scene { asterelle_ui::Theme::nuit() } else { t.clone() };
+        let ink = if over_scene { t.over_scene() } else { t.clone() };
         div()
             .absolute()
             .top(px(TOP_BAR + 8.))
@@ -72,7 +72,7 @@ impl Shell {
             .bg(if over_scene { ink.deep.opacity(0.86) } else { t.card })
             .text_size(px(13.))
             .text_color(if notice.problem { ink.negative } else { ink.text_secondary })
-            .child(div().flex_1().child(notice.text.clone()))
+            .child(div().flex_1().child(short(&notice.text)))
             .child(
                 icon_button("fermer-message", Icon::X, "Fermer le message", cx).on_click(cx.listener(|this, _, _, cx| {
                     this.notice = None;
@@ -85,7 +85,7 @@ impl Shell {
         let t = cx.theme().clone();
         let paper = t.matter == Matter::Papier;
         // Sur la scène (toujours nocturne), l’encre est celle du thème nuit, quel que soit le thème.
-        let ink = if over_scene { asterelle_ui::Theme::nuit() } else { t.clone() };
+        let ink = if over_scene { t.over_scene() } else { t.clone() };
         let text = ink.text;
         let count = self.vault.len();
         let search_hover = t.raised_hover;
@@ -242,23 +242,16 @@ impl Shell {
 
     pub(crate) fn dock(&self, over_scene: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
-        let items = [
-            (View::Bureau, Icon::House, "Bureau"),
-            (View::Notes, Icon::NotebookPen, "Notes"),
-            (View::Atlas, Icon::Orbit, "Atlas"),
-            (View::Agenda, Icon::Calendar, "Agenda"),
-            (View::Journal, Icon::Journal, "Journal"),
-            (View::Espaces, Icon::Spaces, "Espaces"),
-            (View::Projets, Icon::Hammer, "Atelier"),
-        ];
-        let item = |id: &'static str, ic: Icon, label: &'static str, active: bool| {
+        let compact = t.look.compact_dock;
+        let sheet = self.duo_open || self.assistant_open || self.coworking_open;
+        let item = |id: &'static str, ic: Icon, label: SharedString, active: bool| {
             let hover = t.raised;
             div()
                 .id(id)
                 .role(Role::Tab)
-                .aria_label(label)
+                .aria_label(label.clone())
                 .tab_index(0)
-                .w(px(64.))
+                .w(px(if compact { 48. } else { 64. }))
                 .h(px(48.))
                 .flex()
                 .flex_col()
@@ -271,23 +264,52 @@ impl Shell {
                 .when(active, |s| s.bg(t.raised).border_1().border_color(t.hairline_strong))
                 .when(!active, |s| s.hover(move |s| s.bg(hover)))
                 .child(icon(ic, 18., if active { t.text } else { t.text_secondary }))
-                .child(
+                .when(!compact, |d| d.child(
                     div()
+                        .max_w(px(60.))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
                         .text_size(px(11.))
                         .font_weight(if active { FontWeight::MEDIUM } else { FontWeight::NORMAL })
                         .text_color(if active { t.text } else { t.text_secondary })
                         .child(label),
-                )
+                ))
         };
         let mut row = div().flex().items_center().gap(px(4.));
-        for (view, ic, label) in items {
-            let active = self.view == view && !self.duo_open;
-            row = row.child(item(label, ic, label, active).on_click(cx.listener(move |this, _, w, cx| this.go(view, w, cx))));
+        let mut tabs = vec![("Bureau", Icon::House, SharedString::from("Bureau"), Some(View::Bureau))];
+        for id in self.dock_spaces() {
+            let (key, ic, view) = match id {
+                "notes" => ("Notes", Icon::NotebookPen, Some(View::Notes)),
+                "atlas" => ("Atlas", Icon::Orbit, Some(View::Atlas)),
+                "agenda" => ("Agenda", Icon::Calendar, Some(View::Agenda)),
+                "journal" => ("Journal", Icon::Journal, Some(View::Journal)),
+                "coworking" => ("Coworking", Icon::Users, None),
+                _ => ("Assistant", Icon::Bot, None),
+            };
+            tabs.push((key, ic, self.preference_title(id).into(), view));
+        }
+        tabs.push(("Espaces", Icon::Spaces, "Espaces".into(), Some(View::Espaces)));
+        tabs.push(("Atelier", Icon::Hammer, "Atelier".into(), Some(View::Projets)));
+        for (key, ic, label, view) in tabs {
+            let active = match view {
+                Some(v) => self.view == v && !sheet,
+                None if key == "Coworking" => self.coworking_open,
+                None => self.assistant_open,
+            };
+            row = row.child(item(key, ic, label, active).on_click(cx.listener(move |this, _, w, cx| match view {
+                Some(v) => {
+                    (this.assistant_open, this.coworking_open) = (false, false);
+                    this.go(v, w, cx)
+                }
+                None if key == "Coworking" => this.open_coworking(cx),
+                None => this.open_assistant(cx),
+            })));
         }
         row = row
             .child(div().w(px(1.)).h(px(28.)).mx(space::S2).bg(t.hairline_strong))
-            .child(item("Mode Duo", Icon::Compare, "Duo", self.duo_open).on_click(cx.listener(|this, _, _, cx| this.open_duo(None, cx))))
-            .child(item("Rechercher", Icon::Search, "Chercher", self.palette.is_some()).on_click(cx.listener(|this, _, w, cx| this.open_palette("", w, cx))));
+            .child(item("Mode Duo", Icon::Compare, "Duo".into(), self.duo_open).on_click(cx.listener(|this, _, _, cx| this.open_duo(None, cx))))
+            .child(item("Rechercher", Icon::Search, "Chercher".into(), self.palette.is_some()).on_click(cx.listener(|this, _, w, cx| this.open_palette("", w, cx))));
 
         let dock_bottom = (DOCK_ZONE - 64.) / 2.;
         div()
@@ -314,5 +336,23 @@ impl Shell {
                     .child(probe(&self.probe, |p, b| p.dock = b))
                     .child(row),
             )
+    }
+}
+
+/// Message court sans point final ; un paragraphe de plusieurs phrases garde les siens.
+pub(crate) fn short(text: &str) -> gpui::SharedString {
+    match text.strip_suffix('.') {
+        Some(t) if !t.ends_with('.') && ![". ", "? ", ": "].iter().any(|s| t.contains(s)) => t.to_owned().into(),
+        _ => text.to_owned().into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_short_message_loses_its_final_stop() {
+        assert_eq!(super::short("Grille importée."), "Grille importée");
+        assert_eq!(super::short("Le cahier a changé. Rouvre le formulaire."), "Le cahier a changé. Rouvre le formulaire.");
+        assert_eq!(super::short("Recherche en cours..."), "Recherche en cours...");
     }
 }

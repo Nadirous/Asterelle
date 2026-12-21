@@ -49,7 +49,7 @@ impl Shell {
     /// Affiche un jour précis dans l’agenda et le journal.
     pub fn show_agenda_day(&mut self, year: i32, month: u32, day: u32) {
         if let Some(date) = chrono::NaiveDate::from_ymd_opt(year, month, day) {
-            self.agenda = crate::agenda::AgendaState::at(date);
+            self.agenda.jump(date);
             self.journal.day = asterelle_core::agenda::day_key(date);
             self.journal.reset();
         }
@@ -65,6 +65,7 @@ impl Shell {
     fn on_form(&mut self, _: &Entity<Form>, event: &FormEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             FormEvent::Close => self.close_form(window, cx),
+            FormEvent::FindSlots => self.find_slots(cx),
             FormEvent::Submit(submit) => {
                 let submit = submit.clone();
                 self.close_form(window, cx);
@@ -97,6 +98,8 @@ impl Shell {
             Submit::BudgetSimulation { movements } => self.simulate_budget(movements, cx),
             Submit::Stock { base, book } => self.save_stock(*base, *book, window, cx),
             Submit::Homework { base, book, op, id } => self.save_homework(*base, *book, op, id, window, cx),
+            Submit::Task { source, text, created } => self.save_task(*source, text, created, window, cx),
+            Submit::TaskSlot { source, day, time, slot } => self.reserve_slot(*source, day, time, slot, window, cx),
             s @ Submit::Scene { .. } => self.submit_scene(s, window, cx),
             Submit::Layout { base, outcome } => self.save_layout(*base, *outcome, window, cx),
             Submit::LayoutPair { title, body } => self.set_layout_pair(title, body, cx),

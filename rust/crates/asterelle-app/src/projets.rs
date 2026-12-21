@@ -391,9 +391,9 @@ impl Shell {
                     )),
             )
             .child(div().text_size(px(14.)).text_color(t.text_secondary).child(if demo {
-                "Explore des exemples ou lance ton propre projet."
+                "Explore des exemples ou lance ton propre projet"
             } else {
-                "Retrouve tes projets, tes notes et la prochaine étape."
+                "Retrouve tes projets, tes notes et la prochaine étape"
             }))
             .child(actions);
         div()
@@ -556,8 +556,8 @@ impl Shell {
             .child(div().text_size(px(13.)).text_color(t.text_secondary).whitespace_nowrap().overflow_hidden().text_ellipsis().child(
                 match (&next, o.total()) {
                     (Some(n), _) => format!("Ensuite : {n}"),
-                    (None, 0) => "Choisis la première action à faire.".to_owned(),
-                    (None, _) => "Toutes les tâches sont terminées.".to_owned(),
+                    (None, 0) => "Choisis la première action à faire".to_owned(),
+                    (None, _) => "Toutes les tâches sont terminées".to_owned(),
                 },
             ))
             .child(
@@ -581,7 +581,7 @@ impl Shell {
                 .page("projet")
                 .child(back)
                 .child(div().font_family(font::DISPLAY).text_size(px(28.)).text_color(t.text).child("Projet indisponible"))
-                .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Le fichier principal est introuvable dans ce coffre."));
+                .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Le fichier principal est introuvable dans ce coffre"));
         };
         let notes = self.vault.notes();
         let mut o = Overview::of(&project, notes.iter().filter(|n| project.contains(&n.path)).map(|n| (n.path.as_str(), n.text.as_str(), n.modified)));
@@ -754,9 +754,9 @@ impl Shell {
                     .flex_wrap()
                     .gap(px(4.)),
                 None => div().text_size(px(15.)).text_color(t.text_secondary).child(if o.total() > 0 {
-                    "Toutes les tâches sont terminées."
+                    "Toutes les tâches sont terminées"
                 } else {
-                    "Choisis la première action à faire."
+                    "Choisis la première action à faire"
                 }),
             })
             .child(resume_actions);
@@ -949,12 +949,18 @@ impl Shell {
                 )
             });
 
+        let brief = self.brief_projects();
+        toolbar = toolbar.child(
+            button("presentation-projet", if brief { "Présentation détaillée" } else { "Présentation courte" }, ButtonKind::Ghost, cx)
+                .on_click(cx.listener(move |this, _, _, cx| this.set_preference("detail", serde_json::json!(if brief { "full" } else { "brief" }), cx))),
+        );
+
         let mut list = div().flex().flex_col();
         if o.open.is_empty() {
             list = list.child(div().px(space::S3).py(space::S2).text_size(px(14.)).text_color(t.text_secondary).child(if o.done.is_empty() {
-                "Ajoute la première action à faire."
+                "Ajoute la première action à faire"
             } else {
-                "Toutes les tâches sont terminées."
+                "Toutes les tâches sont terminées"
             }));
         } else if self.projets.one_at_a_time && o.open.len() > 1 {
             let i = self.projets.focus.min(o.open.len() - 1);
@@ -980,10 +986,11 @@ impl Shell {
                 list = list.child(self.task_row(("tache-ouverte", i), task, project, cx));
             }
         }
-        let done = (!o.done.is_empty()).then(|| {
+        let done = (!o.done.is_empty() && !brief && !self.projets.one_at_a_time).then(|| {
             let mut block = div().flex().flex_col().child(
                 div().flex().child(
                     button("voir-terminees", format!("Terminées ({})", o.done.len()), ButtonKind::Ghost, cx)
+                        .debug_selector(|| "voir-terminees".into())
                         .child(icon(if self.projets.show_done { Icon::ChevronDown } else { Icon::ChevronRight }, 16., t.text_muted))
                         .flex_row_reverse()
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -1007,6 +1014,11 @@ impl Shell {
             .children(done)
     }
 
+    /// « Présentation courte » : la fiche et les tâches ouvertes seulement.
+    fn brief_projects(&self) -> bool {
+        self.prefs.values["detail"] == serde_json::json!("brief")
+    }
+
     fn notes_section(&self, project: &Project, o: &Overview, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let notes = self.vault.notes();
         let fiche = project.path.clone();
@@ -1015,11 +1027,13 @@ impl Shell {
             list_row("note-fiche", Icon::File, "Fiche du projet", "Objectif et tâches", false, cx)
                 .on_click(cx.listener(move |this, _, w, cx| this.open_path(&fiche, w, cx))),
         );
-        for (i, path) in o.notes.iter().enumerate() {
+        let shown = if self.brief_projects() { &[][..] } else { &o.notes[..] };
+        for (i, path) in shown.iter().enumerate() {
             let Some(n) = notes.iter().find(|n| &n.path == path) else { continue };
             let path = path.clone();
             rows = rows.child(
                 list_row(("note-projet", i), Icon::NotebookPen, n.title.clone(), day_label_fr(n.modified), false, cx)
+                    .debug_selector(move || format!("note-projet-{i}"))
                     .on_click(cx.listener(move |this, _, w, cx| this.open_path(&path, w, cx))),
             );
         }

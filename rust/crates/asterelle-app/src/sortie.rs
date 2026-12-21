@@ -513,7 +513,7 @@ impl Shell {
         }
         sheet("sortie-steam", "Préparer une sortie Steam", cx)
             .child(
-                div().text_size(px(15.)).text_color(t.text_secondary).child("Fais le point sur le build et la page boutique avant de publier dans Steamworks."),
+                div().text_size(px(15.)).text_color(t.text_secondary).child("Fais le point sur le build et la page boutique avant de publier dans Steamworks"),
             )
             .child(div().id("progression-steam").aria_label("Préparation Steam").text_size(px(14.)).text_color(t.text).child(gr::steam_progress(&steam)))
             .child(div().h(px(6.)).w_full().rounded(px(3.)).bg(t.raised).child(div().h_full().w(gpui::relative(done)).rounded(px(3.)).bg(t.accent)))

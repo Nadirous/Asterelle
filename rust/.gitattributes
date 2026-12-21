@@ -1,0 +1,4 @@
+# Mêmes octets partout : des modèles (Unity, Unreal, Roblox) sont inclus dans le binaire,
+# et les fichiers de référence sont comparés octet pour octet.
+* text=auto eol=lf
+crates/asterelle-core/tests/fixtures/localstorage-electron/** -text

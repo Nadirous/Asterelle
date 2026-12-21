@@ -21,7 +21,7 @@ impl Shell {
     pub(crate) fn render_bureau(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.theme().clone();
         // Le texte posé directement sur la scène nocturne garde l’encre de nuit.
-        let ink = asterelle_ui::Theme::nuit();
+        let ink = cx.theme().over_scene();
         let viewport = window.viewport_size();
         let (vw, vh) = (f32::from(viewport.width), f32::from(viewport.height));
         let card_h = card_height(vh);

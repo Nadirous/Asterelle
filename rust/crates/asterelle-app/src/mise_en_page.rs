@@ -943,7 +943,7 @@ impl Shell {
             );
         }
         if bd.elements.is_empty() {
-            return out.child(div().text_size(px(14.)).text_color(t.text_muted).child("Ajoute une forme, un texte ou une image liée.")).into_any_element();
+            return out.child(div().text_size(px(14.)).text_color(t.text_muted).child("Ajoute une forme, un texte ou une image liée")).into_any_element();
         }
         let mut list = div().flex().flex_col().gap(space::S1);
         for (i, e) in bd.elements.iter().enumerate() {
@@ -1028,7 +1028,7 @@ impl Shell {
                             .text_size(px(14.))
                             .line_height(px(20.))
                             .text_color(t.text_secondary)
-                            .child("Utilise ce duo pour lire le même texte avec les mêmes tailles sur tous les plans."),
+                            .child("Utilise ce duo pour lire le même texte avec les mêmes tailles sur tous les plans"),
                     )
                     .child(meta(format!("{label} · {} / {}", lay::font_name(&a), lay::font_name(&b)), cx)),
             );

@@ -166,6 +166,46 @@ fn parse(source: &str) -> Vec<Block> {
     blocks
 }
 
+/// Une section de note : son titre (absent pour l’introduction) et sa place dans le texte.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Section {
+    pub heading: Option<String>,
+    pub range: Range<usize>,
+}
+
+/// Découpe une note à chaque titre de premier plan, comme les outils de lecture de la 0.8.2.
+pub fn sections(source: &str) -> Vec<Section> {
+    let mut out: Vec<Section> = Vec::new();
+    let (mut depth, mut heading) = (0usize, None::<(usize, String)>);
+    for (event, range) in Parser::new_ext(source, Options::ENABLE_TASKLISTS | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_WIKILINKS).into_offset_iter() {
+        match event {
+            Event::Start(Tag::Heading { .. }) if depth == 0 => heading = Some((range.start, String::new())),
+            Event::End(TagEnd::Heading(_)) => {
+                if let Some((start, text)) = heading.take() {
+                    match out.last_mut() {
+                        Some(last) => last.range.end = start,
+                        None if !source[..start].trim().is_empty() => out.push(Section { heading: None, range: 0..start }),
+                        None => {}
+                    }
+                    out.push(Section { heading: Some(text), range: start..source.len() });
+                }
+            }
+            Event::Start(Tag::BlockQuote(_) | Tag::List(_)) => depth += 1,
+            Event::End(TagEnd::BlockQuote(_) | TagEnd::List(_)) => depth -= 1,
+            Event::Text(t) | Event::Code(t) => {
+                if let Some((_, text)) = heading.as_mut() {
+                    text.push_str(&t);
+                }
+            }
+            _ => {}
+        }
+    }
+    if out.is_empty() && !source.trim().is_empty() {
+        out.push(Section { heading: None, range: 0..source.len() });
+    }
+    out
+}
+
 fn text_element(id: ElementId, inline: Inline, on_link: Option<&LinkHandler>, cx: &App) -> AnyElement {
     let t = cx.theme();
     let mut highlights = inline.highlights;
@@ -202,16 +242,27 @@ fn text_element(id: ElementId, inline: Inline, on_link: Option<&LinkHandler>, cx
 
 /// Rend `source` en colonne. `id` doit être unique dans la vue.
 pub fn render(id: impl Into<SharedString>, source: &str, on_link: Option<LinkHandler>, cx: &App) -> Div {
+    render_with(id, source, on_link, (font::UI, 15., 24.), cx)
+}
+
+/// Comme `render`, avec la police, la taille et l’interligne choisis pour la lecture.
+pub fn render_note(id: impl Into<SharedString>, source: &str, on_link: Option<LinkHandler>, cx: &App) -> Div {
+    let r = &cx.theme().look.reading;
+    render_with(id, source, on_link, (r.family, r.size, r.size * r.leading), cx)
+}
+
+fn render_with(id: impl Into<SharedString>, source: &str, on_link: Option<LinkHandler>, (family, size, line): (&'static str, f32, f32), cx: &App) -> Div {
     let t = cx.theme();
+    let k = size / 15.;
     let id: SharedString = id.into();
-    let mut column = div().w_full().min_w(px(0.)).flex().flex_col().gap(space::S3).text_size(px(15.)).line_height(px(24.)).text_color(t.text);
+    let mut column = div().w_full().min_w(px(0.)).flex().flex_col().gap(space::S3).font_family(family).text_size(px(size)).line_height(px(line)).text_color(t.text);
     for (i, block) in parse(source).into_iter().enumerate() {
         let eid = ElementId::Name(format!("{id}-{i}").into());
         let el: AnyElement = match block {
             Block::Heading(level, inline) => div()
                 .mt(if i == 0 { px(0.) } else { space::S2 })
-                .text_size(px(match level { 1 => 22., 2 => 18., _ => 16. }))
-                .line_height(px(match level { 1 => 30., 2 => 26., _ => 24. }))
+                .text_size(px(k * match level { 1 => 22., 2 => 18., _ => 16. }))
+                .line_height(px(k * match level { 1 => 30., 2 => 26., _ => 24. }))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(text_element(eid, inline, on_link.as_ref(), cx))
                 .into_any_element(),
@@ -221,10 +272,10 @@ pub fn render(id: impl Into<SharedString>, source: &str, on_link: Option<LinkHan
             }
             Block::Item { depth, marker, inline } => {
                 let mark: AnyElement = match marker {
-                    Marker::Bullet => div().mt(px(10.)).size(px(5.)).rounded_full().bg(t.text_muted).into_any_element(),
+                    Marker::Bullet => div().mt(px((line - 5.) / 2.)).size(px(5.)).rounded_full().bg(t.text_muted).into_any_element(),
                     Marker::Number(n) => div().font_family(font::MONO).text_size(px(13.)).text_color(t.text_muted).child(format!("{n}.")).into_any_element(),
                     Marker::Task(done) => div()
-                        .mt(px(3.))
+                        .mt(px((line - 18.) / 2.))
                         .size(px(18.))
                         .flex()
                         .items_center()
@@ -292,6 +343,16 @@ pub fn plain_text(source: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_note_splits_at_its_top_headings() {
+        let src = "Avant.\n\n# Un *peu*\n\ntexte\n\n> ## cité\n\n## Deux\n\n- a\n";
+        let s = sections(src);
+        assert_eq!(s.iter().map(|s| s.heading.as_deref()).collect::<Vec<_>>(), [None, Some("Un peu"), Some("Deux")]);
+        assert_eq!(s.iter().map(|s| &src[s.range.clone()]).collect::<String>(), src, "rien ne se perd entre les sections");
+        assert_eq!(sections("# Seul").len(), 1);
+        assert!(sections("  \n").is_empty());
+    }
 
     #[test]
     fn parses_headings_lists_tasks_code_and_note_links() {

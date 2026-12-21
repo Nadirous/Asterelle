@@ -142,7 +142,7 @@ pub fn project(title: &str, levels: &[(String, &Level)], scene: Option<&Value>) 
             o.insert("score".into(), raw.get("score").cloned().unwrap_or(Value::Null));
             let exits: Vec<Value> = level.links.iter().map(|(cell, l)| json!({ "cell": cell, "levelId": l.level_id, "entry": l.entry })).collect();
             o.insert("exits".into(), Value::Array(exits));
-            let switches = level.extras.get("logic").and_then(|l| l.get("switches")).filter(|s| !matches!(s, Value::Null | Value::Bool(false))).cloned();
+            let switches = raw.get("logic").and_then(|l| l.get("switches")).cloned();
             o.insert("switches".into(), switches.unwrap_or_else(|| json!([])));
             Value::Object(o)
         })
