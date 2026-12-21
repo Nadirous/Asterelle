@@ -95,6 +95,8 @@ pub(crate) struct ProjetsState {
     pub live: crate::partage::Live,
     /// « Unity et Unreal » (projets Jeu).
     pub engine: Option<crate::moteur::EngineState>,
+    /// « Scène 3D » (projets Jeu et Roblox).
+    pub scene: Option<crate::scene3d::SceneState>,
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
     pub bridge: Option<asterelle_studios::bridge::Bridge>,
     cache: RefCell<Option<CardCache>>,
@@ -270,6 +272,9 @@ impl Shell {
         }
         if self.projets.engine.is_some() {
             return self.render_engine(window, cx);
+        }
+        if self.projets.scene.is_some() {
+            return self.render_scene(window, cx);
         }
         if self.projets.team.is_some() {
             return self.render_team(window, cx);
@@ -585,7 +590,8 @@ impl Shell {
         let forecast = asterelle_studios::forecast::path(&project.folder);
         let budget = asterelle_studios::budget::path(&project.folder);
         let stocks = asterelle_studios::inventory::path(&project.folder);
-        o.notes.retain(|p| *p != forecast && *p != budget && *p != stocks);
+        let scene = format!("{}/{}", project.folder, asterelle_studios::scene3d::FILE);
+        o.notes.retain(|p| *p != forecast && *p != budget && *p != stocks && *p != scene);
         if project.template == Template::Study {
             let deck = asterelle_studios::study::deck_path(&project.folder);
             o.notes.retain(|p| *p != deck);
@@ -833,6 +839,7 @@ impl Shell {
             Homework,
             Layout,
             Engine,
+            Scene,
             Conversation,
             Team,
             Share,
@@ -850,7 +857,10 @@ impl Shell {
             groups.push(("Atelier", vec![("Mise en page", Tool::Layout)]));
         }
         if project.template == Template::Game {
-            groups.push(("Atelier", vec![("Unity et Unreal", Tool::Engine)]));
+            groups.push(("Atelier", vec![("Unity et Unreal", Tool::Engine), ("Ouvrir la scène 3D", Tool::Scene)]));
+        }
+        if project.template == Template::Roblox {
+            groups.push(("Atelier", vec![("Ouvrir la scène 3D", Tool::Scene)]));
         }
         if matches!(project.template, Template::Game | Template::Roblox) {
             groups.push((
@@ -901,6 +911,7 @@ impl Shell {
                     Tool::Homework => this.open_homework(&fiche, w, cx),
                     Tool::Layout => this.open_layout(&fiche, w, cx),
                     Tool::Engine => this.open_engine(&fiche, w, cx),
+                    Tool::Scene => this.open_scene(&fiche, w, cx),
                     Tool::Conversation => this.open_project_conversation(&fiche, cx),
                     Tool::Team => this.open_team(&fiche, w, cx),
                     Tool::Share => this.open_share(&fiche, w, cx),

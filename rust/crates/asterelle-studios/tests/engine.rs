@@ -24,7 +24,7 @@ fn files_match_0_8_2_byte_for_byte() {
     let owned = levels(&g);
     let refs: Vec<(String, &Level)> = owned.iter().map(|(t, l)| (t.clone(), l)).collect();
     for e in engine::ENGINES {
-        let (name, files) = engine::export(Some(e), "Forêt d’Élise : épisode 1", &refs).unwrap();
+        let (name, files) = engine::export(Some(e), "Forêt d’Élise : épisode 1", &refs, None).unwrap();
         let want = &g[e.key()];
         assert_eq!(name, want["name"].as_str().unwrap());
         let wanted: Vec<&String> = want["files"].as_object().unwrap().keys().collect();
@@ -37,12 +37,44 @@ fn files_match_0_8_2_byte_for_byte() {
     }
 }
 
+/// Témoin tiré du vrai module, avec la scène 3D ; seul le contenu du GLB dépend de Three.js.
+#[test]
+fn a_scene_adds_its_view_its_loader_and_its_decor_like_0_8_2() {
+    use asterelle_studios::{scene3d, scene3d_view::Stage};
+    let g: Value = serde_json::from_str(include_str!("fixtures/engine-scene-0.8.2.json")).unwrap();
+    let book = scene3d::check(&g["scene"]).unwrap();
+    let stage = Stage::new(&book);
+    for e in engine::ENGINES {
+        let (_, files) = engine::export(Some(e), "Phare du nord", &[], Some((&book, &stage))).unwrap();
+        let want = g[e.key()].as_object().unwrap();
+        assert_eq!(files.iter().map(|(p, _)| p).collect::<Vec<_>>(), want.keys().collect::<Vec<_>>());
+        for (path, bytes) in &files {
+            if path == e.decor() {
+                // Le décor se relit et occupe la même place, posé dans les sommets pour Unreal.
+                let data = scene3d::model(bytes, "glb").unwrap();
+                let mut again = scene3d::fresh();
+                again["forms"] = serde_json::json!([{ "id": "d", "shape": "model", "format": "glb", "data": data }]);
+                again["objects"] = serde_json::json!([{ "id": "d", "form": "d", "name": "Décor", "point": [0, 0, 0] }]);
+                let again = Stage::new(&scene3d::check(&again).unwrap());
+                let (a, b) = (stage.bounds(None).unwrap(), again.bounds(None).unwrap());
+                assert_eq!(again.stats.triangles, stage.stats.triangles);
+                assert!((0..3).all(|i| (a.min[i] - b.min[i]).abs() < 1e-4 && (a.max[i] - b.max[i]).abs() < 1e-4), "{a:?} {b:?}");
+                let text = String::from_utf8_lossy(bytes);
+                assert_eq!(text.contains("\"translation\""), e == Engine::Unity);
+            } else {
+                assert_eq!(String::from_utf8(bytes.clone()).unwrap(), want[path].as_str().unwrap(), "{} {path}", e.key());
+            }
+        }
+        engine::check(e, "Phare-Unity", &files).unwrap();
+    }
+}
+
 #[test]
 fn errors_and_names_match_0_8_2() {
     let g = golden();
     let owned = levels(&g);
     let refs: Vec<(String, &Level)> = owned.iter().map(|(t, l)| (t.clone(), l)).collect();
-    let errors = [engine::export(Engine::parse("godot"), "x", &refs).unwrap_err(), engine::export(Some(Engine::Unity), "x", &[]).unwrap_err()];
+    let errors = [engine::export(Engine::parse("godot"), "x", &refs, None).unwrap_err(), engine::export(Some(Engine::Unity), "x", &[], None).unwrap_err()];
     assert_eq!(errors.to_vec(), g["errors"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect::<Vec<_>>());
     let titles = ["Été — Œuvre !", &"a".repeat(80), "---"];
     let names: Vec<String> = titles.iter().flat_map(|t| [engine::name(t, Engine::Unity), engine::name(t, Engine::Unreal)]).collect();
@@ -55,7 +87,7 @@ fn writing_a_project_never_overwrites_and_rolls_back() {
     let owned = levels(&g);
     let refs: Vec<(String, &Level)> = owned.iter().map(|(t, l)| (t.clone(), l)).collect();
     let dir = tempfile::tempdir().unwrap();
-    let (name, files) = engine::export(Some(Engine::Unreal), "Forêt", &refs).unwrap();
+    let (name, files) = engine::export(Some(Engine::Unreal), "Forêt", &refs, None).unwrap();
     let a = engine::write_project(dir.path(), Engine::Unreal, &name, &files).unwrap();
     let b = engine::write_project(dir.path(), Engine::Unreal, &name, &files).unwrap();
     assert_ne!(a, b);

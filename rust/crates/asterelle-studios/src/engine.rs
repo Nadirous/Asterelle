@@ -1,8 +1,9 @@
 //! « Unity et Unreal » (chunk `engine-project` de la 0.8.2) : prépare un projet de moteur
-//! à partir des niveaux 2D, sans conversion des notes.
+//! à partir des niveaux 2D ou de la scène 3D, sans conversion des notes.
 
 use crate::levels::Level;
-use serde_json::{json, Map, Value};
+use crate::scene3d_view::Stage;
+use serde_json::{Map, Value, json};
 use unicode_normalization::UnicodeNormalization;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,13 +49,26 @@ impl Engine {
         }
     }
 
-    /// Texte d’aide sous le formulaire (contenu « Niveaux 2D »).
-    pub fn info(self) -> String {
+    /// Texte d’aide sous le formulaire, selon le contenu choisi.
+    pub fn info(self, scene: bool) -> String {
         let head = match self {
             Self::Unity => "Ouvre le dossier exporté dans Unity Hub.",
             Self::Unreal => "Ouvre AsterelleGame.uproject avec Unreal Engine et le compilateur C++ installé.",
         };
-        format!("{head} Les déplacements, les obstacles, les interrupteurs, les cristaux et les sorties sont prêts à reprendre.")
+        let content = if scene {
+            "Le décor, le point de départ et l’éclairage sont repris pour explorer la scène."
+        } else {
+            "Les déplacements, les obstacles, les interrupteurs, les cristaux et les sorties sont prêts à reprendre."
+        };
+        format!("{head} {content}")
+    }
+
+    /// Décor de la scène 3D dans le projet.
+    pub fn decor(self) -> &'static str {
+        match self {
+            Self::Unity => "Assets/Asterelle/Decor.glb",
+            Self::Unreal => "Content/AsterelleData/Decor.glb",
+        }
     }
 
     /// Nom de l’exécutable à choisir, comme `checkedEngineExecutable`.
@@ -103,8 +117,11 @@ pub fn name(title: &str, engine: Engine) -> String {
     format!("{trimmed}-{}", if engine == Engine::Unity { "Unity" } else { "Unreal" })
 }
 
-/// `y` : données reprises par les scripts du moteur.
-pub fn project(title: &str, levels: &[(String, &Level)]) -> Value {
+/// Scène 3D à exporter : note vérifiée et maillages.
+pub type Scene<'a> = (&'a Value, &'a Stage);
+
+/// `y` : données reprises par les scripts du moteur (départ du joueur et éclairage choisi).
+pub fn project(title: &str, levels: &[(String, &Level)], scene: Option<&Value>) -> Value {
     let levels: Vec<Value> = levels
         .iter()
         .map(|(t, level)| {
@@ -130,11 +147,17 @@ pub fn project(title: &str, levels: &[(String, &Level)]) -> Value {
             Value::Object(o)
         })
         .collect();
-    json!({ "title": title, "scene": null, "levels": levels })
+    let view = scene.map(|book| {
+        let mut out = book["player"].as_object().cloned().unwrap_or_default();
+        let light = book["lights"].as_array().and_then(|a| a.iter().find(|l| l["id"] == book["light"]));
+        out.extend(light.and_then(Value::as_object).cloned().unwrap_or_default());
+        out
+    });
+    json!({ "title": title, "scene": view, "levels": levels })
 }
 
 /// `b` : Lisez-moi en fins de ligne Windows.
-pub fn readme(title: &str, engine: Engine) -> String {
+pub fn readme(title: &str, engine: Engine, scene: bool) -> String {
     let steps: [&str; 4] = match engine {
         Engine::Unity => [
             "1. Installe Unity 6 LTS dans Unity Hub.",
@@ -149,6 +172,7 @@ pub fn readme(title: &str, engine: Engine) -> String {
             "4. Clique sur Play. Pour une version autonome, utilise Platforms puis Package Project.",
         ],
     };
+    let walk = ["Scène 3D : entre dans le jeu pour parcourir le décor à la souris et au clavier."];
     let play = [
         "Niveaux 2D : utilise les flèches, E pour agir sur un interrupteur, Retour arrière pour retrouver un repère et R pour recommencer.",
         "Les règles avancées, les sprites personnalisés, les plateformes et les effets d’Asterelle restent dans le fichier Source Asterelle.json, à adapter dans le moteur.",
@@ -157,21 +181,26 @@ pub fn readme(title: &str, engine: Engine) -> String {
     let mut lines = vec![title, head.as_str(), ""];
     lines.extend(steps);
     lines.push("");
-    lines.extend(play);
+    lines.extend(if scene { walk.as_slice() } else { play.as_slice() });
     lines.join("\r\n") + "\r\n"
 }
 
 /// `C` : fichiers du projet, dans l’ordre de la 0.8.2.
-pub fn export(engine: Option<Engine>, title: &str, levels: &[(String, &Level)]) -> Result<(String, Files), &'static str> {
+pub fn export(engine: Option<Engine>, title: &str, levels: &[(String, &Level)], scene: Option<Scene>) -> Result<(String, Files), &'static str> {
     let engine = engine.ok_or(BAD_ENGINE)?;
-    if levels.is_empty() {
+    if levels.is_empty() && scene.is_none() {
         return Err(NOTHING);
     }
-    let data = pretty(&project(title, levels));
+    let decor = scene.map(|(_, stage)| stage.export_all(engine == Engine::Unreal)).transpose()?;
+    let book = scene.map(|s| s.0);
+    let data = pretty(&project(title, levels, book));
     let mut files: Vec<(&str, String)> = match engine {
         Engine::Unity => {
-            let deps: Map<String, Value> =
+            let mut deps: Map<String, Value> =
                 ["physics", "imgui", "audio", "uielements", "jsonserialize"].iter().map(|m| (format!("com.unity.modules.{m}"), json!("1.0.0"))).collect();
+            if decor.is_some() {
+                deps.insert("com.unity.cloud.gltfast".into(), json!("6.10.3"));
+            }
             vec![
                 ("ProjectSettings/ProjectVersion.txt", "m_EditorVersion: 6000.0.23f1\n".into()),
                 ("Packages/manifest.json", pretty(&json!({ "dependencies": deps }))),
@@ -181,7 +210,13 @@ pub fn export(engine: Option<Engine>, title: &str, levels: &[(String, &Level)]) 
                 ("Assets/Editor/AsterelleImport.cs", IMPORT_CS.into()),
             ]
         }
-        Engine::Unreal => vec![
+        Engine::Unreal => {
+            let plugins: Vec<Value> = ["PythonScriptPlugin", "EditorScriptingUtilities"]
+                .into_iter()
+                .chain(decor.is_some().then_some("Interchange"))
+                .map(|n| json!({ "Name": n, "Enabled": true }))
+                .collect();
+            vec![
             (
                 "AsterelleGame.uproject",
                 pretty(&json!({
@@ -190,7 +225,7 @@ pub fn export(engine: Option<Engine>, title: &str, levels: &[(String, &Level)]) 
                     "Category": "Jeu",
                     "Description": title,
                     "Modules": [{ "Name": "AsterelleGame", "Type": "Runtime", "LoadingPhase": "Default" }],
-                    "Plugins": [{ "Name": "PythonScriptPlugin", "Enabled": true }, { "Name": "EditorScriptingUtilities", "Enabled": true }],
+                    "Plugins": plugins,
                 })),
             ),
             (
@@ -204,12 +239,17 @@ pub fn export(engine: Option<Engine>, title: &str, levels: &[(String, &Level)]) 
             ("Source/AsterelleGame/AsterelleGameMode.cpp", MODE_CPP.into()),
             ("Content/Python/init_unreal.py", INIT_PY.into()),
             ("Content/AsterelleData/Projet.json", data),
-        ],
+            ]
+        }
     };
-    files.push(("Lisez-moi.txt", format!("\u{feff}{}", readme(title, engine))));
+    files.push(("Lisez-moi.txt", format!("\u{feff}{}", readme(title, engine, scene.is_some()))));
     let source: Vec<Value> = levels.iter().map(|(t, l)| json!({ "title": t, "level": l.to_json() })).collect();
-    files.push(("Source Asterelle.json", pretty(&json!({ "title": title, "levels": source, "scene": null }))));
-    Ok((name(title, engine), files.into_iter().map(|(p, s)| (p.to_owned(), s.into_bytes())).collect()))
+    files.push(("Source Asterelle.json", pretty(&json!({ "title": title, "levels": source, "scene": book }))));
+    let mut files: Files = files.into_iter().map(|(p, s)| (p.to_owned(), s.into_bytes())).collect();
+    if let Some(glb) = decor {
+        files.insert(files.len() - 2, (engine.decor().into(), glb));
+    }
+    Ok((name(title, engine), files))
 }
 
 /// `entriesFor` : nom et fichiers attendus, 85 Mo au plus.
@@ -239,7 +279,7 @@ pub fn check(engine: Engine, name: &str, files: &[(String, Vec<u8>)]) -> Result<
         ],
     };
     let common = ["Lisez-moi.txt", "Source Asterelle.json"];
-    let known = |p: &str| required.contains(&p) || common.contains(&p);
+    let known = |p: &str| required.contains(&p) || common.contains(&p) || p == engine.decor();
     let total: usize = files.iter().map(|(_, b)| b.len()).sum();
     let complete = required.iter().chain(common.iter()).all(|r| files.iter().any(|(p, _)| p == r));
     if !complete || files.iter().any(|(p, b)| !known(p) || b.is_empty()) || total > 85_000_000 {

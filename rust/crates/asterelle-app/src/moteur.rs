@@ -1,11 +1,16 @@
 //! « Unity et Unreal » (classe `w` du chunk `engine-project` de la 0.8.2) : prépare un projet
-//! de moteur à partir des niveaux 2D du jeu, en ZIP ou dans un dossier choisi, puis lance le moteur.
+//! de moteur à partir des niveaux 2D ou de la scène 3D du jeu, en ZIP ou dans un dossier choisi, puis lance le moteur.
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
 
 use asterelle_studios::engine::{self, ENGINES, Engine};
 use asterelle_studios::levels::Level;
 use asterelle_studios::projects::{Project, Template};
+use asterelle_studios::scene3d;
+use asterelle_studios::scene3d_view::Stage;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -18,9 +23,22 @@ use crate::{DOCK_ZONE, Shell, TOP_BAR};
 pub struct EngineState {
     pub project: String,
     pub engine: Engine,
+    /// Contenu choisi : la scène 3D plutôt que les niveaux 2D.
+    scene: bool,
+    /// Scène relue seulement quand le coffre change.
+    loaded: RefCell<Option<Loaded>>,
     pub status: String,
     pub busy: bool,
 }
+
+struct Loaded {
+    vault: Arc<asterelle_core::Vault>,
+    text: String,
+    scene: EngineScene,
+}
+
+/// Note vérifiée et maillages ; `None` sans volume à exporter.
+type EngineScene = Option<Rc<(Value, Stage)>>;
 
 /// Réglage où la 0.8.2 retient l’exécutable de chaque moteur (`settings.gameEditors`).
 const EDITORS: &str = "gameEditors";
@@ -67,7 +85,7 @@ impl Shell {
             return;
         }
         self.projets.open = Some(project.to_owned());
-        self.projets.engine = Some(EngineState { project: project.to_owned(), engine: Engine::Unity, status: String::new(), busy: false });
+        self.projets.engine = Some(EngineState { project: project.to_owned(), engine: Engine::Unity, scene: false, loaded: RefCell::default(), status: String::new(), busy: false });
         self.go(crate::View::Projets, window, cx);
     }
 
@@ -81,6 +99,31 @@ impl Shell {
             st.engine = engine;
             cx.notify();
         }
+    }
+
+    pub fn set_engine_scene(&mut self, scene: bool, cx: &mut Context<Self>) {
+        if let Some(st) = self.projets.engine.as_mut().filter(|st| !st.busy) {
+            st.scene = scene;
+            cx.notify();
+        }
+    }
+
+    /// Scène 3D du projet, si elle contient au moins un volume.
+    pub fn engine_scene(&self) -> EngineScene {
+        let st = self.projets.engine.as_ref()?;
+        let mut cache = st.loaded.borrow_mut();
+        if let Some(l) = cache.as_ref().filter(|l| Arc::ptr_eq(&l.vault, &self.vault)) {
+            return l.scene.clone();
+        }
+        let (_, text) = self.scene_note_of(&st.project)?;
+        let kept = cache.take().filter(|l| l.text == text).map(|l| l.scene);
+        let scene = kept.unwrap_or_else(|| {
+            let book = scene3d::read(&text).ok().filter(|b| b["objects"].as_array().is_some_and(|a| !a.is_empty()))?;
+            let stage = Stage::new(&book);
+            Some(Rc::new((book, stage)))
+        });
+        *cache = Some(Loaded { vault: self.vault.clone(), text, scene: scene.clone() });
+        scene
     }
 
     /// Niveaux du projet, titre de la note et niveau relu (les notes illisibles sont écartées).
@@ -107,9 +150,15 @@ impl Shell {
     fn engine_files(&self) -> Result<(Engine, String, engine::Files), String> {
         let st = self.projets.engine.as_ref().ok_or("Le projet actif a changé.")?;
         let project = Project::from_path(&st.project).filter(|_| self.vault.notes().iter().any(|n| n.path == st.project)).ok_or("Le projet actif a changé.")?;
-        let owned = self.engine_levels();
+        let (mut owned, mut scene) = (self.engine_levels(), self.engine_scene());
+        // Un seul contenu par projet : celui choisi, ou le seul présent.
+        if st.scene && scene.is_some() {
+            owned.clear();
+        } else if !owned.is_empty() {
+            scene = None;
+        }
         let refs: Vec<(String, &Level)> = owned.iter().map(|(t, l)| (t.clone(), l)).collect();
-        let (name, files) = engine::export(Some(st.engine), &project.title, &refs).map_err(str::to_owned)?;
+        let (name, files) = engine::export(Some(st.engine), &project.title, &refs, scene.as_deref().map(|(b, s)| (b, s))).map_err(str::to_owned)?;
         Ok((st.engine, name, files))
     }
 
@@ -285,10 +334,12 @@ impl Shell {
         let (chosen, status, busy) = (st.engine, st.status.clone(), st.busy);
         let Some(project) = Project::from_path(&st.project) else { return page.child(div().flex().child(back)).into_any_element() };
         let count = self.engine_levels().len();
+        let scene = self.engine_scene();
+        let on_scene = scene.is_some() && (count == 0 || self.projets.engine.as_ref().is_some_and(|st| st.scene));
         let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(engine::TITLE);
         let page = page.child(div().flex().child(back)).child(div().flex().flex_col().gap(space::S1).child(title).child(meta(project.title.clone(), cx)));
         let panel = div().max_w(px(640.)).flex().flex_col().gap(space::S4).p(space::S5).rounded(radius::CARD).bg(t.card).border_1().border_color(t.hairline);
-        if count == 0 {
+        if count == 0 && scene.is_none() {
             let empty = div().text_size(px(14.)).line_height(px(22.)).text_color(t.text_secondary).child(engine::EMPTY);
             return page.child(panel.child(empty)).into_any_element();
         }
@@ -334,16 +385,30 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, _, cx| this.set_engine(e, cx))),
             );
         }
-        let content = div()
-            .px(space::S3)
-            .py(space::S2)
-            .rounded(radius::CONTROL)
-            .bg(t.raised)
-            .border_1()
-            .border_color(t.hairline)
-            .text_size(px(14.))
-            .text_color(t.text)
-            .child(format!("Niveaux 2D · {count}"));
+        let mut content = div().flex().gap(space::S2);
+        for (is_scene, label) in [(false, format!("Niveaux 2D · {count}")), (true, "Scène 3D".to_owned())] {
+            if if is_scene { scene.is_none() } else { count == 0 } {
+                continue;
+            }
+            let on = is_scene == on_scene;
+            content = content.child(
+                div()
+                    .id(("moteur-contenu", usize::from(is_scene)))
+                    .px(space::S3)
+                    .py(space::S2)
+                    .rounded(radius::CONTROL)
+                    .border_1()
+                    .border_color(if on { t.accent } else { t.hairline })
+                    .when(on, |d| d.bg(t.raised))
+                    .text_size(px(14.))
+                    .text_color(if on { t.text } else { t.text_secondary })
+                    .cursor_pointer()
+                    .aria_selected(on)
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, _, cx| this.set_engine_scene(is_scene, cx))),
+            );
+        }
+        let terrain = on_scene && scene.as_ref().is_some_and(|s| !s.0["terrain"].is_null());
         let small = |text: String| div().text_size(px(13.)).line_height(px(20.)).text_color(t.text_secondary).child(text);
         let actions = div()
             .flex()
@@ -364,7 +429,8 @@ impl Shell {
             .child(small(format!("Choisis le moteur et le contenu du projet {}.", project.title)))
             .child(div().flex().flex_col().gap(space::S2).child(label("Moteur du jeu")).child(choices))
             .child(div().flex().flex_col().gap(space::S2).child(label("Contenu")).child(content))
-            .child(small(chosen.info()))
+            .child(small(chosen.info(on_scene)))
+            .when(terrain, |d| d.child(small("Le terrain sculpté reste dans la note : seuls les volumes sont exportés.".into())))
             .when(!status.is_empty(), |d| d.child(div().text_size(px(13.)).text_color(t.text).child(status)))
             .child(actions);
         page.child(panel).into_any_element()

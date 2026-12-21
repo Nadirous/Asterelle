@@ -60,6 +60,12 @@ pub enum Submit {
         op: &'static str,
         id: String,
     },
+    /// Scène 3D modifiée (`base` : scène à l’ouverture du formulaire).
+    Scene {
+        base: Box<serde_json::Value>,
+        book: Box<serde_json::Value>,
+        select: Option<String>,
+    },
     /// Mise en page modifiée (`base` : document à l’ouverture du formulaire).
     Layout {
         base: Box<asterelle_studios::layout::Book>,
@@ -296,6 +302,20 @@ pub enum Kind {
         today: String,
     },
     /// Article, emplacement ou mouvement de l’inventaire (`op` : item, place, move).
+    /// Commande de la scène 3D (`editor` de la 0.8.2).
+    Scene {
+        op: &'static str,
+        id: String,
+        title: String,
+        /// Clé, libellé, valeur, plusieurs lignes.
+        values: Vec<(String, String, String, bool)>,
+        choices: Vec<(String, Choice)>,
+        notes: Vec<String>,
+        confirm: &'static str,
+        /// « Retirer la note ».
+        removable: bool,
+        book: Box<serde_json::Value>,
+    },
     /// Commande du cahier de devoirs (`openForm` de la 0.8.2).
     Homework {
         op: &'static str,
@@ -478,7 +498,7 @@ pub enum Kind {
 
 pub struct Form {
     pub kind: Kind,
-    fields: Vec<(SharedString, Entity<TextEditor>)>,
+    pub(crate) fields: Vec<(SharedString, Entity<TextEditor>)>,
     /// Répétition choisie pour un rendez-vous : aucune, chaque jour, semaine, mois.
     repeat: usize,
     /// Option choisie dans chaque liste de choix (`Kind::Portfolio`).
@@ -658,7 +678,7 @@ impl Form {
                 .collect(),
             Kind::Budget { inputs, .. } => inputs.iter().map(|(_, label, value, hint)| make(label, value, hint)).collect(),
             Kind::Stock { inputs, .. } => inputs.iter().map(|(_, label, value)| make(label, value, "")).collect(),
-            Kind::Homework { values, .. } | Kind::Layout { values, .. } | Kind::Finance { values, .. } | Kind::Venture { values, .. } | Kind::Team { values, .. } => values
+            Kind::Homework { values, .. } | Kind::Scene { values, .. } | Kind::Layout { values, .. } | Kind::Finance { values, .. } | Kind::Venture { values, .. } | Kind::Team { values, .. } => values
                 .iter()
                 .map(|(_, label, value, long)| {
                     let editor = cx.new(|cx| {
@@ -688,6 +708,7 @@ impl Form {
             Kind::Budget { choices, .. }
             | Kind::Stock { choices, .. }
             | Kind::Homework { choices, .. }
+            | Kind::Scene { choices, .. }
             | Kind::Layout { choices, .. }
             | Kind::Finance { choices, .. }
             | Kind::Venture { choices, .. }
@@ -940,6 +961,7 @@ impl Form {
                 let (next, id) = asterelle_studios::homework::apply(book, op, &fields, today, &mut uuid_like)?;
                 Ok(Submit::Homework { base: book.clone(), book: Box::new(next), op, id })
             }
+            Kind::Scene { .. } => self.build_scene(false, cx),
             Kind::Layout { .. } => self.build_layout(false, cx),
             Kind::Finance { .. } => self.build_finance(false, cx),
             Kind::Venture { .. } => self.build_venture(false, cx),
@@ -1176,6 +1198,7 @@ impl Form {
             Kind::Budget { choices, .. }
             | Kind::Stock { choices, .. }
             | Kind::Homework { choices, .. }
+            | Kind::Scene { choices, .. }
             | Kind::Layout { choices, .. }
             | Kind::Finance { choices, .. }
             | Kind::Venture { choices, .. }
@@ -1203,6 +1226,16 @@ impl Form {
     }
 
     /// Formulaire de « Développer mon activité » (« Retirer cette fiche » : `remove`).
+    pub(crate) fn build_scene(&self, remove: bool, cx: &App) -> Result<Submit, String> {
+        let Kind::Scene { op, id, values, choices, book, .. } = &self.kind else { return Err(String::new()) };
+        let mut f: Vec<(String, String, String)> = values.iter().enumerate().map(|(i, (k, l, ..))| (k.clone(), l.clone(), self.raw(i, cx))).collect();
+        for ((k, c), &p) in choices.iter().zip(&self.picks) {
+            f.push((k.clone(), c.title.clone(), c.options.get(p).map(|o| o.0.clone()).unwrap_or_default()));
+        }
+        let (next, select) = crate::scene3d::build(book, op, id, &f, remove)?;
+        Ok(Submit::Scene { base: book.clone(), book: Box::new(next), select })
+    }
+
     pub(crate) fn build_venture(&self, remove: bool, cx: &App) -> Result<Submit, String> {
         let Kind::Venture { op, tool, id, values, choices, base, today, .. } = &self.kind else { return Err(String::new()) };
         let mut fields: Vec<(String, String)> = values.iter().enumerate().map(|(i, (k, ..))| (k.clone(), self.raw(i, cx))).collect();
@@ -1268,7 +1301,7 @@ impl Form {
             Kind::Version { .. } => "Enregistrer un point de retour".into(),
             Kind::VersionRestore { .. } => "Restaurer les fichiers sélectionnés".into(),
             Kind::Routines { .. } => "Routines du jour".into(),
-            Kind::Budget { title, .. } | Kind::Stock { title, .. } | Kind::Homework { title, .. } | Kind::Layout { title, .. } | Kind::Finance { title, .. } | Kind::Venture { title, .. } | Kind::Team { title, .. } => {
+            Kind::Budget { title, .. } | Kind::Stock { title, .. } | Kind::Homework { title, .. } | Kind::Scene { title, .. } | Kind::Layout { title, .. } | Kind::Finance { title, .. } | Kind::Venture { title, .. } | Kind::Team { title, .. } => {
                 title.clone().into()
             }
             Kind::Forecast { tab: "projection", .. } => "Relier les hypothèses".into(),
@@ -1351,7 +1384,7 @@ impl Form {
             Kind::Forecast { .. } => "Enregistrer",
             Kind::Budget { confirm, .. } => confirm,
             Kind::Stock { .. } => "Enregistrer",
-            Kind::Homework { confirm, .. } | Kind::Layout { confirm, .. } | Kind::Finance { confirm, .. } => confirm,
+            Kind::Homework { confirm, .. } | Kind::Scene { confirm, .. } | Kind::Layout { confirm, .. } | Kind::Finance { confirm, .. } => confirm,
             Kind::RobloxPlace => "Ajouter la place",
             Kind::Backup => "Choisir le dossier",
             Kind::Restore => "Choisir la sauvegarde",
@@ -1634,6 +1667,7 @@ impl Render for Form {
             Kind::Budget { choices, .. }
             | Kind::Stock { choices, .. }
             | Kind::Homework { choices, .. }
+            | Kind::Scene { choices, .. }
             | Kind::Layout { choices, .. }
             | Kind::Finance { choices, .. }
             | Kind::Venture { choices, .. }
@@ -1648,7 +1682,7 @@ impl Render for Form {
             (Kind::Stock { op: "move", .. }, Some(1)) => Some(2),
             _ => None,
         };
-        if let Kind::Budget { notes, .. } | Kind::Homework { notes, .. } | Kind::Finance { notes, .. } | Kind::Venture { notes, .. } | Kind::Team { notes, .. } = &self.kind {
+        if let Kind::Budget { notes, .. } | Kind::Homework { notes, .. } | Kind::Scene { notes, .. } | Kind::Finance { notes, .. } | Kind::Venture { notes, .. } | Kind::Team { notes, .. } = &self.kind {
             for n in notes {
                 body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child(n.clone()));
             }
@@ -1676,8 +1710,11 @@ impl Render for Form {
                 );
             }
         }
-        for (label, editor) in &self.fields {
-            body = body.child(field(label.clone(), editor.clone(), cx));
+        let mut at = 0;
+        for n in scene_rows(&self.kind, self.fields.len()) {
+            let cells = self.fields[at..at + n].iter().map(|(label, editor)| field(label.clone(), editor.clone(), cx).flex_1().min_w(px(0.)));
+            body = body.child(div().flex().gap(space::S3).children(cells.collect::<Vec<_>>()));
+            at += n;
         }
         if let Kind::Forecast { tab: "tasks", toggles, .. } = &self.kind {
             let n = toggles.len();
@@ -1871,6 +1908,20 @@ impl Render for Form {
                     .into_any_element(),
             );
         }
+        if let Kind::Scene { removable: true, .. } = &self.kind {
+            actions.insert(
+                0,
+                button("retirer-note", "Retirer la note", ButtonKind::Ghost, cx)
+                    .on_click(cx.listener(|this, _, _, cx| match this.build_scene(true, cx) {
+                        Ok(s) => cx.emit(FormEvent::Submit(s)),
+                        Err(e) => {
+                            this.error = Some(e.into());
+                            cx.notify();
+                        }
+                    }))
+                    .into_any_element(),
+            );
+        }
         if let Kind::Venture { removable: true, .. } = &self.kind {
             actions.insert(
                 0,
@@ -1943,8 +1994,28 @@ impl Render for Form {
 }
 
 /// Taille de la feuille d’un formulaire.
+/// Champs par ligne : la « Scène 3D » range côte à côte les nombres d’une même mesure.
+fn scene_rows(kind: &Kind, count: usize) -> Vec<usize> {
+    const GROUPS: [&[&str]; 7] = [&["x", "y", "z"], &["angle", "scale"], &["w", "h", "d"], &["color", "sides"], &["sky", "color"], &["power", "fill"], &["azimuth", "height"]];
+    let Kind::Scene { values, .. } = kind else { return vec![1; count] };
+    let mut out = Vec::new();
+    let mut at = 0;
+    while at < count {
+        let group = GROUPS.iter().find(|g| values[at..].iter().map(|v| v.0.as_str()).take(g.len()).eq(g.iter().copied()));
+        let n = group.map_or(1, |g| g.len());
+        out.push(n);
+        at += n;
+    }
+    out
+}
+
 pub fn size(kind: &Kind) -> (f32, f32) {
     match kind {
+        Kind::Scene { values, choices, notes, .. } => {
+            let long = values.iter().filter(|v| v.3).count() as f32;
+            let rows = scene_rows(kind, values.len()).len() as f32;
+            (640., (200. + 80. * rows + 90. * long + 70. * choices.len() as f32 + 22. * notes.len() as f32).min(860.))
+        }
         Kind::Trash { .. } | Kind::EventDelete { .. } => (520., 280.),
         Kind::PrefText { .. } => (520., 300.),
         Kind::Capture => (560., 260.),

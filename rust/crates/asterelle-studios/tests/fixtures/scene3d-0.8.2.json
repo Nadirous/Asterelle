@@ -1,0 +1,243 @@
+{
+  "cases": [
+    "# Scène\n",
+    "# Scène\r\n\r\nTexte\r\n",
+    "# S\n\n```asterelle-scene-3d\n{\"version\":1,\"forms\":[{\"id\":\"f1\",\"shape\":\"box\",\"color\":\"#ABCDEF\",\"dimensions\":[2,\"3\",0.01],\"sides\":7.6},{\"id\":\"orph\",\"shape\":\"sphere\"},{\"id\":\"f2\",\"shape\":\"weird\",\"color\":\"red\",\"dimensions\":[500,-1],\"sides\":100}],\"objects\":[{\"id\":\"o1\",\"form\":\"f1\",\"name\":\"  Tour  \",\"point\":[1,\"2.5\",-999],\"angle\":720,\"scale\":\"0.5\",\"requirement\":\" r \",\"assumption\":\"\"},{\"id\":\"o2\",\"form\":\"f2\",\"name\":\"\",\"point\":[],\"angle\":null,\"scale\":\"\"}],\"notes\":[{\"id\":\"n1\",\"body\":\" Voir ici \",\"point\":[0,1.5,0]}],\"lights\":[{\"id\":\"l1\",\"name\":\"\",\"sky\":\"#000000\",\"color\":\"bad\",\"power\":9,\"fill\":-1,\"azimuth\":400,\"height\":90}],\"light\":\"zzz\",\"budget\":\"123.6\",\"player\":{\"point\":[0,1.65,7],\"angle\":30},\"motion\":{\"keep\":\"tel quel\"}}\n```\n",
+    "```asterelle-scene-3d\n{\"version\":2}\n```\n",
+    "```asterelle-scene-3d\n{\"version\":1,\"forms\":[{\"id\":\"a\"}],\"objects\":[{\"id\":\"x\",\"form\":\"zz\"}],\"notes\":[],\"lights\":[{\"id\":\"l\"}]}\n```\n",
+    "```asterelle-scene-3d\n{\"version\":1,\"forms\":[],\"objects\":[],\"notes\":[],\"lights\":[{\"id\":\"l\"},{\"id\":\"l\"}]}\n```\n"
+  ],
+  "out": [
+    {
+      "ok": {
+        "version": 1,
+        "forms": [],
+        "objects": [],
+        "notes": [],
+        "lights": [
+          {
+            "id": "day",
+            "name": "Jour doux",
+            "sky": "#272d44",
+            "color": "#ffe7c0",
+            "power": 2,
+            "fill": 1.55,
+            "azimuth": 40,
+            "height": 48
+          }
+        ],
+        "light": "day",
+        "budget": 10000,
+        "player": {
+          "point": [
+            0,
+            1.65,
+            7
+          ],
+          "angle": 0
+        }
+      },
+      "text": "# Scène\n\n```asterelle-scene-3d\n{\"version\":1,\"forms\":[],\"objects\":[],\"notes\":[],\"lights\":[{\"id\":\"day\",\"name\":\"Jour doux\",\"sky\":\"#272d44\",\"color\":\"#ffe7c0\",\"power\":2,\"fill\":1.55,\"azimuth\":40,\"height\":48}],\"light\":\"day\",\"budget\":10000,\"player\":{\"point\":[0,1.65,7],\"angle\":0}}\n```\n"
+    },
+    {
+      "ok": {
+        "version": 1,
+        "forms": [],
+        "objects": [],
+        "notes": [],
+        "lights": [
+          {
+            "id": "day",
+            "name": "Jour doux",
+            "sky": "#272d44",
+            "color": "#ffe7c0",
+            "power": 2,
+            "fill": 1.55,
+            "azimuth": 40,
+            "height": 48
+          }
+        ],
+        "light": "day",
+        "budget": 10000,
+        "player": {
+          "point": [
+            0,
+            1.65,
+            7
+          ],
+          "angle": 0
+        }
+      },
+      "text": "# Scène\r\n\r\nTexte\r\n\r\n```asterelle-scene-3d\r\n{\"version\":1,\"forms\":[],\"objects\":[],\"notes\":[],\"lights\":[{\"id\":\"day\",\"name\":\"Jour doux\",\"sky\":\"#272d44\",\"color\":\"#ffe7c0\",\"power\":2,\"fill\":1.55,\"azimuth\":40,\"height\":48}],\"light\":\"day\",\"budget\":10000,\"player\":{\"point\":[0,1.65,7],\"angle\":0}}\r\n```\r\n"
+    },
+    {
+      "ok": {
+        "version": 1,
+        "forms": [
+          {
+            "id": "f1",
+            "shape": "box",
+            "color": "#ABCDEF",
+            "dimensions": [
+              2,
+              3,
+              0.05
+            ],
+            "sides": 8
+          },
+          {
+            "id": "f2",
+            "shape": "box",
+            "color": "#9b82e8",
+            "dimensions": [
+              200,
+              0.05,
+              1
+            ],
+            "sides": 48
+          }
+        ],
+        "objects": [
+          {
+            "id": "o1",
+            "form": "f1",
+            "name": "Tour",
+            "point": [
+              1,
+              2.5,
+              -200
+            ],
+            "angle": 360,
+            "scale": 0.5,
+            "requirement": "r",
+            "assumption": ""
+          },
+          {
+            "id": "o2",
+            "form": "f2",
+            "name": "Objet",
+            "point": [
+              0,
+              0,
+              0
+            ],
+            "angle": 0,
+            "scale": 1,
+            "requirement": "",
+            "assumption": ""
+          }
+        ],
+        "notes": [
+          {
+            "id": "n1",
+            "body": "Voir ici",
+            "point": [
+              0,
+              1.5,
+              0
+            ]
+          }
+        ],
+        "lights": [
+          {
+            "id": "l1",
+            "name": "Éclairage",
+            "sky": "#000000",
+            "color": "#ffe7c0",
+            "power": 8,
+            "fill": 0,
+            "azimuth": 360,
+            "height": 85
+          }
+        ],
+        "light": "l1",
+        "budget": 124,
+        "player": {
+          "point": [
+            0,
+            1.65,
+            7
+          ],
+          "angle": 30
+        },
+        "motion": {
+          "keep": "tel quel"
+        }
+      },
+      "text": "# S\n\n```asterelle-scene-3d\n{\"version\":1,\"forms\":[{\"id\":\"f1\",\"shape\":\"box\",\"color\":\"#ABCDEF\",\"dimensions\":[2,3,0.05],\"sides\":8},{\"id\":\"f2\",\"shape\":\"box\",\"color\":\"#9b82e8\",\"dimensions\":[200,0.05,1],\"sides\":48}],\"objects\":[{\"id\":\"o1\",\"form\":\"f1\",\"name\":\"Tour\",\"point\":[1,2.5,-200],\"angle\":360,\"scale\":0.5,\"requirement\":\"r\",\"assumption\":\"\"},{\"id\":\"o2\",\"form\":\"f2\",\"name\":\"Objet\",\"point\":[0,0,0],\"angle\":0,\"scale\":1,\"requirement\":\"\",\"assumption\":\"\"}],\"notes\":[{\"id\":\"n1\",\"body\":\"Voir ici\",\"point\":[0,1.5,0]}],\"lights\":[{\"id\":\"l1\",\"name\":\"Éclairage\",\"sky\":\"#000000\",\"color\":\"#ffe7c0\",\"power\":8,\"fill\":0,\"azimuth\":360,\"height\":85}],\"light\":\"l1\",\"budget\":124,\"player\":{\"point\":[0,1.65,7],\"angle\":30},\"motion\":{\"keep\":\"tel quel\"}}\n```\n"
+    },
+    {
+      "err": "La scène 3D est illisible. Le contenu original est conservé dans le projet."
+    },
+    {
+      "err": "La scène 3D est illisible. Le contenu original est conservé dans le projet."
+    },
+    {
+      "err": "La scène 3D est illisible. Le contenu original est conservé dans le projet."
+    }
+  ],
+  "suns": [
+    {
+      "id": "day",
+      "name": "Jour doux",
+      "sky": "#6696d3",
+      "color": "#ffe7c0",
+      "power": 2,
+      "fill": 1.55,
+      "azimuth": -180,
+      "height": 65.4397829394163
+    },
+    {
+      "id": "day",
+      "name": "Jour doux",
+      "sky": "#412a3f",
+      "color": "#ffaf72",
+      "power": 0.3060005436094739,
+      "fill": 0.4472063538897675,
+      "azimuth": 127.38147554844602,
+      "height": 0.6500135902368475
+    },
+    {
+      "id": "day",
+      "name": "Jour doux",
+      "sky": "#4e3951",
+      "color": "#ffaf72",
+      "power": 0.5160540331475061,
+      "fill": 0.5839511755790265,
+      "azimuth": -112.48911870579143,
+      "height": 5.901350828687652
+    },
+    {
+      "id": "day",
+      "name": "Jour doux",
+      "sky": "#3e283d",
+      "color": "#ffaf72",
+      "power": 0.28000000000000014,
+      "fill": 0.4302800000000001,
+      "azimuth": 90,
+      "height": 3.508354649267438e-15
+    }
+  ],
+  "models": [
+    {
+      "ok": "Z2xURgIAAABAAAAALAAAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAifSwibWVzaGVzIjpbe31dfSAgIA==",
+      "bytes": "Z2xURgIAAABAAAAALAAAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAifSwibWVzaGVzIjpbe31dfSAgIA==",
+      "kind": "glb"
+    },
+    {
+      "err": "Exporte ton modèle en GLB ou en glTF avec les textures incorporées.",
+      "bytes": "eyJhc3NldCI6eyJ2ZXJzaW9uIjoiMi4wIn0sIm1lc2hlcyI6W3t9XSwiYnVmZmVycyI6W3sidXJpIjoiaHR0cDovL3gifV19",
+      "kind": "gltf"
+    },
+    {
+      "err": "Ce fichier n’est pas un modèle glTF 2.0 lisible.",
+      "bytes": "bm9wZQ==",
+      "kind": "glb"
+    },
+    {
+      "err": "Le fichier doit contenir au moins un maillage glTF 2.0.",
+      "bytes": "eyJhc3NldCI6eyJ2ZXJzaW9uIjoiMi4wIn19",
+      "kind": "gltf"
+    }
+  ]
+}

@@ -42,6 +42,7 @@ pub mod budget;
 pub mod devoirs;
 pub mod mise_en_page;
 pub mod moteur;
+pub mod scene3d;
 pub mod accueil;
 pub mod minuteur;
 pub mod personnaliser;
@@ -3069,6 +3070,133 @@ mod tests {
         assert_eq!(asterelle_studios::budget::read(&text).unwrap().entries.len(), 2);
     }
     #[gpui::test]
+    fn the_3d_scene_edits_exports_and_imports_volumes_like_0_8_2(cx: &mut TestAppContext) {
+        use asterelle_studios::{projects::Template, scene3d as model};
+        use forms::{Kind, Submit};
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Accueil.md"), "# Accueil\n").unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(Submit::NewProject { title: "Île".into(), template: Template::Game }, w, cx));
+        settle(cx);
+        let fiche = shell.read_with(cx, |s, _| s.vault.notes().iter().find(|n| n.path.ends_with("Île/Île.md")).expect("fiche").path.clone());
+        let note = coffre.join(fiche.replace("Île.md", model::FILE));
+        shell.update_in(cx, |s, w, cx| s.open_scene(&fiche, w, cx));
+        settle(cx);
+        let book = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.scene_model().unwrap().map(|b| b.0.clone()));
+        assert_eq!(book(cx), Ok(model::fresh()));
+        assert!(!note.exists(), "ouvrir la scène n’écrit rien");
+        // Remplit les champs par libellé et les choix par clé, puis envoie.
+        let send = |op: &'static str, id: &str, values: &[(&str, &str)], picks: &[(&str, &str)], cx: &mut gpui::VisualTestContext| {
+            shell.update_in(cx, |s, w, cx| s.ask_scene(op, id, w, cx));
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("formulaire ouvert"));
+            form.update(cx, |f, cx| {
+                for (label, v) in values {
+                    let i = f.fields.iter().position(|(l, _)| l.as_ref() == *label).unwrap_or_else(|| panic!("champ {label}"));
+                    f.set_field(i, v, cx);
+                }
+                let Kind::Scene { choices, .. } = &mut f.kind else { panic!() };
+                for (key, v) in picks {
+                    let c = &mut choices.iter_mut().find(|(k, _)| k == key).expect("choix").1;
+                    c.selected = c.options.iter().position(|(k, _)| k == v).expect("option");
+                }
+                f.reset_picks();
+                f.submit(cx);
+            });
+            settle(cx);
+            form.read_with(cx, |f, _| f.error.as_ref().map(|e| e.to_string()))
+        };
+        let selected = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.scene_selected().unwrap());
+        assert_eq!(send("new", "", &[("Échelle", "beaucoup")], &[], cx).as_deref(), Some("Échelle : indique un nombre entre 0,05 et 20"));
+        assert!(!note.exists());
+        assert_eq!(send("new", "", &[("Nom du volume", "Phare"), ("Position Y", "2,5"), ("Hauteur", "5"), ("Besoin", "Visible de loin")], &[("shape", "column")], cx), None);
+        let phare = selected(cx);
+        assert_eq!((phare["name"].as_str(), &phare["point"]), (Some("Phare"), &serde_json::json!([0, 2.5, 0])));
+        assert!(std::fs::read_to_string(&note).unwrap().starts_with("# Scène 3D\n\n```asterelle-scene-3d\n"));
+        // Une instance partage la forme : la changer change les deux.
+        shell.update_in(cx, |s, w, cx| s.instance_scene_object(w, cx));
+        settle(cx);
+        let copy = selected(cx);
+        assert_eq!(copy["name"], "Phare · instance");
+        assert_eq!(send("edit", copy["id"].as_str().unwrap(), &[("Couleur", "ff8800")], &[], cx), None);
+        let b = book(cx).unwrap();
+        assert_eq!((b["forms"].as_array().unwrap().len(), &b["forms"][0]["color"]), (1, &serde_json::json!("#ff8800")));
+        assert_eq!(b["objects"][1]["requirement"], "Visible de loin");
+        let id = |v: &serde_json::Value| v["id"].as_str().unwrap().to_owned();
+        assert_eq!(send("snap", &id(&copy), &[], &[("target", &id(&phare)), ("side", "+y")], cx), None);
+        assert_eq!(selected(cx)["point"], serde_json::json!([0, 7.5, 0]));
+        assert_eq!(send("note", &id(&phare), &[], &[], cx).as_deref(), Some(model::EMPTY_NOTE));
+        assert_eq!(send("note", &id(&phare), &[("Remarque", "Lampe à placer")], &[], cx), None);
+        assert_eq!(send("new-light", "", &[("Nom de l’ambiance", "Crépuscule"), ("Hauteur (°)", "4")], &[], cx), None);
+        assert_eq!(send("budget", "", &[("Nombre de triangles", "100")], &[], cx), None);
+        assert_eq!(send("pose", "", &[("Orientation (°)", "-30")], &[], cx), None);
+        let b = book(cx).unwrap();
+        assert_eq!((&b["budget"], &b["player"]["angle"], b["lights"].as_array().unwrap().len()), (&serde_json::json!(100), &serde_json::json!(-30), 2));
+        assert_eq!(b["light"], b["lights"][1]["id"]);
+        shell.update_in(cx, |s, w, cx| s.use_scene_light("day", w, cx));
+        settle(cx);
+        assert_eq!(book(cx).unwrap()["light"], "day");
+        // L’aperçu tourne, zoome et se dessine dans chaque vue sans toucher à la note.
+        let before = std::fs::read(&note).unwrap();
+        let orbit = shell.read_with(cx, |s, _| s.projets.scene.as_ref().unwrap().orbit);
+        shell.update(cx, |s, cx| {
+            s.scene_down(gpui::point(px(300.), px(300.)), gpui::MouseButton::Left, cx);
+            s.scene_move(gpui::point(px(360.), px(280.)), cx);
+            s.scene_up(cx);
+            s.zoom_scene(-300., cx);
+            s.toggle_scene_section("sun", cx);
+            s.toggle_scene_section("gallery", cx);
+        });
+        let turned = shell.read_with(cx, |s, _| s.projets.scene.as_ref().unwrap().orbit);
+        assert!(turned.theta < orbit.theta && turned.radius < orbit.radius);
+        for (view, _) in asterelle_studios::scene3d_view::VIEWS {
+            shell.update(cx, |s, cx| s.set_scene_view(view, cx));
+            settle(cx);
+        }
+        shell.update(cx, |s, cx| s.frame_scene(cx));
+        assert_eq!(std::fs::read(&note).unwrap(), before);
+        // Export GLB, puis retour du même modèle dans la scène.
+        let glb = dir.path().join("Tour.glb");
+        shell.update(cx, |s, cx| s.export_scene_to(&glb, cx));
+        shell.update_in(cx, |s, w, cx| s.import_scene_model_from(&glb, w, cx));
+        settle(cx);
+        let b = book(cx).unwrap();
+        assert_eq!((selected(cx)["name"].as_str(), &b["forms"][1]["shape"]), (Some("Tour"), &serde_json::json!("model")));
+        shell.read_with(cx, |s, _| {
+            let sc = s.scene_model().unwrap().unwrap();
+            assert_eq!((sc.1.error, sc.1.stats.triangles), (None, 192));
+        });
+        std::fs::write(dir.path().join("faux.glb"), b"pas un modele").unwrap();
+        shell.update_in(cx, |s, w, cx| s.import_scene_model_from(&dir.path().join("faux.glb"), w, cx));
+        assert!(shell.read_with(cx, |s, _| s.notice.as_ref().unwrap().problem));
+        // Retirer un volume, puis une note.
+        assert_eq!(send("remove", &id(&copy), &[], &[], cx), None);
+        assert_eq!(book(cx).unwrap()["objects"].as_array().unwrap().len(), 2);
+        let n = id(&book(cx).unwrap()["notes"][0]);
+        shell.update_in(cx, |s, w, cx| s.ask_scene("edit-note", &n, w, cx));
+        let submit = shell.read_with(cx, |s, cx| s.form.clone().unwrap().read(cx).build_scene(true, cx)).unwrap();
+        shell.update_in(cx, |s, w, cx| s.run_submit(submit, w, cx));
+        settle(cx);
+        assert_eq!(book(cx).unwrap()["notes"], serde_json::json!([]));
+        // Un formulaire resté ouvert n’écrase pas une scène changée entre-temps.
+        shell.update_in(cx, |s, w, cx| s.ask_scene("budget", "", w, cx));
+        let stale = shell.read_with(cx, |s, cx| s.form.clone().unwrap().read(cx).build_scene(false, cx)).unwrap();
+        shell.update_in(cx, |s, w, cx| s.instance_scene_object(w, cx));
+        settle(cx);
+        let kept = std::fs::read(&note).unwrap();
+        shell.update_in(cx, |s, w, cx| s.run_submit(stale, w, cx));
+        settle(cx);
+        assert_eq!(std::fs::read(&note).unwrap(), kept);
+    }
+
+    #[gpui::test]
     fn homework_tracks_works_steps_rubrics_and_receipts_like_0_8_2(cx: &mut TestAppContext) {
         use asterelle_studios::{homework, projects::Template};
         use forms::Submit;
@@ -3827,6 +3955,28 @@ mod tests {
             }
             assert_eq!(seen.trim(), made[0].join("AsterelleGame.uproject").display().to_string());
         }
+        // La scène 3D devient un second contenu dès qu’elle a un volume.
+        assert!(shell.read_with(cx, |s, _| s.engine_scene().is_none()));
+        let mut book = asterelle_studios::scene3d::fresh();
+        book["forms"] = serde_json::json!([{ "id": "f", "shape": "box", "dimensions": [2, 1, 1] }]);
+        book["objects"] = serde_json::json!([{ "id": "o", "form": "f", "name": "Socle", "point": [0, 0.5, 0] }]);
+        let book = asterelle_studios::scene3d::check(&book).unwrap();
+        let text = asterelle_studios::scene3d::write("# Scène 3D\n", &book).unwrap();
+        let path = "Projets/Jeux/Forêt d’Élise/Scène 3D.md".to_owned();
+        shell.update_in(cx, |s, w, cx| s.apply_op(actions::Op::Write { path, text, expected: None }, None, "", w, cx));
+        settle(cx);
+        assert!(shell.read_with(cx, |s, _| s.engine_scene().is_some()));
+        let has = |cx: &mut gpui::VisualTestContext, name: &str, needle: &[u8]| {
+            let file = dir.path().join(name);
+            shell.update_in(cx, |s, _, cx| s.export_engine_zip_to(file.clone(), cx));
+            settle(cx);
+            assert_eq!(status(&shell, cx), "Le ZIP du projet est prêt.");
+            std::fs::read(&file).unwrap().windows(needle.len()).any(|w| w == needle)
+        };
+        assert!(!has(cx, "niveaux.zip", b"Foret-d-Elise-Unreal/Content/AsterelleData/Decor.glb"), "les niveaux restent le contenu proposé");
+        shell.update_in(cx, |s, _, cx| s.set_engine_scene(true, cx));
+        settle(cx);
+        assert!(has(cx, "scene.zip", b"Foret-d-Elise-Unreal/Content/AsterelleData/Decor.glb"));
         shell.update_in(cx, |s, _, cx| s.close_engine(cx));
         assert!(shell.read_with(cx, |s, _| s.projets.engine.is_none()));
     }

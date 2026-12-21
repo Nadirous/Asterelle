@@ -27,6 +27,8 @@ pub mod montage;
 pub mod projects;
 pub mod release_kit;
 pub mod roblox;
+pub mod scene3d;
+pub mod scene3d_view;
 pub mod study;
 pub mod taskboard;
 pub mod team;

@@ -36,6 +36,10 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
 
+# L’aperçu 3D est calculé par le processeur : sans optimisation, ses tests prennent 20 s.
+[profile.dev.package.asterelle-studios]
+opt-level = 2
+
 [profile.release]
 lto = "thin"
 codegen-units = 4

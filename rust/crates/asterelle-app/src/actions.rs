@@ -97,6 +97,7 @@ impl Shell {
             Submit::BudgetSimulation { movements } => self.simulate_budget(movements, cx),
             Submit::Stock { base, book } => self.save_stock(*base, *book, window, cx),
             Submit::Homework { base, book, op, id } => self.save_homework(*base, *book, op, id, window, cx),
+            s @ Submit::Scene { .. } => self.submit_scene(s, window, cx),
             Submit::Layout { base, outcome } => self.save_layout(*base, *outcome, window, cx),
             Submit::LayoutPair { title, body } => self.set_layout_pair(title, body, cx),
             Submit::Finance { base, data, active } => self.save_finance(*base, *data, active, window, cx),

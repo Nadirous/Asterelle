@@ -1,0 +1,541 @@
+{
+ "book": {
+  "version": 1,
+  "forms": [
+   {
+    "color": "#9b82e8",
+    "id": "a",
+    "shape": "box",
+    "dimensions": [
+     2,
+     1,
+     3
+    ],
+    "sides": 16
+   },
+   {
+    "color": "#9b82e8",
+    "id": "b",
+    "shape": "sphere",
+    "dimensions": [
+     1,
+     2,
+     1
+    ],
+    "sides": 16
+   },
+   {
+    "color": "#9b82e8",
+    "id": "c",
+    "shape": "column",
+    "dimensions": [
+     1,
+     4,
+     1
+    ],
+    "sides": 7
+   },
+   {
+    "color": "#9b82e8",
+    "id": "d",
+    "shape": "ramp",
+    "dimensions": [
+     3,
+     1,
+     2
+    ],
+    "sides": 16
+   },
+   {
+    "color": "#9b82e8",
+    "id": "e",
+    "shape": "model",
+    "format": "gltf",
+    "data": "eyJhc3NldCI6eyJ2ZXJzaW9uIjoiMi4wIn0sInNjZW5lIjowLCJzY2VuZXMiOlt7Im5vZGVzIjpbMCwyXX1dLCJub2RlcyI6W3siY2hpbGRyZW4iOlsxXSwidHJhbnNsYXRpb24iOlsxLDAsMF19LHsibWVzaCI6MCwicm90YXRpb24iOlswLDAsMC43MDcxMDY3ODExODY1NDc2LDAuNzA3MTA2NzgxMTg2NTQ3Nl0sInNjYWxlIjpbMiwxLDFdfSx7Im1lc2giOjAsIm1hdHJpeCI6WzEsMCwwLDAsMCwxLDAsMCwwLDAsMSwwLDAsLTIsMCwxXX1dLCJtZXNoZXMiOlt7InByaW1pdGl2ZXMiOlt7ImF0dHJpYnV0ZXMiOnsiUE9TSVRJT04iOjB9LCJpbmRpY2VzIjoxLCJtYXRlcmlhbCI6MH1dfV0sIm1hdGVyaWFscyI6W3sicGJyTWV0YWxsaWNSb3VnaG5lc3MiOnsiYmFzZUNvbG9yRmFjdG9yIjpbMSwwLjIsMCwxXX19XSwiYWNjZXNzb3JzIjpbeyJidWZmZXJWaWV3IjowLCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6NCwidHlwZSI6IlZFQzMiLCJtaW4iOlswLDAsMF0sIm1heCI6WzIsMSwzXX0seyJidWZmZXJWaWV3IjoxLCJjb21wb25lbnRUeXBlIjo1MTIzLCJjb3VudCI6NiwidHlwZSI6IlNDQUxBUiJ9XSwiYnVmZmVyVmlld3MiOlt7ImJ1ZmZlciI6MCwiYnl0ZU9mZnNldCI6MCwiYnl0ZUxlbmd0aCI6NDh9LHsiYnVmZmVyIjowLCJieXRlT2Zmc2V0Ijo0OCwiYnl0ZUxlbmd0aCI6MTJ9XSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6NjAsInVyaSI6ImRhdGE6YXBwbGljYXRpb24vb2N0ZXQtc3RyZWFtO2Jhc2U2NCxBQUFBQUFBQUFBQUFBQUFBQUFBQVFBQUFBQUFBQUFBQUFBQUFBQUFBZ0Q4QUFBQUFBQUFBQUFBQUFBQUFBRUJBQUFBQkFBSUFBQUFDQUFNQSJ9XX0=",
+    "dimensions": [
+     1,
+     1,
+     1
+    ],
+    "sides": 16
+   },
+   {
+    "color": "#9b82e8",
+    "id": "f",
+    "shape": "box",
+    "dimensions": [
+     1,
+     1,
+     1
+    ],
+    "sides": 16
+   }
+  ],
+  "objects": [
+   {
+    "id": "o1",
+    "form": "a",
+    "name": "Objet o1",
+    "point": [
+     0,
+     0.5,
+     0
+    ],
+    "angle": 0,
+    "scale": 1,
+    "requirement": "",
+    "assumption": ""
+   },
+   {
+    "id": "o2",
+    "form": "b",
+    "name": "Objet o2",
+    "point": [
+     4,
+     1,
+     -2
+    ],
+    "angle": 30,
+    "scale": 1.5,
+    "requirement": "",
+    "assumption": ""
+   },
+   {
+    "id": "o3",
+    "form": "c",
+    "name": "Objet o3",
+    "point": [
+     -3,
+     2,
+     1
+    ],
+    "angle": 45,
+    "scale": 1,
+    "requirement": "",
+    "assumption": ""
+   },
+   {
+    "id": "o4",
+    "form": "d",
+    "name": "Objet o4",
+    "point": [
+     2,
+     0,
+     5
+    ],
+    "angle": -70,
+    "scale": 2,
+    "requirement": "",
+    "assumption": ""
+   },
+   {
+    "id": "o5",
+    "form": "e",
+    "name": "Objet o5",
+    "point": [
+     -6,
+     0,
+     -4
+    ],
+    "angle": 20,
+    "scale": 0.5,
+    "requirement": "",
+    "assumption": ""
+   },
+   {
+    "id": "o6",
+    "form": "a",
+    "name": "Objet o6",
+    "point": [
+     8,
+     0,
+     0
+    ],
+    "angle": 10,
+    "scale": 1,
+    "requirement": "",
+    "assumption": ""
+   },
+   {
+    "id": "o7",
+    "form": "f",
+    "name": "Objet o7",
+    "point": [
+     1,
+     1,
+     1
+    ],
+    "angle": 0,
+    "scale": 1,
+    "requirement": "",
+    "assumption": ""
+   }
+  ],
+  "notes": [],
+  "lights": [
+   {
+    "id": "day",
+    "name": "Jour doux",
+    "sky": "#272d44",
+    "color": "#ffe7c0",
+    "power": 2,
+    "fill": 1.55,
+    "azimuth": 40,
+    "height": 48
+   }
+  ],
+  "light": "day",
+  "budget": 10000,
+  "player": {
+   "point": [
+    0,
+    1.65,
+    7
+   ],
+   "angle": 0
+  }
+ },
+ "stats": {
+  "triangles": 796,
+  "bytes": 22068,
+  "copies": [
+   [
+    "Objet o1",
+    "Objet o7"
+   ]
+  ]
+ },
+ "each": [
+  [
+   12,
+   840
+  ],
+  [
+   720,
+   17920
+  ],
+  [
+   28,
+   1640
+  ],
+  [
+   8,
+   768
+  ],
+  [
+   4,
+   60
+  ],
+  [
+   12,
+   840
+  ],
+  [
+   12,
+   840
+  ]
+ ],
+ "sizes": [
+  [
+   2,
+   1,
+   3
+  ],
+  [
+   2.049038105676658,
+   3,
+   2.049038105676658
+  ],
+  [
+   1.3614721130380474,
+   4,
+   1.3614721130380478
+  ],
+  [
+   5.810891343097646,
+   2,
+   7.006236298018124
+  ],
+  [
+   1.452722835774411,
+   3.0000000000000004,
+   1.7515590745045309
+  ],
+  [
+   2.4905600390252074,
+   1,
+   3.3017196143704846
+  ],
+  [
+   1,
+   1,
+   1
+  ]
+ ],
+ "snaps": [
+  {
+   "a": "o1",
+   "b": "o2",
+   "side": "+x",
+   "mode": "face",
+   "point": [
+    6.024519052838329,
+    1,
+    -2
+   ]
+  },
+  {
+   "a": "o1",
+   "b": "o2",
+   "side": "+x",
+   "mode": "vertex",
+   "point": [
+    5.602353449578054,
+    1.3333553671836853,
+    -3.3385998796274596
+   ]
+  },
+  {
+   "a": "o1",
+   "b": "o2",
+   "side": "-y",
+   "mode": "face",
+   "point": [
+    4,
+    -1,
+    -2
+   ]
+  },
+  {
+   "a": "o1",
+   "b": "o2",
+   "side": "-y",
+   "mode": "vertex",
+   "point": [
+    3.126714883746838,
+    -0.971177875995636,
+    -3.4268411260402427
+   ]
+  },
+  {
+   "a": "o1",
+   "b": "o2",
+   "side": "+z",
+   "mode": "face",
+   "point": [
+    4,
+    1,
+    0.524519052838329
+   ]
+  },
+  {
+   "a": "o1",
+   "b": "o2",
+   "side": "+z",
+   "mode": "vertex",
+   "point": [
+    3.3118010982871056,
+    1.3333553671836853,
+    0.0400553440890441
+   ]
+  },
+  {
+   "a": "o4",
+   "b": "o3",
+   "side": "+x",
+   "mode": "face",
+   "point": [
+    0.6036881275565591,
+    2,
+    1.0175063994887124
+   ]
+  },
+  {
+   "a": "o4",
+   "b": "o3",
+   "side": "+x",
+   "mode": "vertex",
+   "point": [
+    -1.6498190779067228,
+    3,
+    -2.5591003959666576
+   ]
+  },
+  {
+   "a": "o4",
+   "b": "o3",
+   "side": "-y",
+   "mode": "face",
+   "point": [
+    -2.9824936005112876,
+    -1,
+    1.0175063994887124
+   ]
+  },
+  {
+   "a": "o4",
+   "b": "o3",
+   "side": "-y",
+   "mode": "vertex",
+   "point": [
+    -5.551892280955549,
+    -1,
+    -0.7814841851131131
+   ]
+  },
+  {
+   "a": "o4",
+   "b": "o3",
+   "side": "+z",
+   "mode": "face",
+   "point": [
+    -2.9824936005112876,
+    2,
+    5.201360605016799
+   ]
+  },
+  {
+   "a": "o4",
+   "b": "o3",
+   "side": "+z",
+   "mode": "vertex",
+   "point": [
+    -3.499771421001536,
+    5,
+    4.8566715396023366
+   ]
+  },
+  {
+   "a": "o5",
+   "b": "o1",
+   "side": "+x",
+   "mode": "face",
+   "point": [
+    1,
+    -2.220446049250313e-16,
+    -0.533759393926597
+   ]
+  },
+  {
+   "a": "o5",
+   "b": "o1",
+   "side": "+x",
+   "mode": "vertex",
+   "point": [
+    0.5301536896070456,
+    -1.0000000000000004,
+    1.6710100716628347
+   ]
+  },
+  {
+   "a": "o5",
+   "b": "o1",
+   "side": "-y",
+   "mode": "face",
+   "point": [
+    -0.7263614178872055,
+    -2.0000000000000004,
+    -0.533759393926597
+   ]
+  },
+  {
+   "a": "o5",
+   "b": "o1",
+   "side": "-y",
+   "mode": "vertex",
+   "point": [
+    0.5301536896070456,
+    -2.0000000000000004,
+    1.6710100716628347
+   ]
+  },
+  {
+   "a": "o5",
+   "b": "o1",
+   "side": "+z",
+   "mode": "face",
+   "point": [
+    -0.7263614178872055,
+    -2.220446049250313e-16,
+    1.8420201433256684
+   ]
+  },
+  {
+   "a": "o5",
+   "b": "o1",
+   "side": "+z",
+   "mode": "vertex",
+   "point": [
+    0.5301536896070456,
+    -1.0000000000000004,
+    1.6710100716628347
+   ]
+  },
+  {
+   "a": "o3",
+   "b": "o5",
+   "side": "+x",
+   "mode": "face",
+   "point": [
+    -3.8840475071952776,
+    0.5000000000000002,
+    -3.4837470055621154
+   ]
+  },
+  {
+   "a": "o3",
+   "b": "o5",
+   "side": "+x",
+   "mode": "vertex",
+   "point": [
+    -4.593761379021212,
+    -2,
+    -3.0274871757155672
+   ]
+  },
+  {
+   "a": "o3",
+   "b": "o5",
+   "side": "-y",
+   "mode": "face",
+   "point": [
+    -5.291144981601507,
+    -3,
+    -3.4837470055621154
+   ]
+  },
+  {
+   "a": "o3",
+   "b": "o5",
+   "side": "-y",
+   "mode": "vertex",
+   "point": [
+    -5.840523175604771,
+    -3,
+    -2.9440144594144115
+   ]
+  },
+  {
+   "a": "o3",
+   "b": "o5",
+   "side": "+z",
+   "mode": "face",
+   "point": [
+    -5.291144981601507,
+    0.5000000000000002,
+    -1.9272314117908262
+   ]
+  },
+  {
+   "a": "o3",
+   "b": "o5",
+   "side": "+z",
+   "mode": "vertex",
+   "point": [
+    -5.2831395098501375,
+    -2,
+    -2.338109044886642
+   ]
+  }
+ ]
+}

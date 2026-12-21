@@ -2030,6 +2030,83 @@ fn main() -> Result<()> {
             }
             h.close(window)?;
         }
+        // Scène 3D d’un projet Jeu : phare, maison, rochers, notes et vues.
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let (handle, shell) = h.open(w, hgt, demo::vault())?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.run_submit(
+                    asterelle_app::forms::Submit::NewProject { title: "Île du phare".into(), template: asterelle_studios::projects::Template::Game },
+                    w,
+                    cx,
+                )
+            })?;
+            h.settle(window)?;
+            let form = |id: &str, shape: &str, color: &str, d: [f64; 3], sides: u32| json!({ "id": id, "shape": shape, "color": color, "dimensions": d, "sides": sides });
+            let put = |id: &str, form: &str, name: &str, p: [f64; 3], angle: f64, scale: f64| json!({ "id": id, "form": form, "name": name, "point": p, "angle": angle, "scale": scale, "requirement": "", "assumption": "" });
+            let mut objects = vec![
+                put("ile", "sable", "Île", [0., 0.15, 0.], 0., 1.),
+                put("tour", "tour", "Tour du phare", [-1.6, 2.8, -0.8], 0., 1.),
+                put("galerie", "galerie", "Galerie", [-1.6, 5.4, -0.8], 0., 1.),
+                put("lampe", "lampe", "Lampe", [-1.6, 5.95, -0.8], 0., 1.),
+                put("maison", "mur", "Maison du gardien", [1.6, 0.9, 0.4], 20., 1.),
+                put("toit-a", "toit", "Toit", [1.6, 2.02, 0.4], 20., 1.),
+                put("ponton", "bois", "Ponton", [3.9, 0.2, 2.6], -35., 1.),
+                put("roche-1", "roche", "Rocher", [-3.4, 0.3, 1.9], 0., 1.),
+                put("roche-2", "roche", "Rocher · instance", [-2.5, 0.25, 2.6], 40., 0.7),
+            ];
+            objects[1]["requirement"] = json!("Visible depuis le port de départ");
+            let book = json!({ "version": 1,
+                "forms": [form("sable", "column", "#c9a877", [10., 0.3, 8.], 40), form("tour", "column", "#e9e3da", [1.5, 5., 1.5], 24), form("galerie", "column", "#8c3f3a", [2., 0.25, 2.], 24),
+                    form("lampe", "sphere", "#ffd98a", [0.9, 0.9, 0.9], 16), form("mur", "box", "#d8c3b0", [2., 1.2, 1.6], 16), form("toit", "ramp", "#8c3f3a", [2.2, 1.05, 1.8], 16),
+                    form("bois", "box", "#7a5a43", [2.8, 0.15, 0.9], 16), form("roche", "sphere", "#6d6a78", [1.2, 0.8, 1.], 16)],
+                "objects": objects,
+                "notes": [{ "id": "n1", "body": "Départ du joueur", "point": [3.9, 0.6, 2.6] }, { "id": "n2", "body": "La lampe s’allume à la fin du niveau 2", "point": [-1.6, 6.5, -0.8] }],
+                "lights": [asterelle_studios::scene3d::day_light(), { "id": "soir", "name": "Fin de journée", "sky": "#3b3148", "color": "#ffaf72", "power": 2.6, "fill": 1.1, "azimuth": 70, "height": 18 }],
+                "light": "day", "budget": 10000, "player": { "point": [6.5, 1.65, 6.], "angle": 48 } });
+            h.with_shell(window, &shell, |s, w, cx| {
+                let fiche = s.project_cards().iter().find(|c| c.project.title == "Île du phare").map(|c| c.project.path.clone()).unwrap_or_default();
+                s.open_scene(&fiche, w, cx);
+                s.save_scene_public(book.clone(), w, cx);
+            })?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.notice = None;
+                s.select_scene_object("tour", cx);
+                if let Some(st) = s.projets_scene() {
+                    st.orbit.zoom(-500.);
+                }
+            })?;
+            h.shot(window, &out.join(format!("scene-3d-{theme}-{tag}.jpg")))?;
+            let read = h.cx.update(|cx| shell.read(cx).scene_model().and_then(Result::ok).map(|b| (b.1.objects.len(), b.1.error)));
+            if read != Some((9, None)) {
+                failures.push(format!("Scène 3D : {read:?} en {tag} ({theme})"));
+            }
+            if tag == "1440x900" {
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.set_scene_view("dual", cx);
+                    s.toggle_scene_section("cut", cx);
+                    s.toggle_scene_section("sun", cx);
+                    s.toggle_scene_section("gallery", cx);
+                    s.set_scene_sun(48., 172., 18.5, cx);
+                })?;
+                h.shot(window, &out.join(format!("scene-3d-deux-cameras-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, w, cx| s.ask_scene("edit", "tour", w, cx))?;
+                h.shot(window, &out.join(format!("scene-3d-volume-{theme}-{tag}.jpg")))?;
+                // « Unity et Unreal » avec la scène comme contenu.
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.close_form_public(w, cx);
+                    let fiche = s.project_cards().iter().find(|c| c.project.title == "Île du phare").map(|c| c.project.path.clone()).unwrap_or_default();
+                    s.close_scene(cx);
+                    s.open_engine(&fiche, w, cx);
+                    s.set_engine_scene(true, cx);
+                })?;
+                h.shot(window, &out.join(format!("scene-3d-moteur-{theme}-{tag}.jpg")))?;
+            }
+            h.close(window)?;
+        }
         // Mise en page d’un projet Dessin : affiche, textes chaînés, animation, publication.
         for matter in [Matter::Nuit, Matter::Papier] {
             h.set_theme(matter);
