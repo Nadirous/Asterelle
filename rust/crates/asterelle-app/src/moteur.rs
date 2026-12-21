@@ -55,6 +55,11 @@ pub fn checked_executable(engine: Engine, path: &Path) -> Option<PathBuf> {
             return None;
         }
     }
+    // Windows ne sait lancer qu’un `.exe` : un autre fichier échouerait à l’ouverture du projet.
+    #[cfg(windows)]
+    if path.extension().is_none_or(|e| !e.eq_ignore_ascii_case("exe")) {
+        return None;
+    }
     Some(path.to_path_buf())
 }
 

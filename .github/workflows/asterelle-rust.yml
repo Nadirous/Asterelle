@@ -64,7 +64,7 @@ jobs:
       - name: Chaîne Rust épinglée
         run: rustup show active-toolchain; if ($LASTEXITCODE -ne 0) { rustup toolchain install }
       - name: Tests
-        run: cargo test --workspace --exclude asterelle-captures
+        run: cargo test --workspace --exclude asterelle-captures --no-fail-fast
       - name: Exécutable de démonstration
         run: cargo build --release -p asterelle-app -p asterelle-launcher
       - name: Démarrage, mémoire au repos et taille

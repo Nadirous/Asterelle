@@ -2042,7 +2042,9 @@ mod tests {
         });
         let settings: serde_json::Value =
             serde_json::from_slice(&std::fs::read(dir.path().join("profils/Asterelle Rust Aperçu/settings.json")).unwrap()).unwrap();
-        assert_eq!(settings["root"], std::fs::canonicalize(&coffre).unwrap().to_string_lossy().as_ref(), "le coffre est retenu");
+        let kept = std::path::Path::new(settings["root"].as_str().unwrap());
+        assert_eq!(kept.canonicalize().unwrap(), coffre.canonicalize().unwrap(), "le coffre est retenu");
+        assert!(!settings["root"].as_str().unwrap().starts_with(r"\\?\"), "chemin lisible sous Windows");
 
         // Formulaire : deux phrases différentes sont refusées.
         shell.update_in(cx, |s, w, cx| s.open_form(forms::Kind::Backup, w, cx));
@@ -3918,7 +3920,7 @@ mod tests {
         // Unreal avec un exécutable retenu : le projet est créé dans un dossier neuf puis lancé.
         let bin = dir.path().join("moteur");
         std::fs::create_dir_all(&bin).unwrap();
-        let program = bin.join("UnrealEditor");
+        let program = bin.join(if cfg!(windows) { "UnrealEditor.exe" } else { "UnrealEditor" });
         let trace = dir.path().join("lance.txt");
         std::fs::write(&program, format!("#!/bin/sh\necho \"$@\" > '{}'\n", trace.display())).unwrap();
         #[cfg(unix)]
@@ -3926,6 +3928,9 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
+        // Un vrai programme qui s’arrête aussitôt : Windows refuse un script.
+        #[cfg(windows)]
+        std::fs::copy(std::path::Path::new(&std::env::var("SystemRoot").unwrap()).join(r"System32\where.exe"), &program).unwrap();
         let wrong = bin.join("Unity");
         std::fs::write(&wrong, "pas un programme").unwrap();
         assert_eq!(moteur::checked_executable(Engine::Unity, &wrong), None, "un fichier non exécutable est refusé");
