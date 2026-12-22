@@ -26,12 +26,17 @@ pub mod memoire;
 mod music;
 mod notes;
 pub mod atelier2d;
+mod atelier2d_carte;
+mod atelier2d_fiches;
+mod atelier2d_vue;
 pub mod dessin;
 pub mod cahier;
 pub mod montage;
 pub mod portefeuille;
 pub mod projets;
 pub mod revisions;
+pub mod revisions_fiches;
+pub mod revisions_outils;
 pub mod carnets;
 pub mod ecrans;
 pub mod guide_jeu;
@@ -2279,6 +2284,511 @@ mod tests {
         assert_eq!(shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(), Some("Résous le conflit dans le fichier de cartes avant de le modifier."));
     }
 
+    /// Ouvre un formulaire de révision, remplit ses champs dans l’ordre et l’envoie ; rend l’erreur affichée.
+    fn fill_study(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, op: &'static str, index: Option<usize>, texts: &[&str]) -> Option<String> {
+        shell.update_in(cx, |s, w, cx| s.open_study_form(op, index, None, w, cx));
+        send_study(shell, cx, texts)
+    }
+
+    fn send_study(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, texts: &[&str]) -> Option<String> {
+        cx.run_until_parked();
+        let sent = shell.update_in(cx, |s, w, cx| {
+            let form = s.form.clone().expect("formulaire ouvert");
+            form.update(cx, |f, cx| {
+                for (i, text) in texts.iter().enumerate() {
+                    f.set_field(i, text, cx);
+                }
+            });
+            let sent = form.read(cx).build(cx);
+            match sent {
+                Ok(x) => {
+                    s.close_form(w, cx);
+                    s.run_submit(x, w, cx);
+                    None
+                }
+                Err(e) => {
+                    s.close_form(w, cx);
+                    Some(e)
+                }
+            }
+        });
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        sent
+    }
+
+    /// Outils de la 0.8.2 autour des cartes, écrits sur le disque : import, intervalles, examen, retard,
+    /// QCM, paires, durée limitée, schéma masqué, carte audio et préparation d’une épreuve.
+    #[gpui::test]
+    fn study_tools_work_on_disk(cx: &mut TestAppContext) {
+        use crate::revisions_outils::Panel;
+        use asterelle_studios::study::{CardForm, Deck, Rating};
+        use std::time::Duration;
+        let dir = tempfile::tempdir().unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| {
+            s.run_submit(forms::Submit::NewProject { title: "Optique".into(), template: asterelle_studios::projects::Template::Study }, w, cx);
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| {
+            s.open_study("Projets/Révisions/Optique/Optique.md", w, cx);
+            s.set_study_today("2026-12-17");
+        });
+        settle(cx);
+        let root = shell.read_with(cx, |s, _| s.store.as_ref().unwrap().root().to_path_buf());
+        let file = root.join("Projets/Révisions/Optique/Révisions/Cartes de révision.md");
+        let deck = || Deck::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let notice = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()).unwrap_or_default());
+
+        // Import : tableau collé, puis fichier ; les doublons sont ignorés.
+        let table = "Question\tRéponse\tChapitre\nFoyer ?\tPoint\tLentilles\nVergence ?\tDioptrie\tLentilles\nVitesse ?\t300 000 km/s\tLumière";
+        assert_eq!(fill_study(&shell, cx, "import", None, &[table]), None);
+        assert_eq!(deck().cards.len(), 3);
+        assert_eq!(notice(cx), asterelle_studios::study_tools::import_line(3, 0));
+        let csv = dir.path().join("cartes.csv");
+        std::fs::write(&csv, "Question;Réponse;Chapitre\nFoyer ?;Point;Lentilles\nIndice ?;n;Lentilles\n").unwrap();
+        shell.update_in(cx, |s, w, cx| {
+            s.open_study_form("import", None, None, w, cx);
+            s.form.clone().unwrap().update(cx, |f, cx| f.load_card_table(&csv, cx));
+        });
+        assert_eq!(send_study(&shell, cx, &["aussi du texte"]).as_deref(), Some("Choisis le fichier ou le tableau collé."));
+        shell.update_in(cx, |s, w, cx| {
+            s.open_study_form("import", None, None, w, cx);
+            s.form.clone().unwrap().update(cx, |f, cx| f.load_card_table(&csv, cx));
+        });
+        assert_eq!(send_study(&shell, cx, &[]), None);
+        assert_eq!(deck().cards.len(), 4);
+
+        // Intervalles : refusés s’ils décroissent, puis écrits.
+        assert_eq!(fill_study(&shell, cx, "intervals", None, &["5", "3", "7"]).as_deref(), Some("Saisis des intervalles croissants, de 1 à 365 jours."));
+        assert_eq!(fill_study(&shell, cx, "intervals", None, &["2", "4", "9"]), None);
+        assert_eq!((deck().intervals.again, deck().intervals.known, deck().intervals.easy), (2, 4, 9));
+
+        // Examen : date passée ou capacité refusées, puis planning montré.
+        assert_eq!(fill_study(&shell, cx, "exam", None, &["2026-12-01", "6"]).as_deref(), Some("Choisis une date d’examen valide."));
+        assert_eq!(fill_study(&shell, cx, "exam", None, &["2026-12-20", "0"]).as_deref(), Some("Choisis entre 1 et 100 cartes par jour."));
+        assert_eq!(fill_study(&shell, cx, "exam", None, &["2026-12-20", "2"]), None);
+        assert_eq!(deck().exam(), Some(("2026-12-20", 2)));
+        assert!(shell.read_with(cx, |s, _| matches!(s.study_panel(), Some(Panel::Schedule))));
+
+        // Retard : deux cartes par jour à partir du nouveau jour.
+        shell.update(cx, |s, _| s.set_study_today("2026-12-22"));
+        assert_eq!(fill_study(&shell, cx, "catch-up", None, &["2"]), None);
+        let mut due: Vec<String> = deck().cards.iter().map(|c| c.due().to_owned()).collect();
+        due.sort();
+        assert_eq!(due, ["2026-12-22", "2026-12-22", "2026-12-23", "2026-12-23"]);
+
+        // Séance : réponse, confiance, erreur et temps gardés ; bilan exportable.
+        shell.update_in(cx, |s, w, cx| {
+            s.start_study(true, w, cx);
+            s.set_study_response("point", "high", cx);
+        });
+        cx.executor().advance_clock(Duration::from_secs(3));
+        shell.update_in(cx, |s, w, cx| {
+            s.reveal_study(cx);
+            assert_eq!(s.study_session().unwrap().answer, "point");
+            s.rate_study(Rating::Known, w, cx);
+        });
+        settle(cx);
+        shell.update(cx, |s, cx| {
+            let x = s.study_session().unwrap();
+            assert_eq!((x.index, x.results[0].ms, x.results[0].confidence, x.answer.as_str()), (1, 3000, "high", ""));
+            assert!(s.projets.study.as_ref().unwrap().response.read(cx).text().is_empty(), "champ vidé pour la carte suivante");
+            let (name, text) = s.study_report().unwrap();
+            assert_eq!(name, "Bilan de révision — Optique.md");
+            assert!(text.contains("3 s") && text.contains("Très sûr"), "{text}");
+            s.end_study(cx);
+        });
+
+        // Durée : à zéro la séance passe au bilan.
+        shell.update_in(cx, |s, w, cx| {
+            s.projets.study.as_mut().unwrap().minutes = 5;
+            s.start_study(true, w, cx);
+        });
+        cx.executor().advance_clock(Duration::from_secs(290));
+        cx.run_until_parked();
+        shell.read_with(cx, |s, _| assert_eq!(s.study_session().unwrap().index, 0));
+        for _ in 0..50 {
+            cx.executor().advance_clock(Duration::from_millis(250));
+            cx.run_until_parked();
+        }
+        shell.update(cx, |s, cx| {
+            let x = s.study_session().unwrap();
+            assert_eq!(x.index, x.cards.len(), "temps écoulé");
+            s.end_study(cx);
+            s.projets.study.as_mut().unwrap().minutes = 0;
+        });
+
+        // QCM : trois propositions, réponse choisie au clavier.
+        shell.update_in(cx, |s, w, cx| {
+            let card = CardForm { prompt: "Capitale ?".into(), answer: "Paris".into(), choices: "Lyon | Ce n’est pas la capitale\nMarseille".into(), ..Default::default() };
+            s.run_submit(forms::Submit::StudyCard { id: None, card: Box::new(card) }, w, cx);
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| {
+            s.start_quiz(w, cx);
+            let x = s.study_session().unwrap();
+            assert_eq!((x.cards.len(), x.choices.len(), x.practice), (1, 3, true));
+            let right = x.choices.iter().position(|c| c.2).unwrap();
+            assert!(!s.study_key("space", w, cx) || !s.study_session().unwrap().revealed, "un QCM se répond en choisissant");
+            assert!(s.study_key(&(right + 1).to_string(), w, cx));
+            assert_eq!((s.study_session().unwrap().revealed, s.study_session().unwrap().answer.as_str()), (true, "Paris"));
+            s.end_study(cx);
+        });
+
+        // Paires : une réponse ne sert qu’une fois.
+        shell.update(cx, |s, cx| {
+            s.open_pairs(cx);
+            let Some(Panel::Pairs(p)) = s.study_panel() else { panic!("paires") };
+            let n = p.cards.len();
+            s.pick_pair(1, cx);
+            s.pick_pair(1, cx);
+            let Some(Panel::Pairs(p)) = s.study_panel() else { panic!("paires") };
+            assert_eq!(p.picks.iter().flatten().count(), 1);
+            assert_eq!(p.picks[1], Some(1));
+            assert_eq!(n, 5);
+            s.check_pairs(cx);
+        });
+        settle(cx);
+
+        // Schéma masqué : deux zones donnent deux cartes et une seule image.
+        let png = dir.path().join("oeil.png");
+        image::RgbaImage::from_pixel(60, 40, image::Rgba([200, 180, 160, 255])).save(&png).unwrap();
+        shell.update_in(cx, |s, w, cx| {
+            s.load_study_file("mask", &png, w, cx);
+            s.keep_mask_zone(cx);
+            s.set_mask_zone([10., 10., 20., 20.], "Cornée", cx);
+            s.keep_mask_zone(cx);
+            s.set_mask_zone([50., 40., 200., 20.], "Trop large", cx);
+            s.keep_mask_zone(cx);
+            s.set_mask_zone([50., 40., 20., 20.], "Rétine", cx);
+            s.keep_mask_zone(cx);
+        });
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.create_mask_cards(w, cx));
+        settle(cx);
+        assert_eq!(notice(cx), "2 cartes créées");
+        assert_eq!((deck().cards.len(), deck().media.len()), (7, 1));
+        assert!(deck().card_media(&deck().cards[6]).is_some());
+
+        // Un fichier qui n’est pas une image est refusé sans rien écrire.
+        shell.update_in(cx, |s, w, cx| s.load_study_file("mask", &csv, w, cx));
+        assert!(shell.read_with(cx, |s, _| s.notice.as_ref().unwrap().problem));
+
+        // Carte audio.
+        let wav = dir.path().join("mot.wav");
+        std::fs::write(&wav, b"RIFF\0\0\0\0WAVEfmt ").unwrap();
+        shell.update_in(cx, |s, w, cx| s.load_study_file("audio", &wav, w, cx));
+        assert_eq!(send_study(&shell, cx, &["Anglais", "Écoute", "through"]), None);
+        assert_eq!((deck().cards.len(), deck().media.len(), notice(cx).as_str()), (8, 2, "Carte créée"));
+
+        // Épreuve : passage chronométré, question, exercice, durée, retrait.
+        assert_eq!(fill_study(&shell, cx, "parts", None, &["", "60", ""]).as_deref(), Some("Écris un nom."));
+        assert_eq!(fill_study(&shell, cx, "parts", None, &["Accroche", "30", ""]), None);
+        assert_eq!(fill_study(&shell, cx, "questions", None, &["Pourquoi ce sujet ?", "Une réponse"]), None);
+        assert_eq!(fill_study(&shell, cx, "exercises", None, &["Problème", "40", "D’abord"]), None);
+        assert_eq!(fill_study(&shell, cx, "limit", None, &["60"]), None);
+        assert_eq!(deck().oral.as_ref().map(|o| (o.limit, o.planned(), o.questions.len())), Some((60, 40, 1)));
+        shell.update(cx, |s, cx| {
+            s.open_rehearsal(0, cx);
+            s.rehearse("start", cx);
+        });
+        cx.executor().advance_clock(Duration::from_secs(20));
+        shell.update(cx, |s, cx| s.rehearse("pause", cx));
+        cx.executor().advance_clock(Duration::from_secs(100));
+        shell.update(cx, |s, cx| s.rehearse("start", cx));
+        cx.executor().advance_clock(Duration::from_secs(12));
+        shell.update_in(cx, |s, w, cx| s.keep_rehearsal(w, cx));
+        settle(cx);
+        assert_eq!(deck().oral.unwrap().parts[0].actual, 32, "la pause ne compte pas");
+        shell.update_in(cx, |s, w, cx| {
+            s.open_study_form("parts", Some(0), None, w, cx);
+            let sent = s.form.clone().unwrap().read(cx).build_study(true, cx).unwrap();
+            s.close_form(w, cx);
+            s.run_submit(sent, w, cx);
+        });
+        settle(cx);
+        assert!(deck().oral.unwrap().parts.is_empty());
+
+        // Un formulaire ouvert avant un changement extérieur n’écrase rien.
+        shell.update_in(cx, |s, w, cx| s.open_study_form("intervals", None, None, w, cx));
+        let old = shell.update_in(cx, |s, w, cx| {
+            let sent = s.form.clone().unwrap().read(cx).build(cx).unwrap();
+            s.close_form(w, cx);
+            sent
+        });
+        assert_eq!(fill_study(&shell, cx, "limit", None, &["75"]), None);
+        shell.update_in(cx, |s, w, cx| s.run_submit(old, w, cx));
+        settle(cx);
+        assert_eq!(notice(cx), "Le paquet a changé pendant l’édition. Rouvre ce formulaire.");
+        assert_eq!(deck().oral.unwrap().limit, 75);
+    }
+
+    /// Remplit la fiche ouverte de l’Atelier 2D par ses clés, l’envoie et rend le message d’erreur.
+    fn fill_level(shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext, op: &'static str, id: &str, texts: &[(&str, &str)], picks: &[(&str, &str)]) -> Option<String> {
+        shell.update_in(cx, |s, w, cx| s.open_level_form(op, id, w, cx));
+        let sent = shell.update(cx, |s, cx| {
+            let form = s.form.clone().unwrap_or_else(|| panic!("pas de fiche {op} : {:?}", s.notice.as_ref().map(|n| n.text.clone())));
+            form.update(cx, |f, cx| {
+                let forms::Kind::Level { values, choices, .. } = f.kind.clone() else { panic!("autre fiche") };
+                for (k, v) in texts {
+                    let i = values.iter().position(|x| x.0 == *k).unwrap_or_else(|| panic!("champ {k}"));
+                    f.set_field(i, v, cx);
+                }
+                for (k, v) in picks {
+                    let i = choices.iter().position(|x| x.0 == *k).unwrap_or_else(|| panic!("choix {k}"));
+                    let at = choices[i].1.options.iter().position(|o| o.0 == *v || o.1 == *v).unwrap_or_else(|| panic!("option {v} : {:?}", choices[i].1.options));
+                    f.set_pick(i, at);
+                }
+            });
+            form.read(cx).build(cx)
+        });
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        match sent {
+            Ok(submit) => {
+                shell.update_in(cx, |s, w, cx| {
+                    s.close_form(w, cx);
+                    s.run_submit(submit, w, cx);
+                });
+                cx.run_until_parked();
+                None
+            }
+            Err(e) => {
+                shell.update_in(cx, |s, w, cx| s.close_form(w, cx));
+                Some(e)
+            }
+        }
+    }
+
+    #[gpui::test]
+    fn the_2d_workshop_edits_mechanics_and_plays_across_levels(cx: &mut TestAppContext) {
+        use crate::atelier2d::{Tab, Tool};
+        use asterelle_studios::levels::{Facing, Layer, Level, tile_of};
+        use asterelle_studios::mechanics::Act;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Projets/Jeux/Lucioles/Niveaux");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.parent().unwrap().join("Lucioles.md"), "---\ntype: game\n---\n# Lucioles\n").unwrap();
+        // Deux couloirs : départ à gauche, sortie à droite, porte et repère dans le premier.
+        let corridor = |id: &str, gate: bool| {
+            let mut l = Level::empty(8, 6, id).unwrap();
+            for y in 0..6 {
+                for x in 0..8 {
+                    if y != 2 {
+                        l.mark(Layer::Walls, &[y * 8 + x], tile_of("wall"), Facing::Down);
+                    }
+                }
+            }
+            l.mark(Layer::Objects, &[16], tile_of("spawn"), Facing::Right);
+            l.mark(Layer::Objects, &[23], tile_of("exit"), Facing::Down);
+            if gate {
+                l.mark(Layer::Objects, &[18], tile_of("checkpoint"), Facing::Down);
+                l.mark(Layer::Walls, &[20], tile_of("gate"), Facing::Down);
+            }
+            l.settle();
+            l
+        };
+        for (name, l) in [("Aube", corridor("aube", true)), ("Brume", corridor("brume", false))] {
+            std::fs::write(root.join(format!("{name}.md")), l.write_into(&format!("# {name}\n"))).unwrap();
+        }
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join(".recup")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx));
+        cx.simulate_resize(gpui::size(px(1440.), px(900.)));
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        let fiche = "Projets/Jeux/Lucioles/Lucioles.md";
+        shell.update_in(cx, |s, w, cx| s.open_levels(fiche, w, cx));
+        settle(cx);
+        macro_rules! state {
+            ($f:expr) => {
+                shell.read_with(cx, |s, _| $f(s.projets.levels.as_ref().unwrap()))
+            };
+        }
+        let level = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.projets.levels.as_ref().unwrap().draft.as_ref().unwrap().2.clone());
+        assert_eq!(state!(|s: &crate::atelier2d::LevelsState| s.selected.clone()).as_deref(), Some("Projets/Jeux/Lucioles/Niveaux/Aube.md"));
+
+        // La sortie mène au second niveau.
+        assert_eq!(fill_level(&shell, cx, "link", "23", &[], &[("target", "brume|16")]), None);
+        assert_eq!(level(cx).links[&23].level_id, "brume");
+        // Une variable, une zone et une règle qui ouvre la porte.
+        assert!(fill_level(&shell, cx, "variable", "", &[("name", "")], &[]).is_some(), "un nom est obligatoire");
+        assert_eq!(fill_level(&shell, cx, "variable", "", &[("name", "Clés"), ("initial", "2,5")], &[("scope", "game")]), None);
+        shell.update(cx, |s, cx| {
+            let st = s.projets.levels.as_mut().unwrap();
+            st.cursor = 17;
+            s.mark_level("zone", cx);
+            s.projets.levels.as_mut().unwrap().cursor = 18;
+        });
+        assert_eq!(fill_level(&shell, cx, "zone", "", &[("name", "Perron")], &[]), None);
+        assert_eq!(fill_level(&shell, cx, "rule", "", &[], &[("trigger", "enter"), ("zone", "Perron"), ("action", "open"), ("gate", "20")]), None);
+        let logic = level(cx).mechanics.logic.unwrap();
+        assert_eq!((logic.variables[0].initial, logic.zones[0].min, logic.zones[0].max), (2.5, [1, 2], [2, 2]));
+        assert_eq!((logic.rules[0].action, logic.rules[0].gate), (Act::Open, Some(20)));
+        // Annuler puis rétablir la règle.
+        shell.update(cx, |s, cx| s.undo_level(false, cx));
+        assert!(level(cx).mechanics.logic.unwrap().rules.is_empty());
+        shell.update(cx, |s, cx| s.undo_level(true, cx));
+        assert_eq!(level(cx).mechanics.logic.unwrap().rules.len(), 1);
+        // Saut, caméra, plateforme refusée puis personnage immobile.
+        assert_eq!(fill_level(&shell, cx, "jump", "", &[], &[]), None);
+        assert_eq!(fill_level(&shell, cx, "camera", "", &[], &[]), None);
+        assert_eq!(fill_level(&shell, cx, "hud", "", &[("objective", "Atteindre la brume"), ("crystal", "50")], &[]), None);
+        assert_eq!(level(cx).hud.objective, "Atteindre la brume");
+
+        // Un trait à la souris ne fait qu’une retouche, même quand le pointeur saute des cases.
+        shell.update(cx, |s, _| {
+            let st = s.projets.levels.as_mut().unwrap();
+            (st.tool, st.layer, st.tile) = (Tool::Brush, Layer::Ground, "clay");
+        });
+        settle(cx);
+        let board = shell.read_with(cx, |s, _| s.projets.levels.as_ref().unwrap().bounds.get()).unwrap();
+        let side = board.size.width / 8.;
+        let at = |x: f32, y: f32| board.origin + gpui::point(side * (x + 0.5), side * (y + 0.5));
+        cx.simulate_mouse_down(at(0., 0.), gpui::MouseButton::Left, Default::default());
+        cx.simulate_mouse_move(at(5., 0.), gpui::MouseButton::Left, Default::default());
+        cx.simulate_mouse_up(at(5., 0.), gpui::MouseButton::Left, Default::default());
+        let l = level(cx);
+        assert!((0..6).all(|c| l.cell(Layer::Ground, c) == Some("clay")), "trait complet");
+        shell.update(cx, |s, cx| s.undo_level(false, cx));
+        assert_ne!(level(cx).cell(Layer::Ground, 3), Some("clay"), "un seul retour en arrière");
+        shell.update(cx, |s, cx| s.undo_level(true, cx));
+
+        // Un motif copié puis posé ailleurs ; il reste après la fermeture.
+        shell.update(cx, |s, cx| {
+            s.projets.levels.as_mut().unwrap().cursor = 0;
+            s.mark_level("stamp", cx);
+            s.projets.levels.as_mut().unwrap().cursor = 1;
+        });
+        assert_eq!(fill_level(&shell, cx, "stamp", "", &[("label", "Plage")], &[]), None);
+        shell.update(cx, |s, cx| s.paint_level(40, cx));
+        assert_eq!((level(cx).cell(Layer::Ground, 40), level(cx).cell(Layer::Ground, 41)), (Some("clay"), Some("clay")));
+
+        // Chaque volet s’affiche, à deux largeurs de fenêtre.
+        for tab in Tab::ALL {
+            shell.update(cx, |s, _| s.projets.levels.as_mut().unwrap().tab = tab.0);
+            settle(cx);
+        }
+        cx.simulate_resize(gpui::size(px(1024.), px(700.)));
+        settle(cx);
+
+        // Essai : la règle ouvre la porte, le repère est gardé, la sortie mène au second niveau.
+        shell.update_in(cx, |s, w, cx| s.start_level(None, w, cx));
+        settle(cx);
+        let saved = Level::parse(&std::fs::read_to_string(root.join("Aube.md")).unwrap()).unwrap();
+        assert_eq!(saved.hud.objective, "Atteindre la brume", "l’essai enregistre d’abord");
+        cx.executor().advance_clock(std::time::Duration::from_millis(500));
+        cx.run_until_parked();
+        assert!(state!(|s: &crate::atelier2d::LevelsState| s.journey.as_ref().unwrap().play.elapsed) >= 400, "le chrono avance");
+        for _ in 0..2 {
+            shell.update(cx, |s, cx| s.level_key("right", cx));
+        }
+        assert!(state!(|s: &crate::atelier2d::LevelsState| s.saved.is_some()), "repère gardé");
+        for _ in 0..5 {
+            shell.update(cx, |s, cx| s.level_key("right", cx));
+            settle(cx);
+        }
+        assert_eq!(state!(|s: &crate::atelier2d::LevelsState| s.journey.as_ref().unwrap().level().id.clone()), "brume", "la sortie mène au second niveau");
+        for _ in 0..7 {
+            shell.update(cx, |s, cx| s.level_key("d", cx));
+        }
+        assert!(state!(|s: &crate::atelier2d::LevelsState| s.journey.as_ref().unwrap().play.won));
+        shell.update(cx, |s, cx| s.level_key("escape", cx));
+
+        // Le dernier essai se relit tout seul jusqu’à la victoire, puis le barème se compare.
+        shell.update_in(cx, |s, w, cx| s.replay_level(w, cx));
+        for _ in 0..60 {
+            cx.executor().advance_clock(std::time::Duration::from_millis(50));
+            cx.run_until_parked();
+        }
+        assert!(state!(|s: &crate::atelier2d::LevelsState| s.replay.as_ref().unwrap().journey.play.won), "relecture complète");
+        shell.update(cx, |s, cx| s.replay_seek(true, cx));
+        assert_eq!(state!(|s: &crate::atelier2d::LevelsState| s.replay.as_ref().unwrap().index), 0);
+        shell.update(cx, |s, cx| s.stop_level_play(cx));
+        // Le repère reprend dans le premier niveau.
+        shell.update_in(cx, |s, w, cx| s.resume_level(w, cx));
+        assert_eq!(state!(|s: &crate::atelier2d::LevelsState| (s.journey.as_ref().unwrap().level().id.clone(), s.journey.as_ref().unwrap().play.index)), ("aube".to_owned(), 18));
+        shell.update(cx, |s, cx| s.stop_level_play(cx));
+
+        // Export : la page contient les deux niveaux.
+        let (name, page) = shell.update(cx, |s, _| s.level_game(false)).unwrap();
+        let page = String::from_utf8(page).unwrap();
+        assert!(name == "Lucioles.html" && page.contains("\"title\":\"Aube\"") && page.contains("\"title\":\"Brume\""));
+
+        // Un niveau retouché rend l’enregistrement caduc.
+        shell.update(cx, |s, cx| {
+            let st = s.projets.levels.as_mut().unwrap();
+            (st.tool, st.layer, st.tile) = (Tool::Brush, Layer::Walls, "wall");
+            s.paint_level(19, cx);
+        });
+        shell.update_in(cx, |s, w, cx| s.replay_level(w, cx));
+        assert_eq!(
+            shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(),
+            Some("Le niveau a changé depuis cet enregistrement. Lance un nouvel essai.")
+        );
+
+        // Fermer puis rouvrir : motif, repère et essai sont toujours là.
+        shell.update_in(cx, |s, w, cx| {
+            s.close_levels(w, cx);
+            s.open_levels(fiche, w, cx);
+        });
+        assert!(state!(|s: &crate::atelier2d::LevelsState| s.stamps.len() == 1 && s.saved.is_some() && s.trace.is_some()));
+    }
+
+    #[gpui::test]
+    fn the_2d_workshop_animates_a_sprite_sheet(cx: &mut TestAppContext) {
+        use asterelle_studios::levels::Level;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Projets/Jeux/Lucioles/Niveaux");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.parent().unwrap().join("Lucioles.md"), "---\ntype: game\n---\n# Lucioles\n").unwrap();
+        std::fs::write(root.join("Aube.md"), Level::starter(18, 12, "aube").unwrap().write_into("# Aube\n")).unwrap();
+        let sheet = dir.path().join("lina.webp");
+        image::RgbaImage::from_fn(64, 16, |x, _| image::Rgba([(x * 3) as u8, 120, 200, 255])).save(&sheet).unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join(".recup")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx));
+        shell.update_in(cx, |s, w, cx| s.open_levels("Projets/Jeux/Lucioles/Lucioles.md", w, cx));
+        cx.run_until_parked();
+        shell.update_in(cx, |s, w, cx| s.load_level_file("sheet", &sheet, w, cx));
+        let submit = shell.update(cx, |s, cx| s.form.clone().expect("fiche de la feuille").read(cx).build(cx)).unwrap();
+        shell.update_in(cx, |s, w, cx| {
+            s.close_form(w, cx);
+            s.run_submit(submit, w, cx);
+        });
+        assert!(fill_level(&shell, cx, "clip", "", &[("name", "Marche"), ("frames", "1-9")], &[]).is_some(), "image absente de la feuille");
+        assert_eq!(fill_level(&shell, cx, "clip", "", &[("name", "Marche"), ("frames", "1-4")], &[]), None);
+        assert_eq!(fill_level(&shell, cx, "pose", "walk", &[], &[("clip", "Marche")]), None);
+        shell.update(cx, |s, _| s.projets.levels.as_mut().unwrap().tab = crate::atelier2d::Tab::Sprites);
+        cx.update(|w, _| w.refresh());
+        cx.run_until_parked();
+        shell.read_with(cx, |s, _| {
+            let st = s.projets.levels.as_ref().unwrap();
+            let sprites = st.draft.as_ref().unwrap().2.mechanics.sprites.as_ref().unwrap();
+            assert_eq!((sprites.sheet.as_ref().unwrap().count(), sprites.clips[0].frames.clone()), (4, vec![0, 1, 2, 3]));
+            assert!(st.art.borrow().frame(0, 3).is_some(), "les images sont découpées");
+        });
+        // Un fichier trop lourd ou absent est refusé avec sa règle.
+        shell.update_in(cx, |s, w, cx| s.load_level_file("font", &dir.path().join("absente.ttf"), w, cx));
+        assert_eq!(
+            shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(),
+            Some("Choisis une police TTF, OTF, WOFF ou WOFF2 de moins de 500 Ko.")
+        );
+    }
+
     #[gpui::test]
     fn the_2d_workshop_paints_saves_and_plays_levels_on_disk(cx: &mut TestAppContext) {
         use asterelle_studios::levels::{Layer, Level};
@@ -2311,7 +2821,7 @@ mod tests {
         assert!(text.starts_with("# Parcours des cristaux\n\n```asterelle-level\n"), "{text}");
         let level = Level::parse(&text).unwrap();
         assert_eq!((level.width, level.height), (18, 12));
-        shell.read_with(cx, |s, _| assert!(s.projets.levels.as_ref().unwrap().play.is_some(), "l’essai est lancé"));
+        shell.read_with(cx, |s, _| assert!(s.level_playing(), "l’essai est lancé"));
 
         // Au clavier : flèches et ZQSD jusqu’à la sortie.
         let keys = ["right"].iter().chain(["d"; 14].iter()).chain(["down"; 4].iter()).chain(["s"; 5].iter()).copied().collect::<Vec<_>>();
@@ -2319,7 +2829,7 @@ mod tests {
             shell.update(cx, |s, cx| assert!(s.level_key(key, cx)));
         }
         shell.read_with(cx, |s, _| {
-            let play = s.projets.levels.as_ref().unwrap().play.as_ref().unwrap();
+            let play = &s.projets.levels.as_ref().unwrap().journey.as_ref().unwrap().play;
             assert!(play.won, "{}", play.reason);
             assert_eq!(play.reason, "Sortie atteinte");
         });

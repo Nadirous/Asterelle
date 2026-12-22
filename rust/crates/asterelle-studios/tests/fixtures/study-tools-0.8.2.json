@@ -1,0 +1,376 @@
+{
+ "today": "2026-12-17",
+ "raw": {
+  "version": 1,
+  "intervals": {
+   "again": 1,
+   "known": 3,
+   "easy": 7
+  },
+  "cards": [
+   {
+    "id": "a",
+    "kind": "qa",
+    "prompt": "Q a",
+    "answer": "R a",
+    "chapter": "Optique",
+    "hints": [],
+    "due": "2026-12-01",
+    "interval": 0,
+    "media": {
+     "type": "mask",
+     "asset": "img",
+     "region": [
+      10.123,
+      20,
+      25.5,
+      30
+     ],
+     "plus": 1
+    },
+    "extra": true
+   },
+   {
+    "id": "b",
+    "kind": "qa",
+    "prompt": "Q b",
+    "answer": "R b",
+    "chapter": "Optique",
+    "hints": [],
+    "due": "2026-12-05",
+    "interval": 4,
+    "media": {
+     "type": "audio",
+     "asset": "son"
+    }
+   },
+   {
+    "id": "c",
+    "kind": "qa",
+    "prompt": "Q c",
+    "answer": "R c",
+    "chapter": "Ondes",
+    "hints": [],
+    "due": "2026-12-03",
+    "interval": 0,
+    "media": {
+     "type": "mask",
+     "asset": "absent",
+     "region": [
+      1,
+      1,
+      5,
+      5
+     ]
+    }
+   },
+   {
+    "id": "d",
+    "kind": "qa",
+    "prompt": "Q d",
+    "answer": "R d",
+    "chapter": "Ondes",
+    "hints": [],
+    "due": "2026-12-20",
+    "interval": 9,
+    "media": {
+     "type": "mask",
+     "asset": "img",
+     "region": [
+      90,
+      1,
+      50,
+      5
+     ]
+    }
+   },
+   {
+    "id": "e",
+    "kind": "qa",
+    "prompt": "Q e",
+    "answer": "R e",
+    "chapter": "Mécanique",
+    "hints": [],
+    "due": "2026-12-02",
+    "interval": 0,
+    "choices": [
+     {
+      "label": "X",
+      "reason": ""
+     },
+     {
+      "label": "Y",
+      "reason": "Non"
+     }
+    ]
+   }
+  ],
+  "history": [
+   {
+    "id": "a",
+    "date": "2026-12-10",
+    "chapter": "Optique",
+    "rating": "again",
+    "mistake": "forgot"
+   },
+   {
+    "id": "a",
+    "date": "2026-12-11",
+    "chapter": "Optique",
+    "rating": "again",
+    "mistake": "confused"
+   },
+   {
+    "id": "b",
+    "date": "2026-12-10",
+    "chapter": "Optique",
+    "rating": "easy"
+   },
+   {
+    "id": "z",
+    "date": "2026-12-09",
+    "chapter": "Perdu",
+    "rating": "known"
+   },
+   {
+    "id": "c",
+    "date": "2026-12-11",
+    "chapter": "Ondes",
+    "rating": "again",
+    "mistake": "autre"
+   }
+  ],
+  "exam": {
+   "date": "2026-12-18",
+   "daily": 2
+  },
+  "oral": {
+   "limit": "95.7",
+   "parts": [
+    {
+     "title": "  Introduction ",
+     "seconds": 90.9,
+     "actual": 100,
+     "note": " plus vite "
+    },
+    {
+     "title": ""
+    },
+    {
+     "title": "Fin",
+     "seconds": 99999,
+     "actual": -4
+    }
+   ],
+   "questions": [
+    {
+     "title": "Pourquoi ?",
+     "answer": "Car",
+     "ready": true
+    },
+    {
+     "title": "Et alors",
+     "ready": "oui"
+    }
+   ],
+   "exercises": [
+    {
+     "title": "Ex 1",
+     "minutes": "30",
+     "priority": "Commencer"
+    },
+    {
+     "title": "Ex 2",
+     "minutes": 70
+    }
+   ]
+  },
+  "media": {
+   "img": "data:image/png;base64,iVBORw0KGgo=",
+   "son": "data:audio/wav;base64,UklGRg==",
+   "mauvais id": "data:image/png;base64,iVBORw0KGgo=",
+   "texte": "data:text/plain;base64,AAAA"
+  }
+ },
+ "parsed": "{\"version\":1,\"intervals\":{\"again\":1,\"known\":3,\"easy\":7},\"cards\":[{\"id\":\"a\",\"kind\":\"qa\",\"prompt\":\"Q a\",\"answer\":\"R a\",\"chapter\":\"Optique\",\"hints\":[],\"due\":\"2026-12-01\",\"interval\":0,\"extra\":true,\"media\":{\"type\":\"mask\",\"asset\":\"img\",\"region\":[10.12,20,25.5,30]}},{\"id\":\"b\",\"kind\":\"qa\",\"prompt\":\"Q b\",\"answer\":\"R b\",\"chapter\":\"Optique\",\"hints\":[],\"due\":\"2026-12-05\",\"interval\":4,\"media\":{\"type\":\"audio\",\"asset\":\"son\"}},{\"id\":\"c\",\"kind\":\"qa\",\"prompt\":\"Q c\",\"answer\":\"R c\",\"chapter\":\"Ondes\",\"hints\":[],\"due\":\"2026-12-03\",\"interval\":0},{\"id\":\"d\",\"kind\":\"qa\",\"prompt\":\"Q d\",\"answer\":\"R d\",\"chapter\":\"Ondes\",\"hints\":[],\"due\":\"2026-12-20\",\"interval\":9},{\"id\":\"e\",\"kind\":\"qa\",\"prompt\":\"Q e\",\"answer\":\"R e\",\"chapter\":\"Mécanique\",\"hints\":[],\"due\":\"2026-12-02\",\"interval\":0,\"choices\":[{\"label\":\"X\",\"reason\":\"\"},{\"label\":\"Y\",\"reason\":\"Non\"}]}],\"history\":[{\"id\":\"a\",\"date\":\"2026-12-10\",\"chapter\":\"Optique\",\"rating\":\"again\",\"mistake\":\"forgot\"},{\"id\":\"a\",\"date\":\"2026-12-11\",\"chapter\":\"Optique\",\"rating\":\"again\",\"mistake\":\"confused\"},{\"id\":\"b\",\"date\":\"2026-12-10\",\"chapter\":\"Optique\",\"rating\":\"easy\"},{\"id\":\"z\",\"date\":\"2026-12-09\",\"chapter\":\"Perdu\",\"rating\":\"known\"},{\"id\":\"c\",\"date\":\"2026-12-11\",\"chapter\":\"Ondes\",\"rating\":\"again\",\"mistake\":\"autre\"}],\"exam\":{\"date\":\"2026-12-18\",\"daily\":2},\"oral\":{\"limit\":95,\"parts\":[{\"title\":\"Introduction\",\"seconds\":90,\"actual\":100,\"note\":\"plus vite\"},{\"title\":\"Fin\",\"seconds\":3600,\"actual\":0,\"note\":\"\"}],\"questions\":[{\"title\":\"Pourquoi ?\",\"answer\":\"Car\",\"ready\":true},{\"title\":\"Et alors\",\"answer\":\"\",\"ready\":false}],\"exercises\":[{\"title\":\"Ex 1\",\"minutes\":30,\"priority\":\"Commencer\"},{\"title\":\"Ex 2\",\"minutes\":70,\"priority\":\"\"}]},\"media\":{\"img\":\"data:image/png;base64,iVBORw0KGgo=\",\"son\":\"data:audio/wav;base64,UklGRg==\"}}",
+ "progress": {
+  "chapters": [
+   [
+    "Optique",
+    {
+     "cards": 2,
+     "recalled": 2,
+     "forgot": 1,
+     "confused": 1
+    }
+   ],
+   [
+    "Ondes",
+    {
+     "cards": 2,
+     "recalled": 2,
+     "forgot": 0,
+     "confused": 0
+    }
+   ],
+   [
+    "Mécanique",
+    {
+     "cards": 1,
+     "recalled": 0,
+     "forgot": 0,
+     "confused": 0
+    }
+   ]
+  ],
+  "timeline": [
+   [
+    "2026-12-09",
+    {
+     "ok": 1,
+     "missed": 0
+    }
+   ],
+   [
+    "2026-12-10",
+    {
+     "ok": 1,
+     "missed": 1
+    }
+   ],
+   [
+    "2026-12-11",
+    {
+     "ok": 0,
+     "missed": 2
+    }
+   ]
+  ]
+ },
+ "plan": {
+  "days": [
+   {
+    "date": "2026-12-17",
+    "cards": [
+     "a",
+     "c"
+    ]
+   },
+   {
+    "date": "2026-12-18",
+    "cards": [
+     "e",
+     "d"
+    ]
+   }
+  ],
+  "unplanned": [
+   "b"
+  ]
+ },
+ "planOne": {
+  "days": [
+   {
+    "date": "2026-12-17",
+    "cards": [
+     "a"
+    ]
+   },
+   {
+    "date": "2026-12-18",
+    "cards": [
+     "e"
+    ]
+   },
+   {
+    "date": "2026-12-19",
+    "cards": [
+     "c"
+    ]
+   },
+   {
+    "date": "2026-12-20",
+    "cards": [
+     "b"
+    ]
+   },
+   {
+    "date": "2026-12-21",
+    "cards": [
+     "d"
+    ]
+   }
+  ],
+  "unplanned": []
+ },
+ "shuffled": [
+  "c",
+  "b",
+  "e",
+  "a",
+  "d"
+ ],
+ "report": "# Bilan de révision — Optique\n\n2026-12-17 · 2 cartes · 1 retenue\n\n## Foyer d’une lentille\n\n- Chapitre : Lentilles\n- Évaluation : Retenu\n- Temps de rappel : 5 s\n- Confiance avant révélation : Très sûr\n- Prochaine révision : 2026-12-20\n\n## Indice\n\n- Chapitre : Général\n- Évaluation : À revoir\n- Temps de rappel : 0 s\n",
+ "reportOne": "# Bilan de révision — Optique\n\n2026-12-17 · 1 carte · 1 retenue\n\n## Indice\n\n- Chapitre : Général\n- Évaluation : Facile\n- Temps de rappel : 0 s\n",
+ "regions": [
+  [
+   1,
+   2,
+   3,
+   4
+  ],
+  [
+   1,
+   2.5,
+   33.33,
+   4
+  ],
+  null,
+  null,
+  null
+ ],
+ "tables": [
+  {
+   "text": "﻿\n \r\nQuestion;Réponse;Chapitre;Indices\r\n\"Capitale ; France\";Paris;Géo;\"Seine\nTour\"\r\nQ a;R a;Optique;\r\nLune;Satellite\r\nLune;Satellite\r\n\r\n",
+   "cards": "[{\"kind\":\"qa\",\"prompt\":\"Capitale ; France\",\"answer\":\"Paris\",\"chapter\":\"Géo\",\"hints\":[\"Seine\",\"Tour\"],\"id\":\"n1\",\"due\":\"2026-12-17\",\"interval\":0},{\"kind\":\"qa\",\"prompt\":\"Lune\",\"answer\":\"Satellite\",\"chapter\":\"Général\",\"hints\":[],\"id\":\"n2\",\"due\":\"2026-12-17\",\"interval\":0}]",
+   "duplicate": 2
+  },
+  {
+   "text": "recto\tverso\nA\t\"dit \"\"oui\"\"\"  \n",
+   "cards": "[{\"kind\":\"qa\",\"prompt\":\"A\",\"answer\":\"dit \\\"oui\\\"\",\"chapter\":\"Général\",\"hints\":[],\"id\":\"n1\",\"due\":\"2026-12-17\",\"interval\":0}]",
+   "duplicate": 0
+  },
+  {
+   "text": "A,B,C,D,E",
+   "error": "Vérifie les colonnes de la ligne 1."
+  },
+  {
+   "text": "Seul",
+   "error": "Vérifie les colonnes de la ligne 1."
+  },
+  {
+   "text": "\"ouvert;x",
+   "error": "Un champ entre guillemets est incomplet, ligne 1."
+  },
+  {
+   "text": "\"a\"b;c",
+   "error": "Données inattendues après un guillemet, ligne 1."
+  },
+  {
+   "text": "question;reponse",
+   "error": "Ajoute au moins une ligne avec une question et une réponse."
+  },
+  {
+   "text": "",
+   "error": "Ajoute au moins une ligne avec une question et une réponse."
+  },
+  {
+   "text": ";R",
+   "error": "Ligne 1 · Écris une question ou un texte de 4 000 caractères maximum."
+  },
+  {
+   "text": "Q;R;cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "error": "Ligne 1 · Raccourcis le chapitre ou les indices."
+  }
+ ]
+}

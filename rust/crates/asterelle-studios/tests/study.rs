@@ -122,3 +122,105 @@ fn unknown_fields_are_dropped_and_odd_history_filtered_like_the_0_8_2() {
         .collect();
     assert_eq!(json(&study::spread(&cards, "2026-12-17", 2, "")), g("spread"));
 }
+
+mod tools {
+    use super::*;
+    use asterelle_studios::study_tools::{self as tools, Coverage, Line, Oral};
+    use serde_json::json;
+
+    fn golden() -> Value {
+        serde_json::from_str(include_str!("fixtures/study-tools-0.8.2.json")).unwrap()
+    }
+
+    fn deck() -> Deck {
+        Deck::parse(&format!("```asterelle-study\n{}\n```", golden()["raw"])).unwrap()
+    }
+
+    fn ids(cards: &[&Card]) -> Value {
+        cards.iter().map(|c| c.id()).collect::<Vec<_>>().into()
+    }
+
+    #[test]
+    fn media_and_oral_preparation_are_read_like_the_0_8_2() {
+        let g = golden();
+        assert_eq!(deck().to_json().to_string(), g["parsed"].as_str().unwrap());
+        let regions = [[1., 2., 3., 4.], [1.005, 2.5, 33.333, 4.], [0., 0., 1., 5.], [60., 0., 41., 5.]];
+        for (r, want) in regions.into_iter().zip(g["regions"].as_array().unwrap()) {
+            let want = want.as_array().map(|w| w.iter().map(|n| n.as_f64().unwrap()).collect::<Vec<_>>());
+            assert_eq!(tools::region(r).map(|r| r.to_vec()), want);
+        }
+        let mut oral = Oral { limit: 90, ..Oral::read(&g["raw"]["oral"]) };
+        assert_eq!(oral.budget_line(), "100 min réparties · 10 min au-delà de la durée");
+        oral.limit = 0;
+        assert_eq!((oral.budget_line().as_str(), tools::clock(95).as_str()), ("100 min réparties", "01:35"));
+    }
+
+    #[test]
+    fn progress_exam_plan_shuffle_and_report_match() {
+        let (g, d) = (golden(), deck());
+        let (chapters, days) = tools::progress(&d);
+        let cover = |c: &Coverage| json!({ "cards": c.cards, "recalled": c.recalled, "forgot": c.forgot, "confused": c.confused });
+        let got = json!({
+            "chapters": chapters.iter().map(|(k, c)| json!([k, cover(c)])).collect::<Vec<_>>(),
+            "timeline": days.iter().map(|(k, ok, missed)| json!([k, { "ok": ok, "missed": missed }])).collect::<Vec<_>>(),
+        });
+        assert_eq!(got, g["progress"]);
+        let plan = |history: &[Value], exam: &str, daily: usize| {
+            let (days, rest) = tools::exam_plan(&d.cards, history, exam, daily, "2026-12-17");
+            json!({ "days": days.iter().map(|(date, c)| json!({ "date": date, "cards": ids(c) })).collect::<Vec<_>>(), "unplanned": ids(&rest) })
+        };
+        assert_eq!(plan(d.history.as_deref().unwrap(), "2026-12-18", 2), g["plan"]);
+        assert_eq!(plan(&[], "2027-01-02", 1), g["planOne"]);
+        let mut seq = [0.9, 0.1, 0.5, 0.3].into_iter().cycle();
+        let mixed = study::queue_with(&d.cards, "2026-12-17", "", true, Some(&mut || seq.next().unwrap()), true);
+        assert_eq!(ids(&mixed), g["shuffled"]);
+        let line = |question, chapter, rating, ms, confidence, due| Line { question, chapter, rating, ms, confidence, due };
+        let two = [
+            line(" Foyer\n d’une   lentille ", "Lentilles", Rating::Known, 4501, "high", Some("2026-12-20")),
+            line("Indice", "Général", Rating::Again, 400, "", None),
+        ];
+        assert_eq!(tools::report("Optique", &two, "2026-12-17"), g["report"].as_str().unwrap());
+        assert_eq!(tools::report("Optique", &[line("Indice", "Général", Rating::Easy, 0, "", None)], "2026-12-17"), g["reportOne"].as_str().unwrap());
+    }
+
+    #[test]
+    fn card_tables_are_imported_like_the_0_8_2() {
+        let d = deck();
+        for t in golden()["tables"].as_array().unwrap() {
+            let mut n = 0;
+            let got = tools::import_table(t["text"].as_str().unwrap(), &d.cards, "", "2026-12-17", &mut || {
+                n += 1;
+                format!("n{n}")
+            });
+            match got {
+                Ok((cards, twice)) => {
+                    assert_eq!(json(&cards), t["cards"].as_str().unwrap_or_else(|| panic!("{t}")));
+                    assert_eq!(twice as u64, t["duplicate"].as_u64().unwrap());
+                }
+                Err(e) => assert_eq!(e, t["error"].as_str().unwrap_or_else(|| panic!("{e} : {t}"))),
+            }
+        }
+        assert_eq!(tools::import_line(1, 2), "1 carte importée · 2 doublons ignorés");
+    }
+
+    #[test]
+    fn a_diagram_and_a_recording_become_cards() {
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(2200, 1000, image::Rgba([10, 60, 120, 0])).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let url = tools::prepare_image(png.get_ref()).unwrap();
+        let (mime, bytes) = tools::data_bytes(&url).unwrap();
+        let img = image::load_from_memory(&bytes).unwrap().to_rgb8();
+        assert_eq!((mime, img.dimensions(), img.get_pixel(5, 5).0), ("image/jpeg", (1100, 500), [255; 3]), "réduit et posé sur du blanc");
+        let mut d = Deck::default();
+        let zones = [("Cornée".to_owned(), Some([10., 20., 25., 20.])), ("Iris".to_owned(), Some([40., 20., 25., 20.]))];
+        assert_eq!(tools::add_media_cards(&mut d, url, "Œil", "Que cache cette zone ?", &zones, "2026-12-17"), Ok(2));
+        let sound = tools::prepare_audio("mot.WAV", b"RIFF").unwrap();
+        assert_eq!(tools::add_media_cards(&mut d, sound, "Anglais", "Écoute, puis écris le mot.", &[("through".into(), None)], "2026-12-17"), Ok(1));
+        // Tout se relit après l’écriture, fichiers compris.
+        let back = Deck::parse(&d.write_into(study::EMPTY_TEXT)).unwrap();
+        assert_eq!((back.media.len(), &back), (2, &d));
+        assert!(tools::Media::read(&back.cards[1].0, &back.media).is_some());
+        assert!(tools::prepare_audio("mot.txt", b"a").is_err() && tools::prepare_image(b"GIF89a").is_err());
+        assert_eq!(tools::add_media_cards(&mut d, String::new(), "", "Q", &[], "2026-12-17"), Err("Garde au moins une zone du schéma.".into()));
+    }
+}

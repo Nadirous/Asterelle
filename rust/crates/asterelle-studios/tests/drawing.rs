@@ -16,7 +16,7 @@ fn scene_json(s: &Scene) -> String {
     let layers: Vec<Value> = s
         .layers
         .iter()
-        .map(|l| json!({ "id": l.id, "name": l.name, "group": l.group, "visible": l.visible, "opacity": num(l.opacity), "blend": l.blend, "alphaLock": l.alpha_lock, "strokes": l.strokes }))
+        .map(|l| json!({ "id": l.id, "name": l.name, "group": l.group, "visible": l.visible, "opacity": num(l.opacity), "blend": l.blend, "alphaLock": l.alpha_lock, "strokes": l.strokes.iter().map(|e| (**e).clone()).collect::<Vec<_>>() }))
         .collect();
     json!({ "width": s.width, "height": s.height, "groups": groups, "layers": layers }).to_string()
 }
@@ -32,7 +32,7 @@ fn canvases_are_written_like_the_0_8_2() {
     let mut d = Drawing::new(900, 600, 96).unwrap();
     assert_eq!(d.write_into("# Ciel\n"), g("created"));
     d.push(stroke()).unwrap();
-    d.push(drawing::new_layer("calque-2", "Calque 2")).unwrap();
+    d.push(drawing::Layer::new("calque-2", "Calque 2", drawing::GROUP).edit()).unwrap();
     let mut erase = stroke();
     erase["id"] = "calque-2".into();
     erase["tool"] = "erase".into();
@@ -43,7 +43,7 @@ fn canvases_are_written_like_the_0_8_2() {
     assert_eq!(Drawing::parse(&g("three")).unwrap().to_json().to_string(), g("parsed"));
     assert_eq!(scene_json(&d.scene(d.cursor)), g("scene"));
     assert_eq!(scene_json(&d.scene(1)), g("sceneAt1"));
-    assert_eq!(Value::from(d.edits.iter().map(drawing::label).collect::<Vec<_>>()), golden()["labels"]);
+    assert_eq!(Value::from(d.edits.iter().map(|e| drawing::label(e)).collect::<Vec<_>>()), golden()["labels"]);
 
     let mut undone = d.clone();
     undone.cursor = 1;
@@ -77,6 +77,6 @@ fn invalid_canvases_and_notes_are_recognized_the_same_way() {
     ];
     assert_eq!(Value::from(got.to_vec()), golden()["isNote"]);
     // Un trait de la souris s’écrit comme dans la 0.8.2 : centièmes, entiers sans « .0 ».
-    let brush = drawing::Brush { erase: false, color: 0xf0b495, size: 14., opacity: 1. };
+    let brush = drawing::Brush { erase: false, kind: "round", color: 0xf0b495, size: 14., opacity: 1., symmetry: "none", axis: 0.5 };
     assert_eq!(drawing::stroke("first-layer", &brush, false, &[(10., 20.), (30.5, 40.254)]), stroke());
 }

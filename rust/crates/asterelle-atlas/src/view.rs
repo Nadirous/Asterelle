@@ -766,7 +766,7 @@ fn paint_frame(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &
     // Orbite pointillée et ses graduations (`orbit()`), par paliers de lumière.
     let hubs: Vec<Point<Pixels>> = hub_angles(&model.groups).into_iter().map(|a| project(orbit_point(a, 1.0))).collect();
     if galaxy_look {
-    let orbit = bake::hsla(bake::ORBIT);
+    let orbit = seen(bake::hsla(bake::ORBIT));
     let mut rings: [PathBuilder; 4] = std::array::from_fn(|_| PathBuilder::stroke(px(1.)));
     const SEGMENTS: usize = 192;
     for i in 0..SEGMENTS {
@@ -892,7 +892,7 @@ fn paint_frame(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &
         for (g, hub) in hubs.iter().enumerate() {
             let d = px(22.);
             window.paint_quad(
-                fill(Bounds::centered_at(*hub, size(d, d)), bake::hsla(bake::SKY).opacity(0.85))
+                fill(Bounds::centered_at(*hub, size(d, d)), seen(bake::hsla(bake::SKY)).opacity(0.85))
                     .corner_radii(d / 2.)
                     .border_widths(px(1.))
                     .border_color(colors[g].opacity(0.55)),
@@ -912,8 +912,8 @@ fn paint_frame(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &
 
     // Étiquettes des constellations : en Galaxie près de leur repère, tournées vers le centre ;
     // ailleurs au-dessus de leur amas.
-    let ink = gpui::rgb(0xf3e9f0).into();
-    let muted: Hsla = gpui::rgb(0xb7a6b6).into();
+    let ink = seen(gpui::rgb(0xf3e9f0).into());
+    let muted: Hsla = seen(gpui::rgb(0xb7a6b6).into());
     // Par amas : somme des x, haut, nombre d’étoiles, nombre d’étoiles allumées.
     let mut clouds = vec![(0.0f32, f32::INFINITY, 0usize, 0usize); model.groups.len()];
     for (i, s) in model.stars[..model.note_count].iter().enumerate() {
@@ -944,7 +944,7 @@ fn paint_frame(frame: &Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &
         };
         let chip = Bounds::new(point(x, y), size(w, h));
         window.paint_quad(
-            fill(chip, bake::hsla(bake::SKY).opacity(0.78))
+            fill(chip, seen(bake::hsla(bake::SKY)).opacity(0.78))
                 .corner_radii(px(8.))
                 .border_widths(px(1.))
                 .border_color(gpui::white().opacity(0.10)),
@@ -1038,7 +1038,7 @@ impl Render for Galaxy {
             .id("atlas-galaxie")
             .track_focus(&self.focus_handle)
             .size_full()
-            .bg(bake::hsla(bake::SKY))
+            .bg(if theme.is_grey() { bake::hsla(bake::SKY).grayscale() } else { bake::hsla(bake::SKY) })
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_down))
             .on_mouse_move(cx.listener(Self::on_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_up))

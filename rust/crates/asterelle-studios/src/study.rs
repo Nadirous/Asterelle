@@ -9,6 +9,8 @@ use asterelle_core::date::{civil_from_days, days_from_civil};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
+use crate::study_tools::{Media, Oral, read_media};
+
 static BLOCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?mR)^```asterelle-study[ \t]*\r?\n((?s:.)*?)^```[ \t]*$").expect("bloc"));
 static BLANK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{\{([^{}\r\n]+)\}\}").expect("trou"));
 static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9_-]{1,80}$").expect("id"));
@@ -136,8 +138,9 @@ pub struct Deck {
     pub cards: Vec<Card>,
     pub history: Option<Vec<Value>>,
     exam: Option<Value>,
-    oral: Option<Value>,
-    media: Option<Map<String, Value>>,
+    pub oral: Option<Oral>,
+    /// Images et sons des cartes, écrits dans la note.
+    pub media: Map<String, Value>,
 }
 
 /// Date `AAAA-MM-JJ` qui existe au calendrier.
@@ -364,10 +367,17 @@ pub fn face(card: &Card, reverse: bool) -> Face {
     Face { question: q.to_owned(), solution: s.to_owned(), comparison: s.to_owned() }
 }
 
-/// `wr` sans mélange : cartes dues (ou toutes en entraînement), par échéance ; chapitres alternés sur demande.
 pub fn queue<'a>(cards: &'a [Card], today: &str, chapter: &str, practice: bool, alternate: bool) -> Vec<&'a Card> {
+    queue_with(cards, today, chapter, practice, None, alternate)
+}
+
+/// `wr` : cartes dues (ou toutes en entraînement), par échéance ou mélangées ; chapitres alternés sur demande.
+pub fn queue_with<'a>(cards: &'a [Card], today: &str, chapter: &str, practice: bool, random: Option<&mut dyn FnMut() -> f64>, alternate: bool) -> Vec<&'a Card> {
     let mut out: Vec<&Card> = cards.iter().filter(|c| (chapter.is_empty() || c.chapter() == chapter) && (practice || c.due() <= today)).collect();
     out.sort_by(|a, b| a.due().cmp(b.due()));
+    if let Some(random) = random {
+        crate::study_tools::shuffle(&mut out, random);
+    }
     if !alternate || !chapter.is_empty() {
         return out;
     }
@@ -402,7 +412,7 @@ pub fn spread(cards: &[Card], today: &str, daily: usize, chapter: &str) -> Vec<C
         .collect()
 }
 
-fn valid_card(t: &Value, ids: &mut HashSet<String>) -> Option<Card> {
+fn valid_card(t: &Value, ids: &mut HashSet<String>, media: &Map<String, Value>) -> Option<Card> {
     let m = t.as_object()?;
     let s = |k: &str| m.get(k).and_then(Value::as_str);
     let id = s("id").filter(|i| ID.is_match(i))?;
@@ -439,10 +449,11 @@ fn valid_card(t: &Value, ids: &mut HashSet<String>) -> Option<Card> {
         }
     }
     let mut card = m.clone();
-    if kind != "qa" {
-        card.shift_remove("media");
-    }
+    card.shift_remove("media");
     card.insert("answer".into(), if kind == "qa" { m["answer"].clone() } else { "".into() });
+    if let Some(media) = Media::read(m, media) {
+        card.insert("media".into(), media.to_json());
+    }
     Some(Card(card))
 }
 
@@ -454,8 +465,9 @@ impl Deck {
             return None;
         }
         let intervals = Intervals::parse(raw.get("intervals")?)?;
+        let media = read_media(raw.get("media"));
         let mut ids = HashSet::new();
-        let cards = raw.get("cards")?.as_array()?.iter().map(|c| valid_card(c, &mut ids)).collect::<Option<Vec<_>>>()?;
+        let cards = raw.get("cards")?.as_array()?.iter().map(|c| valid_card(c, &mut ids, &media)).collect::<Option<Vec<_>>>()?;
         let history = match raw.get("history") {
             None => None,
             Some(h) => {
@@ -477,8 +489,25 @@ impl Deck {
             e.get("date").and_then(Value::as_str).is_some_and(valid_date) && e.get("daily").and_then(Value::as_i64).is_some_and(|d| (1..=100).contains(&d))
         });
         let oral = raw.get("oral").filter(|o| !matches!(o, Value::Null | Value::Bool(false)) && o.as_str() != Some("") && o.as_f64() != Some(0.));
-        let media = raw.get("media").and_then(Value::as_object).filter(|m| !m.is_empty()).cloned();
-        Some(Self { intervals, cards, history, exam: exam.cloned(), oral: oral.cloned(), media })
+        Some(Self { intervals, cards, history, exam: exam.cloned(), oral: oral.map(Oral::read), media })
+    }
+
+    /// Examen prévu : date et cartes par jour.
+    pub fn exam(&self) -> Option<(&str, usize)> {
+        let e = self.exam.as_ref()?;
+        Some((e.get("date")?.as_str()?, e.get("daily")?.as_u64()? as usize))
+    }
+
+    pub fn set_exam(&mut self, date: &str, daily: usize) {
+        self.exam = Some(json!({ "date": date, "daily": daily }));
+    }
+
+    /// Fichier joint d’une carte, avec son contenu en base64.
+    pub fn card_media(&self, card: &Card) -> Option<(Media, &str)> {
+        let m = Media::read(&card.0, &self.media)?;
+        let (Media::Audio { asset } | Media::Mask { asset, .. }) = &m;
+        let data = self.media.get(asset)?.as_str()?;
+        Some((m, data))
     }
 
     pub fn to_json(&self) -> Value {
@@ -493,10 +522,10 @@ impl Deck {
             m.insert("exam".into(), e.clone());
         }
         if let Some(o) = &self.oral {
-            m.insert("oral".into(), o.clone());
+            m.insert("oral".into(), o.to_json());
         }
-        if let Some(md) = &self.media {
-            m.insert("media".into(), Value::Object(md.clone()));
+        if !self.media.is_empty() {
+            m.insert("media".into(), Value::Object(self.media.clone()));
         }
         Value::Object(m)
     }

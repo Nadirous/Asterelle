@@ -52,6 +52,7 @@ pub(crate) struct HomeworkState {
     pub filter: Filter,
     /// Panneaux ouverts (`statement`, `preparation`, `rubric`, `receipt`, `workload`, `methods`).
     pub open: HashSet<&'static str>,
+    pub scroll: gpui::ScrollHandle,
     /// Indices révélés, par devoir, pour la durée de la visite.
     pub hints: std::collections::HashMap<String, usize>,
     pub journal: Option<crate::suivi::Journal>,
@@ -184,6 +185,7 @@ impl Shell {
             selected: String::new(),
             filter: Filter::All,
             open: ["statement", "preparation"].into_iter().collect(),
+            scroll: gpui::ScrollHandle::new(),
             hints: Default::default(),
             journal: None,
         });
@@ -245,6 +247,12 @@ impl Shell {
             st.selected = id.to_owned();
         }
         cx.notify();
+    }
+
+    pub fn scroll_homework_to_end(&self) {
+        if let Some(st) = self.projets.homework.as_ref() {
+            st.scroll.scroll_to_bottom();
+        }
     }
 
     pub fn toggle_homework_panel(&mut self, panel: &'static str, cx: &mut Context<Self>) {
@@ -341,7 +349,8 @@ impl Shell {
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
             .on_click(cx.listener(move |this, _, _, cx| if journal { this.close_school_journal(cx) } else { this.close_homework(cx) }));
-        let page = div().id("devoirs").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
+        let scroll = self.projets.homework.as_ref().map(|st| st.scroll.clone()).unwrap_or_default();
+        let page = div().id("devoirs").size_full().overflow_y_scroll().track_scroll(&scroll).pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some(st) = self.projets.homework.as_ref() else { return div().into_any_element() };
         let (filter, open) = (st.filter, st.open.clone());
         let Some(project) = Project::from_path(&st.project) else { return page.child(div().flex().child(back)).into_any_element() };

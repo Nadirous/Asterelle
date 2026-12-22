@@ -2,6 +2,7 @@
 # version qui ne démarre pas, retour arrière, désinstallation.
 # usage : pwsh outils/essai-installateur.ps1 <dossier avec l’archive>
 param([Parameter(Mandatory)][string]$Livraison)
+# PowerShell prend « ’ » pour une apostrophe de chaîne : les textes qui en portent sont entre guillemets doubles.
 $ErrorActionPreference = 'Stop'
 
 function Verifie($ok, $texte) {
@@ -27,7 +28,7 @@ Expand-Archive $zip.FullName (Join-Path $travail 'archive')
 $lanceur = Join-Path $travail 'archive\Lanceur.exe'
 $info = (Get-Item $lanceur).VersionInfo
 Verifie ($info.FileDescription -eq 'Lanceur Asterelle') "description du lanceur : $($info.FileDescription)"
-Verifie ((Get-Item (Join-Path $travail 'archive\Asterelle.exe')).VersionInfo.ProductName -eq 'Asterelle') 'nom de l’application'
+Verifie ((Get-Item (Join-Path $travail 'archive\Asterelle.exe')).VersionInfo.ProductName -eq 'Asterelle') "nom de l’application"
 
 Verifie ((Lance $lanceur @('--installer', "`"$($zip.FullName)`"")) -eq 0) 'installation sans fenêtre'
 $version = $zip.Name -replace '^Asterelle-Rust-Apercu-', '' -replace '-x64\.zip$', ''
@@ -46,7 +47,7 @@ function Ouvertes { @(Get-Process Asterelle -ErrorAction SilentlyContinue | Wher
 $installe = Join-Path $place 'Lanceur.exe'
 Verifie ((Lance $installe @('--ouvrir')) -eq 0) 'ouverture par le lanceur'
 $ouvertes = Ouvertes
-Verifie ($ouvertes.Count -eq 1 -and $ouvertes[0].Path -eq $app) 'l’application tourne'
+Verifie ($ouvertes.Count -eq 1 -and $ouvertes[0].Path -eq $app) "l’application tourne"
 $ouvertes | Stop-Process
 Verifie (Test-Path (Join-Path $env:ASTERELLE_PROFILS $nom)) 'profil séparé créé'
 

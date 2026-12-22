@@ -113,7 +113,7 @@ impl Facing {
         [Facing::Down, Facing::Left, Facing::Right, Facing::Up].into_iter().find(|f| f.key() == key)
     }
 
-    fn delta(self) -> (i64, i64) {
+    pub fn delta(self) -> (i64, i64) {
         match self {
             Facing::Down => (0, 1),
             Facing::Left => (-1, 0),

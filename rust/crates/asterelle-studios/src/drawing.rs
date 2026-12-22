@@ -1,13 +1,15 @@
 //! Toiles de l’atelier de dessin, au format de la 0.8.2 : un bloc ```` ```asterelle-drawing ````
 //! dans `<projet>/Toiles/<Nom>.md`, journal de gestes (`edits`) et curseur pour annuler.
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
 static BLOCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?mR)^```asterelle-drawing[ \t]*\r?\n((?s:.)*?)^```[ \t]*$").expect("bloc"));
 static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9_-]{1,80}$").expect("id"));
+static BASE64: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9+/]+={0,2}$").expect("base64"));
+static REF_IMAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^data:image/(?:png|webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$").expect("image"));
 static COLOR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^#[a-fA-F0-9]{6}$").expect("couleur"));
 
 pub const BAD_SIZE: &str = "Choisis des dimensions entre 16 et 2048 pixels.";
@@ -46,9 +48,10 @@ pub struct Drawing {
     pub height: i64,
     pub dpi: i64,
     pub cursor: usize,
-    pub edits: Vec<Value>,
-    references: Option<Value>,
-    selection: Option<Value>,
+    pub edits: Vec<Arc<Value>>,
+    pub references: Option<References>,
+    /// Contour du lasso, gardé avec la toile.
+    pub selection: Option<Vec<[f64; 2]>>,
 }
 
 /// Calque reconstruit : réglages et traits dans l’ordre.
@@ -61,7 +64,9 @@ pub struct Layer {
     pub opacity: f64,
     pub blend: String,
     pub alpha_lock: bool,
-    pub strokes: Vec<Value>,
+    /// Calque plus bas qui sert de masque, vide sans écrêtage.
+    pub clip: String,
+    pub strokes: Vec<Arc<Value>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -86,7 +91,113 @@ impl Scene {
     }
 }
 
-/// Geste valide pour cette toile (`pm`) ; déformations et copies ne sont pas reprises ici.
+/// `fd` : références, cadrages et rapport de tailles de la toile.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct References {
+    pub refs: Vec<Reference>,
+    pub crops: Vec<Crop>,
+    pub sizes: Vec<Expected>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reference {
+    pub id: String,
+    pub source: String,
+    pub name: String,
+    pub angle: i64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Crop {
+    pub id: String,
+    pub name: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl Crop {
+    pub fn fits(&self, width: i64, height: i64) -> bool {
+        let ok = |v: f64, lo: f64, hi: f64| v.is_finite() && v >= lo && v <= hi;
+        let (w, h) = (width as f64, height as f64);
+        ok(self.x, 0., w - 1.) && ok(self.y, 0., h - 1.) && ok(self.w, 1., w - self.x) && ok(self.h, 1., h - self.y)
+    }
+}
+
+/// Livrable suivi : toile visée et dimensions attendues.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Expected {
+    pub id: String,
+    pub name: String,
+    pub target: String,
+    pub w: i64,
+    pub h: i64,
+}
+
+/// Éléments au plus dans chaque rubrique des références.
+pub const MAX_REFS: usize = 10;
+
+/// `sd` : nom sans blancs autour, cent caractères au plus.
+pub fn ref_name(s: &str) -> String {
+    String::from_utf16_lossy(&s.trim().encode_utf16().take(100).collect::<Vec<_>>())
+}
+
+/// `ud` : image de référence assez légère pour la note.
+pub fn ref_source(s: &str) -> bool {
+    s.len() <= 480_000 && REF_IMAGE.is_match(s)
+}
+
+impl References {
+    fn read(v: &Value, width: i64, height: i64) -> Self {
+        let list = |k: &str| {
+            let s = |m: &Value, k: &str| m.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
+            let all = v.get(k).and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+            all.iter().take(MAX_REFS).map(|m| (s(m, "id"), ref_name(&s(m, "name")), m.clone())).filter(|(id, name, _)| ID.is_match(id) && !name.is_empty()).collect::<Vec<_>>()
+        };
+        let f = |m: &Value, k: &str| m.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let n = |m: &Value, k: &str, lo: i64, hi: i64| integer(m.get(k)).filter(|v| (lo..=hi).contains(v));
+        Self {
+            refs: list("refs")
+                .into_iter()
+                .filter_map(|(id, name, m)| Some(Reference { id, source: m.get("source")?.as_str().filter(|s| ref_source(s))?.to_owned(), name, angle: n(&m, "angle", -180, 180)? }))
+                .collect(),
+            crops: list("crops")
+                .into_iter()
+                .map(|(id, name, m)| Crop { id, name, x: f(&m, "x"), y: f(&m, "y"), w: f(&m, "w"), h: f(&m, "h") })
+                .filter(|c| c.fits(width, height))
+                .collect(),
+            sizes: list("sizes")
+                .into_iter()
+                .filter_map(|(id, name, m)| {
+                    let target = ref_name(m.get("target")?.as_str()?);
+                    Some(Expected { id, name, target: Some(target).filter(|t| !t.is_empty())?, w: n(&m, "w", 1, 10_000)?, h: n(&m, "h", 1, 10_000)? })
+                })
+                .collect(),
+        }
+    }
+
+    fn to_json(&self) -> Value {
+        json!({
+            "refs": self.refs.iter().map(|r| json!({ "id": r.id, "source": r.source, "name": r.name, "angle": r.angle })).collect::<Vec<_>>(),
+            "crops": self.crops.iter().map(|c| json!({ "id": c.id, "name": c.name, "x": num(c.x), "y": num(c.y), "w": num(c.w), "h": num(c.h) })).collect::<Vec<_>>(),
+            "sizes": self.sizes.iter().map(|s| json!({ "id": s.id, "name": s.name, "target": s.target, "w": s.w, "h": s.h })).collect::<Vec<_>>(),
+        })
+    }
+}
+
+/// Contour de 3 à 512 points dans la toile (`Gp`).
+fn contour(v: Option<&Value>, width: i64, height: i64) -> Option<Vec<[f64; 2]>> {
+    let a = v?.as_array().filter(|a| (3..=512).contains(&a.len()))?;
+    a.iter()
+        .map(|p| {
+            let p = p.as_array().filter(|p| p.len() == 2)?;
+            (in_range(p.first(), 0., width as f64) && in_range(p.get(1), 0., height as f64)).then(|| [p[0].as_f64().unwrap_or(0.), p[1].as_f64().unwrap_or(0.)])
+        })
+        .collect()
+}
+
+/// Geste valide pour cette toile (`pm`).
 pub fn valid_edit(e: &Value, width: i64, height: i64) -> bool {
     let Some(m) = e.as_object() else { return false };
     if !m.get("id").and_then(Value::as_str).is_some_and(|i| ID.is_match(i)) {
@@ -111,6 +222,16 @@ pub fn valid_edit(e: &Value, width: i64, height: i64) -> bool {
         }
         Some("order") => integer(m.get("delta")).is_some_and(|d| d == 1 || d == -1),
         Some("remove") => true,
+        Some("warp") => contour(m.get("path"), width, height).is_some() && in_range(m.get("x"), 0.1, 0.9) && in_range(m.get("y"), 0.1, 0.9),
+        Some("bitmap") => {
+            let n = |k: &str| integer(m.get(k)).unwrap_or(-1);
+            let (x, y, w, h) = (n("x"), n("y"), n("w"), n("h"));
+            (0..width).contains(&x)
+                && (0..height).contains(&y)
+                && (1..=width - x).contains(&w)
+                && (1..=height - y).contains(&h)
+                && s("data").is_some_and(|d| d.len() <= 2_800_000 && BASE64.is_match(d))
+        }
         Some("stroke") => {
             let points = m.get("points").and_then(Value::as_array);
             matches!(s("tool"), Some("brush" | "erase"))
@@ -159,9 +280,9 @@ impl Drawing {
             return None;
         }
         d.cursor = cursor;
-        d.edits = edits;
-        d.references = raw.get("references").filter(|r| !is_falsy(r)).cloned();
-        d.selection = raw.get("selection").filter(|r| !is_falsy(r)).cloned();
+        d.edits = edits.into_iter().map(Arc::new).collect();
+        d.references = raw.get("references").filter(|r| !is_falsy(r)).map(|r| References::read(r, d.width, d.height));
+        d.selection = contour(raw.get("selection"), d.width, d.height);
         Some(d)
     }
 
@@ -170,12 +291,12 @@ impl Drawing {
         for (k, v) in [("version", 1), ("width", self.width), ("height", self.height), ("dpi", self.dpi), ("cursor", self.cursor as i64)] {
             m.insert(k.into(), v.into());
         }
-        m.insert("edits".into(), Value::Array(self.edits.clone()));
+        m.insert("edits".into(), Value::Array(self.edits.iter().map(|e| (**e).clone()).collect()));
         if let Some(r) = &self.references {
-            m.insert("references".into(), r.clone());
+            m.insert("references".into(), r.to_json());
         }
         if let Some(s) = &self.selection {
-            m.insert("selection".into(), s.clone());
+            m.insert("selection".into(), s.iter().map(|p| json!([num(p[0]), num(p[1])])).collect());
         }
         Value::Object(m)
     }
@@ -197,7 +318,7 @@ impl Drawing {
             return Err(BAD_EDIT);
         }
         self.edits.truncate(self.cursor);
-        self.edits.push(edit);
+        self.edits.push(Arc::new(edit));
         self.cursor += 1;
         Ok(())
     }
@@ -221,6 +342,7 @@ impl Drawing {
             opacity: 1.,
             blend: "source-over".into(),
             alpha_lock: false,
+            clip: String::new(),
             strokes: Vec::new(),
         }];
         for e in self.edits.iter().take(at.min(self.edits.len())) {
@@ -248,6 +370,7 @@ impl Drawing {
                         opacity: e["opacity"].as_f64().unwrap_or(1.),
                         blend: s("blend"),
                         alpha_lock: e["alphaLock"].as_bool().unwrap_or(false),
+                        clip: s("clip"),
                         strokes: i.map(|i| layers[i].strokes.clone()).unwrap_or_default(),
                     };
                     match i {
@@ -301,30 +424,44 @@ pub fn label(e: &Value) -> String {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Brush {
     pub erase: bool,
+    /// Clé de `BRUSHES`.
+    pub kind: &'static str,
     pub color: u32,
     pub size: f64,
     pub opacity: f64,
+    /// `none`, `vertical` ou `horizontal`, et place de l’axe entre 0 et 1.
+    pub symmetry: &'static str,
+    pub axis: f64,
 }
 
 /// Geste « stroke » de la 0.8.2 : points arrondis au centième, pression 1 à la souris.
 pub fn stroke(layer: &str, brush: &Brush, alpha_lock: bool, points: &[(f64, f64)]) -> Value {
     let pts: Vec<Value> = points.iter().map(|(x, y)| json!([num((x * 100.).round() / 100.), num((y * 100.).round() / 100.), 1])).collect();
     json!({
-        "type": "stroke", "id": layer, "tool": if brush.erase { "erase" } else { "brush" }, "brush": "round",
+        "type": "stroke", "id": layer, "tool": if brush.erase { "erase" } else { "brush" }, "brush": brush.kind,
         "color": format!("#{:06x}", brush.color), "size": num(brush.size), "opacity": num(brush.opacity), "alphaLock": alpha_lock,
-        "symmetry": "none", "axis": 0.5, "points": pts
+        "symmetry": brush.symmetry, "axis": num(brush.axis), "points": pts
     })
 }
 
-/// Nouveau calque (geste « layer ») dans le groupe Illustration.
-pub fn new_layer(id: &str, name: &str) -> Value {
-    json!({ "type": "layer", "id": id, "name": name, "group": GROUP, "visible": true, "opacity": 1, "blend": "source-over", "alphaLock": false, "clip": "" })
+impl Layer {
+    /// Calque neuf : visible, opaque, sans fusion ni verrou.
+    pub fn new(id: &str, name: &str, group: &str) -> Self {
+        let (id, name, group) = (id.to_owned(), name.to_owned(), group.to_owned());
+        Self { id, name, group, visible: true, opacity: 1., blend: "source-over".into(), alpha_lock: false, clip: String::new(), strokes: Vec::new() }
+    }
+
+    /// `layerEdit` : geste qui pose tous les réglages du calque.
+    pub fn edit(&self) -> Value {
+        json!({ "type": "layer", "id": self.id, "name": self.name, "group": self.group, "visible": self.visible, "opacity": num(self.opacity),
+            "blend": self.blend, "alphaLock": self.alpha_lock, "clip": self.clip })
+    }
 }
 
-/// Le même calque, visible ou non.
-pub fn layer_visibility(layer: &Layer, visible: bool) -> Value {
-    json!({ "type": "layer", "id": layer.id, "name": layer.name, "group": layer.group, "visible": visible, "opacity": num(layer.opacity),
-        "blend": layer.blend, "alphaLock": layer.alpha_lock, "clip": "" })
+impl Group {
+    pub fn edit(&self) -> Value {
+        json!({ "type": "group", "id": self.id, "name": self.name, "visible": self.visible })
+    }
 }
 
 /// `hm` : note de toile du projet (directement dans `Toiles/`).

@@ -855,7 +855,7 @@ impl Journey {
     }
 
     /// Joue une commande enregistrée (`ny`).
-    fn obey(&mut self, command: &str) {
+    pub fn obey(&mut self, command: &str) {
         match command {
             "return" => self.back(),
             "interact" => {

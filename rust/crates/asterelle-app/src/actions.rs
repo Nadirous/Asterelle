@@ -100,6 +100,8 @@ impl Shell {
             Submit::Homework { base, book, op, id } => self.save_homework(*base, *book, op, id, window, cx),
             Submit::Task { source, text, created } => self.save_task(*source, text, created, window, cx),
             Submit::TaskSlot { source, day, time, slot } => self.reserve_slot(*source, day, time, slot, window, cx),
+            Submit::Study { base, outcome } => self.save_study_outcome(&base, outcome, window, cx),
+            s @ Submit::Level { .. } => self.run_level_submit(s, cx),
             s @ Submit::Scene { .. } => self.submit_scene(s, window, cx),
             Submit::Layout { base, outcome } => self.save_layout(*base, *outcome, window, cx),
             Submit::LayoutPair { title, body } => self.set_layout_pair(title, body, cx),

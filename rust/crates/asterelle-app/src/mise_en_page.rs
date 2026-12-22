@@ -110,7 +110,7 @@ fn export_name(name: &str, ext: &str) -> String {
 }
 
 /// Image liée prête pour GPUI (BGRA), à l’opacité de l’élément.
-fn render_image(source: &str, alpha: f64) -> Option<Arc<RenderImage>> {
+pub(crate) fn render_image(source: &str, alpha: f64) -> Option<Arc<RenderImage>> {
     let img = image::load_from_memory(&lay::asset_bytes(source)).ok()?.to_rgba8();
     let (w, h) = img.dimensions();
     let mut data = img.into_raw();

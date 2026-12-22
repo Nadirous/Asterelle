@@ -98,7 +98,7 @@ impl Shell {
         self.projets.drawing = Some(DrawingState {
             project: project.to_owned(),
             selected: None,
-            brush: Brush { erase: false, color: PALETTE[0], size: 14., opacity: 1. },
+            brush: Brush { erase: false, kind: "round", color: PALETTE[0], size: 14., opacity: 1., symmetry: "none", axis: 0.5 },
             layer: None,
             live: None,
             busy: false,
@@ -233,7 +233,7 @@ impl Shell {
     /// Couleur et taille du pinceau (passe en pinceau si la gomme était choisie).
     pub fn set_drawing_brush(&mut self, color: u32, size: f64, cx: &mut Context<Self>) {
         if let Some(s) = self.projets.drawing.as_mut() {
-            s.brush = Brush { erase: false, color, size: size.clamp(1., 180.), opacity: 1. };
+            s.brush = Brush { erase: false, color, size: size.clamp(1., 180.), opacity: 1., ..s.brush.clone() };
         }
         cx.notify();
     }
@@ -275,13 +275,14 @@ impl Shell {
         if let Some(s) = self.projets.drawing.as_mut() {
             s.layer = Some(id.clone());
         }
-        self.commit_drawing(move |d| d.push(drawing::new_layer(&id, &format!("Calque {n}"))), "Calque ajouté", window, cx);
+        self.commit_drawing(move |d| d.push(drawing::Layer::new(&id, &format!("Calque {n}"), drawing::GROUP).edit()), "Calque ajouté", window, cx);
     }
 
     pub fn toggle_drawing_layer(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some((_, _, Some(d))) = self.current_drawing() else { return };
-        let Some(layer) = d.scene(d.cursor).layers.into_iter().find(|l| l.id == id) else { return };
-        let edit = drawing::layer_visibility(&layer, !layer.visible);
+        let Some(mut layer) = d.scene(d.cursor).layers.into_iter().find(|l| l.id == id) else { return };
+        layer.visible = !layer.visible;
+        let edit = layer.edit();
         self.commit_drawing(move |d| d.push(edit), "Calque modifié", window, cx);
     }
 

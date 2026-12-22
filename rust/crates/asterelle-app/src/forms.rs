@@ -73,6 +73,16 @@ pub enum Submit {
         time: String,
         slot: asterelle_studios::planner::Slot,
     },
+    /// Fiche de l’Atelier 2D : niveau lu à l’ouverture et résultat.
+    Level {
+        base: Box<asterelle_studios::levels::Level>,
+        done: crate::atelier2d_fiches::Done,
+    },
+    /// Paquet de cartes modifié par un formulaire de révision.
+    Study {
+        base: Box<study::Deck>,
+        outcome: crate::revisions_fiches::Outcome,
+    },
     /// Scène 3D modifiée (`base` : scène à l’ouverture du formulaire).
     Scene {
         base: Box<serde_json::Value>,
@@ -330,6 +340,35 @@ pub enum Kind {
         /// « Retirer la note ».
         removable: bool,
         book: Box<serde_json::Value>,
+    },
+    /// Fiche de l’Atelier 2D (`atelier2d_fiches`).
+    Level {
+        op: &'static str,
+        id: String,
+        title: String,
+        /// Clé, libellé, valeur, plusieurs lignes.
+        values: Vec<(String, String, String, bool)>,
+        choices: Vec<(String, Choice)>,
+        toggles: Vec<(String, String, bool)>,
+        notes: Vec<String>,
+        confirm: &'static str,
+        /// Libellé du bouton de retrait.
+        removable: Option<&'static str>,
+        at: crate::atelier2d_fiches::Spots,
+        file: crate::atelier2d_fiches::Picked,
+        base: Box<asterelle_studios::levels::Level>,
+    },
+    /// Import, intervalles, examen, carte audio ou préparation d’une épreuve.
+    Study {
+        op: &'static str,
+        title: String,
+        /// Clé, libellé, valeur, plusieurs lignes.
+        values: Vec<(String, String, String, bool)>,
+        toggles: Vec<(String, String, bool)>,
+        notes: Vec<String>,
+        confirm: &'static str,
+        set: Box<crate::revisions_fiches::Setting>,
+        base: Box<study::Deck>,
     },
     /// Commande du cahier de devoirs (`openForm` de la 0.8.2).
     Homework {
@@ -653,14 +692,15 @@ impl Form {
             ],
             Kind::StudyCard { card, .. } => {
                 repeat = usize::from(card.cloze);
-                let lines = |t: &str| t.split('\n').map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ; ");
+                let chapter = make("Chapitre", &card.chapter, "Général");
+                let mut long = |label: &'static str, text: &str, hint: &'static str| (SharedString::from(label), cx.new(|cx| TextEditor::new(text, cx).placeholder(hint)));
                 vec![
-                    make("Chapitre", &card.chapter, "Général"),
-                    make("Question ou texte à trous", &card.prompt, "Pour un texte à trous : La capitale est {{Paris}}"),
-                    make("Réponse", &card.answer, "Vide pour un texte à trous"),
-                    make("Indices facultatifs", &lines(&card.hints), "Séparés par « ; »"),
-                    make("Phrase d’exemple", &card.context, "Facultative"),
-                    make("Fausses réponses pour le QCM", &lines(&card.choices), "Lyon | Ce n’est pas la capitale ; Marseille | …"),
+                    chapter,
+                    long("Question ou texte à trous", &card.prompt, "Ce que tu veux retrouver"),
+                    long("Réponse", &card.answer, "Réponse de référence"),
+                    long("Indices facultatifs, un par ligne", &card.hints, "Premier indice"),
+                    long("Phrase d’exemple", &card.context, "Facultative"),
+                    long("Fausses réponses pour le QCM, une par ligne", &card.choices, "Lyon | Ce n’est pas la capitale"),
                 ]
             }
             Kind::NewNote => vec![make("Titre", "", "Titre de la note"), make("Dossier", "", "Racine du coffre")],
@@ -709,7 +749,7 @@ impl Form {
                 .collect(),
             Kind::Budget { inputs, .. } => inputs.iter().map(|(_, label, value, hint)| make(label, value, hint)).collect(),
             Kind::Stock { inputs, .. } => inputs.iter().map(|(_, label, value)| make(label, value, "")).collect(),
-            Kind::Homework { values, .. } | Kind::Planner { values, .. } | Kind::Scene { values, .. } | Kind::Layout { values, .. } | Kind::Finance { values, .. } | Kind::Venture { values, .. } | Kind::Team { values, .. } => values
+            Kind::Homework { values, .. } | Kind::Planner { values, .. } | Kind::Scene { values, .. } | Kind::Level { values, .. } | Kind::Study { values, .. } | Kind::Layout { values, .. } | Kind::Finance { values, .. } | Kind::Venture { values, .. } | Kind::Team { values, .. } => values
                 .iter()
                 .map(|(_, label, value, long)| {
                     let editor = cx.new(|cx| {
@@ -741,6 +781,7 @@ impl Form {
             | Kind::Homework { choices, .. }
             | Kind::Planner { choices, .. }
             | Kind::Scene { choices, .. }
+            | Kind::Level { choices, .. }
             | Kind::Layout { choices, .. }
             | Kind::Finance { choices, .. }
             | Kind::Venture { choices, .. }
@@ -1028,6 +1069,8 @@ impl Form {
                 Ok(Submit::Task { source: source.clone(), text, created })
             }
             Kind::Scene { .. } => self.build_scene(false, cx),
+            Kind::Level { .. } => self.build_level(false, cx),
+            Kind::Study { .. } => self.build_study(false, cx),
             Kind::Layout { .. } => self.build_layout(false, cx),
             Kind::Finance { .. } => self.build_finance(false, cx),
             Kind::Venture { .. } => self.build_venture(false, cx),
@@ -1063,15 +1106,14 @@ impl Form {
             }
             Kind::Steps { path } => Ok(Submit::Steps { path: path.clone(), steps: projects::split_directions(&self.text(0, cx))? }),
             Kind::StudyCard { id, .. } => {
-                let lines = |t: String| t.split(';').map(str::trim).collect::<Vec<_>>().join("\n");
                 let card = study::CardForm {
                     cloze: self.repeat == 1,
                     chapter: self.text(0, cx),
                     prompt: self.text(1, cx),
                     answer: self.text(2, cx),
-                    hints: lines(self.text(3, cx)),
+                    hints: self.text(3, cx),
                     context: self.text(4, cx),
-                    choices: lines(self.text(5, cx)),
+                    choices: self.text(5, cx),
                 };
                 card.validate()?;
                 Ok(Submit::StudyCard { id: id.clone(), card: Box::new(card) })
@@ -1266,6 +1308,7 @@ impl Form {
             | Kind::Homework { choices, .. }
             | Kind::Planner { choices, .. }
             | Kind::Scene { choices, .. }
+            | Kind::Level { choices, .. }
             | Kind::Layout { choices, .. }
             | Kind::Finance { choices, .. }
             | Kind::Venture { choices, .. }
@@ -1366,6 +1409,59 @@ impl Form {
         Ok(Submit::Scene { base: book.clone(), book: Box::new(next), select })
     }
 
+    /// Fiche de l’Atelier 2D (`remove` : bouton de retrait).
+    pub(crate) fn build_study(&self, remove: bool, cx: &App) -> Result<Submit, String> {
+        let Kind::Study { op, values, toggles, set, base, .. } = &self.kind else { return Err(String::new()) };
+        let f: Vec<(String, String)> = values.iter().enumerate().map(|(i, (k, ..))| (k.clone(), self.raw(i, cx))).collect();
+        let outcome = crate::revisions_fiches::build(op, base, set, &f, toggles.first().is_some_and(|t| t.2), remove)?;
+        Ok(Submit::Study { base: base.clone(), outcome })
+    }
+
+    /// Lit le tableau de cartes choisi ; il sera importé à l’envoi.
+    pub fn load_card_table(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+        let size = std::fs::metadata(path).ok().filter(|m| m.is_file()).map(|m| m.len());
+        let read = match size {
+            None => Err("Ce fichier ne peut pas être lu."),
+            Some(n) if n > 4_000_000 => Err("Le fichier dépasse la limite de 4 Mo du coffre."),
+            Some(_) => std::fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned()).map_err(|_| "Ce fichier ne peut pas être lu."),
+        };
+        match (read, &mut self.kind) {
+            (Ok(text), Kind::Study { set, notes, .. }) => {
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                notes.truncate(1);
+                notes.push(format!("Fichier choisi : {name}"));
+                set.file = Some((name, text));
+                self.error = None;
+            }
+            (Err(e), _) => self.error = Some(e.into()),
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    fn choose_card_table(&mut self, cx: &mut Context<Self>) {
+        let answer = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Choisir un tableau".into()) });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = answer.await
+                && let Some(path) = paths.into_iter().next()
+            {
+                let _ = this.update(cx, |this, cx| this.load_card_table(&path, cx));
+            }
+        })
+        .detach();
+    }
+
+    pub(crate) fn build_level(&self, remove: bool, cx: &App) -> Result<Submit, String> {
+        let Kind::Level { op, id, values, choices, toggles, at, file, base, .. } = &self.kind else { return Err(String::new()) };
+        let mut f: Vec<(String, String)> = values.iter().enumerate().map(|(i, (k, ..))| (k.clone(), self.raw(i, cx))).collect();
+        for ((k, c), &p) in choices.iter().zip(&self.picks) {
+            f.push((k.clone(), c.options.get(p).map(|o| o.0.clone()).unwrap_or_default()));
+        }
+        let on: Vec<String> = toggles.iter().filter(|t| t.2).map(|t| t.0.clone()).collect();
+        let done = crate::atelier2d_fiches::build(base, op, id, *at, file, &f, &on, remove)?;
+        Ok(Submit::Level { base: base.clone(), done })
+    }
+
     pub(crate) fn build_venture(&self, remove: bool, cx: &App) -> Result<Submit, String> {
         let Kind::Venture { op, tool, id, values, choices, base, today, .. } = &self.kind else { return Err(String::new()) };
         let mut fields: Vec<(String, String)> = values.iter().enumerate().map(|(i, (k, ..))| (k.clone(), self.raw(i, cx))).collect();
@@ -1397,6 +1493,11 @@ impl Form {
         }
         let checked: Vec<String> = toggles.iter().filter(|t| t.2).map(|t| t.0.clone()).collect();
         crate::banque::build(op, tab, id, base, &fields, &checked, staged, remove, &mut uuid_like)
+    }
+
+    /// Choisit l’option `at` de la liste `i`.
+    pub fn set_pick(&mut self, i: usize, at: usize) {
+        self.picks[i] = at;
     }
 
     pub fn set_field(&mut self, i: usize, text: &str, cx: &mut Context<Self>) {
@@ -1431,7 +1532,7 @@ impl Form {
             Kind::Version { .. } => "Enregistrer un point de retour".into(),
             Kind::VersionRestore { .. } => "Restaurer les fichiers sélectionnés".into(),
             Kind::Routines { .. } => "Routines du jour".into(),
-            Kind::Budget { title, .. } | Kind::Stock { title, .. } | Kind::Homework { title, .. } | Kind::Planner { title, .. } | Kind::Scene { title, .. } | Kind::Layout { title, .. } | Kind::Finance { title, .. } | Kind::Venture { title, .. } | Kind::Team { title, .. } => {
+            Kind::Budget { title, .. } | Kind::Stock { title, .. } | Kind::Homework { title, .. } | Kind::Planner { title, .. } | Kind::Scene { title, .. } | Kind::Level { title, .. } | Kind::Study { title, .. } | Kind::Layout { title, .. } | Kind::Finance { title, .. } | Kind::Venture { title, .. } | Kind::Team { title, .. } => {
                 title.clone().into()
             }
             Kind::Forecast { tab: "projection", .. } => "Relier les hypothèses".into(),
@@ -1514,7 +1615,7 @@ impl Form {
             Kind::Forecast { .. } => "Enregistrer",
             Kind::Budget { confirm, .. } => confirm,
             Kind::Stock { .. } => "Enregistrer",
-            Kind::Homework { confirm, .. } | Kind::Planner { confirm, .. } | Kind::Scene { confirm, .. } | Kind::Layout { confirm, .. } | Kind::Finance { confirm, .. } => confirm,
+            Kind::Homework { confirm, .. } | Kind::Planner { confirm, .. } | Kind::Scene { confirm, .. } | Kind::Level { confirm, .. } | Kind::Study { confirm, .. } | Kind::Layout { confirm, .. } | Kind::Finance { confirm, .. } => confirm,
             Kind::RobloxPlace => "Ajouter la place",
             Kind::Backup => "Choisir le dossier",
             Kind::Restore => "Choisir la sauvegarde",
@@ -1799,6 +1900,7 @@ impl Render for Form {
             | Kind::Homework { choices, .. }
             | Kind::Planner { choices, .. }
             | Kind::Scene { choices, .. }
+            | Kind::Level { choices, .. }
             | Kind::Layout { choices, .. }
             | Kind::Finance { choices, .. }
             | Kind::Venture { choices, .. }
@@ -1807,20 +1909,25 @@ impl Render for Form {
             }
             _ => Vec::new(),
         };
+        // Atelier 2D : seuls les champs utiles aux choix en cours.
+        let hidden = match &self.kind {
+            Kind::Level { op, choices, .. } => crate::atelier2d_fiches::hidden(op, choices, &self.picks),
+            _ => Vec::new(),
+        };
         // Mouvement de stock : le départ n’existe pas pour une entrée, l’arrivée pas pour une sortie.
         let skipped: Option<usize> = match (&self.kind, self.picks.first()) {
             (Kind::Stock { op: "move", .. }, Some(0)) => Some(1),
             (Kind::Stock { op: "move", .. }, Some(1)) => Some(2),
             _ => None,
         };
-        if let Kind::Budget { notes, .. } | Kind::Homework { notes, .. } | Kind::Planner { notes, .. } | Kind::Scene { notes, .. } | Kind::Finance { notes, .. } | Kind::Venture { notes, .. } | Kind::Team { notes, .. } = &self.kind {
+        if let Kind::Budget { notes, .. } | Kind::Homework { notes, .. } | Kind::Planner { notes, .. } | Kind::Scene { notes, .. } | Kind::Level { notes, .. } | Kind::Study { notes, .. } | Kind::Finance { notes, .. } | Kind::Venture { notes, .. } | Kind::Team { notes, .. } = &self.kind {
             for n in notes {
                 body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child(n.clone()));
             }
         }
         {
             for (ci, c) in lists.into_iter().enumerate() {
-                if skipped == Some(ci) {
+                if skipped == Some(ci) || matches!(&self.kind, Kind::Level { choices, .. } if hidden.contains(&choices[ci].0.as_str())) {
                     continue;
                 }
                 let mut row = div().flex().flex_wrap().gap(space::S2);
@@ -1843,6 +1950,15 @@ impl Render for Form {
         }
         let mut at = 0;
         for n in scene_rows(&self.kind, self.fields.len()) {
+            if matches!(&self.kind, Kind::Level { values, .. } if hidden.contains(&values[at].0.as_str())) {
+                at += n;
+                continue;
+            }
+            // Un texte à trous porte sa réponse : ni réponse à part, ni fausses réponses.
+            if self.repeat == 1 && matches!(self.kind, Kind::StudyCard { .. }) && [2, 5].contains(&at) {
+                at += n;
+                continue;
+            }
             let cells = self.fields[at..at + n].iter().map(|(label, editor)| field(label.clone(), editor.clone(), cx).flex_1().min_w(px(0.)));
             body = body.child(div().flex().gap(space::S3).children(cells.collect::<Vec<_>>()));
             at += n;
@@ -1893,7 +2009,7 @@ impl Render for Form {
                 )
                 .children(done);
         }
-        if let Kind::Homework { toggles, .. } | Kind::Planner { toggles, .. } | Kind::Finance { toggles, .. } = &self.kind {
+        if let Kind::Homework { toggles, .. } | Kind::Planner { toggles, .. } | Kind::Level { toggles, .. } | Kind::Study { toggles, .. } | Kind::Finance { toggles, .. } = &self.kind {
             let mut checks = div().flex().flex_col().gap(space::S1);
             for (i, (_, label, on)) in toggles.iter().enumerate() {
                 checks = checks.child(
@@ -1909,7 +2025,7 @@ impl Render for Form {
                         .gap(space::S2)
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Kind::Homework { toggles, .. } | Kind::Planner { toggles, .. } | Kind::Finance { toggles, .. } = &mut this.kind
+                            if let Kind::Homework { toggles, .. } | Kind::Planner { toggles, .. } | Kind::Level { toggles, .. } | Kind::Study { toggles, .. } | Kind::Finance { toggles, .. } = &mut this.kind
                                 && let Some(t) = toggles.get_mut(i)
                             {
                                 t.2 = !t.2;
@@ -2045,6 +2161,13 @@ impl Render for Form {
                 ),
             );
         }
+        if let Kind::Study { op: "import", .. } = &self.kind {
+            body = body.child(
+                div().flex().child(
+                    button("fichier-cartes", "Choisir un fichier CSV, TSV ou TXT", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, _, cx| this.choose_card_table(cx))),
+                ),
+            );
+        }
         if let Some(error) = &self.error {
             body = body.child(div().text_size(px(13.)).text_color(t.negative).child(crate::chrome::short(error)));
         }
@@ -2075,6 +2198,36 @@ impl Render for Form {
                 0,
                 button("retirer-note", "Retirer la note", ButtonKind::Ghost, cx)
                     .on_click(cx.listener(|this, _, _, cx| match this.build_scene(true, cx) {
+                        Ok(s) => cx.emit(FormEvent::Submit(s)),
+                        Err(e) => {
+                            this.error = Some(e.into());
+                            cx.notify();
+                        }
+                    }))
+                    .into_any_element(),
+            );
+        }
+        if let Kind::Level { removable: Some(label), .. } = &self.kind {
+            actions.insert(
+                0,
+                button("retirer-niveau", *label, ButtonKind::Ghost, cx)
+                    .on_click(cx.listener(|this, _, _, cx| match this.build_level(true, cx) {
+                        Ok(s) => cx.emit(FormEvent::Submit(s)),
+                        Err(e) => {
+                            this.error = Some(e.into());
+                            cx.notify();
+                        }
+                    }))
+                    .into_any_element(),
+            );
+        }
+        if let Kind::Study { set, .. } = &self.kind
+            && set.index.is_some()
+        {
+            actions.insert(
+                0,
+                button("retirer-preparation", "Retirer", ButtonKind::Ghost, cx)
+                    .on_click(cx.listener(|this, _, _, cx| match this.build_study(true, cx) {
                         Ok(s) => cx.emit(FormEvent::Submit(s)),
                         Err(e) => {
                             this.error = Some(e.into());
@@ -2169,7 +2322,10 @@ fn scene_rows(kind: &Kind, count: usize) -> Vec<usize> {
     const GROUPS: [&[&str]; 7] = [&["x", "y", "z"], &["angle", "scale"], &["w", "h", "d"], &["color", "sides"], &["sky", "color"], &["power", "fill"], &["azimuth", "height"]];
     match kind {
         Kind::Planner { op: "slot", .. } => return vec![3, 2, 2],
+        Kind::Study { op: "intervals", .. } => return vec![3],
         Kind::Planner { .. } => return vec![1, 2],
+        // Réglages numériques deux par deux.
+        Kind::Level { op: "camera" | "jump", .. } => return vec![2; count / 2],
         _ => {}
     }
     let Kind::Scene { values, .. } = kind else { return vec![1; count] };
@@ -2186,6 +2342,15 @@ fn scene_rows(kind: &Kind, count: usize) -> Vec<usize> {
 
 pub fn size(kind: &Kind) -> (f32, f32) {
     match kind {
+        Kind::Level { op, values, choices, toggles, notes, .. } => {
+            let picks: Vec<usize> = choices.iter().map(|c| c.1.selected).collect();
+            let hidden = crate::atelier2d_fiches::hidden(op, choices, &picks);
+            let shown = |k: &str| !hidden.contains(&k);
+            let long = values.iter().filter(|v| v.3).count() as f32;
+            let rows = values.iter().filter(|v| shown(&v.0)).count() as f32 / if matches!(*op, "camera" | "jump") { 2. } else { 1. };
+            let picks: f32 = choices.iter().filter(|c| shown(&c.0)).map(|c| 40. + 36. * (c.1.options.iter().map(|o| o.1.chars().count() + 5).sum::<usize>() as f32 / 68.).ceil()).sum();
+            (640., (200. + 74. * rows + 90. * long + picks + 32. * toggles.len() as f32 + 24. * notes.len() as f32).min(860.))
+        }
         Kind::Scene { values, choices, notes, .. } => {
             let long = values.iter().filter(|v| v.3).count() as f32;
             let rows = scene_rows(kind, values.len()).len() as f32;
@@ -2241,7 +2406,12 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::AddTask { .. } => (560., 340.),
         Kind::Steps { .. } => (600., 320.),
         Kind::NewLevel => (560., 480.),
-        Kind::StudyCard { .. } => (620., 720.),
+        Kind::StudyCard { .. } => (620., 760.),
+        Kind::Study { op: "intervals", .. } => (560., 340.),
+        Kind::Study { values, toggles, notes, .. } => {
+            let long = values.iter().filter(|v| v.3).count() as f32;
+            (600., 200. + 74. * values.len() as f32 + 60. * long + 40. * toggles.len() as f32 + 32. * notes.len() as f32)
+        }
         Kind::NewDrawing => (560., 460.),
         Kind::Montage { track: Track::Shots, .. } => (560., 520.),
         Kind::Montage { track: Track::Cuts, .. } => (560., 460.),

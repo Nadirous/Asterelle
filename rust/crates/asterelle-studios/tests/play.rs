@@ -156,7 +156,11 @@ fn every_step_of_six_games_matches_the_0_8_2_engine() {
         let level = &all.0[start].level;
         let b = trace.balance(all.clone(), level, &[level.score.clone(), Score { crystal: 1, checkpoint: 0, exit: 3 }]).unwrap();
         for (k, want) in run["balance"]["ok"].as_array().unwrap().iter().enumerate() {
-            assert_eq!((json!(b.elapsed), json!(b.won), json!(Balance::points(&b.rows[k]))), (want["elapsed"].clone(), want["won"].clone(), want["points"].clone()), "partie {n}, barème {k}");
+            assert_eq!(
+                (json!(b.elapsed), json!(b.won), json!(Balance::points(&b.rows[k]))),
+                (want["elapsed"].clone(), want["won"].clone(), want["points"].clone()),
+                "partie {n}, barème {k}"
+            );
             let rows: Vec<Value> = b.rows[k].iter().map(|(l, c, p)| json!({ "label": l, "count": c, "points": p })).collect();
             assert_eq!(json!(rows), want["rows"]);
         }
@@ -183,9 +187,7 @@ fn a_changed_map_cannot_be_replayed_and_a_lost_level_cannot_be_resumed() {
 fn warnings_links_segments_and_stamps_match() {
     let g = golden();
     let mut all = stages(&g);
-    let clean = |v: &Value| -> Vec<String> {
-        v.as_array().unwrap().iter().map(|w| w.as_str().unwrap().replace("2 départ(s)", "2 départs")).collect()
-    };
+    let clean = |v: &Value| -> Vec<String> { v.as_array().unwrap().iter().map(|w| w.as_str().unwrap().replace("2 départ(s)", "2 départs")).collect() };
     let walled = Level::parse(&format!("```asterelle-level\n{}\n```\n", g["walled"].as_str().unwrap())).unwrap();
     let list = [all.0[0].level.clone(), all.0[1].level.clone(), Level::starter(18, 12, "s").unwrap(), Level::empty(6, 6, "v").unwrap(), walled];
     for (i, l) in list.iter().enumerate() {
@@ -226,4 +228,26 @@ fn a_blocked_start_and_a_pause() {
     play.tick(&level, 500);
     assert!(!play.step(&level, Facing::Down));
     assert_eq!((play.index, play.elapsed), (20, 0));
+}
+
+/// La page exportée doit être celle de la 0.8.2, octet pour octet (`export.cjs` du générateur).
+#[test]
+fn the_exported_page_is_the_one_of_the_0_8_2() {
+    use asterelle_studios::level_export::{file_name, html, windows_zip};
+    use sha2::Digest;
+    let g = golden();
+    let want: Value = serde_json::from_str(include_str!("fixtures/level-export-0.8.2.json")).unwrap();
+    let (dawn, mist) = (read(&g["raw"][0]).unwrap(), read(&g["raw"][1]).unwrap());
+    let title = "L'île & \"co\" <b>";
+    let levels = [("Aube <1>".to_owned(), &dawn), ("Brume".to_owned(), &mist)];
+    let page = html(title, &levels, Some("b"));
+    assert!(!page.contains("@@"), "tous les repères sont remplis");
+    let old = page.replace("Sortie atteinte", "Sortie atteinte !");
+    assert_eq!(old.encode_utf16().count() as u64, want["length"].as_u64().unwrap());
+    assert_eq!(format!("{:x}", sha2::Sha256::digest(&old)), want["sha256"].as_str().unwrap());
+    // Le dossier Windows contient la même page.
+    let zip = windows_zip(title, &levels, Some("b")).unwrap();
+    assert!(zip.starts_with(b"PK") && zip.windows(page.len()).any(|w| w == page.as_bytes()));
+    assert_eq!(file_name(title, true), "L'île & -co- -b- - Windows.zip");
+    assert_eq!(file_name(title, false), "L'île & -co- -b-.html");
 }

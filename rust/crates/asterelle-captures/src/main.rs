@@ -570,6 +570,46 @@ fn main() -> Result<()> {
                 s.level_key("escape", cx);
             })?;
             h.shot(window, &out.join(format!("atelier-2d-{theme}-{tag}.jpg")))?;
+            // Le même parcours avec ses mécaniques : règles, patrouille, plateforme, réglages.
+            h.with_shell(window, &shell, |s, _, cx| {
+                use asterelle_studios::levels::Level;
+                let Some(base) = s.level_draft().cloned() else { return };
+                let mut raw = base.to_json();
+                let extra = serde_json::json!({
+                    "logic": {
+                        "variables": [{"id": "cles", "name": "Clés trouvées", "scope": "level", "initial": 0}],
+                        "zones": [{"id": "clairiere", "name": "Clairière", "min": [2, 2], "max": [6, 5], "prompt": "Écouter les lucioles"}],
+                        "rules": [
+                            {"id": "r1", "trigger": "enter", "zone": "clairiere", "action": "message", "message": "La lumière vient du nord"},
+                            {"id": "r2", "trigger": "collect", "action": "add", "variable": "cles", "value": 1}
+                        ],
+                        "switches": [], "items": [], "collectibles": [], "slots": 6
+                    },
+                    "people": {
+                        "variants": [{"id": "nuit", "name": "Tenue de nuit", "color": "#8fb7ff", "speed": 80}],
+                        "player": "",
+                        "actors": [{"id": "lina", "name": "Lina", "start": 40, "end": 45, "travel": 1400, "radius": 1, "message": "Suis les cristaux", "variant": "nuit"}]
+                    },
+                    "jump": {"height": 18, "rise": 220, "fall": 180, "buffer": 120}
+                });
+                for (k, v) in extra.as_object().unwrap() {
+                    raw[k] = v.clone();
+                }
+                if let Some(level) = Level::parse(&format!("```asterelle-level\n{raw}\n```\n")) {
+                    s.replace_level(level, cx);
+                }
+            })?;
+            for (name, tab) in [("regles", asterelle_app::atelier2d::Tab::Logic), ("personnages", asterelle_app::atelier2d::Tab::People), ("jeu", asterelle_app::atelier2d::Tab::Game)] {
+                h.with_shell(window, &shell, |s, _, cx| s.set_level_tab(tab, cx))?;
+                h.shot(window, &out.join(format!("atelier-2d-{name}-{theme}-{tag}.jpg")))?;
+            }
+            h.with_shell(window, &shell, |s, w, cx| s.open_level_form("rule", "", w, cx))?;
+            h.shot(window, &out.join(format!("atelier-2d-fiche-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.close_form_public(w, cx);
+                s.undo_level(false, cx);
+                s.set_level_tab(asterelle_app::atelier2d::Tab::Check, cx);
+            })?;
             h.with_shell(window, &shell, |s, w, cx| s.open_form(asterelle_app::forms::Kind::NewLevel, w, cx))?;
             h.shot(window, &out.join(format!("nouveau-niveau-{theme}-{tag}.jpg")))?;
             h.with_shell(window, &shell, |s, w, cx| {
@@ -655,6 +695,7 @@ fn main() -> Result<()> {
                 s.reveal_study(cx);
             })?;
             h.shot(window, &out.join(format!("revisions-seance-{theme}-{tag}.jpg")))?;
+            study_tools(&mut h, window, &shell, &out, &format!("{theme}-{tag}"))?;
             h.with_shell(window, &shell, |s, _, cx| {
                 s.end_study(cx);
                 s.close_study(cx);
@@ -2174,6 +2215,8 @@ fn main() -> Result<()> {
                     s.toggle_homework_panel("practice", cx);
                     s.toggle_homework_panel("writing", cx);
                 })?;
+                h.settle(window)?;
+                h.with_shell(window, &shell, |s, _, _| s.scroll_homework_to_end())?;
                 h.shot(window, &out.join(format!("devoirs-texte-{theme}-{tag}.jpg")))?;
                 for section in ["timeline", "scores"] {
                     h.with_shell(window, &shell, |s, _, cx| {
@@ -2497,4 +2540,131 @@ fn sketch() -> Vec<Stroke> {
         out.push((PALETTE[4], 4., vec![(x, y - 9.), (x, y + 9.)]));
     }
     out
+}
+
+/// Coupe d’un œil dessinée pour l’exemple : globe, cornée, iris, cristallin et rétine.
+fn eye(path: &Path) -> Result<()> {
+    let (w, h) = (960u32, 640u32);
+    let ring = |x: f32, y: f32, cx: f32, cy: f32, rx: f32, ry: f32| ((x - cx) / rx).powi(2) + ((y - cy) / ry).powi(2);
+    let img = image::RgbImage::from_fn(w, h, |x, y| {
+        let (x, y) = (x as f32, y as f32);
+        let globe = ring(x, y, 500., 320., 270., 250.);
+        let c = if ring(x, y, 330., 320., 34., 92.) < 1. {
+            [186, 208, 214]
+        } else if (x - 296.).abs() < 9. && (40. ..150.).contains(&(y - 320.).abs()) {
+            [92, 120, 104]
+        } else if globe < 0.80 {
+            [244, 236, 224]
+        } else if globe < 0.88 && x > 420. {
+            [196, 96, 84]
+        } else if globe < 1. {
+            [222, 204, 188]
+        } else if ring(x, y, 262., 320., 74., 130.) < 1. && x < 270. {
+            [204, 222, 226]
+        } else if x > 740. && (y - 372.).abs() < 34. - (x - 740.) * 0.05 {
+            [214, 172, 120]
+        } else {
+            [252, 249, 243]
+        };
+        image::Rgb(c)
+    });
+    img.save(path)?;
+    Ok(())
+}
+
+/// Écrans des révisions autour des cartes : QCM, progrès, planning, paires, épreuve, chronomètre, schéma.
+fn study_tools(h: &mut Harness, window: AnyWindowHandle, shell: &Entity<Shell>, out: &Path, tag: &str) -> Result<()> {
+    use asterelle_studios::study::Rating;
+    let send = |h: &mut Harness, op: &'static str, texts: &'static [&'static str]| -> Result<()> {
+        h.with_shell(window, shell, |s, w, cx| {
+            s.end_study(cx);
+            s.open_study_form(op, None, None, w, cx);
+            if let Some(form) = s.form.clone() {
+                form.update(cx, |f, cx| {
+                    for (i, text) in texts.iter().enumerate() {
+                        f.set_field(i, text, cx);
+                    }
+                    f.submit(cx);
+                });
+            }
+        })?;
+        h.with_shell(window, shell, |s, _, _| s.notice = None)
+    };
+    // Une séance finie donne un bilan et un premier point de progrès.
+    h.with_shell(window, shell, |s, w, cx| {
+        s.end_study(cx);
+        s.start_study(false, w, cx);
+        s.set_study_response("Au foyer", "medium", cx);
+    })?;
+    h.shot(window, &out.join(format!("revisions-reponse-{tag}.jpg")))?;
+    for rating in [Rating::Known, Rating::Again, Rating::Easy] {
+        h.with_shell(window, shell, |s, w, cx| {
+            s.reveal_study(cx);
+            s.rate_study(rating, w, cx);
+        })?;
+    }
+    h.shot(window, &out.join(format!("revisions-bilan-{tag}.jpg")))?;
+    send(
+        h,
+        "import",
+        &["Question\tRéponse\tChapitre\nQue fait un miroir plan ?\tIl donne une image symétrique\tMiroirs\nUnité de la vergence\tDioptrie\tLentilles\nDéfaut corrigé par une lentille divergente\tMyopie\tŒil\nRôle du cristallin\tMettre au point\tŒil"],
+    )?;
+    h.with_shell(window, shell, |s, w, cx| {
+        let card = asterelle_studios::study::CardForm {
+            prompt: "Où se forme l’image nette dans l’œil ?".into(),
+            answer: "Sur la rétine".into(),
+            chapter: "Œil".into(),
+            choices: "Sur la cornée | Elle dévie la lumière mais ne la capte pas\nDans le cristallin | Il règle la mise au point\nSur l’iris | Il règle la quantité de lumière".into(),
+            ..Default::default()
+        };
+        s.run_submit(asterelle_app::forms::Submit::StudyCard { id: None, card: Box::new(card) }, w, cx);
+    })?;
+    h.with_shell(window, shell, |s, w, cx| {
+        s.notice = None;
+        s.start_quiz(w, cx);
+    })?;
+    h.shot(window, &out.join(format!("revisions-qcm-{tag}.jpg")))?;
+    h.with_shell(window, shell, |s, _, cx| s.answer_quiz(1, cx))?;
+    h.shot(window, &out.join(format!("revisions-qcm-corrige-{tag}.jpg")))?;
+    send(h, "exam", &["2026-12-21", "3"])?;
+    h.shot(window, &out.join(format!("revisions-planning-{tag}.jpg")))?;
+    h.with_shell(window, shell, |s, _, cx| s.open_study_panel("progress", cx))?;
+    h.shot(window, &out.join(format!("revisions-progres-{tag}.jpg")))?;
+    h.with_shell(window, shell, |s, _, cx| {
+        s.open_pairs(cx);
+        s.pick_pair(0, cx);
+        s.pick_pair(2, cx);
+        s.check_pairs(cx);
+    })?;
+    h.shot(window, &out.join(format!("revisions-paires-{tag}.jpg")))?;
+    send(h, "parts", &["Accroche et problématique", "60", "Poser la question avant de donner le plan"])?;
+    send(h, "parts", &["Expérience du banc d’optique", "240", ""])?;
+    send(h, "questions", &["Pourquoi une lentille convergente ?", "Elle forme une image réelle sur l’écran"])?;
+    send(h, "exercises", &["Construction de rayons", "25", "À faire en premier"])?;
+    send(h, "exercises", &["Problème sur la loupe", "45", ""])?;
+    send(h, "limit", &["90"])?;
+    h.with_shell(window, shell, |s, _, cx| s.open_study_panel("parts", cx))?;
+    h.shot(window, &out.join(format!("revisions-epreuve-{tag}.jpg")))?;
+    h.with_shell(window, shell, |s, _, cx| s.open_study_panel("exercises", cx))?;
+    h.shot(window, &out.join(format!("revisions-exercices-{tag}.jpg")))?;
+    h.with_shell(window, shell, |s, _, cx| s.open_rehearsal(0, cx))?;
+    h.shot(window, &out.join(format!("revisions-chrono-{tag}.jpg")))?;
+    let picture = std::env::temp_dir().join("asterelle-captures-oeil.png");
+    eye(&picture)?;
+    h.with_shell(window, shell, |s, w, cx| {
+        s.load_study_file("mask", &picture, w, cx);
+        s.set_mask_zone([30., 34., 9., 32.], "Cristallin", cx);
+        s.keep_mask_zone(cx);
+        s.set_mask_zone([70., 36., 12., 24.], "Rétine", cx);
+    })?;
+    h.shot(window, &out.join(format!("revisions-schema-{tag}.jpg")))?;
+    h.with_shell(window, shell, |s, w, cx| {
+        s.close_study(cx);
+        s.open_study("Projets/Révisions/Partiel d’optique/Partiel d’optique.md", w, cx);
+        s.set_study_today("2026-12-17");
+        s.new_study_card(w, cx);
+    })?;
+    h.shot(window, &out.join(format!("revisions-carte-{tag}.jpg")))?;
+    h.with_shell(window, shell, |s, w, cx| s.close_form_public(w, cx))?;
+    Ok(())
 }
