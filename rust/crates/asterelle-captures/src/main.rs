@@ -549,6 +549,26 @@ fn main() -> Result<()> {
             }
             h.with_shell(window, &shell, |s, w, cx| s.open_project("Projets/Révisions/Partiel d’optique/Partiel d’optique.md", w, cx))?;
             h.shot(window, &out.join(format!("projet-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                if let Some(p) = asterelle_studios::projects::Project::from_path("Projets/Révisions/Partiel d’optique/Partiel d’optique.md") {
+                    s.open_project_files(&p, w, cx);
+                }
+            })?;
+            h.shot(window, &out.join(format!("fichiers-projet-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                let source = "Lire le chapitre 3 en entier. Refaire les exercices 4 et 5 sans la correction. Préparer deux questions pour la séance de jeudi";
+                let steps = asterelle_studios::projects::split_directions(source).unwrap_or_default();
+                let path = "Projets/Révisions/Partiel d’optique/Partiel d’optique.md".into();
+                s.open_form(asterelle_app::forms::Kind::StepsReview { path, rev: None, source: source.into(), steps }, w, cx);
+            })?;
+            h.shot(window, &out.join(format!("projet-etapes-{theme}-{tag}.jpg")))?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                let options = ["Boîte de réception", "Partiel d’optique", "Carnet de croquis"].map(|o| (o.to_owned(), o.to_owned())).to_vec();
+                let place = asterelle_app::forms::Choice { title: "Destination".into(), options, selected: 1 };
+                let reply = "1. Revoir la réfraction avec un schéma\n2. Refaire les exercices 4 et 5\n3. Se tester sur dix cartes avant de dormir".into();
+                s.open_form(asterelle_app::forms::Kind::ClaudeResult { title: "Plan de révision du partiel".into(), reply, place }, w, cx);
+            })?;
+            h.shot(window, &out.join(format!("projet-reponse-{theme}-{tag}.jpg")))?;
             h.with_shell(window, &shell, |s, w, cx| s.open_form(asterelle_app::forms::Kind::NewProject { template: None }, w, cx))?;
             h.shot(window, &out.join(format!("nouveau-projet-{theme}-{tag}.jpg")))?;
             h.with_shell(window, &shell, |s, w, cx| s.close_form_public(w, cx))?;
@@ -711,21 +731,19 @@ fn main() -> Result<()> {
                 s.close_form_public(w, cx);
                 s.create_drawing("Nuit sur la colline", 900, 600, 96, w, cx);
             })?;
-            for (color, size, points) in sketch() {
+            for (color, size, kind, opacity, points) in sketch() {
                 h.with_shell(window, &shell, |s, w, cx| {
                     s.set_drawing_brush(color, size, cx);
+                    s.tune_drawing_brush(|b| (b.kind, b.opacity) = (kind, opacity), cx);
                     s.draw_stroke(&points, w, cx);
                 })?;
             }
             h.with_shell(window, &shell, |s, w, cx| s.add_drawing_layer(w, cx))?;
             h.with_shell(window, &shell, |s, w, cx| {
                 s.set_drawing_brush(asterelle_studios::drawing::PALETTE[1], 14., cx);
-                let moon: Vec<(f64, f64)> = (0..=40)
-                    .map(|i| {
-                        let a = -1.9 + 3.8 * f64::from(i) / 40.;
-                        (690. + 70. * a.cos(), 150. + 70. * a.sin())
-                    })
-                    .collect();
+                s.tune_drawing_brush(|b| (b.kind, b.opacity) = ("round", 1.), cx);
+                // Halo de lune, un cercle fermé.
+                let moon: Vec<(f64, f64)> = (0..=48).map(|i| f64::from(i) * std::f64::consts::PI / 24.).map(|a| (690. + 74. * a.cos(), 150. + 74. * a.sin())).collect();
                 s.draw_stroke(&moon, w, cx);
                 s.notice = None;
             })?;
@@ -734,6 +752,7 @@ fn main() -> Result<()> {
             if gestures != sketch().len() + 2 {
                 failures.push(format!("Dessin : {gestures} gestes au lieu de {} en {tag} ({theme})", sketch().len() + 2));
             }
+            drawing_studio(&mut h, window, &shell, &out, &format!("{theme}-{tag}"))?;
             h.with_shell(window, &shell, |s, _, cx| s.close_drawing(cx))?;
             // Montage du clip : repères, plans, extraits et sous-titres saisis par les formulaires.
             h.with_shell(window, &shell, |s, w, cx| s.open_montage("Projets/Montage vidéo/Clip de fin d’année/Clip de fin d’année.md", w, cx))?;
@@ -2506,12 +2525,11 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// Couleur, taille et points d’un trait du croquis.
-type Stroke = (u32, f64, Vec<(f64, f64)>);
+/// Couleur, taille, brosse, opacité et points d’un trait du croquis.
+type Stroke = (u32, f64, &'static str, f64, Vec<(f64, f64)>);
 
-/// Croquis de démonstration : collines, étoiles et un sentier, en pixels de la toile.
+/// Croquis de démonstration : nuit, collines, lune, étoiles et un sentier, en pixels de la toile.
 fn sketch() -> Vec<Stroke> {
-    use asterelle_studios::drawing::PALETTE;
     let wave = |base: f64, amp: f64, phase: f64| {
         (0..=45)
             .map(move |i| {
@@ -2520,26 +2538,131 @@ fn sketch() -> Vec<Stroke> {
             })
             .collect::<Vec<_>>()
     };
-    let mut out = vec![
-        (PALETTE[5], 36., wave(430., 26., 0.4)),
-        (PALETTE[3], 36., wave(500., 20., 2.1)),
-        (PALETTE[0], 14., wave(560., 12., 4.0)),
-        (
-            PALETTE[1],
-            4.,
-            (0..=30)
-                .map(|i| {
-                    let t = f64::from(i) / 30.;
-                    (300. + 260. * t, 590. - 150. * t + 30. * (t * 9.).sin())
-                })
-                .collect(),
-        ),
+    let line = |y: f64| vec![(0., y), (900., y)];
+    let mut out: Vec<Stroke> = vec![
+        (0x25243a, 180., "round", 1., line(80.)),
+        (0x2f2c49, 180., "round", 1., line(230.)),
+        (0x4a4266, 160., "round", 1., line(350.)),
+        (0xb490c5, 90., "grain", 0.5, wave(400., 8., 0.)),
+        (0xf0b495, 60., "grain", 0.55, wave(430., 6., 1.)),
+        (0x6b7baa, 120., "round", 1., wave(500., 26., 0.4)),
+        (0x4d5f86, 110., "round", 1., wave(560., 20., 2.1)),
+        (0x83a99b, 40., "grain", 0.6, wave(545., 18., 2.3)),
+        (0x25243a, 90., "round", 1., wave(610., 14., 4.0)),
+        (0xf5e6ca, 104., "round", 1., vec![(690., 150.)]),
+        (0xf0b495, 34., "grain", 0.45, vec![(668., 132.), (700., 176.)]),
+        (0xf5e6ca, 5., "round", 0.9, (0..=30).map(|i| f64::from(i) / 30.).map(|t| (300. + 260. * t, 590. - 150. * t + 30. * (t * 9.).sin())).collect()),
     ];
-    for (x, y) in [(120., 90.), (240., 160.), (380., 70.), (470., 200.), (820., 290.), (560., 110.)] {
-        out.push((PALETTE[4], 4., vec![(x - 9., y), (x + 9., y)]));
-        out.push((PALETTE[4], 4., vec![(x, y - 9.), (x, y + 9.)]));
+    for (x, y, r) in [(120., 90., 6.), (240., 160., 4.), (380., 70., 7.), (470., 200., 4.), (820., 290., 5.), (560., 110., 4.)] {
+        out.push((0xf5e6ca, 2.5, "round", 0.9, vec![(x - r, y), (x + r, y)]));
+        out.push((0xf5e6ca, 2.5, "round", 0.9, vec![(x, y - r), (x, y + r)]));
     }
     out
+}
+
+/// Sélection et repères, comparaison, couleurs, références, cadrages, tailles et tranches.
+fn drawing_studio(h: &mut Harness, window: AnyWindowHandle, shell: &Entity<Shell>, out: &Path, tag: &str) -> Result<()> {
+    let send = |h: &mut Harness, texts: &'static [&'static str]| -> Result<()> {
+        h.with_shell(window, shell, |s, _, cx| {
+            if let Some(form) = s.form.clone() {
+                form.update(cx, |f, cx| {
+                    for (i, text) in texts.iter().enumerate() {
+                        f.set_field(i, text, cx);
+                    }
+                    f.submit(cx);
+                });
+            }
+        })?;
+        h.with_shell(window, shell, |s, _, _| s.notice = None)
+    };
+    h.with_shell(window, shell, |s, w, cx| {
+        s.open_drawing_form("new-layer", None, w, cx);
+    })?;
+    h.shot(window, &out.join(format!("dessin-calque-{tag}.jpg")))?;
+    h.with_shell(window, shell, |s, w, cx| {
+        s.close_form_public(w, cx);
+        s.select_drawing_area(vec![[590., 60.], [700., 44.], [796., 92.], [800., 208.], [706., 258.], [594., 226.]], w, cx);
+        s.toggle_drawing_section("selection-toile", cx);
+        s.set_drawing_dial("maille-x", 62., w, cx);
+        s.set_drawing_dial("colonnes", 6., w, cx);
+        s.set_drawing_dial("lignes", 4., w, cx);
+        s.notice = None;
+    })?;
+    h.shot(window, &out.join(format!("dessin-selection-{tag}.jpg")))?;
+    h.with_shell(window, shell, |s, w, cx| {
+        s.clear_drawing_selection(w, cx);
+        s.toggle_drawing_section("selection-toile", cx);
+        s.set_drawing_dial("colonnes", 0., w, cx);
+        s.set_drawing_dial("lignes", 0., w, cx);
+        s.compare_drawing(Some(5), cx);
+        s.notice = None;
+    })?;
+    h.shot(window, &out.join(format!("dessin-historique-{tag}.jpg")))?;
+    h.with_shell(window, shell, |s, _, cx| {
+        s.toggle_drawing_section("historique-toile", cx);
+        s.open_color_board(cx);
+    })?;
+    h.shot(window, &out.join(format!("dessin-couleurs-{tag}.jpg")))?;
+    let photo = std::env::temp_dir().join("asterelle-captures-lune.png");
+    moon(&photo)?;
+    for (name, angle) in [("Lune de face", "0"), ("Lune de profil", "90")] {
+        h.with_shell(window, shell, |s, w, cx| {
+            s.open_references(cx);
+            s.load_drawing_reference(&photo, w, cx);
+            if let Some(form) = s.form.clone() {
+                form.update(cx, |f, cx| {
+                    f.set_field(0, name, cx);
+                    f.set_field(1, angle, cx);
+                    f.submit(cx);
+                });
+            }
+        })?;
+    }
+    h.with_shell(window, shell, |s, _, _| s.notice = None)?;
+    h.shot(window, &out.join(format!("dessin-references-{tag}.jpg")))?;
+    let crops: [&'static [&'static str]; 3] =
+        [&["Affiche carrée", "300", "0", "600", "600"], &["Bandeau", "0", "60", "900", "300"], &["Vignette", "560", "30", "260", "260"]];
+    for crop in crops {
+        h.with_shell(window, shell, |s, w, cx| s.open_drawing_form("crop", None, w, cx))?;
+        send(h, crop)?;
+    }
+    h.with_shell(window, shell, |s, _, cx| s.show_references(1, cx))?;
+    h.shot(window, &out.join(format!("dessin-cadrages-{tag}.jpg")))?;
+    for size in [&["Couverture du recueil", "900", "600"] as &'static [&'static str], &["Bannière du site", "1600", "400"]] {
+        h.with_shell(window, shell, |s, w, cx| s.open_drawing_form("size", None, w, cx))?;
+        send(h, size)?;
+    }
+    h.with_shell(window, shell, |s, _, cx| s.show_references(2, cx))?;
+    h.shot(window, &out.join(format!("dessin-tailles-{tag}.jpg")))?;
+    h.with_shell(window, shell, |s, w, cx| {
+        s.show_references(3, cx);
+        s.set_drawing_dial("tranches-colonnes", 3., w, cx);
+    })?;
+    h.shot(window, &out.join(format!("dessin-tranches-{tag}.jpg")))?;
+    let first = h.cx.update(|cx| shell.read(cx).current_drawing().and_then(|d| d.2?.references?.refs.first().map(|r| r.id.clone())));
+    h.with_shell(window, shell, |s, w, cx| s.float_reference(&first.unwrap_or_default(), w, cx))?;
+    h.shot(window, &out.join(format!("dessin-flottante-{tag}.jpg")))?;
+    std::fs::remove_file(photo).ok();
+    Ok(())
+}
+
+/// Lune photographiée pour l’exemple : disque éclairé de côté, quelques mers et cratères.
+fn moon(path: &Path) -> Result<()> {
+    let spots = [(210., 190., 52.), (290., 150., 34.), (250., 280., 44.), (330., 260., 22.), (180., 290., 18.)];
+    let picture = image::RgbaImage::from_fn(480, 480, |x, y| {
+        let (x, y) = (f64::from(x), f64::from(y));
+        let (dx, dy) = ((x - 240.) / 170., (y - 240.) / 170.);
+        let r = dx.hypot(dy);
+        if r > 1. {
+            return image::Rgba([24, 23, 36, 255]);
+        }
+        let light = ((1. - r * r).sqrt() * 0.75 - dx * 0.45 - dy * 0.2).clamp(0.08, 1.);
+        let dark = spots.iter().map(|(a, b, s): &(f64, f64, f64)| (1. - ((x - a).hypot(y - b) / s).min(1.)) * 0.35).fold(0., f64::max);
+        let v = light * (1. - dark);
+        image::Rgba([(236. * v) as u8, (226. * v) as u8, (206. * v) as u8, 255])
+    });
+    picture.save(path)?;
+    Ok(())
 }
 
 /// Coupe d’un œil dessinée pour l’exemple : globe, cornée, iris, cristallin et rétine.

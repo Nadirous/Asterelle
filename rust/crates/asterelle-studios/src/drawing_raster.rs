@@ -15,7 +15,7 @@ use crate::drawing::{Layer, Scene};
 const STEPS_BYTES: usize = 96 << 20;
 
 /// Zone de pixels, bornes de fin exclues.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rect {
     pub x0: usize,
     pub y0: usize,
@@ -62,6 +62,43 @@ impl Raster {
 
     pub fn full(&self) -> Rect {
         Rect { x0: 0, y0: 0, x1: self.w, y1: self.h }
+    }
+
+    /// Tout ce qui est peint passe dans une seule teinte, pour comparer des silhouettes.
+    pub fn silhouette(&mut self, color: [u8; 3]) {
+        for p in &mut self.px {
+            let a = u32::from(p[3]);
+            for (c, v) in p.iter_mut().zip(color) {
+                *c = ((u32::from(v) * a + 127) / 255) as u8;
+            }
+        }
+    }
+
+    /// Réduit l’image à `max` pixels de côté, en moyennant les pixels couverts.
+    pub fn shrink(&self, max: usize) -> Self {
+        let big = self.w.max(self.h);
+        if big <= max {
+            return self.clone();
+        }
+        let side = |v: usize| (v * max + big / 2).div_euclid(big).max(1);
+        let mut out = Self::new(side(self.w), side(self.h));
+        for y in 0..out.h {
+            let (y0, y1) = (y * self.h / out.h, ((y + 1) * self.h / out.h).max(y * self.h / out.h + 1));
+            for x in 0..out.w {
+                let (x0, x1) = (x * self.w / out.w, ((x + 1) * self.w / out.w).max(x * self.w / out.w + 1));
+                let mut sum = [0u32; 4];
+                for row in y0..y1 {
+                    for p in &self.px[row * self.w + x0..row * self.w + x1] {
+                        for (s, c) in sum.iter_mut().zip(p) {
+                            *s += u32::from(*c);
+                        }
+                    }
+                }
+                let n = ((y1 - y0) * (x1 - x0)) as u32;
+                out.px[y * out.w + x] = sum.map(|s| ((s + n / 2) / n) as u8);
+            }
+        }
+        out
     }
 
     fn clear(&mut self, r: Rect) {
@@ -621,7 +658,7 @@ impl View {
         let (s, c) = self.angle.to_radians().sin_cos();
         let (right, down) = ([c / self.scale, -s / self.scale], [s / self.scale, c / self.scale]);
         let smooth = self.scale > 1. && !self.sharp;
-        for y in part.y0..part.y1 {
+        let row = |y: usize, line: &mut [u8]| {
             for x in part.x0..part.x1 {
                 let mut sum = [0f32; 4];
                 let mut seen = 0f32;
@@ -653,8 +690,7 @@ impl View {
                         }
                     }
                 }
-                let at = (y * self.w + x) * 4;
-                let cell = &mut out[at..at + 4];
+                let cell = &mut line[x * 4..x * 4 + 4];
                 if seen == 0. {
                     cell.fill(0);
                     continue;
@@ -666,7 +702,29 @@ impl View {
                 }
                 cell.copy_from_slice(&[byte(color[2].min(255.)), byte(color[1].min(255.)), byte(color[0].min(255.)), byte(255. * seen / (n * n) as f32)]);
             }
+        };
+        if part.is_empty() {
+            return;
         }
+        let rows = &mut out[part.y0 * self.w * 4..part.y1 * self.w * 4];
+        // Une toile entière se partage entre quelques fils ; un trait reste sur le fil de l’écran.
+        let count = part.y1 - part.y0;
+        let fils = if count * (part.x1 - part.x0) * n * n < 200_000 { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get().min(8)) };
+        let step = count.div_ceil(fils);
+        let paint = |k: usize, block: &mut [u8]| {
+            for (i, line) in block.chunks_mut(self.w * 4).enumerate() {
+                row(part.y0 + k * step + i, line);
+            }
+        };
+        if fils == 1 {
+            return paint(0, rows);
+        }
+        std::thread::scope(|scope| {
+            for (k, block) in rows.chunks_mut(step * self.w * 4).enumerate() {
+                let paint = &paint;
+                scope.spawn(move || paint(k, block));
+            }
+        });
     }
 }
 
@@ -718,46 +776,49 @@ pub fn sample(pixels: &[u8]) -> Vec<String> {
 
 pub const HARMONIES: [(&str, &str); 3] = [("neighbors", "Couleurs voisines"), ("opposite", "Couleur complémentaire"), ("triad", "Trois teintes")];
 
-/// `Uy` : cinq couleurs accordées à celle de départ.
-pub fn harmony(color: &str, kind: &str) -> Vec<String> {
+/// `Vy` : teinte en degrés, saturation et clarté de 0 à 1.
+pub fn hsl(color: &str) -> [f64; 3] {
     let [r, g, b] = wide(color).map(|v| v / 255.);
     let (high, low) = (r.max(g).max(b), r.min(g).min(b));
     let (span, light) = (high - low, f64::midpoint(high, low));
-    let (hue, depth) = if span == 0. {
-        (0., 0.)
+    if span == 0. {
+        return [0., 0., light];
+    }
+    let h = if high == r {
+        (g - b) / span
+    } else if high == g {
+        (b - r) / span + 2.
     } else {
-        let h = if high == r {
-            (g - b) / span
-        } else if high == g {
-            (b - r) / span + 2.
-        } else {
-            (r - g) / span + 4.
-        };
-        ((h * 60.).rem_euclid(360.), span / (1. - (2. * light - 1.).abs()))
+        (r - g) / span + 4.
     };
+    [(h * 60.).rem_euclid(360.), span / (1. - (2. * light - 1.).abs()), light]
+}
+
+/// `Hy` : couleur écrite « #rrggbb ».
+pub fn from_hsl([h, s, l]: [f64; 3]) -> String {
+    let h = h.rem_euclid(360.);
+    let full = (1. - (2. * l - 1.).abs()) * s;
+    let half = full * (1. - ((h / 60.) % 2. - 1.).abs());
+    let base = match (h / 60.) as usize {
+        0 => [full, half, 0.],
+        1 => [half, full, 0.],
+        2 => [0., full, half],
+        3 => [0., half, full],
+        4 => [half, 0., full],
+        _ => [full, 0., half],
+    };
+    hex(base.map(|v| (v + l - full / 2.) * 255.))
+}
+
+/// `Uy` : cinq couleurs accordées à celle de départ.
+pub fn harmony(color: &str, kind: &str) -> Vec<String> {
+    let [hue, depth, light] = hsl(color);
     let turns: [(f64, f64); 5] = match kind {
         "opposite" => [(-18., 0.18), (0., 0.), (158., -0.05), (180., 0.09), (205., 0.21)],
         "triad" => [(0., 0.), (120., -0.08), (120., 0.17), (240., -0.08), (240., 0.15)],
         _ => [(-52., 0.12), (-25., -0.11), (0., 0.), (24., 0.1), (47., 0.18)],
     };
-    let depth = depth.clamp(0.24, 0.96);
-    turns
-        .into_iter()
-        .map(|(turn, lift)| {
-            let (h, l) = ((hue + turn).rem_euclid(360.), (light + lift).clamp(0.12, 0.88));
-            let full = (1. - (2. * l - 1.).abs()) * depth;
-            let half = full * (1. - ((h / 60.) % 2. - 1.).abs());
-            let base = match (h / 60.) as usize {
-                0 => [full, half, 0.],
-                1 => [half, full, 0.],
-                2 => [0., full, half],
-                3 => [0., half, full],
-                4 => [half, 0., full],
-                _ => [full, 0., half],
-            };
-            hex(base.map(|v| (v + l - full / 2.) * 255.))
-        })
-        .collect()
+    turns.into_iter().map(|(turn, lift)| from_hsl([hue + turn, depth.clamp(0.24, 0.96), (light + lift).clamp(0.12, 0.88)])).collect()
 }
 
 /// `Wy` : mélange de deux pigments, par absorption de la lumière.

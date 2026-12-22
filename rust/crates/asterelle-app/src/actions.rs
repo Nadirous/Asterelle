@@ -24,7 +24,14 @@ pub(crate) enum Op {
     Write { path: String, text: String, expected: Option<String> },
     Move { from: String, to: String, rev: String },
     Trash { path: String, rev: String },
+    /// Fichier du projet qui n’est pas une note.
+    TrashFile { path: String },
+    TrashProject { path: String, rev: String },
+    Import { main: String, notes: Vec<(String, String)> },
 }
+
+/// Dossier des captures et des réponses gardées.
+pub(crate) const INBOX: &str = "Boîte de réception";
 
 impl Shell {
     pub fn open_form(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
@@ -86,6 +93,14 @@ impl Shell {
                 let rev = self.revs.get(note.0).cloned().unwrap_or_default();
                 self.apply_op(Op::Move { from, to: to.clone(), rev }, Some(to), "Note déplacée", window, cx);
             }
+            Submit::ClaudeResult { folder, title, reply } => {
+                let path = asterelle_core::store::free_path(&self.vault, &folder, &title);
+                let name = path.rsplit('/').next().unwrap_or(&path).trim_end_matches(".md").to_owned();
+                self.coworking_open = false;
+                let write = Op::Write { path: path.clone(), text: format!("# {name}\n\n{reply}\n"), expected: None };
+                self.apply_op(write, Some(path), "Réponse enregistrée dans le coffre", window, cx);
+            }
+            Submit::ProjectFiles(act) => self.project_files_act(act, window, cx),
             Submit::Trash { note } => {
                 let path = self.vault.note(note).path.clone();
                 let rev = self.revs.get(note.0).cloned().unwrap_or_default();
@@ -100,6 +115,7 @@ impl Shell {
             Submit::Homework { base, book, op, id } => self.save_homework(*base, *book, op, id, window, cx),
             Submit::Task { source, text, created } => self.save_task(*source, text, created, window, cx),
             Submit::TaskSlot { source, day, time, slot } => self.reserve_slot(*source, day, time, slot, window, cx),
+            Submit::Drawing { base, outcome } => self.save_drawing_outcome(&base, outcome, window, cx),
             Submit::Study { base, outcome } => self.save_study_outcome(&base, outcome, window, cx),
             s @ Submit::Level { .. } => self.run_level_submit(s, cx),
             s @ Submit::Scene { .. } => self.submit_scene(s, window, cx),
@@ -114,7 +130,7 @@ impl Shell {
             Submit::VersionRestore => self.restore_versions(cx),
             Submit::Capture { text } => {
                 let stamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true).replace([':', '.'], "-");
-                let path = format!("Boîte de réception/Capture {stamp}.md");
+                let path = format!("{INBOX}/Capture {stamp}.md");
                 let body = format!("# Capture rapide\n\n{text}\n");
                 self.apply_op(Op::Write { path, text: body, expected: None }, None, "Idée ajoutée à la boîte de réception", window, cx);
             }
@@ -144,7 +160,19 @@ impl Shell {
             Submit::Portfolio { op, id, values, picks, remove } => self.save_portfolio(op, id, (values, picks), remove, window, cx),
             Submit::NewProject { title, template } => self.create_project(&title, template, window, cx),
             Submit::AddTask { path, title, due } => self.add_project_task(&path, &title, due.as_deref(), window, cx),
-            Submit::Steps { path, steps } => self.add_project_steps(&path, &steps, window, cx),
+            Submit::StepsReview { path, source, steps } => {
+                let rev = self.note_at(&path).and_then(|n| self.revs.get(n.0).cloned());
+                self.open_form(Kind::StepsReview { path, rev, source, steps }, window, cx);
+            }
+            Submit::Steps { path, steps, rev } => {
+                let now = self.note_at(&path).and_then(|n| self.revs.get(n.0).cloned());
+                if rev != now || self.drafts.get(&path).is_some() {
+                    self.notice = Some(Notice { text: "La fiche du projet a changé. Relis la consigne dans le projet à jour.".into(), problem: true });
+                    cx.notify();
+                    return;
+                }
+                self.add_project_steps(&path, &steps, window, cx)
+            }
         }
     }
 
@@ -182,6 +210,9 @@ impl Shell {
                 }),
                 Op::Move { from, to, rev } => store.relocate(&from, &to, &rev).map(|_| None),
                 Op::Trash { path, rev } => store.trash(&path, &rev).map(|_| None),
+                Op::TrashFile { path } => store.trash_file(&path).map(|_| None),
+                Op::TrashProject { path, rev } => store.trash_project(&path, &rev).map(|_| None),
+                Op::Import { main, notes } => store.import_project(&main, &notes).map(|_| None),
             };
             let loaded = store.refresh().ok().flatten().map(|l| (catalog(&l.vault), l));
             (outcome, loaded)
@@ -228,7 +259,18 @@ impl Shell {
                 let i = find(&notes, &from).ok_or("Note introuvable")?;
                 notes[i] = Note::new(to, notes[i].text.clone(), notes[i].modified);
             }
-            Op::Trash { path, .. } => {
+            Op::TrashProject { path, .. } => {
+                let folder = path[..path.rfind('/').map_or(0, |i| i + 1)].to_owned();
+                notes.retain(|n| !n.path.starts_with(&folder));
+            }
+            Op::Import { main, notes: added } => {
+                let folder = main[..main.rfind('/').map_or(0, |i| i + 1)].to_lowercase();
+                if notes.iter().any(|n| n.path.to_lowercase().starts_with(&folder)) {
+                    return Err("Un projet porte déjà ce nom dans le coffre.".into());
+                }
+                notes.extend(added.into_iter().map(|(p, t)| Note::new(p, t, today())));
+            }
+            Op::Trash { path, .. } | Op::TrashFile { path } => {
                 let i = find(&notes, &path).ok_or("Note introuvable")?;
                 notes.remove(i);
             }

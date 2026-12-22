@@ -193,8 +193,9 @@ fn drive(mut child: Child, request: &str, cancel: &Cancel, mut on_line: impl FnM
         let mut reader = BufReader::new(stdout);
         let mut total = 0usize;
         loop {
-            let mut line = String::new();
-            match reader.read_line(&mut line) {
+            // En octets : un texte illisible ne coupe pas la réponse.
+            let mut line = Vec::new();
+            match reader.read_until(b'\n', &mut line) {
                 Ok(0) | Err(_) => {
                     let _ = tx.send(Line::End);
                     break;
@@ -205,7 +206,7 @@ fn drive(mut child: Child, request: &str, cancel: &Cancel, mut on_line: impl FnM
                         let _ = tx.send(Line::TooLong);
                         break;
                     }
-                    if tx.send(Line::Text(line)).is_err() {
+                    if tx.send(Line::Text(String::from_utf8_lossy(&line).into_owned())).is_err() {
                         break;
                     }
                 }
@@ -505,6 +506,22 @@ mod tests {
         assert!(run(run_claude, &budget, work.path()).unwrap_err().starts_with("Budget"));
         let tool = fake(bin.path(), "claude-outil", &[r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash"}]}}"#], 0);
         assert_eq!(run(run_claude, &tool, work.path()).unwrap_err(), "Une demande d’outil a été refusée");
+    }
+
+    /// Une ligne illisible avant la réponse ne fait pas perdre la réponse.
+    #[test]
+    fn unreadable_bytes_before_the_answer_do_not_lose_it() {
+        let (bin, work) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let file = fake(
+            bin.path(),
+            "codex",
+            &[r#"{"type":"item.completed","item":{"type":"agent_message","text":"réponse"}}"#, r#"{"type":"turn.completed","usage":{"output_tokens":4}}"#],
+            0,
+        );
+        let script = std::fs::read_to_string(&file).unwrap().replacen("printf '%s\\n' '{", "printf '\\377\\376\\n'\nprintf '%s\\n' '{", 1);
+        assert!(script.contains("377"));
+        std::fs::write(&file, script).unwrap();
+        assert_eq!(run(run_codex, &file, work.path()), Ok(Answer { text: "réponse".into(), cost: None, tokens: Some(4) }));
     }
 
     #[test]

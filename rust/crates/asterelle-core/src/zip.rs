@@ -56,9 +56,58 @@ pub fn stored(files: &[(String, Vec<u8>)]) -> anyhow::Result<Vec<u8>> {
     Ok(out)
 }
 
+/// Relit une archive sans compression d’au plus `max_files` fichiers et `max_bytes` octets de contenu.
+/// Toute archive compressée, chiffrée, tronquée ou altérée est refusée.
+pub fn read_stored(bytes: &[u8], max_files: usize, max_bytes: usize) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
+    use anyhow::{Context, ensure};
+    let at = |from: usize, len: usize| from.checked_add(len).and_then(|to| bytes.get(from..to)).context("Archive tronquée");
+    let u16 = |from: usize| at(from, 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize);
+    let u32 = |from: usize| at(from, 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+    // Fin d’archive : cherchée depuis la fin, un commentaire fait 65 535 octets au plus.
+    let last = bytes.len().checked_sub(22).context("Archive tronquée")?;
+    let end = (last.saturating_sub(65_535)..=last).rev().find(|i| bytes[*i..].starts_with(b"PK\x05\x06")).context("Archive illisible")?;
+    let count = u16(end + 10)?;
+    ensure!(count <= max_files, "L’archive contient trop de fichiers.");
+    let (mut entry, mut total, mut out) = (u32(end + 16)?, 0usize, Vec::with_capacity(count));
+    for _ in 0..count {
+        ensure!(at(entry, 4)? == b"PK\x01\x02", "Archive illisible");
+        let (flags, method, crc) = (u16(entry + 8)?, u16(entry + 10)?, u32(entry + 16)?);
+        let (packed, size) = (u32(entry + 20)?, u32(entry + 24)?);
+        let (name, extra, comment) = (u16(entry + 28)?, u16(entry + 30)?, u16(entry + 32)?);
+        ensure!(flags & 1 == 0 && method == 0 && packed == size, "Archive compressée ou chiffrée");
+        total = total.saturating_add(size);
+        ensure!(total <= max_bytes, "Le contenu de l’archive est trop volumineux.");
+        let local = u32(entry + 42)?;
+        ensure!(at(local, 4)? == b"PK\x03\x04", "Archive illisible");
+        let data = at(local + 30 + u16(local + 26)? + u16(local + 28)?, size)?;
+        let mut check = flate2::Crc::new();
+        check.update(data);
+        ensure!(check.sum() as usize == crc, "Un fichier de l’archive est altéré.");
+        out.push((std::str::from_utf8(at(entry + 46, name)?)?.to_owned(), data.to_vec()));
+        entry += 46 + name + extra + comment;
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stored_archive_reads_back_and_damage_is_refused() {
+        let files = vec![("Projet/é.md".to_owned(), "Été".as_bytes().to_vec()), ("vide.md".to_owned(), Vec::new())];
+        let good = stored(&files).unwrap();
+        assert_eq!(read_stored(&good, 2, 100).unwrap(), files);
+        assert!(read_stored(&good, 1, 100).is_err());
+        assert!(read_stored(&good, 2, 4).is_err());
+        for cut in 0..good.len() {
+            assert!(read_stored(&good[..cut], 2, 100).is_err(), "coupée à {cut}");
+        }
+        let mut bad = good;
+        let at = bad.windows(3).position(|w| w == "Ét".as_bytes()).unwrap();
+        bad[at + 2] = b'T';
+        assert!(read_stored(&bad, 2, 100).unwrap_err().to_string().contains("altéré"));
+    }
 
     #[test]
     fn archive_is_read_back_by_an_other_tool() {

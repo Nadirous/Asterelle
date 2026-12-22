@@ -10,7 +10,10 @@ function Verifie($ok, $texte) {
   "ok   $texte"
 }
 function Lance($exe, [string[]]$arguments) {
-  $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru -Wait
+  # `-Wait` attendrait aussi l'application que le lanceur vient d'ouvrir : on n'attend que lui.
+  $p = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
+  $null = $p.Handle # sans cette lecture, ExitCode reste vide
+  if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "ÉCHEC : $exe $arguments ne rend pas la main" }
   return $p.ExitCode
 }
 

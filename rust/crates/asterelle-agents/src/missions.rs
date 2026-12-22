@@ -348,14 +348,14 @@ pub fn process(executable: PathBuf) -> Launch {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
-            let mut line = String::new();
+            let mut line = Vec::new();
             loop {
                 line.clear();
-                // Lignes de 2 Mo au plus : au-delà, la ligne est ignorée.
-                match reader.by_ref().take(2 * 1024 * 1024).read_line(&mut line) {
+                // Lignes de 2 Mo au plus : au-delà, la ligne est ignorée. Lues en octets : un texte illisible ne coupe pas la mission.
+                match reader.by_ref().take(2 * 1024 * 1024).read_until(b'\n', &mut line) {
                     Ok(0) | Err(_) => return,
                     Ok(_) => {
-                        if tx.send(line.trim_end().to_owned()).is_err() {
+                        if tx.send(String::from_utf8_lossy(&line).trim_end().to_owned()).is_err() {
                             return;
                         }
                     }
@@ -1088,6 +1088,47 @@ read rest
         assert_eq!(answer["response"]["response"]["behavior"], "allow");
         assert_eq!(answer["response"]["response"]["updatedInput"]["command"], "ls");
         desk.close();
+    }
+
+    /// A11.06 : messages coupés, abîmés et hors ordre ; rien n’arrête la lecture, l’erreur finale reste visible.
+    #[cfg(unix)]
+    #[test]
+    fn broken_and_out_of_order_output_never_hides_the_final_error() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("projet");
+        std::fs::create_dir(&project).unwrap();
+        let fake = dir.path().join("claude");
+        let script = r#"#!/bin/sh
+read init
+read user
+printf '\377\376 octets illisibles\n'
+echo 'ceci n’est pas du JSON'
+echo '{"type":"stream_event","event":'
+echo '[]'
+echo '{"type":"control_cancel_request","request_id":"jamais-vu"}'
+echo '{"type":"assistant","message":"mal formé"}'
+printf '{"type":"stream_event","parent_tool_use_id":null,"event":{"type":"content_block_delta","delta":{"type":"text_'
+sleep 0.05
+printf 'delta","text":"Début"}}}\n'
+echo '{"type":"stream_event","event":{"type":"content_block_stop"}}'
+echo '{"type":"result","subtype":"error_max_turns","is_error":true,"total_cost_usd":0.02}'
+echo '{"type":"control_request","request_id":"tard","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"ls"}}}'
+read rest
+"#;
+        std::fs::write(&fake, script).unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let desk = Desk::new(process(fake));
+        desk.choose(&project).unwrap();
+        desk.send("Vas-y", Options::default()).unwrap();
+        let s = wait(&desk, |s| s.state == State::Error);
+        assert_eq!(s.error, "Limite d’étapes atteinte. La session s’est arrêtée.");
+        assert_eq!(s.cost, Some(0.02));
+        assert!(s.lines.iter().any(|l| l.role == Role::Assistant && l.text == "Début"), "{:?}", s.lines);
+        std::thread::sleep(Duration::from_millis(80));
+        let s = desk.snapshot();
+        assert!(s.requests.is_empty(), "une demande arrivée après la fin n’est pas proposée");
+        assert_eq!(s.error, "Limite d’étapes atteinte. La session s’est arrêtée.");
     }
 
     #[test]

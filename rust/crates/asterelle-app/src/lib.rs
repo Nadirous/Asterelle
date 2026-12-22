@@ -17,6 +17,7 @@ mod bureau;
 mod chrome;
 pub mod duo;
 mod espaces;
+mod fichiers_projet;
 pub mod forms;
 mod guide;
 pub mod hotkey;
@@ -30,6 +31,10 @@ mod atelier2d_carte;
 mod atelier2d_fiches;
 mod atelier2d_vue;
 pub mod dessin;
+pub mod dessin_fiches;
+mod dessin_panneaux;
+mod dessin_toile;
+mod dessin_vue;
 pub mod cahier;
 pub mod montage;
 pub mod portefeuille;
@@ -335,6 +340,8 @@ pub struct Shell {
     pub coworking_open: bool,
     coworking_simulated: bool,
     /// Écriture demandée par une feuille, faite au prochain dessin (il faut la fenêtre).
+    /// Fiche à ouvrir au prochain dessin, demandée sans fenêtre sous la main.
+    pub(crate) pending_form: Option<forms::Kind>,
     pub(crate) pending_op: Option<(actions::Op, Option<String>, &'static str)>,
     pub(crate) agents: agents::AgentsState,
     /// Focus de la feuille : posé au prochain dessin, rendu au Shell à la fermeture.
@@ -473,6 +480,7 @@ impl Shell {
             coworking_open: false,
             coworking_simulated: simulated,
             pending_op: None,
+            pending_form: None,
             agents,
             sheet_focus: cx.focus_handle(),
             focus_sheet: false,
@@ -722,11 +730,14 @@ impl Shell {
         match event {
             CoworkingEvent::Close => self.coworking_open = false,
             CoworkingEvent::SaveResult(text) => {
-                // Comme la 0.8.2 : note « Réponse Claude Code … » dans la Boîte de réception.
+                // Comme la 0.8.2 : destination, titre et texte se relisent avant l’écriture.
                 let title = format!("Réponse Claude Code {}", chrono::Local::now().format("%Y-%m-%d %Hh%M"));
-                let path = asterelle_core::store::free_path(&self.vault, "Boîte de réception", &title);
-                let name = path.rsplit('/').next().unwrap_or(&path).trim_end_matches(".md").to_owned();
-                self.pending_op = Some((actions::Op::Write { path: path.clone(), text: format!("# {name}\n\n{}\n", text.trim()), expected: None }, None, "Réponse enregistrée dans le coffre."));
+                let mut options = vec![(actions::INBOX.to_owned(), actions::INBOX.to_owned())];
+                options.extend(self.project_cards().iter().map(|c| (c.project.folder.clone(), c.project.title.clone())));
+                let open = self.projets.open.as_deref().and_then(asterelle_studios::projects::Project::from_path);
+                let selected = open.and_then(|p| options.iter().position(|o| o.0 == p.folder)).unwrap_or(0);
+                let place = forms::Choice { title: "Destination".into(), options, selected };
+                self.pending_form = Some(forms::Kind::ClaudeResult { title, reply: text.trim().to_owned(), place });
             }
             CoworkingEvent::PickExecutable => {
                 let paths = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Choisir le fichier Claude Code".into()) });
@@ -1038,6 +1049,9 @@ impl Render for Shell {
         let scale = window.scale_factor();
         self.scene.update(cx, |s, cx| s.request((f32::from(viewport.width), f32::from(viewport.height)), scale, cx));
 
+        if let Some(kind) = self.pending_form.take() {
+            self.open_form(kind, window, cx);
+        }
         if let Some((op, open, done)) = self.pending_op.take() {
             self.apply_op(op, open, done, window, cx);
         }
@@ -1422,10 +1436,18 @@ mod tests {
         });
         cx.update(|w, _| w.refresh());
         cx.run_until_parked();
+        assert!(!dir.path().join("Boîte de réception").exists(), "rien avant la relecture");
+        let form = shell.read_with(cx, |s, _| s.form.clone().expect("fiche de la réponse"));
+        form.update(cx, |f, cx| f.set_field(0, "a/b", cx));
+        submit(&shell, cx);
+        assert!(shell.read_with(cx, |s, _| s.form.is_some()), "une barre oblique est refusée");
+        form.update(cx, |f, cx| f.set_field(0, "Plan de révision", cx));
+        submit(&shell, cx);
+        cx.run_until_parked();
         let saved: Vec<_> = std::fs::read_dir(dir.path().join("Boîte de réception")).unwrap().map(|e| e.unwrap().path()).collect();
         assert_eq!(saved.len(), 1);
         let text = std::fs::read_to_string(&saved[0]).unwrap();
-        assert!(text.starts_with("# Réponse Claude Code ") && text.ends_with("\n\nPlan proposé : lire, puis réviser\n"), "{text}");
+        assert!(text == "# Plan de révision\n\nPlan proposé : lire, puis réviser\n", "{text}");
         // Échap ferme la feuille ; la session reste pour la prochaine ouverture.
         cx.dispatch_action(palette::Fermer);
         shell.update(cx, |s, cx| {
@@ -1846,6 +1868,71 @@ mod tests {
     }
 
     #[gpui::test]
+    fn project_files_go_to_the_trash_and_travel_in_a_zip(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("coffre/Projets/Jeux/Lune");
+        std::fs::create_dir_all(folder.join("Images")).unwrap();
+        std::fs::write(folder.join("Lune.md"), "# Lune\n\n- [ ] Dessiner\n").unwrap();
+        std::fs::write(folder.join("Règles.md"), "# Règles\nSauter deux fois\n").unwrap();
+        std::fs::write(folder.join("Images/sol.png"), b"png").unwrap();
+        std::fs::write(dir.path().join("coffre/Autre.md"), "# Autre\n").unwrap();
+        let (shell, cx) = disk_shell(cx, dir.path());
+        let project = asterelle_studios::projects::Project::from_path("Projets/Jeux/Lune/Lune.md").unwrap();
+        let sheet = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| {
+            let form = shell.read_with(cx, |s, _| s.form.clone().expect("feuille ouverte"));
+            let forms::Kind::ProjectFiles(sheet) = form.read_with(cx, |f, _| f.kind.clone()) else { panic!("autre feuille") };
+            *sheet
+        };
+        let act = |shell: &Entity<Shell>, act, cx: &mut gpui::VisualTestContext| {
+            shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::ProjectFiles(act), w, cx));
+            cx.run_until_parked();
+        };
+        let notice = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()).unwrap_or_default());
+        use fichiers_projet::{Act, Sheet};
+        shell.update_in(cx, |s, w, cx| {
+            s.open_project(&project.path, w, cx);
+            s.open_project_files(&project, w, cx);
+        });
+        let Sheet::Files { files, .. } = sheet(&shell, cx) else { panic!() };
+        assert_eq!(files, ["Images/sol.png", "Règles.md"], "sans la fiche principale");
+
+        // Un fichier demande une confirmation, puis part à la corbeille.
+        let ask = Act::AskFile { project: project.clone(), file: "Images/sol.png".into() };
+        act(&shell, ask, cx);
+        assert!(folder.join("Images/sol.png").exists(), "rien avant la confirmation");
+        submit(&shell, cx);
+        cx.run_until_parked();
+        assert!(!folder.join("Images/sol.png").exists());
+        assert_eq!(notice(&shell, cx), "Fichier mis à la corbeille");
+        assert_eq!(std::fs::read_dir(dir.path().join("corbeille")).unwrap().count(), 1);
+
+        // L’archive refuse d’écraser le projet, puis le remet une fois parti.
+        let archive = dir.path().join("lune.zip");
+        std::fs::write(&archive, shell.read_with(cx, |s, _| s.project_archive(&project)).unwrap()).unwrap();
+        let import = |shell: &Entity<Shell>, cx: &mut gpui::VisualTestContext| {
+            shell.update_in(cx, |s, w, cx| s.check_project_archive(&archive, w, cx));
+            submit(shell, cx);
+            cx.run_until_parked();
+        };
+        import(&shell, cx);
+        assert_eq!(notice(&shell, cx), "Un projet porte déjà ce nom dans le coffre.");
+        act(&shell, Act::AskProject(project.clone()), cx);
+        assert!(folder.exists());
+        submit(&shell, cx);
+        cx.run_until_parked();
+        assert!(!folder.exists(), "{}", notice(&shell, cx));
+        assert_eq!(shell.read_with(cx, |s, _| (s.vault.len(), s.projets.open.clone())), (1, None), "seule l’autre note reste");
+        import(&shell, cx);
+        assert_eq!(notice(&shell, cx), "Projet importé");
+        assert_eq!(std::fs::read_to_string(folder.join("Règles.md")).unwrap(), "# Règles\nSauter deux fois\n");
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.open.clone()).as_deref(), Some("Projets/Jeux/Lune/Lune.md"));
+
+        std::fs::write(&archive, b"pas un zip").unwrap();
+        shell.update_in(cx, |s, w, cx| s.check_project_archive(&archive, w, cx));
+        assert!(notice(&shell, cx).starts_with("Impossible de lire ce ZIP"));
+    }
+
+    #[gpui::test]
     fn quick_capture_writes_to_the_inbox(cx: &mut TestAppContext) {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("coffre")).unwrap();
@@ -2095,6 +2182,35 @@ mod tests {
         assert!(bureau::card_height(1440.) <= 248.);
     }
 
+    /// A10.05 : deux projets du même modèle ; modifier l’un ne touche ni l’autre ni le modèle.
+    #[gpui::test]
+    fn projects_from_one_template_stay_independent(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("coffre")).unwrap();
+        let (shell, cx) = disk_shell(cx, dir.path());
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        let make = |title: &str, cx: &mut gpui::VisualTestContext| {
+            shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewProject { title: title.into(), template: Template::Study }, w, cx));
+            settle(cx);
+            dir.path().join(format!("coffre/Projets/Révisions/{title}/{title}.md"))
+        };
+        let (one, two) = (make("Optique", cx), make("Algèbre", cx));
+        let fresh = std::fs::read_to_string(&one).unwrap();
+        let other = std::fs::read(&two).unwrap();
+        assert_eq!(fresh.replace("Optique", "Algèbre").into_bytes(), other, "même modèle au départ");
+        let task = forms::Submit::AddTask { path: "Projets/Révisions/Optique/Optique.md".into(), title: "Rendre le TP".into(), due: None };
+        shell.update_in(cx, |s, w, cx| s.run_submit(task, w, cx));
+        settle(cx);
+        assert_ne!(std::fs::read_to_string(&one).unwrap(), fresh, "le premier projet a changé");
+        assert_eq!(std::fs::read(&two).unwrap(), other, "le second est intact");
+        let three = make("Chimie", cx);
+        assert_eq!(std::fs::read_to_string(three).unwrap(), fresh.replace("Optique", "Chimie"), "le modèle est intact");
+    }
+
     #[gpui::test]
     fn projects_live_in_the_vault_like_the_0_8_2(cx: &mut TestAppContext) {
         use asterelle_studios::projects::Template;
@@ -2142,9 +2258,31 @@ mod tests {
         let path = "Projets/Révisions/Optique/Optique.md".to_owned();
         shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::AddTask { path: path.clone(), title: "Rendre le TP".into(), due: Some("2026-12-18".into()) }, w, cx));
         settle(cx);
-        let steps = asterelle_studios::projects::split_directions("Lire le chapitre 3. Faire les exercices 4 et 5").unwrap();
-        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::Steps { path: path.clone(), steps }, w, cx));
+        shell.update_in(cx, |s, w, cx| s.open_form(forms::Kind::Steps { path: path.clone() }, w, cx));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        form.update(cx, |f, cx| {
+            f.set_field(0, "Lire le chapitre 3. Faire les exercices 4 et 5. Ranger le bureau", cx);
+            f.submit(cx);
+        });
         settle(cx);
+        // Relecture : une étape reformulée, une retirée ; rien n’est encore écrit.
+        assert!(!std::fs::read_to_string(&fiche).unwrap().contains("chapitre 3"));
+        let form = shell.read_with(cx, |s, _| s.form.clone().unwrap());
+        assert!(form.read_with(cx, |f, _| matches!(&f.kind, forms::Kind::StepsReview { steps, .. } if steps.len() == 3)));
+        form.update(cx, |f, cx| {
+            f.set_field(1, "Faire les exercices 4 et 5", cx);
+            f.set_field(2, " ", cx);
+            f.submit(cx);
+        });
+        settle(cx);
+        // Une fiche modifiée entre-temps n’est pas touchée.
+        let stale = forms::Submit::Steps { path: path.clone(), steps: vec!["Étape périmée".into()], rev: Some("ancienne".into()) };
+        shell.update_in(cx, |s, w, cx| s.run_submit(stale, w, cx));
+        settle(cx);
+        assert_eq!(
+            shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string())).as_deref(),
+            Some("La fiche du projet a changé. Relis la consigne dans le projet à jour.")
+        );
         let first = shell.read_with(cx, |s, _| s.project_cards()[0].overview.open.iter().find(|t| t.label == "Relire le cours").cloned().unwrap());
         shell.update_in(cx, |s, w, cx| s.toggle_project_task(&first, w, cx));
         settle(cx);
@@ -2988,6 +3126,246 @@ mod tests {
         );
         shell.update(cx, |s, cx| s.close_drawing(cx));
         shell.read_with(cx, |s, _| assert!(s.projets.drawing.is_none() && s.projets.open.as_deref() == Some(fiche.as_str())));
+    }
+
+    #[gpui::test]
+    fn the_drawing_studio_selects_blends_compares_and_exports_on_disk(cx: &mut TestAppContext) {
+        use asterelle_studios::drawing::Drawing;
+        use asterelle_studios::projects::Template;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Accueil.md"), "# Accueil\n").unwrap();
+        let (store, loaded) = asterelle_core::store::Store::open(dir.path(), &dir.path().join("..").join("recup-atelier-dessin")).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Theme::nuit());
+            init(cx);
+        });
+        let (shell, cx) = cx.add_window_view(|_, cx| {
+            Shell::new(Options { store: Some((store, loaded.revs)), reduced_motion: true, ..Options::memory(loaded.vault) }, cx)
+        });
+        cx.simulate_resize(gpui::size(px(1440.), px(900.)));
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewProject { title: "Carnet".into(), template: Template::Art }, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| {
+            s.open_drawing("Projets/Dessin/Carnet/Carnet.md", w, cx);
+            s.create_drawing("Lune", 400, 300, 144, w, cx);
+        });
+        settle(cx);
+        let file = dir.path().join("Projets/Dessin/Carnet/Toiles/Lune.md");
+        let read = || Drawing::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let notice = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.notice.as_ref().map(|n| n.text.to_string()));
+        let drag = |cx: &mut gpui::VisualTestContext, points: &[(f64, f64)]| {
+            let spots: Vec<_> = shell.read_with(cx, |s, _| {
+                let art = s.projets.drawing.as_ref().unwrap().art.borrow();
+                points.iter().map(|p| art.spot(p.0, p.1)).collect()
+            });
+            cx.simulate_mouse_down(spots[0], gpui::MouseButton::Left, gpui::Modifiers::default());
+            for p in &spots[1..] {
+                cx.simulate_mouse_move(*p, Some(gpui::MouseButton::Left), gpui::Modifiers::default());
+            }
+            cx.simulate_mouse_up(spots[spots.len() - 1], gpui::MouseButton::Left, gpui::Modifiers::default());
+        };
+        let pixel = |cx: &mut gpui::VisualTestContext, x: usize, y: usize| {
+            shell.read_with(cx, |s, _| {
+                let art = s.projets.drawing.as_ref().unwrap().art.borrow();
+                let flat = art.flat().unwrap();
+                flat.px[y * flat.w + x]
+            })
+        };
+
+        // Deux traits à la souris sans attendre : le second part dès que le premier est écrit.
+        drag(cx, &[(60., 60.), (120., 60.), (180., 60.)]);
+        drag(cx, &[(60., 120.), (180., 120.)]);
+        settle(cx);
+        let two = read();
+        assert_eq!((two.cursor, two.edits.len()), (2, 2), "les deux gestes sont dans la note");
+        assert_eq!(pixel(cx, 120, 60), [0x25, 0x24, 0x3a, 255], "la toile montre le trait");
+        assert_eq!(pixel(cx, 120, 90), [0; 4]);
+        assert!(shell.read_with(cx, |s, _| s.notice.is_none()), "un trait n’affiche pas d’avis");
+
+        // Échap abandonne le trait en cours, sans rien écrire.
+        shell.update_in(cx, |s, w, cx| {
+            let at = s.projets.drawing.as_ref().unwrap().art.borrow().spot(200., 200.);
+            s.drawing_down(at, w, cx);
+            s.cancel_stroke(cx);
+        });
+        settle(cx);
+        assert_eq!((pixel(cx, 200, 200), read().edits.len()), ([0; 4], 2));
+
+        // Lasso gardé dans la note, copie miroir sur son calque, puis maillage.
+        shell.update(cx, |s, _| s.projets.drawing.as_mut().unwrap().tool = dessin::Tool::Lasso);
+        drag(cx, &[(50., 50.), (190., 50.), (190., 130.), (50., 130.)]);
+        settle(cx);
+        assert_eq!(notice(cx).as_deref(), Some("Sélection conservée avec la toile"));
+        assert_eq!(read().selection.map(|s| s.len()), Some(4));
+        shell.update_in(cx, |s, w, cx| s.mirror_selection(true, w, cx));
+        settle(cx);
+        let scene = read().scene(4);
+        assert_eq!((scene.layers.len(), scene.layers[1].name.as_str(), scene.layers[1].strokes.len()), (2, "Copie miroir", 1));
+        shell.update_in(cx, |s, w, cx| {
+            s.set_drawing_dial("maille-x", 70., w, cx);
+            s.apply_drawing_mesh(w, cx);
+        });
+        settle(cx);
+        let meshed = read();
+        assert_eq!((meshed.edits[4]["type"].as_str(), meshed.edits[4]["x"].as_f64()), (Some("warp"), Some(0.7)));
+
+        // Réglages du calque : opacité écrite une seule fois, au relâchement.
+        let top = scene.layers[1].id.clone();
+        shell.update_in(cx, |s, w, cx| {
+            s.set_drawing_dial("opacite-calque", 40., w, cx);
+            s.change_drawing_layer(&top, |l| "multiply".clone_into(&mut l.blend), w, cx);
+            s.change_drawing_layer(&top, |l| "multiply".clone_into(&mut l.blend), w, cx);
+        });
+        settle(cx);
+        let set = read();
+        let layer = set.scene(set.cursor).layers[1].clone();
+        assert_eq!((layer.opacity, layer.blend.as_str(), set.edits.len()), (0.4, "multiply", 7), "rien n’est écrit pour un réglage inchangé");
+
+        // Fiches : groupe, calque rangé dedans, puis fiche refusée si la toile a bougé.
+        let fill = |cx: &mut gpui::VisualTestContext, op: &'static str, file: Option<String>, texts: &[&str], pick: Option<usize>| {
+            shell.update_in(cx, |s, w, cx| {
+                s.open_drawing_form(op, file, w, cx);
+                s.form.clone().unwrap().update(cx, |f, cx| {
+                    for (i, v) in texts.iter().enumerate() {
+                        f.set_field(i, v, cx);
+                    }
+                    if let Some(p) = pick {
+                        f.set_pick(0, p);
+                    }
+                });
+            });
+        };
+        let send = |cx: &mut gpui::VisualTestContext| {
+            let sent = shell.update_in(cx, |s, w, cx| match s.form.clone().unwrap().read(cx).build(cx) {
+                Ok(submit) => {
+                    s.close_form(w, cx);
+                    s.run_submit(submit, w, cx);
+                    None
+                }
+                Err(e) => {
+                    s.close_form(w, cx);
+                    Some(e)
+                }
+            });
+            settle(cx);
+            sent
+        };
+        fill(cx, "new-group", None, &["Décor"], None);
+        assert_eq!(send(cx), None);
+        fill(cx, "new-layer", None, &["Ciel"], Some(1));
+        assert_eq!(send(cx), None);
+        let now = read();
+        let scene = now.scene(now.cursor);
+        assert_eq!((scene.groups[1].name.as_str(), scene.layers[2].name.as_str(), scene.layers[2].group == scene.groups[1].id), ("Décor", "Ciel", true));
+        fill(cx, "edit-layer", None, &["Ciel du soir"], None);
+        shell.update_in(cx, |s, w, cx| s.draw_stroke(&[(300., 200.), (360., 240.)], w, cx));
+        settle(cx);
+        assert_eq!(send(cx), None);
+        assert_eq!(notice(cx).as_deref(), Some("La toile a changé. Rouvre ce formulaire."));
+        assert_eq!(read().scene(read().cursor).layers[2].name, "Ciel");
+
+        // Exports : toile entière, puis groupe seul.
+        let group = scene.groups[1].id.clone();
+        let (all, one) = shell.read_with(cx, |s, _| (s.drawing_png(None).unwrap(), s.drawing_png(Some(&group)).unwrap()));
+        assert_eq!((all.0.as_str(), one.0.as_str()), ("Lune", "Lune — Décor"));
+        let (all, one) = (image::load_from_memory(&all.1).unwrap().to_rgba8(), image::load_from_memory(&one.1).unwrap().to_rgba8());
+        assert_eq!(all.dimensions(), (400, 300));
+        assert!(one.get_pixel(330, 220).0[3] == 255 && one.get_pixel(60, 120).0[3] == 0 && all.get_pixel(60, 120).0[3] > 0);
+
+        // Historique : comparer une étape, y revenir, puis rétablir la suite.
+        let total = read().edits.len();
+        shell.update_in(cx, |s, w, cx| {
+            s.compare_drawing(Some(1), cx);
+            s.projets.drawing.as_mut().unwrap().vanishing = 2;
+            s.set_drawing_dial("rotation", 20., w, cx);
+        });
+        settle(cx);
+        assert_eq!(read().cursor, total, "comparer ne change rien");
+        shell.update_in(cx, |s, w, cx| s.seek_drawing(1, "", w, cx));
+        settle(cx);
+        assert_eq!((read().cursor, read().edits.len()), (1, total));
+        assert_eq!(pixel(cx, 120, 120), [0; 4], "le deuxième trait n’est plus montré");
+        shell.update_in(cx, |s, w, cx| s.seek_drawing(total, "", w, cx));
+        settle(cx);
+
+        // Atelier des couleurs : harmonie, image, couleurs gardées dans le profil.
+        shell.update(cx, |s, cx| {
+            s.open_color_board(cx);
+            s.explore_harmony("triad", cx);
+        });
+        settle(cx);
+        let photo = dir.path().join("..").join("asterelle-dessin-photo.png");
+        image::RgbaImage::from_fn(128, 128, |x, _| image::Rgba(if x < 64 { [200, 40, 40, 255] } else { [30, 60, 160, 255] })).save(&photo).unwrap();
+        shell.update(cx, |s, cx| s.load_palette_image(&photo, cx));
+        settle(cx);
+        assert_eq!(notice(cx).as_deref(), Some("2 couleurs prélevées"));
+        shell.update(cx, |s, cx| s.keep_drawing_colors(&["#c82828".into()], cx));
+        assert_eq!(shell.read_with(cx, |s, _| s.kv.lock().unwrap().read::<Vec<String>>("drawing-colors")), Some(vec!["#c82828".to_owned()]));
+
+        // Références, cadrages, tailles et tranches.
+        shell.update_in(cx, |s, w, cx| {
+            s.open_references(cx);
+            s.load_drawing_reference(&photo, w, cx);
+        });
+        shell.update(cx, |s, cx| {
+            s.form.clone().unwrap().update(cx, |f, cx| {
+                f.set_field(0, "Profil", cx);
+                f.set_field(1, "90", cx);
+            });
+        });
+        assert_eq!(send(cx), None);
+        fill(cx, "crop", None, &["Carré", "0", "0", "300", "301"], None);
+        assert_eq!(send(cx).as_deref(), Some("Le cadrage doit tenir dans la toile. Dix cadrages peuvent être comparés."));
+        fill(cx, "crop", None, &["Carré", "0", "0", "300", "300"], None);
+        assert_eq!(send(cx), None);
+        fill(cx, "size", None, &["Bannière", "400", "300"], None);
+        assert_eq!(send(cx), None);
+        let kept = read().references.unwrap();
+        assert_eq!((kept.refs[0].angle, kept.crops[0].w, kept.sizes[0].target.as_str()), (90, 300., "Projets/Dessin/Carnet/Toiles/Lune.md"));
+        for tab in 0..4 {
+            shell.update(cx, |s, cx| s.show_references(tab, cx));
+            settle(cx);
+        }
+        let (name, zip) = shell.update(cx, |s, _| s.slice_archive().unwrap());
+        assert_eq!(name, "Lune - tranches");
+        let text = String::from_utf8_lossy(&zip);
+        assert!(text.contains("ligne-2-colonne-2.png") && text.contains("ligne-1-colonne-2.png;200;0;200;150"));
+        let id = kept.refs[0].id.clone();
+        shell.update_in(cx, |s, w, cx| s.float_reference(&id, w, cx));
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.remove_reference(&id, w, cx));
+        settle(cx);
+        assert!(read().references.unwrap().refs.is_empty() && shell.read_with(cx, |s, _| s.projets.drawing.as_ref().unwrap().float.is_none()));
+
+        // La note change ailleurs pendant un trait : le trait est perdu, pas la version récente.
+        let text = std::fs::read_to_string(&file).unwrap();
+        let mut newer = Drawing::parse(&text).unwrap();
+        newer.cursor = 1;
+        let rev = shell.read_with(cx, |s, _| s.revs.get(s.note_at("Projets/Dessin/Carnet/Toiles/Lune.md").unwrap().0).cloned());
+        shell.update_in(cx, |s, w, cx| {
+            let at = s.projets.drawing.as_ref().unwrap().art.borrow().spot(200., 200.);
+            s.projets.drawing.as_mut().unwrap().tool = dessin::Tool::Brush;
+            s.drawing_down(at, w, cx);
+            s.apply_op(actions::Op::Write { path: "Projets/Dessin/Carnet/Toiles/Lune.md".into(), text: newer.write_into(&text), expected: rev }, None, "", w, cx);
+        });
+        settle(cx);
+        assert_eq!(notice(cx).as_deref(), Some("La toile a changé pendant le geste. Recommence le trait sur la version à jour."));
+        assert_eq!(read(), newer);
+
+        // Fermer juste après un trait ne le perd pas.
+        shell.update_in(cx, |s, w, cx| {
+            s.draw_stroke(&[(10., 10.), (30., 30.)], w, cx);
+            s.close_drawing(cx);
+        });
+        settle(cx);
+        assert_eq!((read().cursor, shell.read_with(cx, |s, _| s.projets.drawing.is_none())), (2, true));
+        let _ = std::fs::remove_file(photo);
     }
 
     #[gpui::test]

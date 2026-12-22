@@ -523,6 +523,49 @@ impl DiskVault {
         Ok(())
     }
 
+    /// Envoie dans la corbeille un fichier qui n’est pas une note (image, son, export).
+    pub fn trash_file(&self, relative: &str, send: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+        let _guard = self.serial.lock().unwrap();
+        let file = self.secure_path(relative, false, false)?;
+        send(&file)?;
+        self.cache.lock().unwrap().remove(relative);
+        Ok(())
+    }
+
+    /// Ajoute les notes d’un projet importé dans un dossier neuf ; un échec retire tout ce qui vient d’être créé.
+    pub fn import_project(&self, main: &str, notes: &[(String, String)]) -> Result<()> {
+        let _guard = self.serial.lock().unwrap();
+        let folder = validate_path(main, true)?.rsplit_once('/').context("Choisis un ZIP de projet valide.")?.0;
+        let (base, name) = folder.rsplit_once('/').context("Choisis un ZIP de projet valide.")?;
+        let mut seen = std::collections::HashSet::new();
+        for (path, _) in notes {
+            let inside = validate_path(path, true)?.strip_prefix(folder).is_some_and(|r| r.starts_with('/'));
+            if !inside || !seen.insert(fold(path)) {
+                bail!("Ce ZIP contient des fichiers incompatibles.");
+            }
+        }
+        if !notes.iter().any(|(p, _)| p == main) {
+            bail!("La fiche principale manque dans le ZIP.");
+        }
+        let parent = self.secure_path(&format!("{base}/Transfert.md"), true, true)?.parent().unwrap().to_owned();
+        for entry in fs::read_dir(&parent)? {
+            if fold(&entry?.file_name().to_string_lossy()) == fold(name) {
+                bail!("Un projet porte déjà ce nom dans le coffre.");
+            }
+        }
+        let destination = parent.join(name);
+        fs::create_dir(&destination)?;
+        let write = || -> Result<()> {
+            for (path, text) in notes {
+                let file = self.secure_path(path, true, true)?;
+                OpenOptions::new().write(true).create_new(true).open(&file)?.write_all(text.as_bytes())?;
+            }
+            Ok(())
+        };
+        // Le dossier vient d’être créé ici : le retirer en entier ne touche aucun fichier d’avant.
+        write().inspect_err(|_| drop(fs::remove_dir_all(&destination)))
+    }
+
     /// Crée le coffre embarqué une seule fois ; les notes déjà modifiées ne sont jamais réécrites.
     pub fn bundled(folder: &Path, recovery: &Path, notes: &[(String, String, f64, f64)], marker: &str) -> Result<Self> {
         fs::create_dir_all(folder)?;

@@ -113,17 +113,30 @@ impl Store {
         self.disk.relocate(path, next, expected)
     }
 
+    /// Corbeille du système, ou dossier choisi par `set_trash_folder`.
+    fn send_to_trash(&self, file: &Path) -> Result<()> {
+        let Some(dir) = self.trash_folder() else { return system_trash(file) };
+        fs::create_dir_all(&dir)?;
+        let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        fs::rename(file, dir.join(format!("{}-{name}", uuid::Uuid::new_v4())))?;
+        Ok(())
+    }
+
     pub fn trash(&self, path: &str, expected: &str) -> Result<PathBuf> {
-        let folder = self.trash_folder.lock().unwrap().clone();
-        match folder {
-            None => self.disk.trash(path, expected, system_trash),
-            Some(dir) => self.disk.trash(path, expected, |file| {
-                fs::create_dir_all(&dir)?;
-                let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                fs::rename(file, dir.join(format!("{}-{name}", uuid::Uuid::new_v4())))?;
-                Ok(())
-            }),
-        }
+        self.disk.trash(path, expected, |file| self.send_to_trash(file))
+    }
+
+    pub fn trash_file(&self, path: &str) -> Result<()> {
+        self.disk.trash_file(path, |file| self.send_to_trash(file))
+    }
+
+    /// Met à la corbeille le dossier entier du projet dont `main` est la fiche.
+    pub fn trash_project(&self, main: &str, expected: &str) -> Result<()> {
+        self.disk.trash_project(main, expected, |folder| self.send_to_trash(folder))
+    }
+
+    pub fn import_project(&self, main: &str, notes: &[(String, String)]) -> Result<()> {
+        self.disk.import_project(main, notes)
     }
 
     pub fn trash_folder(&self) -> Option<PathBuf> {

@@ -302,6 +302,11 @@ pub fn scan(root: &Path, folder: &str) -> Vec<Value> {
     scan_with(root, folder, media_type)
 }
 
+/// Tous les fichiers du dossier (`scanProjectFiles`).
+pub fn scan_files(root: &Path, folder: &str) -> Vec<Value> {
+    scan_with(root, folder, |_| Some("file"))
+}
+
 /// Versions jouables du dossier (`scanAssets(…, true)` : `.rbxl`, `.rbxlx`, `.html`, `.zip`).
 pub fn scan_builds(root: &Path, folder: &str) -> Vec<Value> {
     scan_with(root, folder, |p| {

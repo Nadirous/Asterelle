@@ -493,7 +493,11 @@ impl Shell {
                     .when(count > 0, |d| d.child(meta(if count == 1 { "1 projet".to_owned() } else { format!("{count} projets") }, cx))),
             )
             .child(starters)
-            .child(div().flex().child(filters))
+            .child(
+                div().flex().flex_wrap().items_center().justify_between().gap(space::S2).child(filters).child(
+                    button("importer-projet", "Importer un projet", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, w, cx| this.pick_project_archive(w, cx))),
+                ),
+            )
             .child(div().id("projets-grille").child(grid).children(empty))
             .children(more.map(|b| div().flex().child(b)))
             .into_any_element()
@@ -642,6 +646,11 @@ impl Shell {
             )
             .child(
                 div().flex().gap(space::S2).child(
+                    button("fichiers-projet", "Fichiers", ButtonKind::Ghost, cx).child(icon(Icon::Folder, 16., t.text_secondary)).flex_row_reverse().on_click(cx.listener({
+                        let project = project.clone();
+                        move |this, _, w, cx| this.open_project_files(&project, w, cx)
+                    })),
+                ).child(
                     button("archiver-projet", if o.archived { "Réactiver le projet" } else { "Archiver le projet" }, ButtonKind::Ghost, cx)
                         .child(icon(if o.archived { Icon::ArchiveRestore } else { Icon::Archive }, 16., t.text_secondary))
                         .flex_row_reverse()

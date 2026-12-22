@@ -30,6 +30,7 @@ pub mod levels;
 pub mod mechanics;
 pub mod montage;
 pub mod play;
+pub mod project_zip;
 pub mod projects;
 pub mod release_kit;
 pub mod roblox;
