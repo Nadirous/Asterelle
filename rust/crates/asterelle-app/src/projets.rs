@@ -49,6 +49,8 @@ pub(crate) struct ProjetsState {
     pub one_at_a_time: bool,
     pub focus: usize,
     pub show_done: bool,
+    /// « Documents de référence », au-dessus de tout projet.
+    pub library: Option<crate::bibliotheque::LibraryState>,
     /// Atelier 2D ouvert pour le projet de jeu.
     pub levels: Option<crate::atelier2d::LevelsState>,
     /// Cartes de révision ouvertes pour le projet de cours.
@@ -228,6 +230,9 @@ impl Shell {
     }
 
     pub(crate) fn render_projets(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.library_is_current() {
+            return self.render_library(window, cx);
+        }
         if self.projets.levels.is_some() {
             return self.render_levels(window, cx);
         }

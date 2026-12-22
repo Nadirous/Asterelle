@@ -23,6 +23,7 @@ pub mod game_release;
 pub mod game_screens;
 pub mod game_story;
 pub mod game_tests;
+pub mod library;
 pub mod layout;
 pub mod layout_pdf;
 pub mod level_export;

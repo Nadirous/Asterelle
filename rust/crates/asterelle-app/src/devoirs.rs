@@ -363,6 +363,12 @@ impl Shell {
                 .aria_selected(open.contains("methods"))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_homework_panel("methods", cx))),
         );
+        actions = actions.child(
+            button("pages-manuel", "Pages de manuel", ButtonKind::Secondary, cx)
+                .child(icon(Icon::File, 16., t.text_secondary))
+                .flex_row_reverse()
+                .on_click(cx.listener(|this, _, w, cx| this.open_library(w, cx))),
+        );
         if book.is_some() && !journal {
             actions = actions.child(
                 button("cahier-suivi", "Cahier de suivi", ButtonKind::Secondary, cx)

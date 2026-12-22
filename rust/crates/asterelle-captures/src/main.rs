@@ -184,6 +184,41 @@ fn lanceur(h: &mut Harness, out: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Deux documents écrits pour les captures ; le dernier est celui qu’on lit.
+fn demo_documents() -> Vec<(&'static str, Vec<u8>)> {
+    use asterelle_studios::library::sample_pdf;
+    let page = |n: u32| -> Vec<(u32, String)> {
+        vec![
+            (12, format!("Chapitre 3, page {n}")),
+            (30, "La réfraction".into()),
+            (14, " ".into()),
+            (14, "Quand la lumière passe de l’air au verre, elle change de direction.".into()),
+            (14, "On mesure les angles par rapport à la normale, la droite".into()),
+            (14, "perpendiculaire à la surface au point d’incidence.".into()),
+            (14, " ".into()),
+            (20, "Loi de Snell-Descartes".into()),
+            (16, "n1 × sin i1 = n2 × sin i2".into()),
+            (14, " ".into()),
+            (14, "n1 et n2 sont les indices des deux milieux. L’air a un indice".into()),
+            (14, "proche de 1, l’eau 1,33 et le verre courant 1,5.".into()),
+            (14, " ".into()),
+            (20, "Exercices".into()),
+            (14, "1. Un rayon arrive sur l’eau avec un angle de 30°. Calcule l’angle".into()),
+            (14, "    du rayon réfracté.".into()),
+            (14, "2. Le rayon sort du verre vers l’air. À partir de quel angle".into()),
+            (14, "    n’y a-t-il plus de rayon réfracté ?".into()),
+            (14, "3. Trace la marche du rayon à travers un prisme d’angle 60°.".into()),
+        ]
+    };
+    let pages: Vec<Vec<(u32, String)>> = (42..46).map(page).collect();
+    let lines: Vec<Vec<(u32, &str)>> = pages.iter().map(|p| p.iter().map(|(s, t)| (*s, t.as_str())).collect()).collect();
+    let refs: Vec<&[(u32, &str)]> = lines.iter().map(Vec::as_slice).collect();
+    vec![
+        ("Annales de philosophie.pdf", sample_pdf(&[&[(24, "Sujets"), (14, "La liberté suppose-t-elle des règles ?")]])),
+        ("Physique, chapitre 3.pdf", sample_pdf(&refs)),
+    ]
+}
+
 fn main() -> Result<()> {
     let out = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| "captures/apres".into()));
     std::fs::create_dir_all(&out)?;
@@ -2245,6 +2280,37 @@ fn main() -> Result<()> {
                     h.shot(window, &out.join(format!("devoirs-suivi-{section}-{theme}-{tag}.jpg")))?;
                 }
             }
+            h.close(window)?;
+        }
+        // Documents de référence : manuel en PDF, annoté, avec sa recherche.
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let (handle, shell) = h.open(w, hgt, demo::vault())?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| s.open_library(w, cx))?;
+            if tag == "1440x900" {
+                h.shot(window, &out.join(format!("documents-vide-{theme}-{tag}.jpg")))?;
+            }
+            for (name, pdf) in demo_documents() {
+                h.with_shell(window, &shell, |s, _, cx| s.import_library_document(name.into(), pdf, cx))?;
+                for _ in 0..200 {
+                    h.settle(window)?;
+                    if h.cx.update(|cx| shell.read(cx).library_ready()) {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+            }
+            if !h.cx.update(|cx| shell.read(cx).library_ready()) {
+                failures.push(format!("Documents : page non affichée en {tag} ({theme})"));
+            }
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.tag_library_document("Physique, première", cx);
+                s.mark_library_page((84, 30), "À savoir réciter", w, cx);
+                s.mark_library_page((84, 56), "Refaire avec un prisme", w, cx);
+            })?;
+            h.shot(window, &out.join(format!("documents-{theme}-{tag}.jpg")))?;
             h.close(window)?;
         }
         // Scène 3D d’un projet Jeu : phare, maison, rochers, notes et vues.

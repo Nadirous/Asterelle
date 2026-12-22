@@ -323,6 +323,10 @@ impl Shell {
                 let path = this.vault.note(note).path.clone();
                 this.open_form(crate::forms::Kind::Rename { note, path }, w, cx);
             })))
+            .child(entry("plus-documents", Icon::BookOpen, "Documents de référence").on_click(cx.listener(|this, _, w, cx| {
+                this.more_open = false;
+                this.open_library(w, cx);
+            })))
             .child(entry("plus-nouvelle", Icon::FilePlus, "Nouvelle note").on_click(cx.listener(|this, _, w, cx| {
                 this.more_open = false;
                 this.open_form(crate::forms::Kind::NewNote, w, cx);

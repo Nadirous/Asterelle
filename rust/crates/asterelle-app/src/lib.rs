@@ -4,6 +4,7 @@
 //! `asterelle_core::store`, sur l’exécuteur d’arrière-plan.
 
 mod actions;
+mod bibliotheque;
 mod brouillons;
 pub mod agenda;
 pub mod agenda_outils;
@@ -37,6 +38,7 @@ mod dessin_toile;
 mod dessin_vue;
 pub mod cahier;
 pub mod montage;
+mod ocr;
 pub mod portefeuille;
 pub mod projets;
 pub mod revisions;
@@ -849,6 +851,7 @@ impl Shell {
             Command::Assistant => self.open_assistant(cx),
             Command::Coworking => self.open_coworking(cx),
             Command::Invitation => self.open_invitation(window, cx),
+            Command::Library => self.open_library(window, cx),
             Command::FocusClock => self.open_focus_clock(window, cx),
             Command::Memoire(tab) => self.open_memoire(tab, cx),
             Command::ToggleTheme => self.toggle_theme(cx),
@@ -7048,5 +7051,85 @@ mod tests {
         let text = read("Physique.md");
         assert!(text.starts_with("# Physique\n\n- [ ] Apprendre la formule <!-- asterelle-task "), "{text}");
         assert_eq!(asterelle_studios::taskboard::cards("Physique.md", &text)[0].meta.excerpt.as_deref(), Some("n = c / v"));
+    }
+
+    #[gpui::test]
+    fn reference_documents_are_kept_read_marked_and_turned_into_notes(cx: &mut TestAppContext) {
+        use asterelle_studios::library;
+        let dir = tempfile::tempdir().unwrap();
+        let coffre = dir.path().join("coffre");
+        std::fs::create_dir_all(&coffre).unwrap();
+        std::fs::write(coffre.join("Accueil.md"), "# Accueil\n").unwrap();
+        let (shell, cx) = profile_shell(cx, dir.path());
+        shell.update_in(cx, |s, w, cx| s.use_vault(coffre.clone(), false, w, cx));
+        cx.run_until_parked();
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        let status = |cx: &mut gpui::VisualTestContext| shell.read_with(cx, |s, _| s.projets.library.as_ref().and_then(|st| st.status.clone()).map(|(t, p)| (t.to_string(), p)));
+        shell.update_in(cx, |s, w, cx| s.go(View::Notes, w, cx));
+        shell.update_in(cx, |s, w, cx| s.open_library(w, cx));
+        settle(cx);
+        let pdf = library::sample_pdf(&[&[(24, "Optique"), (12, "La lumière se propage en ligne droite.")], &[(12, "L’indice du verre vaut 1,5.")], &[]]);
+        shell.update(cx, |s, cx| s.import_library_document("Physique 1re.pdf".into(), pdf, cx));
+        settle(cx);
+        assert_eq!(status(cx), Some((bibliotheque::SAVED_PDF.into(), false)));
+        shell.read_with(cx, |s, _| {
+            assert!(s.library_ready());
+            let d = s.library_document().unwrap();
+            assert_eq!((d.title.as_str(), d.count, d.text(2)), ("Physique 1re", 3, "L’indice du verre vaut 1,5."));
+        });
+        // Un fichier refusé laisse la bibliothèque comme elle était.
+        shell.update(cx, |s, cx| s.import_library_document("liste.txt".into(), b"du texte, rien qu'un peu de texte".to_vec(), cx));
+        settle(cx);
+        assert_eq!(status(cx), Some((library::BAD_KIND.into(), true)));
+        assert_eq!(shell.read_with(cx, |s, _| s.projets.library.as_ref().unwrap().rows.len()), 1);
+        // Un clic sur la page choisit la place de l’annotation.
+        let paper = cx.debug_bounds("page-document").expect("page affichée");
+        cx.simulate_click(paper.origin + gpui::point(paper.size.width * 0.25, paper.size.height * 0.1), gpui::Modifiers::none());
+        settle(cx);
+        cx.simulate_input("À apprendre");
+        settle(cx);
+        shell.update_in(cx, |s, w, cx| s.annotate_library_page(w, cx));
+        let marks = shell.read_with(cx, |s, _| s.library_document().unwrap().marks.clone());
+        assert_eq!(marks, [library::Mark { x: 25, y: 10, text: "À apprendre".into(), page: 1 }]);
+        // Le numéro tapé tourne la page ; un numéro hors du document ne fait rien.
+        let number = shell.read_with(cx, |s, _| s.projets.library.as_ref().unwrap().reader.as_ref().unwrap().number.clone());
+        for (typed, page) in [("2", 2), ("9", 2)] {
+            number.update(cx, |e, cx| e.set_text(typed, cx));
+            settle(cx);
+            assert_eq!(shell.read_with(cx, |s, _| s.projets.library.as_ref().unwrap().reader.as_ref().unwrap().page), page);
+        }
+        shell.update(cx, |s, cx| s.tag_library_document("Première, optique", cx));
+        shell.update_in(cx, |s, w, cx| s.close_library(w, cx));
+        settle(cx);
+        assert!(shell.read_with(cx, |s, _| s.view == View::Notes && s.projets.library.is_none()), "retour à l’écran de départ");
+        // Rouverte, la bibliothèque a tout gardé, et la recherche ouvre la bonne page.
+        shell.update_in(cx, |s, w, cx| s.open_library(w, cx));
+        shell.update(cx, |s, cx| s.search_library("INDICE verre", cx));
+        settle(cx);
+        let row = cx.debug_bounds("document-0").expect("document trouvé");
+        cx.simulate_click(row.center(), gpui::Modifiers::none());
+        settle(cx);
+        shell.read_with(cx, |s, _| {
+            let d = s.library_document().unwrap();
+            assert_eq!((d.tags.as_str(), d.marks.len()), ("Première, optique", 1));
+            assert_eq!(s.projets.library.as_ref().unwrap().reader.as_ref().unwrap().page, 2);
+        });
+        // La page devient une note, sans écraser la première.
+        for name in ["Physique 1re - page 2.md", "Physique 1re - page 2 2.md"] {
+            shell.update_in(cx, |s, w, cx| s.open_library(w, cx));
+            let id = shell.read_with(cx, |s, _| s.projets.library.as_ref().unwrap().rows[0].id.clone());
+            shell.update(cx, |s, cx| s.read_library_document(&id, 2, cx));
+            settle(cx);
+            shell.update_in(cx, |s, w, cx| s.note_from_library_page(w, cx));
+            settle(cx);
+            let text = std::fs::read_to_string(coffre.join("Références").join(name)).unwrap_or_else(|_| panic!("{name} : {:?}", std::fs::read_dir(coffre.join("Références")).map(|d| d.flatten().map(|e| e.file_name()).collect::<Vec<_>>())));
+            assert_eq!(text, "# Physique 1re · page 2\n\nL’indice du verre vaut 1,5.\n");
+        }
+        assert!(shell.read_with(cx, |s, _| s.view == View::Notes));
+        // Le coffre ne contient que des notes : le PDF vit dans le profil.
+        assert_eq!(std::fs::read_dir(&coffre).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x != "md")).count(), 0);
     }
 }
