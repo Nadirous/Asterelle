@@ -2182,6 +2182,63 @@ mod tests {
         assert!(bureau::card_height(1440.) <= 248.);
     }
 
+    /// A10.03 : un projet modifié montre les mêmes données dans la recherche, la page, la note et sur le disque.
+    #[gpui::test]
+    fn an_edited_project_shows_the_same_data_everywhere(cx: &mut TestAppContext) {
+        use asterelle_studios::projects::Template;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("coffre")).unwrap();
+        let (shell, cx) = disk_shell(cx, dir.path());
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|w, _| w.refresh());
+            cx.run_until_parked();
+        };
+        shell.update_in(cx, |s, w, cx| s.run_submit(forms::Submit::NewProject { title: "Optique".into(), template: Template::Study }, w, cx));
+        settle(cx);
+        let path = "Projets/Révisions/Optique/Optique.md".to_owned();
+        let task = forms::Submit::AddTask { path: path.clone(), title: "Calibrer le spectromètre".into(), due: None };
+        shell.update_in(cx, |s, w, cx| s.run_submit(task, w, cx));
+        settle(cx);
+        let disk = std::fs::read_to_string(dir.path().join("coffre").join(&path)).unwrap();
+        assert!(disk.contains("- [ ] Calibrer le spectromètre"), "{disk}");
+        let found = shell.read_with(cx, |s, _| {
+            let hits = asterelle_search::search(&s.catalog.entries, "calibrer spectrometre");
+            assert_eq!(hits.len(), 1, "la recherche connaît la nouvelle tâche");
+            s.vault.notes()[hits[0].index()].path.clone()
+        });
+        assert_eq!(found, path);
+        shell.update_in(cx, |s, w, cx| s.open_project(&found, w, cx));
+        settle(cx);
+        let open = shell.read_with(cx, |s, _| {
+            assert_eq!((s.view, s.projets.open.as_deref()), (View::Projets, Some(path.as_str())));
+            assert_eq!(s.vault.note(s.note_at(&path).unwrap()).text.trim_end(), disk.trim_end(), "note et disque identiques");
+            s.project_cards()[0].overview.open.iter().find(|t| t.label == "Calibrer le spectromètre").cloned().expect("tâche sur la page")
+        });
+        // Cochée depuis la page : la note, la recherche et le disque suivent.
+        shell.update_in(cx, |s, w, cx| s.toggle_project_task(&open, w, cx));
+        settle(cx);
+        let disk = std::fs::read_to_string(dir.path().join("coffre").join(&path)).unwrap();
+        assert!(disk.contains("- [x] Calibrer le spectromètre"), "{disk}");
+        shell.read_with(cx, |s, _| {
+            assert_eq!(s.vault.note(s.note_at(&path).unwrap()).text.trim_end(), disk.trim_end());
+            assert!(s.project_cards()[0].overview.open.iter().all(|t| t.label != "Calibrer le spectromètre"));
+        });
+        // Dossier déplacé hors d’Asterelle : le projet devient indisponible, rien n’est recréé.
+        let folder = dir.path().join("coffre/Projets/Révisions/Optique");
+        std::fs::rename(&folder, dir.path().join("ailleurs")).unwrap();
+        let start = std::time::Instant::now();
+        while shell.read_with(cx, |s, _| s.note_at(&path).is_some()) && start.elapsed() < std::time::Duration::from_secs(5) {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            cx.executor().advance_clock(std::time::Duration::from_millis(500));
+            settle(cx);
+        }
+        shell.read_with(cx, |s, _| {
+            assert!(s.note_at(&path).is_none() && s.project_cards().is_empty());
+            assert_eq!(s.projets.open.as_deref(), Some(path.as_str()), "la page reste, marquée indisponible");
+        });
+        assert!(!folder.exists(), "aucun projet vide à l’ancien chemin");
+    }
+
     /// A10.05 : deux projets du même modèle ; modifier l’un ne touche ni l’autre ni le modèle.
     #[gpui::test]
     fn projects_from_one_template_stay_independent(cx: &mut TestAppContext) {

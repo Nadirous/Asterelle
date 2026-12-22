@@ -12,14 +12,16 @@ use serde_json::{Value, json};
 
 use crate::runners::Cancel;
 
-pub const STATUS: &str = "Vérifiez les accès, le modèle et les quotas.";
+pub const STATUS: &str = "Vérifie ton accès, le modèle et ton quota.";
+pub const KEY_REFUSED: &str = "Le service a refusé la clé. Vérifie-la dans l’onglet Clés ou crée-en une autre.";
+pub const QUOTA_SPENT: &str = "Quota ou limite atteint chez ce service. Vérifie ton forfait ou réessaie plus tard.";
 pub const UNKNOWN: &str = "Fournisseur inconnu.";
 pub const INVALID: &str = "Sélectionnez un modèle. Limite de contexte de 240 000 caractères et 50 messages.";
 pub const LENGTH: &str = "Choisis une longueur de réponse valide.";
 pub const BROKEN: &str = "Le fournisseur a interrompu le flux.";
 pub const EMPTY: &str = "Le fournisseur a renvoyé une réponse vide.";
 pub const TOO_BIG: &str = "Réponse trop volumineuse.";
-pub const OFFLINE: &str = "Connexion impossible. Vérifiez le réseau ou le serveur Ollama.";
+pub const OFFLINE: &str = "Connexion impossible. Vérifie le réseau ou le serveur Ollama.";
 pub const TIMEOUT: &str = "Délai de réponse dépassé.";
 pub const UNREADABLE: &str = "Réponse illisible du fournisseur.";
 
@@ -300,14 +302,18 @@ fn agent(timeout: Duration) -> ureq::Agent {
     ureq::AgentBuilder::new().redirects(0).timeout_connect(Duration::from_secs(10)).timeout(timeout).build()
 }
 
-fn status(code: u16) -> String {
-    format!("Le service a répondu avec le code HTTP {code}. {STATUS}")
+fn status(code: u16, p: Provider) -> String {
+    match code {
+        401 | 403 if p != Provider::Ollama => KEY_REFUSED.into(),
+        402 | 429 => QUOTA_SPENT.into(),
+        _ => format!("Le service a répondu avec le code HTTP {code}. {STATUS}"),
+    }
 }
 
 /// Message français d’une erreur de transport, sans l’URL ni la clé.
-fn transport(error: ureq::Error) -> String {
+fn transport(error: ureq::Error, p: Provider) -> String {
     match error {
-        ureq::Error::Status(code, _) => status(code),
+        ureq::Error::Status(code, _) => status(code, p),
         ureq::Error::Transport(t) => {
             let timed_out = t.kind() == ureq::ErrorKind::Io
                 && std::error::Error::source(&t)
@@ -318,8 +324,8 @@ fn transport(error: ureq::Error) -> String {
     }
 }
 
-fn ok(response: ureq::Response) -> Result<ureq::Response, String> {
-    if (200..300).contains(&response.status()) { Ok(response) } else { Err(status(response.status())) }
+fn ok(response: ureq::Response, p: Provider) -> Result<ureq::Response, String> {
+    if (200..300).contains(&response.status()) { Ok(response) } else { Err(status(response.status(), p)) }
 }
 
 /// Liste des modèles (`testProvider`) : au plus 100 identifiants, sans `models/`.
@@ -328,7 +334,7 @@ pub fn test_provider(p: Provider, key: &str, ends: &Endpoints) -> Result<Vec<Str
     for (name, value) in headers(p, key) {
         request = request.set(name, &value);
     }
-    let response = ok(request.call().map_err(transport)?)?;
+    let response = ok(request.call().map_err(|e| transport(e, p))?, p)?;
     let mut raw = Vec::new();
     response.into_reader().take(8 * 1024 * 1024).read_to_end(&mut raw).map_err(|_| OFFLINE.to_owned())?;
     let data: Value = serde_json::from_slice(&raw).map_err(|_| UNREADABLE.to_owned())?;
@@ -359,6 +365,7 @@ pub struct Done {
 /// Envoie la conversation et rend le texte au fil de l’eau (`streamChat`).
 /// La lecture du réseau tourne sur son propre fil : un arrêt rend la main en moins de 50 ms.
 pub fn stream_chat(chat: &Chat, ends: &Endpoints, cancel: &Cancel, on_text: &mut dyn FnMut(&str)) -> Result<Done, String> {
+    let provider = chat.provider;
     validate(chat.model, chat.messages, chat.max_tokens)?;
     let (url, body) = chat_request(chat.provider, ends, chat.model.trim(), chat.messages, chat.max_tokens);
     let mut request = agent(DEADLINE).post(&url).set("Content-Type", "application/json");
@@ -368,7 +375,7 @@ pub fn stream_chat(chat: &Chat, ends: &Endpoints, cancel: &Cancel, on_text: &mut
     let body = body.to_string();
     let (tx, rx) = mpsc::channel::<Result<Vec<u8>, String>>();
     std::thread::spawn(move || {
-        let response = match request.send_string(&body).map_err(transport).and_then(ok) {
+        let response = match request.send_string(&body).map_err(|e| transport(e, provider)).and_then(|r| ok(r, provider)) {
             Ok(r) => r,
             Err(e) => {
                 let _ = tx.send(Err(e));
@@ -656,12 +663,28 @@ mod tests {
         let messages = [Message::user("x")];
         let chat = Chat { provider: Provider::Anthropic, model: "m", messages: &messages, key: "sk-secret", max_tokens: None };
         let error = stream_chat(&chat, &ends, &Cancel::new(DEADLINE), &mut |_| {}).unwrap_err();
-        assert_eq!(error, format!("Le service a répondu avec le code HTTP 401. {STATUS}"));
+        assert_eq!(error, KEY_REFUSED);
         assert!(!error.contains("sk-secret"));
         let redirect = test_provider(Provider::Ollama, "", &ends).unwrap_err();
         assert!(redirect.contains("302"), "redirection refusée : {redirect}");
         let closed = Endpoints::all("http://127.0.0.1:9");
         assert_eq!(test_provider(Provider::Ollama, "", &closed).unwrap_err(), OFFLINE);
+    }
+
+    /// A13.03 : clé refusée, quota épuisé et panne se distinguent, sans recopier la réponse du service.
+    #[test]
+    fn a_refused_key_and_a_spent_quota_have_their_own_message() {
+        for (code, provider, expected) in [
+            (401, Provider::OpenAi, KEY_REFUSED.to_owned()),
+            (403, Provider::Gemini, KEY_REFUSED.to_owned()),
+            (402, Provider::Anthropic, QUOTA_SPENT.to_owned()),
+            (429, Provider::Anthropic, QUOTA_SPENT.to_owned()),
+            (500, Provider::Anthropic, format!("Le service a répondu avec le code HTTP 500. {STATUS}")),
+            (403, Provider::Ollama, format!("Le service a répondu avec le code HTTP 403. {STATUS}")),
+        ] {
+            let (base, _) = serve(Arc::new(move |_| (code, vec![(0, b"sk-secret".to_vec())])));
+            assert_eq!(test_provider(provider, "sk-secret", &Endpoints::all(&base)).unwrap_err(), expected, "code {code}");
+        }
     }
 
     #[test]
