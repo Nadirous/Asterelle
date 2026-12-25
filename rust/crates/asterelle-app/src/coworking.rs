@@ -10,6 +10,7 @@ use asterelle_core::kv::Kv;
 
 use asterelle_agents::connection::{self, Account, Connection, Status};
 use asterelle_agents::missions::{self, Desk, Inbox, Launch, Options, Profile, Role, Snapshot, Stage, State};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, icon_button, meta, segmented};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -371,7 +372,7 @@ impl Coworking {
             .border_b_1()
             .border_color(t.hairline)
             .child(icon(Icon::Terminal, 18., t.text_secondary))
-            .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Coworking"))
+            .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(tr("Coworking", cx)))
             .child(meta(project.map_or("Aucun dossier choisi".to_owned(), |p| format!("Claude Code · {p}")), cx))
             .child(div().flex_1())
             .child(icon_button("coworking-fermer", Icon::X, "Fermer", cx).on_click(cx.listener(|_, _, _, cx| cx.emit(CoworkingEvent::Close))))
@@ -390,7 +391,7 @@ impl Coworking {
                 .flex()
                 .flex_col()
                 .gap(space::S3)
-                .child(div().font_family(font::DISPLAY).text_size(px(22.)).text_color(t.text).child("Choisis le dossier du projet"))
+                .child(div().font_family(font::DISPLAY).text_size(px(22.)).text_color(t.text).child(tr("Choisis le dossier du projet", cx)))
                 .child(div().text_size(px(14.)).text_color(t.text_secondary).child(
                     "Claude Code travaille dans ce dossier. Chaque lecture, écriture ou commande qu’il demande attend ton accord ici",
                 ));
@@ -421,7 +422,7 @@ impl Coworking {
                     .flex()
                     .flex_col()
                     .gap(space::S2)
-                    .child(div().text_size(px(12.)).font_family(font::MONO).text_color(t.text_muted).child("Toi"))
+                    .child(div().text_size(px(12.)).font_family(font::MONO).text_color(t.text_muted).child(tr("Toi", cx)))
                     .child(div().text_size(px(15.)).text_color(t.text).child(line.text.clone()))
                     .into_any_element(),
                 Role::Assistant => div()
@@ -434,7 +435,7 @@ impl Coworking {
                     .flex()
                     .flex_col()
                     .gap(space::S2)
-                    .child(div().text_size(px(12.)).font_family(font::MONO).text_color(t.text_muted).child("Claude"))
+                    .child(div().text_size(px(12.)).font_family(font::MONO).text_color(t.text_muted).child(tr("Claude", cx)))
                     .child(markdown::render(SharedString::from(format!("coworking-texte-{}", line.id)), &line.text, None, cx))
                     .into_any_element(),
                 Role::Tool => div()
@@ -535,7 +536,7 @@ impl Coworking {
     /// Installation et compte Claude Code (`claude-connection.mjs`).
     fn account(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
-        let mut panel = div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(t.text_secondary).child("Claude Code"));
+        let mut panel = div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(t.text_secondary).child(tr("Claude Code", cx)));
         let Some(status) = self.status.clone() else {
             return panel.child(meta("Client simulé : aucun service n’est appelé", cx)).into_any_element();
         };
@@ -609,7 +610,7 @@ impl Coworking {
             .flex()
             .flex_col()
             .gap(space::S2)
-            .child(div().text_size(px(15.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child("Demandes par agent"))
+            .child(div().text_size(px(15.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(tr("Demandes par agent", cx)))
             .child(meta("Agent concerné", cx))
             .child(
                 div().px(space::S3).py(space::S2).rounded(radius::CONTROL).border_1().border_color(t.hairline_strong).bg(t.raised).child(self.agent.clone()),
@@ -666,7 +667,7 @@ impl Coworking {
         let budget = BUDGETS.iter().position(|b| (*b - self.options.budget).abs() < 1e-9).unwrap_or(0);
         let title = |s: &'static str| div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(t.text_secondary).child(s);
         let mut side = div().w(px(280.)).flex_none().flex().flex_col().gap(space::S5).child(self.account(cx)).child(
-            div().text_size(px(15.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child("Limites de la session"),
+            div().text_size(px(15.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(tr("Limites de la session", cx)),
         );
         side = side.child(
             div().flex().flex_col().gap(space::S2).child(title("Mode")).child(segmented(
@@ -727,7 +728,7 @@ impl Coworking {
                     }))
                 })
                 .child(icon(Icon::Users, 16., t.text_secondary))
-                .child(div().flex_1().child("Autoriser les sous-agents"))
+                .child(div().flex_1().child(tr("Autoriser les sous-agents", cx)))
                 .child(meta(if self.options.team { "Oui" } else { "Non" }, cx)),
         );
         if locked {

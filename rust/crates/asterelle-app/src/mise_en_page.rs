@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use asterelle_studios::layout::{self as lay, Book, Flow, Snap};
 use asterelle_studios::layout_pdf;
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, Theme, font, radius, space};
@@ -717,6 +718,7 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_layout(cx)));
         let page = div().id("mise-en-page").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let (Some(book), Some((_, _, project))) = (self.layout_book(), self.layout_note()) else { return page.child(div().flex().child(back)).into_any_element() };
@@ -753,11 +755,11 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(space::S1)
-                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Mise en page"))
+                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Mise en page", cx)))
                     .child(meta(project.title.clone(), cx)),
             )
             .child(actions);
-        let mut tabs = div().id("onglets-mise-en-page").role(Role::TabList).aria_label("Atelier de mise en page").flex().flex_wrap().gap(space::S1);
+        let mut tabs = div().id("onglets-mise-en-page").role(Role::TabList).aria_label(tr("Atelier de mise en page", cx)).flex().flex_wrap().gap(space::S1);
         for (i, (key, label)) in TABS.iter().enumerate() {
             let on = *key == tab;
             let key = *key;
@@ -777,7 +779,7 @@ impl Shell {
         let avail_h = (f32::from(viewport.height) - TOP_BAR - DOCK_ZONE - below).max(220.);
         let scale = (avail_w / bd.width as f32).min(avail_h / bd.height as f32);
         st.scale.set(scale);
-        let mut boards = div().flex().flex_wrap().items_center().gap(space::S1).child(div().text_size(px(13.)).text_color(t.text_secondary).mr(space::S1).child("Plan de travail"));
+        let mut boards = div().flex().flex_wrap().items_center().gap(space::S1).child(div().text_size(px(13.)).text_color(t.text_secondary).mr(space::S1).child(tr("Plan de travail", cx)));
         for (i, b) in book.boards.iter().enumerate() {
             let on = b.id == bd.id;
             let id = b.id.clone();
@@ -791,7 +793,7 @@ impl Shell {
         let grid_toggle = div()
             .id("afficher-colonnes")
             .role(Role::CheckBox)
-            .aria_label("Afficher les colonnes")
+            .aria_label(tr("Afficher les colonnes", cx))
             .aria_selected(grid)
             .tab_index(0)
             .h(px(32.))
@@ -800,7 +802,7 @@ impl Shell {
             .gap(space::S2)
             .cursor_pointer()
             .child(icon(if grid { Icon::SquareCheck } else { Icon::Square }, 16., if grid { t.accent } else { t.text_muted }))
-            .child(div().text_size(px(14.)).text_color(t.text).child("Afficher les colonnes"))
+            .child(div().text_size(px(14.)).text_color(t.text).child(tr("Afficher les colonnes", cx)))
             .on_click(cx.listener(|this, _, _, cx| this.toggle_layout_grid(cx)));
         let at = (tab == "motion").then_some(st.time);
         let mut shown = book.clone();
@@ -826,7 +828,7 @@ impl Shell {
         let board_view = div()
             .id("plan-mise-en-page")
             .role(Role::Image)
-            .aria_label("Aperçu du plan de travail")
+            .aria_label(tr("Aperçu du plan de travail", cx))
             .w(px(bd.width as f32 * scale))
             .h(px(bd.height as f32 * scale))
             .flex_none()
@@ -879,7 +881,7 @@ impl Shell {
         let track = div()
             .id("position-sequence")
             .role(Role::Slider)
-            .aria_label("Position dans la séquence")
+            .aria_label(tr("Position dans la séquence", cx))
             .flex_1()
             .h(px(24.))
             .flex()
@@ -943,7 +945,7 @@ impl Shell {
             );
         }
         if bd.elements.is_empty() {
-            return out.child(div().text_size(px(14.)).text_color(t.text_muted).child("Ajoute une forme, un texte ou une image liée")).into_any_element();
+            return out.child(div().text_size(px(14.)).text_color(t.text_muted).child(tr("Ajoute une forme, un texte ou une image liée", cx))).into_any_element();
         }
         let mut list = div().flex().flex_col().gap(space::S1);
         for (i, e) in bd.elements.iter().enumerate() {
@@ -1028,7 +1030,7 @@ impl Shell {
                             .text_size(px(14.))
                             .line_height(px(20.))
                             .text_color(t.text_secondary)
-                            .child("Utilise ce duo pour lire le même texte avec les mêmes tailles sur tous les plans"),
+                            .child(tr("Utilise ce duo pour lire le même texte avec les mêmes tailles sur tous les plans", cx)),
                     )
                     .child(meta(format!("{label} · {} / {}", lay::font_name(&a), lay::font_name(&b)), cx)),
             );
@@ -1084,7 +1086,7 @@ impl Shell {
             );
         }
         out = out.child(div().flex().flex_col().gap(space::S1).child(sub("Élément animé", &t)).child(if bd.elements.is_empty() {
-            div().text_size(px(14.)).text_color(t.text_muted).child("Sélectionner un élément").into_any_element()
+            div().text_size(px(14.)).text_color(t.text_muted).child(tr("Sélectionner un élément", cx)).into_any_element()
         } else {
             pick.into_any_element()
         }));

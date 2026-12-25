@@ -1,6 +1,7 @@
 //! Bureau : la scène planétaire, la salutation et trois cartes posées au-dessus du dock.
 //! Tout tient dans la fenêtre de 1024×700 à 2560×1440 : rien ne défile, rien n’est coupé.
 
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{card_title, chip, icon, meta};
 use asterelle_ui::scene;
@@ -39,7 +40,7 @@ impl Shell {
         let ask = div()
             .id("demande")
             .role(Role::Button)
-            .aria_label("Que veux-tu faire aujourd’hui ?")
+            .aria_label(tr("Que veux-tu faire aujourd’hui ?", cx))
             .tab_index(0)
             .relative()
             .w_full()
@@ -58,7 +59,7 @@ impl Shell {
             .focus_visible(|s| s.border_color(t.accent))
             .on_click(cx.listener(|this, _, w, cx| this.open_palette("", w, cx)))
             .child(icon(Icon::Search, 18., t.text_muted))
-            .child(div().flex_1().text_size(px(16.)).text_color(t.text_muted).child("Que veux-tu faire aujourd’hui ?"))
+            .child(div().flex_1().text_size(px(16.)).text_color(t.text_muted).child(tr("Que veux-tu faire aujourd’hui ?", cx)))
             .child(meta("Ctrl K", cx));
 
         let chips = div()

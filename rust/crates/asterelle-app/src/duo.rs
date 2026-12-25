@@ -13,6 +13,7 @@ use std::time::Duration;
 use asterelle_agents::jobs::{Agent, Desk, Envelope, Event, Outcome, SourceRef};
 use asterelle_agents::memory::{Memory, Packet, dossier, report, title};
 use asterelle_core::NoteId;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, icon_button, meta};
 use asterelle_ui::markdown::{self, LinkHandler};
@@ -329,8 +330,8 @@ impl Render for Duo {
                     .flex_1()
                     .flex()
                     .flex_col()
-                    .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Mode Duo"))
-                    .child(div().text_size(px(13.)).text_color(t.text_secondary).child("Claude Code et Codex répondent séparément à la même demande")),
+                    .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(tr("Mode Duo", cx)))
+                    .child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Claude Code et Codex répondent séparément à la même demande", cx))),
             )
             .when(self.simulated, |d| d.child(meta("Clients simulés", cx)))
             .child(icon_button("duo-fermer", Icon::X, "Fermer", cx).on_click(cx.listener(|_, _, _, cx| cx.emit(DuoEvent::Close))));
@@ -392,7 +393,7 @@ impl Render for Duo {
                 .text_size(px(15.))
                 .text_color(t.text)
                 .child(icon(Icon::CircleCheck, 18., t.positive))
-                .child("Réponses gardées dans tes notes")
+                .child(tr("Réponses gardées dans tes notes", cx))
                 .into_any_element(),
             Stage::Confirming(packet) => div()
                 .flex()
@@ -418,7 +419,7 @@ impl Render for Duo {
                     .flex()
                     .flex_col()
                     .gap(space::S3)
-                    .child(div().text_size(px(13.)).text_color(t.text_secondary).child("Ta demande"))
+                    .child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Ta demande", cx)))
                     .child(card().text_size(px(15.)).text_color(t.text).child(s.as_ref().map(|s| s.goal.clone()).unwrap_or_else(|| "Ouvre une note puis lance le Mode Duo".into())))
                     .when_some(s.filter(|s| !s.paths.is_empty()), |d, s| {
                         d.child(div().text_size(px(13.)).text_color(t.text_secondary).child(format!("Sources ({})", s.paths.len()))).child(
@@ -450,7 +451,7 @@ impl Render for Duo {
         let estimate = format!("Claude Code : profil Éco, un tour, estimation {} sur {} · Codex : quota de ton compte", dollars(estimate_cost(packet_chars)), dollars(BUDGET_ECO));
         let left = match &self.stage {
             _ if self.error.is_some() => div().text_size(px(14.)).text_color(t.text).child(self.error.clone().unwrap_or_default()),
-            Stage::Confirming(_) => div().flex().flex_col().child(div().text_size(px(14.)).text_color(t.text).child("Envoyer ce texte aux deux agents ?")).child(meta(estimate, cx)),
+            Stage::Confirming(_) => div().flex().flex_col().child(div().text_size(px(14.)).text_color(t.text).child(tr("Envoyer ce texte aux deux agents ?", cx))).child(meta(estimate, cx)),
             Stage::Jobs(_) if self.running() => div().child(meta("S’arrête seule après 3 min", cx)),
             Stage::Jobs(_) => div().child(meta("Rien n’est ajouté à tes notes sans Garder", cx)),
             _ => div()

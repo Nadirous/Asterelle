@@ -4,6 +4,7 @@
 //! web : « Écouter » ouvre le morceau dans l’application ou le navigateur du service (D-19).
 //! Les favoris restent sous la même clé (`music-favorites`), repris tels quels.
 
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, icon_button, meta};
 use asterelle_ui::editor::{Newline, TextEditor};
@@ -290,7 +291,7 @@ impl Shell {
         let t = cx.theme().clone();
         let mut list = div().flex().flex_col().gap(px(2.));
         if self.music.items.is_empty() {
-            list = list.child(div().py(space::S3).text_size(px(13.)).text_color(t.text_muted).child("Tes favoris apparaîtront ici"));
+            list = list.child(div().py(space::S3).text_size(px(13.)).text_color(t.text_muted).child(tr("Tes favoris apparaîtront ici", cx)));
         }
         for (i, f) in self.music.items.iter().enumerate() {
             let playing = self.music.playing.as_deref() == Some(&f.link.url);
@@ -369,7 +370,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(div().font_family(font::DISPLAY).text_size(px(22.)).text_color(t.text).child("Musique"))
+                    .child(div().font_family(font::DISPLAY).text_size(px(22.)).text_color(t.text).child(tr("Musique", cx)))
                     .child(icon_button("musique-fermer", Icon::X, "Fermer la musique", cx).on_click(cx.listener(|this, _, w, cx| this.toggle_music(w, cx)))),
             )
             .child(list)

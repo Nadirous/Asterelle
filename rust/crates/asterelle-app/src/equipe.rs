@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use asterelle_studios::finance::js_string;
 use asterelle_studios::projects::Project;
 use asterelle_studios::team::{self, Field};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -285,12 +286,13 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_team(cx)));
         let page = div().id("equipe").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some(st) = self.projets.team.as_ref() else { return div().into_any_element() };
         let (tab, open) = (st.tab, st.open.clone());
         let Some(project) = self.team_project() else { return page.child(div().flex().child(back)).into_any_element() };
-        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Travail d’équipe");
+        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Travail d’équipe", cx));
         let page = page.child(div().flex().child(back)).child(div().flex().flex_col().gap(space::S1).child(title).child(meta(project.title.clone(), cx)));
         let book = match self.team_book() {
             Some(Ok(b)) => b,
@@ -326,7 +328,7 @@ impl Shell {
         let page = page.child(div().flex().items_center().justify_between().gap(space::S4).flex_wrap().child(tabs).child(add));
         let rows = team::ordered(&book, tab);
         if rows.is_empty() {
-            return page.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Aucune fiche dans cette rubrique")).into_any_element();
+            return page.child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Aucune fiche dans cette rubrique", cx))).into_any_element();
         }
         let mut list = div().flex().flex_col().gap(space::S3).max_w(px(960.));
         let mut n = 0usize;

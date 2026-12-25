@@ -4,6 +4,7 @@
 
 use asterelle_studios::game_tests::{self as gt, Sheet};
 use asterelle_studios::projects::{Project, Template};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -293,10 +294,11 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_essais(cx)));
         let page = div().id("essais").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some((path, _, book, project)) = self.essais_book() else { return page.child(div().flex().child(back)).into_any_element() };
-        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Essais du jeu");
+        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Essais du jeu", cx));
         let book = match book {
             Ok(b) => b,
             Err(e) => {
@@ -326,7 +328,7 @@ impl Shell {
                     .flex_row_reverse()
                     .on_click(cx.listener(|this, _, w, cx| this.edit_game_test(Some(Sheet::Report), None, w, cx))),
             );
-        let mut nav = div().id("onglets-essais").flex().flex_wrap().gap(space::S2).aria_label("Carnet des essais");
+        let mut nav = div().id("onglets-essais").flex().flex_wrap().gap(space::S2).aria_label(tr("Carnet des essais", cx));
         for (i, (_, label)) in TABS.iter().enumerate() {
             let kind = if i == tab { ButtonKind::Secondary } else { ButtonKind::Ghost };
             nav = nav.child(
@@ -465,7 +467,7 @@ impl Shell {
                 .child(div().text_size(px(12.)).text_color(t.text_muted).child(line.join(" · ")))
                 .child(body(s(&r["body"]), cx))
                 .when(!steps.is_empty(), |d| {
-                    d.child(div().text_size(px(13.)).text_color(t.text_muted).child("Étapes et résultat attendu"))
+                    d.child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Étapes et résultat attendu", cx)))
                         .child(small(steps.clone(), cx))
                         .child(small(expected.clone(), cx))
                 })
@@ -575,7 +577,7 @@ impl Shell {
                 .w_full()
                 .rounded_full()
                 .bg(t.raised)
-                .aria_label("Joueurs qui ont continué")
+                .aria_label(tr("Joueurs qui ont continué", cx))
                 .child(div().h_full().rounded_full().bg(t.accent).w(relative(continued as f32 / started as f32)));
             let mut related = div()
                 .flex()
@@ -627,7 +629,7 @@ impl Shell {
                 )
                 .child(div().text_size(px(12.)).text_color(t.text_muted).child(state))
                 .when(!used.is_empty() && used != code, |d| {
-                    d.child(div().text_size(px(13.)).text_color(t.negative).child("Le code relevé diffère du code attribué"))
+                    d.child(div().text_size(px(13.)).text_color(t.negative).child(tr("Le code relevé diffère du code attribué", cx)))
                 })
                 .when(!notes.is_empty(), |d| d.child(small(notes.clone(), cx)));
             let edit = self.edit_button(("modifier-groupe", i), "Modifier le groupe", Sheet::Group, s(&g["id"]), cx);

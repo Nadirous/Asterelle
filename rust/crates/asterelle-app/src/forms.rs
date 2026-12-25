@@ -7,6 +7,7 @@ use asterelle_core::agenda::{self, Event, Repeat};
 use asterelle_studios::game_tests::{self, Sheet};
 use asterelle_studios::projects::{self, TEMPLATES, Template};
 use asterelle_studios::{business, carnet, drawing, levels, montage, portfolio, study};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, sheet_layout};
 use asterelle_ui::editor::{Newline, TextEditor};
@@ -118,6 +119,10 @@ pub enum Submit {
         active: Option<String>,
         check: Option<(String, String)>,
     },
+    /// Changement des « Tables de données ».
+    Tables(Box<asterelle_studios::tables::Edit>),
+    /// « Garder un article » : titre et note prête.
+    Article { title: String, text: String },
     /// « Créer le fichier d’invitation » (fin au format `datetime-local`).
     Share {
         title: String,
@@ -538,7 +543,9 @@ pub enum Kind {
         existing: Option<Box<Event>>,
         day: String,
     },
-    Capture,
+    Capture {
+        rules: Vec<asterelle_studios::inbox::Rule>,
+    },
     /// Activer les sauvegardes chiffrées : phrase secrète, fréquence.
     Backup,
     Restore,
@@ -810,7 +817,7 @@ impl Form {
                 ("Nom affiché".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Ex. Monde 2"))),
                 ("Lien ou identifiant Roblox".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Lien vers la place de test"))),
             ],
-            Kind::Capture => vec![("Idée".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Note une idée, elle part dans Boîte de réception")))],
+            Kind::Capture { .. } => vec![("Idée".into(), cx.new(|cx| TextEditor::new("", cx).single_line("Relire le chapitre 3")))],
         };
         let picks = match &kind {
             Kind::Portfolio { choices, .. } => choices.iter().map(|c| c.selected).collect(),
@@ -1140,7 +1147,7 @@ impl Form {
                     _ => Err("Indique le lien ou l’identifiant d’une place Roblox existante.".into()),
                 }
             }
-            Kind::Capture => {
+            Kind::Capture { .. } => {
                 let text = self.text(0, cx);
                 if text.is_empty() {
                     return Err("Écris ton idée avant de l’envoyer".into());
@@ -1409,6 +1416,48 @@ impl Form {
         cx.notify();
     }
 
+    /// Page ou texte choisi pour « Garder un article » : le texte lisible remplit le formulaire.
+    pub fn load_article(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+        use asterelle_studios::article;
+        let html = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"));
+        let size = std::fs::metadata(path).ok().filter(|m| m.is_file()).map(|m| m.len());
+        let read = match size {
+            None => Err("Ce fichier ne peut pas être lu."),
+            Some(n) if n > article::MAX_FILE as u64 => Err(article::TOO_BIG),
+            Some(_) => std::fs::read(path).map_err(|_| "Ce fichier ne peut pas être lu."),
+        };
+        let text = read.and_then(|bytes| {
+            let text = String::from_utf8_lossy(&bytes);
+            let text = text.trim_start_matches('\u{feff}');
+            let text = if html { article::html_text(text) } else { text.trim().to_owned() };
+            if text.is_empty() { Err(article::EMPTY) } else { Ok(text) }
+        });
+        match text {
+            Ok(text) => {
+                self.error = None;
+                if self.text(0, cx).is_empty() {
+                    let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    self.set_field(0, &name, cx);
+                }
+                self.set_field(2, &text, cx);
+            }
+            Err(e) => self.error = Some(e.into()),
+        }
+        cx.notify();
+    }
+
+    fn choose_article(&mut self, cx: &mut Context<Self>) {
+        let answer = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Choisir un article".into()) });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = answer.await
+                && let Some(path) = paths.into_iter().next()
+            {
+                let _ = this.update(cx, |this, cx| this.load_article(&path, cx));
+            }
+        })
+        .detach();
+    }
+
     fn choose_rubric(&mut self, cx: &mut Context<Self>) {
         let answer = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Choisir une grille".into()) });
         cx.spawn(async move |this, cx| {
@@ -1546,6 +1595,9 @@ impl Form {
         for ((k, c), &p) in choices.iter().zip(&self.picks) {
             fields.push((k.clone(), c.options.get(p).map(|o| o.0.clone()).unwrap_or_default()));
         }
+        if op.starts_with("table-") || *op == "article" {
+            return crate::donnees::build(op, id, base, &fields, remove, today);
+        }
         crate::activite::build(op, tool, id, base, &fields, remove, today, &mut asterelle_studios::levels::fresh_id)
     }
 
@@ -1608,7 +1660,7 @@ impl Form {
             Kind::PrefText { label, .. } => (*label).into(),
             Kind::Event { existing: Some(_), .. } => "Modifier le rendez-vous".into(),
             Kind::Event { .. } => "Nouveau rendez-vous".into(),
-            Kind::Capture => "Capture rapide".into(),
+            Kind::Capture { .. } => "Capture rapide".into(),
             Kind::Version { .. } => "Enregistrer un point de retour".into(),
             Kind::VersionRestore { .. } => "Restaurer les fichiers sélectionnés".into(),
             Kind::Routines { .. } => "Routines du jour".into(),
@@ -1691,7 +1743,7 @@ impl Form {
             Kind::EventDelete { .. } => "Supprimer le rendez-vous",
             Kind::PrefText { .. } => "Enregistrer",
             Kind::Event { .. } => "Enregistrer",
-            Kind::Capture => "Garder l’idée",
+            Kind::Capture { .. } => "Garder l’idée",
             Kind::Version { .. } => "Enregistrer la version",
             Kind::VersionRestore { .. } => "Confirmer la restauration",
             Kind::Routines { .. } => "Enregistrer les routines",
@@ -1855,17 +1907,21 @@ impl Render for Form {
             Kind::EventDelete { title, .. } => {
                 body = body.child(div().text_size(px(14.)).text_color(t.text).child(title.clone()));
             }
+            Kind::Capture { rules } => {
+                let text = self.fields.first().map(|(_, e)| e.read(cx).text().to_owned()).unwrap_or_default();
+                body = body.child(div().text_size(px(14.)).text_color(t.text_secondary).child(crate::tri::destination(rules, &text)));
+            }
             Kind::Trash { .. } => {
                 body = body.child(
                     div()
                         .text_size(px(14.))
                         .text_color(t.text_secondary)
-                        .child("Une copie est gardée dans le dossier Recupérations. Tu pourras aussi la retrouver dans la corbeille Windows."),
+                        .child(tr("Une copie est gardée dans le dossier Recupérations. Tu pourras aussi la retrouver dans la corbeille Windows.", cx)),
                 );
             }
             Kind::VersionRestore { files } => {
                 body =
-                    body.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Asterelle crée un point de retour juste avant le remplacement"));
+                    body.child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Asterelle crée un point de retour juste avant le remplacement", cx)));
                 let shown = files.len().min(12);
                 for f in &files[..shown] {
                     body = body.child(div().text_size(px(14.)).text_color(t.text).child(f.clone()));
@@ -1885,7 +1941,7 @@ impl Render for Form {
                     div()
                         .text_size(px(14.))
                         .text_color(t.text_secondary)
-                        .child("La sauvegarde est déchiffrée dans un nouveau dossier Asterelle-Restauration. Ton coffre actuel n’est pas touché."),
+                        .child(tr("La sauvegarde est déchiffrée dans un nouveau dossier Asterelle-Restauration. Ton coffre actuel n’est pas touché.", cx)),
                 );
             }
             Kind::Rename { .. } => {
@@ -1893,7 +1949,7 @@ impl Render for Form {
                     div()
                         .text_size(px(13.))
                         .text_color(t.text_muted)
-                        .child("Les liens [[…]] vers cette note gardent son titre : change le titre seulement si tu les mets à jour"),
+                        .child(tr("Les liens [[…]] vers cette note gardent son titre : change le titre seulement si tu les mets à jour", cx)),
                 );
             }
             Kind::NewProject { .. } => {
@@ -1943,7 +1999,7 @@ impl Render for Form {
                             })),
                     );
                 }
-                body = body.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Qu’est-ce que tu veux créer ?")).child(grid);
+                body = body.child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Qu’est-ce que tu veux créer ?", cx))).child(grid);
             }
             Kind::StepsReview { source, .. } => {
                 body = body.child(div().text_size(px(13.)).text_color(t.text_muted).child(source.trim().to_owned()));
@@ -1953,7 +2009,7 @@ impl Render for Form {
                     div()
                         .text_size(px(14.))
                         .text_color(t.text_secondary)
-                        .child("Chaque phrase ou chaque ligne devient une tâche du projet, dans l’ordre. 18 étapes au plus."),
+                        .child(tr("Chaque phrase ou chaque ligne devient une tâche du projet, dans l’ordre. 18 étapes au plus.", cx)),
                 );
             }
             _ => {}
@@ -1974,7 +2030,7 @@ impl Render for Form {
                     div()
                         .text_size(px(13.))
                         .text_color(t.text_muted)
-                        .child("Entoure les mots à retrouver avec des doubles accolades, par exemple La capitale est {{Paris}}"),
+                        .child(tr("Entoure les mots à retrouver avec des doubles accolades, par exemple La capitale est {{Paris}}", cx)),
                 );
             }
         }
@@ -2001,6 +2057,7 @@ impl Render for Form {
         // Atelier 2D : seuls les champs utiles aux choix en cours.
         let hidden = match &self.kind {
             Kind::Level { op, choices, .. } => crate::atelier2d_fiches::hidden(op, choices, &self.picks),
+            Kind::Venture { op, choices, .. } => crate::donnees::hidden(op, choices, &self.picks),
             _ => Vec::new(),
         };
         // Mouvement de stock : le départ n’existe pas pour une entrée, l’arrivée pas pour une sortie.
@@ -2016,7 +2073,7 @@ impl Render for Form {
         }
         {
             for (ci, c) in lists.into_iter().enumerate() {
-                if skipped == Some(ci) || matches!(&self.kind, Kind::Level { choices, .. } if hidden.contains(&choices[ci].0.as_str())) {
+                if skipped == Some(ci) || matches!(&self.kind, Kind::Level { choices, .. } | Kind::Venture { choices, .. } if hidden.contains(&choices[ci].0.as_str())) {
                     continue;
                 }
                 let mut row = div().flex().flex_wrap().gap(space::S2);
@@ -2039,7 +2096,7 @@ impl Render for Form {
         }
         let mut at = 0;
         for n in scene_rows(&self.kind, self.fields.len()) {
-            if matches!(&self.kind, Kind::Level { values, .. } if hidden.contains(&values[at].0.as_str())) {
+            if matches!(&self.kind, Kind::Level { values, .. } | Kind::Venture { values, .. } if hidden.contains(&values[at].0.as_str())) {
                 at += n;
                 continue;
             }
@@ -2057,7 +2114,7 @@ impl Render for Form {
             let mut deps = div().flex().flex_col().gap(space::S1);
             let mut done = None;
             if n == 1 {
-                deps = deps.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun autre jalon"));
+                deps = deps.child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Aucun autre jalon", cx)));
             }
             for (i, (_, label, on)) in toggles.iter().enumerate() {
                 let row = div()
@@ -2093,7 +2150,7 @@ impl Render for Form {
                         .flex()
                         .flex_col()
                         .gap(space::S2)
-                        .child(div().text_size(px(13.)).text_color(t.text_secondary).child("Étapes à terminer avant ce jalon"))
+                        .child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Étapes à terminer avant ce jalon", cx)))
                         .child(deps),
                 )
                 .children(done);
@@ -2144,11 +2201,11 @@ impl Render for Form {
                     cx.notify();
                 }))))
                 .when(found.as_ref().is_some_and(Vec::is_empty), |d| {
-                    d.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun créneau libre dans cette plage"))
+                    d.child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Aucun créneau libre dans cette plage", cx)))
                 })
                 .when(!hours.is_empty(), |d| {
                     d.child(div().flex().flex_wrap().gap(space::S1).children(hours))
-                        .child(div().text_size(px(13.)).text_color(t.text_muted).child("Un rendez-vous sans durée occupe 30 minutes dans cette recherche"))
+                        .child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Un rendez-vous sans durée occupe 30 minutes dans cette recherche", cx)))
                 });
         }
         if matches!(self.kind, Kind::Event { .. }) {
@@ -2210,7 +2267,7 @@ impl Render for Form {
             {
                 // `note` porte le titre de l’hypothèse sélectionnée.
                 let mut row =
-                    div().flex().flex_wrap().items_center().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Hypothèse liée"));
+                    div().flex().flex_wrap().items_center().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Hypothèse liée", cx)));
                 for (i, label) in ["Projet entier".to_owned(), note.clone()].into_iter().enumerate() {
                     let kind = if i == self.repeat { ButtonKind::Secondary } else { ButtonKind::Ghost };
                     row = row.child(button(("hypothese-liee", i), label, kind, cx).aria_selected(i == self.repeat).on_click(cx.listener(
@@ -2227,12 +2284,12 @@ impl Render for Form {
                     div()
                         .text_size(px(13.))
                         .text_color(t.text_muted)
-                        .child("Entre les deux seuils, le cahier indique Ajuster. Les seuils sont fixés dès la première mesure."),
+                        .child(tr("Entre les deux seuils, le cahier indique Ajuster. Les seuils sont fixés dès la première mesure.", cx)),
                 );
             }
         }
         if matches!(self.kind, Kind::Montage { track: Track::Cuts, .. }) {
-            let mut row = div().flex().items_center().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Version du montage"));
+            let mut row = div().flex().items_center().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Version du montage", cx)));
             for (i, label) in ["Version A", "Version B"].into_iter().enumerate() {
                 let kind = if i == self.repeat { ButtonKind::Secondary } else { ButtonKind::Ghost };
                 row =
@@ -2242,6 +2299,14 @@ impl Render for Form {
                     })));
             }
             body = body.child(row);
+        }
+        if let Kind::Venture { op: "article", .. } = &self.kind {
+            body = body.child(
+                div().flex().child(
+                    button("fichier-article", "Choisir un fichier HTML, Markdown ou texte", ButtonKind::Secondary, cx)
+                        .on_click(cx.listener(|this, _, _, cx| this.choose_article(cx))),
+                ),
+            );
         }
         if let Kind::Homework { op: "rubric", .. } = &self.kind {
             body = body.child(
@@ -2340,10 +2405,10 @@ impl Render for Form {
                     .into_any_element(),
             );
         }
-        if let Kind::Venture { removable: true, .. } = &self.kind {
+        if let Kind::Venture { removable: true, op, .. } = &self.kind {
             actions.insert(
                 0,
-                button("retirer-activite", "Retirer cette fiche", ButtonKind::Ghost, cx)
+                button("retirer-activite", if *op == "table-row" { "Retirer la ligne" } else { "Retirer cette fiche" }, ButtonKind::Ghost, cx)
                     .on_click(cx.listener(|this, _, _, cx| match this.build_venture(true, cx) {
                         Ok(s) => cx.emit(FormEvent::Submit(s)),
                         Err(e) => {
@@ -2454,7 +2519,7 @@ pub fn size(kind: &Kind) -> (f32, f32) {
         Kind::Trash { .. } | Kind::EventDelete { .. } => (520., 280.),
         Kind::ProjectFiles(sheet) => sheet.size(),
         Kind::PrefText { .. } => (520., 300.),
-        Kind::Capture => (560., 260.),
+        Kind::Capture { .. } => (560., 290.),
         Kind::RobloxPlace => (560., 340.),
         Kind::Routines { .. } => (600., 400.),
         Kind::Stock { inputs, choices, .. } => (600., (200. + 74. * inputs.len() as f32 + 70. * choices.len() as f32).min(820.)),
@@ -2473,6 +2538,7 @@ pub fn size(kind: &Kind) -> (f32, f32) {
                 (200. + 74. * values.len() as f32 + 90. * long + 70. * choices.len() as f32 + 32. * toggles.len() as f32 + 22. * notes.len() as f32).min(860.),
             )
         }
+        Kind::Venture { op: "table-field", .. } => (640., 640.),
         Kind::Venture { values, choices, notes, .. } | Kind::Team { values, choices, notes, .. } => {
             let long = values.iter().filter(|v| v.3).count() as f32;
             (640., (200. + 74. * values.len() as f32 + 90. * long + 70. * choices.len() as f32 + 22. * notes.len() as f32).min(860.))

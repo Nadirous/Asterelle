@@ -6,6 +6,7 @@ use asterelle_studios::game_assets as ga;
 use asterelle_studios::game_release as gr;
 use asterelle_studios::projects::Project;
 use asterelle_studios::release_kit as rk;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::markdown;
@@ -261,7 +262,7 @@ impl Shell {
                     .flex_row_reverse()
                     .on_click(cx.listener(|this, _, w, cx| this.edit_carnet("kit", None, w, cx))),
             );
-        let mut nav = div().id("onglets-sortie").flex().flex_wrap().gap(space::S2).aria_label("Préparer la sortie");
+        let mut nav = div().id("onglets-sortie").flex().flex_wrap().gap(space::S2).aria_label(tr("Préparer la sortie", cx));
         for (i, (_, label)) in gr::TABS.iter().enumerate() {
             nav = nav.child(
                 button(("onglet-sortie", i), *label, if i == tab { ButtonKind::Secondary } else { ButtonKind::Ghost }, cx)
@@ -340,7 +341,7 @@ impl Shell {
         let mut deliver = sheet("a-livrer", "Éléments à livrer", cx).child(list).child(actions);
         match report.as_str() {
             "audit" => {
-                let mut dl = div().id("controle-accessibilite").aria_label("Contrôle d’accessibilité de la fiche").flex().flex_col().gap(space::S2);
+                let mut dl = div().id("controle-accessibilite").aria_label(tr("Contrôle d’accessibilité de la fiche", cx)).flex().flex_col().gap(space::S2);
                 for (label, value) in gr::audit(kit, rows(book, "platforms"), &ids) {
                     dl = dl.child(
                         div()
@@ -387,7 +388,7 @@ impl Shell {
             },
             cx,
         ));
-        body = body.child(div().pt(space::S2).text_size(px(15.)).text_color(t.text).child("Fichiers manquants"));
+        body = body.child(div().pt(space::S2).text_size(px(15.)).text_color(t.text).child(tr("Fichiers manquants", cx)));
         let declared = !build.is_empty() || items.iter().any(|i| !s(i, "path").is_empty());
         if missing.is_empty() {
             body = body.child(small(
@@ -404,7 +405,7 @@ impl Shell {
         for (title, detail) in missing {
             body = body.child(line(&title, &detail, cx));
         }
-        body = body.child(div().pt(space::S2).text_size(px(15.)).text_color(t.text).child("Licences à joindre au build"));
+        body = body.child(div().pt(space::S2).text_size(px(15.)).text_color(t.text).child(tr("Licences à joindre au build", cx)));
         if items.is_empty() {
             body = body.child(small("Ajoute tes ressources au projet pour préparer leurs crédits.", cx));
         }
@@ -513,9 +514,9 @@ impl Shell {
         }
         sheet("sortie-steam", "Préparer une sortie Steam", cx)
             .child(
-                div().text_size(px(15.)).text_color(t.text_secondary).child("Fais le point sur le build et la page boutique avant de publier dans Steamworks"),
+                div().text_size(px(15.)).text_color(t.text_secondary).child(tr("Fais le point sur le build et la page boutique avant de publier dans Steamworks", cx)),
             )
-            .child(div().id("progression-steam").aria_label("Préparation Steam").text_size(px(14.)).text_color(t.text).child(gr::steam_progress(&steam)))
+            .child(div().id("progression-steam").aria_label(tr("Préparation Steam", cx)).text_size(px(14.)).text_color(t.text).child(gr::steam_progress(&steam)))
             .child(div().h(px(6.)).w_full().rounded(px(3.)).bg(t.raised).child(div().h_full().w(gpui::relative(done)).rounded(px(3.)).bg(t.accent)))
             .child(list)
             .child(links)

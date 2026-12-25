@@ -10,6 +10,7 @@ use asterelle_studios::game_release as gr;
 use asterelle_studios::game_screens as gsc;
 use asterelle_studios::game_story as gs;
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -490,6 +491,7 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_carnet(cx)));
         let page = div().id("carnet").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some((carnet, path, _, book, project)) = self.carnet_book() else { return page.child(div().flex().child(back)).into_any_element() };
@@ -607,7 +609,7 @@ impl Shell {
                     let name = r.concept["title"].as_str().unwrap_or("").to_owned();
                     let mut actions = div().flex().flex_wrap().items_center().gap(space::S2);
                     if id == active {
-                        actions = actions.child(div().text_size(px(13.)).text_color(t.accent_ink).child("Concept actif"));
+                        actions = actions.child(div().text_size(px(13.)).text_color(t.accent_ink).child(tr("Concept actif", cx)));
                     } else {
                         let pick = id.clone();
                         actions = actions.child(
@@ -992,7 +994,7 @@ impl Shell {
                 body = body.child(small(line, cx));
             }
             if bar.is_some_and(|(_, repeat)| repeat) {
-                body = body.child(div().text_size(px(13.)).text_color(t.negative).child("Même récompense que le palier précédent"));
+                body = body.child(div().text_size(px(13.)).text_color(t.negative).child(tr("Même récompense que le palier précédent", cx)));
             }
             let edit = id.clone();
             out = out.child(

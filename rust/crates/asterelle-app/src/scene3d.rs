@@ -13,6 +13,7 @@ use asterelle_core::Vault;
 use asterelle_studios::projects::{Project, Template};
 use asterelle_studios::scene3d::{self as model, num};
 use asterelle_studios::scene3d_view::{self as view, Camera, Options, Orbit, Picture, Stage, VIEWS};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, Theme, font, radius, space};
@@ -768,12 +769,13 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_scene(cx)));
         let page = div().id("scene-3d").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let scene = self.scene_model();
         let Some(project) = self.projets.scene.as_ref().and_then(|st| Project::from_path(&st.project)) else { return page.into_any_element() };
         let page = page.child(div().flex().child(back));
-        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Scène 3D");
+        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Scène 3D", cx));
         let scene = match scene {
             Some(Ok(sc)) => sc,
             Some(Err(e)) => {
@@ -867,7 +869,7 @@ impl Shell {
                 div()
                     .id("rotation-scene")
                     .role(Role::CheckBox)
-                    .aria_label("Rotation de l’aperçu")
+                    .aria_label(tr("Rotation de l’aperçu", cx))
                     .aria_selected(spin)
                     .tab_index(0)
                     .h(px(36.))
@@ -877,7 +879,7 @@ impl Shell {
                     .gap(space::S2)
                     .cursor_pointer()
                     .child(icon(if spin { Icon::SquareCheck } else { Icon::Square }, 16., if spin { t.accent } else { t.text_muted }))
-                    .child(div().text_size(px(14.)).text_color(t.text).child("Rotation de l’aperçu"))
+                    .child(div().text_size(px(14.)).text_color(t.text).child(tr("Rotation de l’aperçu", cx)))
                     .on_click(cx.listener(|this, _, _, cx| this.scene_mut(cx, |st| st.spin = !st.spin))),
             );
         let light = self.scene_light(&scene.0);
@@ -909,7 +911,7 @@ impl Shell {
         let mut picture = div()
             .id("apercu-scene")
             .role(Role::Image)
-            .aria_label("Aperçu de la scène 3D")
+            .aria_label(tr("Aperçu de la scène 3D", cx))
             .relative()
             .w_full()
             .h(px(height))
@@ -1147,7 +1149,7 @@ impl Shell {
                     .child(line("Triangles", format!("{} / {}", fr(stats.triangles as f64), fr(budget)), over))
                     .child(line("Mémoire graphique estimée", format!("{} Ko", fr(stats.bytes as f64 / 1024.)), false)),
             )
-            .when(over, |d| d.child(div().text_size(px(13.)).text_color(t.negative).child("Le budget de triangles est dépassé")));
+            .when(over, |d| d.child(div().text_size(px(13.)).text_color(t.negative).child(tr("Le budget de triangles est dépassé", cx))));
         if !stats.copies.is_empty() {
             out = out.child(self.scene_details("copies", format!("Géométries identiques ({})", stats.copies.len()), cx));
             if self.projets.scene.as_ref().is_some_and(|st| st.open.contains("copies")) {

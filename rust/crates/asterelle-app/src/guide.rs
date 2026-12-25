@@ -4,6 +4,7 @@
 //! Il s’ouvre une fois par édition (clé `rust:guide`), puis reste disponible dans la palette
 //! (« Premiers pas »).
 
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, keycap};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -15,7 +16,7 @@ use gpui::{
 
 use asterelle_ui::scene;
 
-use crate::{Shell, View, forms};
+use crate::{Shell, View};
 
 pub const SEEN_KEY: &str = "rust:guide";
 /// À changer quand une version livre un nouveau guide.
@@ -179,7 +180,7 @@ impl Shell {
             GuideAction::Palette => self.open_palette("", window, cx),
             GuideAction::Reglages => self.go(View::Reglages, window, cx),
             GuideAction::Atlas => self.go(View::Atlas, window, cx),
-            GuideAction::Capture => self.open_form(forms::Kind::Capture, window, cx),
+            GuideAction::Capture => self.open_capture(window, cx),
         }
     }
 
@@ -286,7 +287,7 @@ impl Shell {
                 div()
                     .id("guide")
                     .role(Role::Dialog)
-                    .aria_label("Premiers pas")
+                    .aria_label(tr("Premiers pas", cx))
                     .track_focus(&self.guide.focus)
                     .key_context("Feuille")
                     .relative()
@@ -326,7 +327,7 @@ impl Shell {
                                         div()
                                             .flex()
                                             .justify_between()
-                                            .child(div().text_size(px(13.)).text_color(t.text_muted).child("Premiers pas"))
+                                            .child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Premiers pas", cx)))
                                             .child(
                                                 div()
                                                     .font_family(font::MONO)

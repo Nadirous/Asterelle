@@ -1718,8 +1718,37 @@ fn main() -> Result<()> {
                 h.with_shell(window, &shell, |s, _, cx| {
                     s.set_reading_alone(false, cx);
                     s.prefs.values = before.clone();
+                    let mute = asterelle_app::voix::Mute(std::cell::Cell::new(2));
+                    asterelle_app::voix::shared(cx).update(cx, |v, _| v.use_speaker(std::rc::Rc::new(mute)));
+                    s.listen(true, cx);
+                    s.read_aloud(cx);
+                })?;
+                h.settle(window)?;
+                h.shot(window, &out.join(format!("pref-ecoute-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| s.listen(false, cx))?;
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.set_reading_alone(false, cx);
+                    s.prefs.values = before.clone();
                     let palette = before["palette"].clone();
                     s.set_preference("palette", palette, cx);
+                })?;
+            }
+            // Langue : interface en anglais, libellés restants.
+            if tag.contains("1440") {
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.show_language("en", cx);
+                    s.go(View::Bureau, w, cx);
+                })?;
+                h.shot(window, &out.join(format!("pref-langue-bureau-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.go(View::Reglages, w, cx);
+                    s.prefs.scroll.scroll_to_top_of_item(4);
+                })?;
+                h.settle(window)?;
+                h.shot(window, &out.join(format!("pref-langue-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.show_language("fr", cx);
+                    s.prefs.scroll.set_offset(gpui::Point::default());
                 })?;
             }
             // Musique : deux favoris ajoutés comme dans la 0.8.3, puis un lien refusé.
@@ -2279,6 +2308,111 @@ fn main() -> Result<()> {
                     })?;
                     h.shot(window, &out.join(format!("devoirs-suivi-{section}-{theme}-{tag}.jpg")))?;
                 }
+            }
+            h.close(window)?;
+        }
+        // Outils des notes : blocs, versions, liens, sections, doublons et cartes.
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            use asterelle_app::outils_notes::{SavedMap, Tool};
+            let (handle, shell) = h.open(w, hgt, demo::vault())?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.go(View::Notes, w, cx);
+                s.open_note_tools(None, w, cx);
+                s.link_note_block(0, w, cx);
+            })?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, _, _| s.notice = None)?;
+            h.shot(window, &out.join(format!("outils-notes-blocs-{theme}-{tag}.jpg")))?;
+            if tag != "1920x1080" {
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.pick_note_tool(Tool::Versions, cx);
+                    s.show_demo_versions(cx);
+                })?;
+                h.shot(window, &out.join(format!("outils-notes-versions-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, _, cx| s.read_note_version(Some("hier"), cx))?;
+                h.shot(window, &out.join(format!("outils-notes-comparaison-{theme}-{tag}.jpg")))?;
+                for (tool, name) in [(Tool::Linked, "liees"), (Tool::Sections, "sections"), (Tool::Duplicates, "doublons")] {
+                    h.with_shell(window, &shell, |s, _, cx| s.pick_note_tool(tool, cx))?;
+                    h.settle(window)?;
+                    h.shot(window, &out.join(format!("outils-notes-{name}-{theme}-{tag}.jpg")))?;
+                }
+                h.with_shell(window, &shell, |s, _, cx| {
+                    s.pick_note_tool(Tool::Maps, cx);
+                    s.type_atlas_map(&SavedMap { name: "Autour de la lumière".into(), text: "lumière".into(), ..Default::default() }, cx);
+                })?;
+                h.shot(window, &out.join(format!("outils-notes-cartes-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, w, cx| s.create_atlas_map(w, cx))?;
+                h.settle(window)?;
+                h.shot(window, &out.join(format!("outils-notes-atlas-{theme}-{tag}.jpg")))?;
+            }
+            h.close(window)?;
+        }
+        // Atelier du manuscrit et tri des captures.
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            use asterelle_app::manuscrit::Tab;
+            let (handle, shell) = h.open(w, hgt, demo::vault())?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| s.show_demo_manuscript(w, cx))?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, w, cx| {
+                s.open_path("Création/Le phare.md", w, cx);
+                s.open_manuscript(w, cx);
+                s.fill_demo_manuscript(cx);
+            })?;
+            let tabs = [(Tab::Plan, "plan"), (Tab::Variants, "variantes"), (Tab::Checks, "verifications"), (Tab::Exports, "exports")];
+            for (tab, name) in tabs.into_iter().take(if tag == "1920x1080" { 2 } else { 4 }) {
+                h.with_shell(window, &shell, |s, _, cx| s.pick_manuscript_tab(tab, cx))?;
+                h.settle(window)?;
+                h.shot(window, &out.join(format!("manuscrit-{name}-{theme}-{tag}.jpg")))?;
+            }
+            if tag != "1920x1080" {
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.open_sorting(w, cx);
+                    s.add_sorting_rule("maths, contrôle", "Études", cx);
+                    s.add_sorting_rule("rush", "Montage", cx);
+                    s.type_sorting_sample("Contrôle de maths jeudi, chapitre 3", cx);
+                })?;
+                h.shot(window, &out.join(format!("tri-captures-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, w, cx| s.open_capture(w, cx))?;
+                h.shot(window, &out.join(format!("tri-capture-rapide-{theme}-{tag}.jpg")))?;
+            }
+            h.close(window)?;
+        }
+        // Tables de données : cahier de lecture, champ et ligne ; article gardé.
+        for matter in [Matter::Nuit, Matter::Papier] {
+            h.set_theme(matter);
+            let theme = if matter == Matter::Nuit { "nuit" } else { "papier" };
+            let (handle, shell) = h.open(w, hgt, demo::vault())?;
+            let window: AnyWindowHandle = handle.into();
+            h.with_shell(window, &shell, |s, w, cx| s.open_tables(w, cx))?;
+            if tag == "1440x900" {
+                h.shot(window, &out.join(format!("tables-vide-{theme}-{tag}.jpg")))?;
+            }
+            let (books, first) = h.with_shell(window, &shell, |s, w, cx| s.show_demo_tables(w, cx))?;
+            h.settle(window)?;
+            h.with_shell(window, &shell, |s, _, cx| {
+                s.notice = None;
+                s.show_table(&books, cx);
+            })?;
+            h.shot(window, &out.join(format!("tables-{theme}-{tag}.jpg")))?;
+            if tag != "1920x1080" {
+                h.with_shell(window, &shell, |s, w, cx| s.ask_table_row(Some(&first), w, cx))?;
+                h.shot(window, &out.join(format!("tables-ligne-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.close_form_public(w, cx);
+                    s.ask_table_field(w, cx);
+                })?;
+                h.shot(window, &out.join(format!("tables-champ-{theme}-{tag}.jpg")))?;
+                h.with_shell(window, &shell, |s, w, cx| {
+                    s.close_form_public(w, cx);
+                    s.ask_article(w, cx);
+                })?;
+                h.shot(window, &out.join(format!("tables-article-{theme}-{tag}.jpg")))?;
             }
             h.close(window)?;
         }

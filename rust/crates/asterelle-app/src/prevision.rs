@@ -4,6 +4,7 @@
 
 use asterelle_studios::forecast::{self as fc, Book};
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -179,13 +180,14 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_forecast(cx)));
         let page =
             div().id("previsions").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some(st) = self.projets.forecast.as_ref() else { return div().into_any_element() };
         let (tab, delay, days) = (st.tab, st.delay.clone(), st.days);
         let Some(project) = Project::from_path(&st.project) else { return page.child(div().flex().child(back)).into_any_element() };
-        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Prévisions du projet");
+        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Prévisions du projet", cx));
         let page = page.child(div().flex().child(back));
         let book = match self.forecast_book() {
             Some(Ok(b)) => b,
@@ -392,13 +394,13 @@ impl Shell {
                         .child(small("Retard à simuler (jours)".into(), &t))
                         .child(
                             button("retard-moins", "−", ButtonKind::Secondary, cx)
-                                .aria_label("Un jour de moins")
+                                .aria_label(tr("Un jour de moins", cx))
                                 .on_click(cx.listener(move |this, _, _, cx| this.set_forecast_delay(d.clone(), days.saturating_sub(1), cx))),
                         )
                         .child(div().w(px(40.)).flex().justify_center().font_family(font::MONO).text_size(px(14.)).text_color(t.text).child(days.to_string()))
                         .child(
                             button("retard-plus", "+", ButtonKind::Secondary, cx)
-                                .aria_label("Un jour de plus")
+                                .aria_label(tr("Un jour de plus", cx))
                                 .on_click(cx.listener(move |this, _, _, cx| this.set_forecast_delay(d2.clone(), days + 1, cx))),
                         );
                     body = body.child(div().flex().flex_col().gap(space::S2).child(small("Jalon retardé".into(), &t)).child(pick)).child(stepper).child(
@@ -439,7 +441,7 @@ impl Shell {
                     body = body.child(table(&["Jalon", "Prérequis", "Durée estimée", "Fin prévue", "Fin simulée", "État", ""], table_rows, cx));
                     // Chronologie : une barre par jalon, le chemin critique à l’accent.
                     let span = sim_end.max(1.);
-                    let mut bars = div().id("chronologie-jalons").flex().flex_col().gap(space::S2).aria_label("Chronologie des jalons");
+                    let mut bars = div().id("chronologie-jalons").flex().flex_col().gap(space::S2).aria_label(tr("Chronologie des jalons", cx));
                     for r in &rows {
                         let s = sim.iter().find(|x| x.task.id == r.task.id).unwrap_or(r);
                         let (left, width) = ((s.start / span) as f32, (s.length / span) as f32);

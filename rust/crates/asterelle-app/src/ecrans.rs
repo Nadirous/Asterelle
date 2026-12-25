@@ -4,6 +4,7 @@
 
 use asterelle_studios::game_screens as gsc;
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, radius, space};
@@ -190,7 +191,7 @@ impl Shell {
                             .on_click(cx.listener(|this, _, w, cx| this.edit_screens("screens", None, w, cx))),
                     ),
             );
-        let mut nav = div().id("ecrans-du-jeu").flex().flex_wrap().gap(space::S2).aria_label("Écrans du jeu");
+        let mut nav = div().id("ecrans-du-jeu").flex().flex_wrap().gap(space::S2).aria_label(tr("Écrans du jeu", cx));
         for (i, sc) in screens(book).iter().enumerate() {
             let on = s(sc, "id") == s(&screen, "id");
             let id = s(sc, "id").to_owned();
@@ -201,7 +202,7 @@ impl Shell {
             );
         }
         // Réglages de l’aperçu.
-        let mut sizes = div().id("taille-apercu").flex().flex_wrap().gap(space::S1).aria_label("Taille de l’aperçu");
+        let mut sizes = div().id("taille-apercu").flex().flex_wrap().gap(space::S1).aria_label(tr("Taille de l’aperçu", cx));
         for (i, d) in gsc::DEVICES.iter().enumerate() {
             let on = d.key == device.key;
             sizes = sizes.child(
@@ -210,7 +211,7 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, _, cx| this.set_screen_view(Some(i), None, cx))),
             );
         }
-        let mut texts = div().id("texte-apercu").flex().flex_wrap().gap(space::S1).aria_label("Texte dans l’aperçu");
+        let mut texts = div().id("texte-apercu").flex().flex_wrap().gap(space::S1).aria_label(tr("Texte dans l’aperçu", cx));
         let mut options: Vec<(String, String)> = vec![("fr".into(), "Français".into()), ("pseudo".into(), "Pseudo-traduction".into())];
         options.extend(langs.iter().map(|l| (l.clone(), gsc::LANGUAGES.iter().find(|(k, _)| k == l).map_or("", |(_, n)| n).to_owned())));
         for (i, (key, label)) in options.into_iter().enumerate() {
@@ -377,7 +378,7 @@ impl Shell {
                     ),
             );
         }
-        out = out.child(div().pt(space::S2).text_size(px(15.)).text_color(t.text).child("À vérifier dans cet aperçu"));
+        out = out.child(div().pt(space::S2).text_size(px(15.)).text_color(t.text).child(tr("À vérifier dans cet aperçu", cx)));
         let issues = gsc::issues(screen, device, lang, gsc::estimate);
         if issues.is_empty() {
             out = out.child(small("Aucun problème détecté par les contrôles de taille et de position.", cx));

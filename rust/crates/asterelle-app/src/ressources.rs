@@ -5,6 +5,7 @@
 use asterelle_studios::carnet;
 use asterelle_studios::game_assets as ga;
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, meta, state_mark};
 use asterelle_ui::theme::{ActiveTheme, State, space};
@@ -103,7 +104,7 @@ impl Shell {
         let filter = self.asset_filter(cx);
         let Some(st) = self.projets.carnet.as_ref() else { return (header, div().into_any_element()) };
         let (query, scene, files) = (st.sim.first().cloned(), st.sim.get(1).cloned(), st.files.clone());
-        let mut kinds = div().id("type-ressource").flex().flex_wrap().gap(space::S2).aria_label("Type de ressource");
+        let mut kinds = div().id("type-ressource").flex().flex_wrap().gap(space::S2).aria_label(tr("Type de ressource", cx));
         for (i, (key, label)) in std::iter::once(("", "Tous les types")).chain(ga::TYPES).enumerate() {
             let on = filter.kind == key;
             kinds = kinds.child(
@@ -166,7 +167,7 @@ impl Shell {
             .text_color(t.text_secondary)
             .child(carnet::label(&ga::TYPES, s(it, "type")));
         tags = if file {
-            tags.child("Fichier du projet")
+            tags.child(tr("Fichier du projet", cx))
         } else {
             tags.child(div().flex().items_center().gap(space::S1).child(mark).child(carnet::label(&ga::STAGES, stage)))
         };
@@ -197,7 +198,7 @@ impl Shell {
                         .items_center()
                         .gap(space::S2)
                         .child(icon(Icon::Alert, 16., t.negative))
-                        .child(div().text_size(px(13.)).text_color(t.negative).child("Hors convention de noms")),
+                        .child(div().text_size(px(13.)).text_color(t.negative).child(tr("Hors convention de noms", cx))),
                 );
             }
             if !s(it, "cue").is_empty() {

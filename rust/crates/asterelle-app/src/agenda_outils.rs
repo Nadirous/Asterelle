@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use asterelle_agents::calendar::{CalendarOAuth, Credentials, Endpoints, Status};
 use asterelle_core::agenda::{self as core, Event, Imported};
 use asterelle_core::profile::Settings;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon};
 use asterelle_ui::editor::TextEditor;
@@ -607,6 +608,7 @@ impl Shell {
         let close = button("agenda-outil-fermer", "Revenir au jour", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_agenda_tool(cx)));
         Some(
             div()
@@ -709,7 +711,7 @@ impl Shell {
                 );
             }
             if !any {
-                list = list.child(div().h(px(36.)).flex().items_center().text_size(px(13.)).text_color(t.text_muted).child("Rien de prévu"));
+                list = list.child(div().h(px(36.)).flex().items_center().text_size(px(13.)).text_color(t.text_muted).child(tr("Rien de prévu", cx)));
             }
             days = days.child(
                 div()

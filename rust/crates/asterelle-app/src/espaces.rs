@@ -2,6 +2,7 @@
 //! notes récentes, ses tâches ouvertes et une entrée pour y créer une note.
 
 use asterelle_core::NoteId;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, list_row, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -127,7 +128,7 @@ impl Shell {
                     .flex()
                     .items_end()
                     .justify_between()
-                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Espaces"))
+                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Espaces", cx)))
                     .child(meta(format!("{count} espace{} dans {}", if count > 1 { "s" } else { "" }, self.vault_name), cx)),
             )
             .child(div().id("espaces-grille").flex_1().min_h(px(0.)).overflow_y_scroll().child(grid))

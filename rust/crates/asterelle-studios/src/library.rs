@@ -9,9 +9,7 @@ use std::sync::Arc;
 use asterelle_core::disk::atomic_write;
 use hayro::hayro_interpret::font::GlyphRun;
 use hayro::hayro_interpret::hayro_syntax::{Pdf, page::Page};
-use hayro::hayro_interpret::{
-    BlendMode, ClipPath, Context, Device, DrawMode, DrawProps, Image, ImageDrawProps, InterpreterCache, InterpreterSettings, SoftMask, interpret_page,
-};
+use hayro::hayro_interpret::{BlendMode, ClipPath, Context, Device, DrawMode, DrawProps, Image, ImageDrawProps, InterpreterCache, InterpreterSettings, SoftMask, interpret_page};
 use hayro::kurbo::{Affine, BezPath, Point};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
@@ -391,12 +389,12 @@ pub fn sample_pdf(pages: &[&[(u32, &str)]]) -> Vec<u8> {
     objects.push(format!("<< /Type /Pages /Kids [{kids}] /Count {} >>", pages.len()).into_bytes());
     objects.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec());
     for (i, lines) in pages.iter().enumerate() {
-        objects.push(
-            format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>", 5 + i * 2).into_bytes(),
-        );
+        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>", 5 + i * 2).into_bytes());
         let mut stream: Vec<u8> = b"BT\n".to_vec();
-        let mut y = 760i32;
+        let mut y = 780i32;
         for (size, text) in *lines {
+            // L’interligne suit la ligne écrite : un titre ne touche pas la ligne du dessus.
+            y -= (*size as i32 * 17) / 10;
             stream.extend(format!("/F1 {size} Tf 1 0 0 1 64 {y} Tm (").bytes());
             for c in text.chars() {
                 match c {
@@ -408,7 +406,6 @@ pub fn sample_pdf(pages: &[&[(u32, &str)]]) -> Vec<u8> {
                 }
             }
             stream.extend(b") Tj\n");
-            y -= (*size as i32 * 17) / 10;
         }
         stream.extend(b"ET");
         let mut o = format!("<< /Length {} >>\nstream\n", stream.len()).into_bytes();

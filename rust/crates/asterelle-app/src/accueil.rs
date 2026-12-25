@@ -9,6 +9,7 @@ use std::sync::Arc;
 use asterelle_core::Vault;
 use asterelle_core::agenda as core_agenda;
 use asterelle_studios::projects::{Project, Task, tasks};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -486,7 +487,7 @@ impl Shell {
             let k = key.clone();
             let row = self
                 .row_button(("aujourdhui-rdv", i), Icon::Clock, e.title.clone(), if e.time.is_empty() { "Journée".into() } else { e.time.clone() }, cx)
-                .when(next == Some(i), |d| d.child(div().text_size(px(12.)).text_color(t.accent).child("Prochain")))
+                .when(next == Some(i), |d| d.child(div().text_size(px(12.)).text_color(t.accent).child(tr("Prochain", cx))))
                 .on_click(cx.listener(move |this, _, w, cx| this.open_agenda_day(&k, w, cx)));
             items.push(row.into_any_element());
         }
@@ -529,7 +530,7 @@ impl Shell {
             .child(head)
             .child(week)
             .child(div().flex().flex_col().gap(px(2.)).children(items).when(empty, |d| {
-                d.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun rendez-vous ni échéance")).child(
+                d.child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Aucun rendez-vous ni échéance", cx))).child(
                     div().flex().child(
                         button("aujourdhui-ajouter", "Ajouter un rendez-vous", ButtonKind::Ghost, cx)
                             .child(icon(Icon::Plus, 16., t.text_secondary))
@@ -539,7 +540,7 @@ impl Shell {
                 )
             }))
             .when(!upcoming.is_empty(), |d| {
-                let mut list = div().flex().flex_col().gap(px(2.)).child(div().text_size(px(12.)).text_color(t.text_muted).child("Prochains rendez-vous"));
+                let mut list = div().flex().flex_col().gap(px(2.)).child(div().text_size(px(12.)).text_color(t.text_muted).child(tr("Prochains rendez-vous", cx)));
                 for (i, e) in upcoming.iter().enumerate() {
                     let day = e.day.clone();
                     let detail = if e.time.is_empty() { crate::agenda::day_title(&e.day) } else { format!("{} · {}", crate::agenda::day_title(&e.day), e.time) };
@@ -628,11 +629,11 @@ impl Shell {
                             .gap(space::S1)
                             .text_size(px(12.))
                             .child(div().text_color(if m.change > 0 { t.accent } else { t.text_secondary }).child(signed(m.change)))
-                            .child(div().text_color(t.text_muted).child("sur 7 jours")),
+                            .child(div().text_color(t.text_muted).child(tr("sur 7 jours", cx))),
                     ),
             );
         }
-        div().id("bloc-activite").aria_label("Activité de l’atelier").child(line).into_any_element()
+        div().id("bloc-activite").aria_label(tr("Activité de l’atelier", cx)).child(line).into_any_element()
     }
 
     /// « Tâches prioritaires » : quatre échéances passées et la part de tâches finies.
@@ -648,7 +649,7 @@ impl Shell {
             );
         }
         if data.due.is_empty() {
-            list = list.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune tâche arrivée à échéance"));
+            list = list.child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Aucune tâche arrivée à échéance", cx)));
         }
         let ratio = if data.total == 0 { None } else { Some(((data.done as f64 / data.total as f64) * 100.).round() as usize) };
         self.widget_card("bloc-prioritaires", cx)
@@ -683,7 +684,7 @@ impl Shell {
             list = list.child(self.row_button(("recente", i), Icon::File, title.clone(), folder.clone(), cx).on_click(cx.listener(move |this, _, w, cx| this.open_path(&p, w, cx))));
         }
         if data.recent.is_empty() {
-            list = list.child(div().text_size(px(13.)).text_color(t.text_muted).child("Tes dernières notes apparaîtront ici"));
+            list = list.child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Tes dernières notes apparaîtront ici", cx)));
         }
         self.widget_card("bloc-recentes", cx)
             .child(card_title(Icon::NotebookPen, "Notes récentes", cx))

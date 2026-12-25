@@ -208,6 +208,14 @@ pub fn parse_query(text: &str) -> Option<Query> {
     (!alts.is_empty()).then_some(Query(alts))
 }
 
+/// Filtre d’une carte gardée ; une partie vide ne filtre rien.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MapFilter {
+    pub text: String,
+    pub tag: String,
+    pub folder: String,
+}
+
 /// Ce qu’une requête lit d’une note, calculé une fois par coffre.
 pub struct Facts {
     tags: Vec<Vec<String>>,
@@ -250,6 +258,21 @@ impl Facts {
 
     pub fn matches(&self, note: NoteId, query: Option<&Query>) -> bool {
         query.is_none_or(|q| q.0.iter().any(|terms| terms.iter().all(|t| self.term(t, note.0) != t.negate)))
+    }
+
+    /// Notes d’une carte gardée (`notesByFilter`) : dossier ou sous-dossiers, étiquette exacte et
+    /// tous les mots.
+    pub fn map(&self, filter: &MapFilter) -> Vec<bool> {
+        let (text, tag, folder) = (fold(&filter.text), fold(filter.tag.trim()), fold(&filter.folder));
+        let tag = tag.trim_start_matches('#');
+        (0..self.degree.len())
+            .map(|i| {
+                let place = &self.folders[i];
+                (folder.is_empty() || place.strip_prefix(folder.as_str()).is_some_and(|r| r.is_empty() || r.starts_with('/')))
+                    && (tag.is_empty() || self.tags[i].iter().any(|t| t == tag))
+                    && text.split_whitespace().all(|word| self.texts[i].contains(word))
+            })
+            .collect()
     }
 
     /// Notes retenues par le texte d’un filtre (toutes si le filtre est vide).

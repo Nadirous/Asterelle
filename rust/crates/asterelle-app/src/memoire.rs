@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use asterelle_agents::matches::{Suggestion, itinerary, suggestions};
 use asterelle_agents::memory::{Memory, Row, link, nice, search, strip, title};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, icon_button, list_row, meta, segmented};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -263,7 +264,7 @@ impl Memoire {
             .border_b_1()
             .border_color(t.hairline)
             .child(icon(Icon::Brain, 18., t.text_secondary))
-            .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Ma mémoire"))
+            .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(tr("Ma mémoire", cx)))
             .child(div().flex_1())
             .child(segmented(
                 "memoire-onglets",
@@ -342,9 +343,9 @@ impl Memoire {
                             .flex()
                             .flex_col()
                             .gap(space::S1)
-                            .child(div().pb(space::S2).text_size(px(13.)).text_color(t.text_secondary).child("Constellations"))
+                            .child(div().pb(space::S2).text_size(px(13.)).text_color(t.text_secondary).child(tr("Constellations", cx)))
                             .children(hubs)
-                            .when(m.hubs.is_empty(), |d| d.child(div().text_color(t.text_secondary).child("Crée une note pour commencer la carte"))),
+                            .when(m.hubs.is_empty(), |d| d.child(div().text_color(t.text_secondary).child(tr("Crée une note pour commencer la carte", cx)))),
                     )
                     .child(
                         div()
@@ -353,7 +354,7 @@ impl Memoire {
                             .flex()
                             .flex_col()
                             .gap(space::S1)
-                            .child(div().pb(space::S2).text_size(px(13.)).text_color(t.text_secondary).child("À reprendre"))
+                            .child(div().pb(space::S2).text_size(px(13.)).text_color(t.text_secondary).child(tr("À reprendre", cx)))
                             .children(recent),
                     ),
             )
@@ -428,7 +429,7 @@ impl Memoire {
                 list_row(SharedString::from(format!("memoire-choix-{i}")), Icon::File, name, detail, false, cx)
                     .on_click(cx.listener(move |this, _, _, cx| this.set_point(path.clone(), cx)))
             }))
-            .when(empty, |d| d.child(div().text_color(t.text_secondary).child("Aucune note correspondante")))
+            .when(empty, |d| d.child(div().text_color(t.text_secondary).child(tr("Aucune note correspondante", cx))))
     }
 
     fn relier(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -446,7 +447,7 @@ impl Memoire {
             return body.child(self.chooser(cx)).into_any_element();
         }
         let (Some(_), Some(_)) = (&self.a, &self.b) else {
-            return body.child(div().text_color(t.text_secondary).child("Choisis deux notes pour voir le chemin qui les relie dans tes liens")).into_any_element();
+            return body.child(div().text_color(t.text_secondary).child(tr("Choisis deux notes pour voir le chemin qui les relie dans tes liens", cx))).into_any_element();
         };
         let chain = self.chain();
         let text = match chain.len() {
@@ -521,7 +522,7 @@ impl Memoire {
                 div()
                     .text_size(px(14.))
                     .text_color(t.text_secondary)
-                    .child("Ces notes partagent des mots avec celle du départ, sans lien direct dans l’Atlas. Calcul local, sans IA"),
+                    .child(tr("Ces notes partagent des mots avec celle du départ, sans lien direct dans l’Atlas. Calcul local, sans IA", cx)),
             );
         if self.choosing == Some(Side::Origine) {
             return body.child(self.chooser(cx)).into_any_element();
@@ -537,7 +538,7 @@ impl Memoire {
                         .justify_center()
                         .gap(space::S3)
                         .child(working_star("memoire-calcul", 20., t.accent, false))
-                        .child(div().text_color(t.text_secondary).child("Comparaison des textes du coffre")),
+                        .child(div().text_color(t.text_secondary).child(tr("Comparaison des textes du coffre", cx))),
                 )
                 .into_any_element();
         };
@@ -553,12 +554,12 @@ impl Memoire {
                         .flex()
                         .flex_col()
                         .gap(space::S2)
-                        .child(div().text_size(px(15.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child("Pas de rapprochement évident"))
+                        .child(div().text_size(px(15.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(tr("Pas de rapprochement évident", cx)))
                         .child(
                             div()
                                 .text_size(px(14.))
                                 .text_color(t.text_secondary)
-                                .child("Le texte est trop court, les mots trop courants ou les notes déjà reliées. Essaie une autre note"),
+                                .child(tr("Le texte est trop court, les mots trop courants ou les notes déjà reliées. Essaie une autre note", cx)),
                         ),
                 )
                 .into_any_element();
@@ -589,7 +590,7 @@ impl Memoire {
                         .flex_wrap()
                         .items_center()
                         .gap(space::S2)
-                        .child(div().text_size(px(13.)).text_color(t.text).child("En commun"))
+                        .child(div().text_size(px(13.)).text_color(t.text).child(tr("En commun", cx)))
                         .children(h.reasons.iter().map(|w| {
                             let shown = written(w, &r.note.text);
                             div().px(space::S2).py(px(2.)).rounded(px(6.)).bg(t.raised).border_1().border_color(t.hairline).child(meta(shown, cx))

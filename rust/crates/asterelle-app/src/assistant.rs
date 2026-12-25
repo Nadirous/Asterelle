@@ -18,6 +18,7 @@ use asterelle_core::kv::Kv;
 use asterelle_core::profile::Settings;
 use asterelle_core::Vault;
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, chip, icon, icon_button, meta, segmented};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -31,6 +32,7 @@ use gpui::{
 };
 
 use crate::reglages::Secrets;
+use crate::voix::{self, Source};
 
 /// Réponse vérifiée (rang dans l’historique) et contrôles par cas.
 pub type Audit = (usize, Vec<(String, Vec<conversation::Check>)>);
@@ -234,6 +236,8 @@ impl Assistant {
         let case_must = cx.new(|cx| TextEditor::new("", cx).placeholder("Phrases à trouver, une par ligne"));
         let case_avoid = cx.new(|cx| TextEditor::new("", cx).placeholder("Phrases à éviter, une par ligne"));
         let mut subs = Vec::new();
+        let voice = voix::shared(cx);
+        subs.push(cx.observe(&voice, |_, _, cx| cx.notify()));
         for e in [&prompt, &fact, &key, &case_name, &case_must, &case_avoid] {
             subs.push(cx.subscribe(e, |_, _, _: &Changed, cx| cx.notify()));
         }
@@ -624,6 +628,17 @@ impl Assistant {
         cx.notify();
     }
 
+    /// Lit la dernière réponse à voix haute, ou l’arrête.
+    pub fn read_aloud(&mut self, cx: &mut Context<Self>) {
+        let voice = voix::shared(cx);
+        if voice.read(cx).reads(Source::Answer) {
+            return voice.update(cx, |v, cx| v.stop(cx));
+        }
+        let Some(last) = self.history.iter().rfind(|e| !e.is_user()) else { return };
+        let lines = markdown::readable(&last.text).0.iter().flat_map(|(_, text)| voix::sentences(text)).collect();
+        voice.update(cx, |v, cx| v.start(Source::Answer, lines, cx));
+    }
+
     pub fn export(&mut self, cx: &mut Context<Self>) {
         if self.history.is_empty() {
             return self.fail("La conversation est vide", cx);
@@ -731,7 +746,7 @@ impl Assistant {
             .border_b_1()
             .border_color(t.hairline)
             .child(icon(Icon::Messages, 18., t.text_secondary))
-            .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Assistant"))
+            .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(tr("Assistant", cx)))
             .child(meta(Project::from_path(&self.project).map_or_else(|| GENERAL.to_owned(), |p| p.title), cx))
             .child(div().flex_1())
             .child(segmented(
@@ -763,13 +778,16 @@ impl Assistant {
                     .flex()
                     .flex_col()
                     .gap(space::S2)
-                    .child(div().font_family(font::DISPLAY).text_size(px(22.)).text_color(t.text).child("Commencer une conversation"))
+                    .child(div().font_family(font::DISPLAY).text_size(px(22.)).text_color(t.text).child(tr("Commencer une conversation", cx)))
                     .child(div().text_size(px(14.)).text_color(t.text_secondary).child(
                         "Écris ta question ci-dessous. Rien ne part avant Envoyer, et seul le contexte que tu choisis à droite accompagne ton message",
                     )),
             );
         }
         let start = self.history.len().saturating_sub(60);
+        let last = self.history.iter().rposition(|e| !e.is_user());
+        let voice = voix::shared(cx);
+        let (reads, said) = voice.read_with(cx, |v, _| (v.reads(Source::Answer), v.status(Source::Answer)));
         for (i, e) in self.history.iter().enumerate().skip(start) {
             let mut bubble = div()
                 .id(SharedString::from(format!("assistant-message-{i}")))
@@ -790,6 +808,18 @@ impl Assistant {
             };
             if let Some(p) = &e.provenance {
                 bubble = bubble.child(meta(format!("Origine · {}", p.label()), cx));
+            }
+            if Some(i) == last && self.job.is_none() {
+                let (glyph, label) = if reads { (Icon::Stop, "Arrêter la lecture") } else { (Icon::Play, "Écouter la réponse") };
+                bubble = bubble.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(space::S2)
+                        .ml(px(-8.))
+                        .child(icon_button("assistant-ecouter", glyph, label, cx).on_click(cx.listener(|this, _, _, cx| this.read_aloud(cx))))
+                        .child(div().text_size(px(13.)).text_color(t.text_secondary).child(if said.is_empty() { label } else { said })),
+                );
             }
             log = log.child(bubble);
         }
@@ -897,7 +927,7 @@ impl Assistant {
                 .text_size(px(14.))
                 .text_color(t.text)
                 .child(icon(if self.include_history { Icon::CircleCheck } else { Icon::History }, 16., t.text_secondary))
-                .child("Inclure les 20 derniers messages")
+                .child(tr("Inclure les 20 derniers messages", cx))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.include_history = !this.include_history;
                     cx.notify();
@@ -1288,6 +1318,26 @@ mod tests {
             assert_eq!(saved.len(), 2, "historique gardé sous la clé de la 0.8.2");
         });
         assert!(seen.lock().unwrap()[0].line.starts_with("POST /api/chat"));
+    }
+
+    #[gpui::test]
+    fn the_last_answer_is_read_aloud(cx: &mut TestAppContext) {
+        let mut kv = Kv::memory();
+        kv.write(HISTORY_KEY, serde_json::json!([
+            { "role": "assistant", "text": "Ancienne.", "date": 1 },
+            { "role": "assistant", "text": "**Bonjour.** Voici la suite.", "date": 2 },
+            { "role": "user", "text": "Merci", "date": 3 }
+        ]))
+        .unwrap();
+        let (a, cx) = open(cx, Endpoints::all("http://127.0.0.1:9"), kv);
+        let voice = cx.update(|_, cx| voix::shared(cx));
+        let fake = std::rc::Rc::new(voix::tests::Fake::default());
+        voice.update(cx, |v, _| v.use_speaker(fake.clone()));
+        a.update(cx, |a, cx| a.read_aloud(cx));
+        fake.finish(Ok(()));
+        cx.run_until_parked();
+        a.update(cx, |a, cx| a.read_aloud(cx));
+        assert_eq!(*fake.said.borrow(), ["1 Bonjour.", "1 Voici la suite.", "arrêt"]);
     }
 
     #[gpui::test]

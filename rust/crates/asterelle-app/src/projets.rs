@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 pub use asterelle_studios::projects::Card;
 use asterelle_studios::projects::{self, FAMILIES, Family, Overview, Project, TEMPLATES, Task, Template};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, chip, icon, list_row, meta, segmented};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -51,6 +52,12 @@ pub(crate) struct ProjetsState {
     pub show_done: bool,
     /// « Documents de référence », au-dessus de tout projet.
     pub library: Option<crate::bibliotheque::LibraryState>,
+    /// « Outils des notes », au-dessus de tout projet lui aussi.
+    pub tools: Option<crate::outils_notes::ToolsState>,
+    pub manuscript: Option<crate::manuscrit::ManuscriptState>,
+    pub sorting: Option<crate::tri::SortingState>,
+    /// « Tables de données ».
+    pub tables: Option<crate::donnees::TablesState>,
     /// Atelier 2D ouvert pour le projet de jeu.
     pub levels: Option<crate::atelier2d::LevelsState>,
     /// Cartes de révision ouvertes pour le projet de cours.
@@ -102,6 +109,13 @@ pub(crate) struct ProjetsState {
     /// Liaison locale avec Roblox Studio (créée à la première ouverture).
     pub bridge: Option<asterelle_studios::bridge::Bridge>,
     cache: RefCell<Option<CardCache>>,
+}
+
+impl ProjetsState {
+    /// Ferme les écrans du coffre entier ; les projets et ateliers ouverts restent.
+    pub fn close_screens(&mut self) {
+        (self.library, self.tools, self.tables, self.manuscript, self.sorting) = (None, None, None, None, None);
+    }
 }
 
 /// « 20 déc. » pour une échéance `AAAA-MM-JJ` valide, sinon la date telle quelle.
@@ -162,7 +176,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(id) = self.note_at(path) else {
-            self.notice = Some(Notice { text: "Ce projet n’est plus disponible.".into(), problem: true });
+            self.notice = Some(Notice { text: "Cette note n’est plus disponible.".into(), problem: true });
             cx.notify();
             return;
         };
@@ -232,6 +246,18 @@ impl Shell {
     pub(crate) fn render_projets(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if self.library_is_current() {
             return self.render_library(window, cx);
+        }
+        if self.tables_are_current() {
+            return self.render_tables(window, cx);
+        }
+        if self.note_tools_are_current() {
+            return self.render_note_tools(window, cx);
+        }
+        if self.sorting_is_current() {
+            return self.render_sorting(window, cx);
+        }
+        if self.manuscript_is_current() {
+            return self.render_manuscript(window, cx);
         }
         if self.projets.levels.is_some() {
             return self.render_levels(window, cx);
@@ -385,7 +411,7 @@ impl Shell {
                     .flex()
                     .items_baseline()
                     .gap(space::S3)
-                    .child(div().font_family(font::DISPLAY).text_size(px(36.)).line_height(px(42.)).text_color(t.text).child("Mon atelier"))
+                    .child(div().font_family(font::DISPLAY).text_size(px(36.)).line_height(px(42.)).text_color(t.text).child(tr("Mon atelier", cx)))
                     .child(meta(
                         match active {
                             0 => "Aucun projet actif".to_owned(),
@@ -589,8 +615,8 @@ impl Shell {
             return self
                 .page("projet")
                 .child(back)
-                .child(div().font_family(font::DISPLAY).text_size(px(28.)).text_color(t.text).child("Projet indisponible"))
-                .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Le fichier principal est introuvable dans ce coffre"));
+                .child(div().font_family(font::DISPLAY).text_size(px(28.)).text_color(t.text).child(tr("Projet indisponible", cx)))
+                .child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Le fichier principal est introuvable dans ce coffre", cx)));
         };
         let notes = self.vault.notes();
         let mut o = Overview::of(&project, notes.iter().filter(|n| project.contains(&n.path)).map(|n| (n.path.as_str(), n.text.as_str(), n.modified)));
@@ -762,7 +788,7 @@ impl Shell {
                 Some(task) => div()
                     .text_size(px(15.))
                     .text_color(t.text_secondary)
-                    .child("À faire ensuite ")
+                    .child(tr("À faire ensuite ", cx))
                     .child(div().text_color(t.text).font_weight(FontWeight::MEDIUM).child(task.label.clone()))
                     .flex()
                     .flex_wrap()

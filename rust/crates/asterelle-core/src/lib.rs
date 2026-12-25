@@ -4,10 +4,12 @@
 
 pub mod agenda;
 pub mod backup;
+pub mod blocks;
 pub mod date;
 pub mod disk;
 pub mod journal;
 pub mod kv;
+pub mod links;
 pub mod migration;
 pub mod demo;
 pub mod preferences;
@@ -19,5 +21,5 @@ pub mod shortcut;
 pub mod tags;
 mod vault;
 
-pub use vault::{Note, NoteId, Task, Vault, wiki_links};
+pub use vault::{Note, NoteId, Task, Vault};
 pub mod zip;

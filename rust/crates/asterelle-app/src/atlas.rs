@@ -6,8 +6,9 @@ use asterelle_atlas::Galaxy;
 use asterelle_atlas::graph::{Facts, Insights, insights};
 use asterelle_atlas::model::Projection;
 use asterelle_core::NoteId;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
-use asterelle_ui::components::{ButtonKind, button, icon, meta, segmented};
+use asterelle_ui::components::{ButtonKind, button, icon, icon_button, meta, segmented};
 use asterelle_ui::editor::{Changed, TextEditor};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
 use gpui::prelude::FluentBuilder;
@@ -39,6 +40,8 @@ pub(crate) struct AtlasState {
     pub projection: Projection,
     /// Mode cinéma (C) : la carte seule, sans panneaux.
     pub cinema: bool,
+    /// Carte gardée ouverte : elle s’ajoute au texte du filtre.
+    pub map: Option<crate::outils_notes::SavedMap>,
     facts: Option<Arc<Facts>>,
     insights: Option<Arc<Insights>>,
     _changed: Subscription,
@@ -48,7 +51,7 @@ impl AtlasState {
     pub fn new(cx: &mut Context<Shell>) -> Self {
         let filter = cx.new(|cx| TextEditor::new("", cx).single_line("Filtrer : mot, #étiquette, dossier:, liens:>3"));
         let changed = cx.subscribe(&filter, |this: &mut Shell, _, _: &Changed, cx| this.apply_atlas_filter(cx));
-        Self { filter, projection: Projection::Galaxie, cinema: false, facts: None, insights: None, _changed: changed }
+        Self { filter, projection: Projection::Galaxie, cinema: false, map: None, facts: None, insights: None, _changed: changed }
     }
 
     /// Le coffre a changé : les index sont à refaire.
@@ -77,7 +80,7 @@ impl Shell {
         let _ = self.kv.lock().unwrap().write(MODE_KEY, projection_key(projection));
     }
 
-    fn atlas_facts(&mut self) -> Arc<Facts> {
+    pub(crate) fn atlas_facts(&mut self) -> Arc<Facts> {
         let vault = self.vault.clone();
         self.atlas.facts.get_or_insert_with(|| Arc::new(Facts::new(&vault))).clone()
     }
@@ -90,7 +93,11 @@ impl Shell {
     /// Applique le texte du filtre à l’Atlas du coffre.
     pub(crate) fn apply_atlas_filter(&mut self, cx: &mut Context<Self>) {
         let text = self.atlas.filter.read(cx).text().to_owned();
-        let mask = (!text.trim().is_empty()).then(|| self.atlas_facts().filter(&text));
+        let typed = (!text.trim().is_empty()).then(|| self.atlas_facts().filter(&text));
+        let mask = match (typed, self.atlas_map_mask()) {
+            (Some(a), Some(b)) => Some(a.iter().zip(&b).map(|(a, b)| *a && *b).collect()),
+            (a, b) => a.or(b),
+        };
         self.galaxy.update(cx, |g, cx| g.set_filter(mask.as_deref(), cx));
         cx.notify();
     }
@@ -160,7 +167,7 @@ impl Shell {
             );
 
         if !self.large_atlas {
-            let filtering = !self.atlas.filter.read(cx).text().trim().is_empty();
+            let filtering = self.atlas.map.is_some() || !self.atlas.filter.read(cx).text().trim().is_empty();
             left = left.child(
                 glass()
                     .px(space::S3)
@@ -172,8 +179,23 @@ impl Shell {
                     .child(div().flex_1().text_size(px(14.)).child(self.atlas.filter.clone()))
                     .child(meta(if filtering { format!("{kept} sur {total}") } else { String::new() }, cx)),
             );
+            if let Some(map) = &self.atlas.map {
+                let label = format!("Carte : {}", map.name);
+                left = left.child(
+                    glass()
+                        .pl(space::S3)
+                        .pr(space::S1)
+                        .h(px(40.))
+                        .flex()
+                        .items_center()
+                        .gap(space::S2)
+                        .child(icon(Icon::Orbit, 16., t.text_muted))
+                        .child(div().flex_1().min_w(px(0.)).truncate().text_size(px(14.)).text_color(t.text).child(label))
+                        .child(icon_button("atlas-carte-fermer", Icon::X, "Afficher tout l’Atlas", cx).on_click(cx.listener(|this, _, _, cx| this.set_atlas_map(None, cx)))),
+                );
+            }
             // Les repères tiennent entre le filtre et la barre d’aide ; les listes raccourcissent sinon.
-            let room = view_h - TOP_BAR - 16.0 - if waiting { 152.0 } else { 128.0 } - DOCK_ZONE - 56.0;
+            let room = view_h - TOP_BAR - if self.atlas.map.is_some() { 68.0 } else { 16.0 } - if waiting { 152.0 } else { 128.0 } - DOCK_ZONE - 56.0;
             if projection != Projection::Galaxie && room >= 140.0 {
                 left = left.child(self.render_insights(room, cx));
             }
@@ -235,9 +257,9 @@ impl Shell {
             .bg(t.deep.opacity(0.78))
             .text_size(px(12.))
             .text_color(t.text_muted)
-            .child("Molette pour zoomer, glisser pour se déplacer, double-clic pour ouvrir")
-            .child(div().flex().items_center().gap(space::S1).child(icon(Icon::Enter, 14., t.text_muted)).child("ouvre l’étoile choisie"))
-            .child("1 à 4 projection, T titres, C cinéma, G rejouer");
+            .child(tr("Molette pour zoomer, glisser pour se déplacer, double-clic pour ouvrir", cx))
+            .child(div().flex().items_center().gap(space::S1).child(icon(Icon::Enter, 14., t.text_muted)).child(tr("ouvre l’étoile choisie", cx)))
+            .child(tr("1 à 4 projection, T titres, C cinéma, G rejouer", cx));
 
         div()
             .id("atlas")

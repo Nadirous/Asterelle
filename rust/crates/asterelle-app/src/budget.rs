@@ -5,6 +5,7 @@
 use asterelle_studios::budget::{self as bd, Book, Movement};
 use asterelle_studios::portfolio::day_month;
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, Theme, font, radius, space};
@@ -279,6 +280,7 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_budget(cx)));
         if self.projets.budget.as_ref().is_some_and(|s| s.finance.is_some()) {
             return self.render_finance(cx);
@@ -287,7 +289,7 @@ impl Shell {
         let Some(st) = self.projets.budget.as_ref() else { return div().into_any_element() };
         let (month, simulation, dates_open) = (st.month.clone(), st.simulation.clone(), st.dates);
         let Some(project) = Project::from_path(&st.project) else { return page.child(div().flex().child(back)).into_any_element() };
-        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Budget");
+        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Budget", cx));
         let book = match self.budget_book() {
             Some(Some(b)) => b,
             Some(None) => {
@@ -295,7 +297,7 @@ impl Shell {
                 return page
                     .child(div().flex().child(back))
                     .child(title)
-                    .child(div().text_size(px(15.)).text_color(t.negative).child("Ouvre Budget.md dans Notes pour récupérer le contenu du budget"))
+                    .child(div().text_size(px(15.)).text_color(t.negative).child(tr("Ouvre Budget.md dans Notes pour récupérer le contenu du budget", cx)))
                     .child(
                         div().flex().child(
                             button("ouvrir-budget", "Ouvrir la note", ButtonKind::Secondary, cx)
@@ -333,14 +335,14 @@ impl Shell {
                     ),
             );
         let (prev, next) = (bd::shift_month(&month, -1), bd::shift_month(&month, 1));
-        let mut nav = div().flex().items_center().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Mois"));
+        let mut nav = div().flex().items_center().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Mois", cx)));
         let p2 = prev.clone();
         let n2 = next.clone();
-        let mut b_prev = button("mois-precedent", "‹", ButtonKind::Secondary, cx).aria_label("Mois précédent");
+        let mut b_prev = button("mois-precedent", "‹", ButtonKind::Secondary, cx).aria_label(tr("Mois précédent", cx));
         if bd::month_ok(&prev) {
             b_prev = b_prev.on_click(cx.listener(move |this, _, _, cx| this.set_budget_month(&p2, cx)));
         }
-        let mut b_next = button("mois-suivant", "›", ButtonKind::Secondary, cx).aria_label("Mois suivant");
+        let mut b_next = button("mois-suivant", "›", ButtonKind::Secondary, cx).aria_label(tr("Mois suivant", cx));
         if bd::month_ok(&next) {
             b_next = b_next.on_click(cx.listener(move |this, _, _, cx| this.set_budget_month(&n2, cx)));
         }
@@ -400,7 +402,7 @@ impl Shell {
                 );
                 if let Some(r) = f.reserve {
                     cash = cash.child(if f.alert {
-                        div().id("budget-alerte").aria_label("Alerte de réserve").text_size(px(14.)).text_color(t.negative).child(format!(
+                        div().id("budget-alerte").aria_label(tr("Alerte de réserve", cx)).text_size(px(14.)).text_color(t.negative).child(format!(
                             "Sous la réserve de {} le {}.",
                             money(r),
                             day_month(&f.low.0)
@@ -624,7 +626,7 @@ impl Shell {
             page = page.child(
                 div()
                     .id("budget-simulation")
-                    .aria_label("Simulation active")
+                    .aria_label(tr("Simulation active", cx))
                     .flex()
                     .items_center()
                     .gap(space::S3)

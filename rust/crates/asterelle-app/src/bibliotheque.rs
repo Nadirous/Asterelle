@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use asterelle_studios::library::{self, Document, Shelf};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, icon_button, meta, segmented};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -15,8 +16,8 @@ use asterelle_ui::theme::{ActiveTheme, font, radius, space};
 use futures::StreamExt;
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyElement, AppContext, Bounds, Context, Entity, FontWeight, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement, PathPromptOptions,
-    Pixels, RenderImage, Role, SharedString, StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, img, px, relative,
+    AnyElement, AppContext, Bounds, Context, Entity, FontWeight, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement, PathPromptOptions, Pixels,
+    RenderImage, Role, SharedString, StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, img, px, relative,
 };
 
 use crate::actions::Op;
@@ -78,9 +79,11 @@ impl Shell {
         let shelf = self.profile.as_ref().map(|(dir, _)| Shelf::new(dir, &self.vault_key));
         let search = cx.new(|cx| TextEditor::new("", cx).single_line("Titre, étiquette ou contenu"));
         let changed = cx.subscribe(&search, |_, _, _: &Changed, cx| cx.notify());
+        let from = self.view;
+        self.go(View::Projets, window, cx);
         self.projets.library = Some(LibraryState {
             vault: self.vault_key.clone(),
-            from: self.view,
+            from,
             rows: shelf.as_ref().map(Shelf::list).unwrap_or_default(),
             shelf,
             search,
@@ -91,7 +94,6 @@ impl Shell {
             save: None,
             _changed: changed,
         });
-        self.go(View::Projets, window, cx);
     }
 
     pub fn close_library(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -409,6 +411,7 @@ impl Shell {
         let back = button("retour-documents", "Revenir", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, w, cx| this.close_library(w, cx)));
         let import = button("importer-document", if busy { "Import en cours" } else { "Importer un document" }, ButtonKind::Primary, cx)
             .child(icon(Icon::Plus, 16., t.on_accent))
@@ -421,8 +424,15 @@ impl Shell {
             .items_end()
             .justify_between()
             .gap(space::S4)
-            .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Documents de référence"))
-            .child(import);
+            .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Documents de référence", cx)))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap(space::S2)
+                    .child(button("garder-article", "Garder un article", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, w, cx| this.ask_article(w, cx))))
+                    .child(import),
+            );
         let page = div()
             .id("documents")
             .size_full()
@@ -458,14 +468,14 @@ impl Shell {
                         .border_1()
                         .border_color(t.hairline)
                         .bg(t.card)
-                        .child(div().text_size(px(16.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child("Aucun document importé dans ce coffre"))
+                        .child(div().text_size(px(16.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(tr("Aucun document importé dans ce coffre", cx)))
                         .child(
                             div()
                                 .max_w(px(560.))
                                 .text_size(px(14.))
                                 .line_height(px(22.))
                                 .text_color(t.text_secondary)
-                                .child("Importe un manuel en PDF ou la photo d’une page. Tu pourras chercher dans son texte, l’annoter et en tirer une note. Le fichier reste sur cet ordinateur."),
+                                .child(tr("Importe un manuel en PDF ou la photo d’une page. Tu pourras chercher dans son texte, l’annoter et en tirer une note. Le fichier reste sur cet ordinateur.", cx)),
                         ),
                 )
                 .into_any_element();
@@ -538,7 +548,7 @@ impl Shell {
                 div()
                     .id("liste-documents")
                     .role(Role::List)
-                    .aria_label("Documents importés")
+                    .aria_label(tr("Documents importés", cx))
                     .flex_1()
                     .min_h(px(0.))
                     .overflow_y_scroll()
@@ -546,7 +556,7 @@ impl Shell {
                     .flex_col()
                     .gap(space::S1)
                     .children(rows)
-                    .when(none, |d| d.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Aucun document trouvé"))),
+                    .when(none, |d| d.child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Aucun document trouvé", cx)))),
             )
             .into_any_element()
     }
@@ -563,7 +573,7 @@ impl Shell {
                 .rounded(radius::CARD)
                 .border_1()
                 .border_color(t.hairline)
-                .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Choisis un document pour le lire"))
+                .child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Choisis un document pour le lire", cx)))
                 .into_any_element();
         };
         let panel = if wide { 300. } else { width };
@@ -605,7 +615,8 @@ impl Shell {
             (Some(image), _) => {
                 let size = image.size(0);
                 let h = paper * i32::from(size.height) as f32 / i32::from(size.width).max(1) as f32;
-                let dot = |x: u8, y: u8| div().absolute().left(relative(f32::from(x) / 100.)).top(relative(f32::from(y) / 100.)).ml(px(-10.)).mt(px(-10.)).size(px(20.)).rounded_full();
+                let dot =
+                    |x: u8, y: u8| div().absolute().left(relative(f32::from(x) / 100.)).top(relative(f32::from(y) / 100.)).ml(px(-10.)).mt(px(-10.)).size(px(20.)).rounded_full();
                 let marks: Vec<_> = doc
                     .marks_on(page)
                     .enumerate()
@@ -638,21 +649,23 @@ impl Shell {
                     .child(canvas(move |b, _, _| measured.set(b), |_, _, _, _| {}).absolute().inset_0())
                     .children(marks)
                     .when(r.placed, |d| d.child(dot(r.spot.0, r.spot.1).border_2().border_color(gpui::rgb(0x3b2140))))
-                    .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, w, cx| this.place_library_mark(e.position, w, cx)))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, e: &MouseDownEvent, w, cx| {
+                            // Sans cela, l’écran reprend le focus et la saisie n’arrive pas dans le champ.
+                            w.prevent_default();
+                            this.place_library_mark(e.position, w, cx);
+                        }),
+                    )
                     .into_any_element()
             }
             (None, Some(e)) => div().text_size(px(14.)).text_color(t.negative).child(e.clone()).into_any_element(),
-            _ => div().text_size(px(14.)).text_color(t.text_secondary).child("Ouverture de la page…").into_any_element(),
+            _ => div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Ouverture de la page…", cx)).into_any_element(),
         };
         let side = self.library_side(doc, r, panel, cx);
         let scroll = |id: &'static str, w: f32| div().id(id).w(px(w)).h(px(tall)).flex_none().overflow_y_scroll().flex().flex_col().gap(space::S3);
         if wide {
-            div()
-                .flex()
-                .gap(space::S4)
-                .child(scroll("lecture-document", column).child(bar).child(sheet))
-                .child(scroll("outils-document", panel).child(side))
-                .into_any_element()
+            div().flex().gap(space::S4).child(scroll("lecture-document", column).child(bar).child(sheet)).child(scroll("outils-document", panel).child(side)).into_any_element()
         } else {
             scroll("lecture-document", column).child(bar).child(sheet).child(side).into_any_element()
         }
@@ -677,33 +690,31 @@ impl Shell {
             })
             .collect();
         let annotate = button("annoter-page", "Annoter la page", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, w, cx| this.annotate_library_page(w, cx)));
-        let content = if text.is_empty() {
-            let picks: Vec<_> = [("Français", "scan-francais", Language::French), ("Anglais", "scan-anglais", Language::English)]
-                .into_iter()
-                .map(|(label, id, l)| (SharedString::from(label), div().id(id).on_click(cx.listener(move |this, _, _, cx| this.set_library_language(l, cx)))))
-                .collect();
-            let reading = r.reading;
-            div()
-                .flex()
-                .flex_col()
-                .gap(space::S3)
-                .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Aucun texte indexé à cette page"))
-                .child(div().flex().child(segmented("langue-scan", picks, usize::from(r.language == Language::English), cx)))
-                .child(
-                    div().flex().child(
-                        button("reconnaitre-texte", if reading { "Lecture en cours" } else { "Reconnaître le texte" }, ButtonKind::Secondary, cx)
-                            .when(reading, |b| b.opacity(0.6))
-                            .on_click(cx.listener(|this, _, _, cx| this.recognize_library_page(cx))),
-                    ),
-                )
-        } else {
-            div()
-                .flex()
-                .flex_col()
-                .gap(space::S3)
-                .child(div().text_size(px(14.)).line_height(px(22.)).text_color(t.text_secondary).child(text))
-                .child(div().flex().child(button("note-page", "Créer une note avec cette page", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, w, cx| this.note_from_library_page(w, cx)))))
-        };
+        let content =
+            if text.is_empty() {
+                let picks: Vec<_> = [("Français", "scan-francais", Language::French), ("Anglais", "scan-anglais", Language::English)]
+                    .into_iter()
+                    .map(|(label, id, l)| (SharedString::from(label), div().id(id).on_click(cx.listener(move |this, _, _, cx| this.set_library_language(l, cx)))))
+                    .collect();
+                let reading = r.reading;
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(space::S3)
+                    .child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Aucun texte indexé à cette page", cx)))
+                    .child(div().flex().child(segmented("langue-scan", picks, usize::from(r.language == Language::English), cx)))
+                    .child(
+                        div().flex().child(
+                            button("reconnaitre-texte", if reading { "Lecture en cours" } else { "Reconnaître le texte" }, ButtonKind::Secondary, cx)
+                                .when(reading, |b| b.opacity(0.6))
+                                .on_click(cx.listener(|this, _, _, cx| this.recognize_library_page(cx))),
+                        ),
+                    )
+            } else {
+                div().flex().flex_col().gap(space::S3).child(div().text_size(px(14.)).line_height(px(22.)).text_color(t.text_secondary).child(text)).child(div().flex().child(
+                    button("note-page", "Créer une note avec cette page", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, w, cx| this.note_from_library_page(w, cx))),
+                ))
+            };
         div()
             .w(px(width))
             .flex()

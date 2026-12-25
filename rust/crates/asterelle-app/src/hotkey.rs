@@ -77,9 +77,9 @@ impl Shell {
         if self.palette.is_some() {
             self.close_palette(window, cx);
         }
-        let capturing = self.form.as_ref().is_some_and(|f| matches!(f.read(cx).kind, crate::forms::Kind::Capture));
+        let capturing = self.form.as_ref().is_some_and(|f| matches!(f.read(cx).kind, crate::forms::Kind::Capture { .. }));
         if !capturing {
-            self.open_form(crate::forms::Kind::Capture, window, cx);
+            self.open_capture(window, cx);
         }
     }
 }

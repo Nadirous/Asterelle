@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use asterelle_studios::projects::Project;
 use asterelle_studios::taskboard::{self as tb, Card};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -313,13 +314,14 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_task_board(cx)));
         let page =
             div().id("tableau-taches").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some(b) = self.projets.board.as_ref() else { return div().into_any_element() };
         let Some(project) = Project::from_path(&b.project) else { return page.child(div().flex().child(back)).into_any_element() };
         let (limits, pause, routines, checked, key) = (b.limits, b.pause, b.routines.clone(), b.checked.clone(), b.key.clone());
-        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Tableau des tâches");
+        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Tableau des tâches", cx));
         let add = {
             let fiche = project.path.clone();
             button("ajouter-tache-tableau", "Ajouter une tâche", ButtonKind::Primary, cx)
@@ -439,10 +441,10 @@ impl Shell {
                         .child(meta(count, cx)),
                 );
             if limit > 0 && rows.len() >= limit as usize {
-                column = column.child(div().text_size(px(13.)).text_color(t.text_secondary).child("Limite atteinte"));
+                column = column.child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Limite atteinte", cx)));
             }
             if rows.is_empty() {
-                column = column.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune tâche"));
+                column = column.child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Aucune tâche", cx)));
             }
             for card in rows {
                 let mut moves = div().flex().flex_wrap().gap(space::S1);
@@ -554,7 +556,7 @@ impl Shell {
                 .gap(space::S3)
                 .child(card_title(Icon::SlidersHorizontal, "Limites des colonnes et durée de pause", cx))
                 .child(options)
-                .child(div().text_size(px(13.)).text_color(t.text_muted).child("Une limite de 0 laisse la colonne ouverte")),
+                .child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Une limite de 0 laisse la colonne ouverte", cx))),
         );
 
         let mut lists = div().flex().flex_wrap().gap(space::S6);
@@ -567,7 +569,7 @@ impl Shell {
                 .min_w(px(260.))
                 .child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(*title));
             if routines[li].is_empty() {
-                col = col.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune étape"));
+                col = col.child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Aucune étape", cx)));
             }
             for item in &routines[li] {
                 let on = checked.contains(&serde_json::to_string(&[*list, item.as_str()]).unwrap_or_default());

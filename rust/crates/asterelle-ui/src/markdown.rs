@@ -5,8 +5,8 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Div, ElementId, FontStyle, FontWeight, HighlightStyle, InteractiveText, IntoElement,
-    ParentElement, SharedString, StrikethroughStyle, Styled, StyledText, UnderlineStyle, Window, div, px,
+    AnyElement, App, Bounds, Div, ElementId, FontStyle, FontWeight, HighlightStyle, InteractiveText, IntoElement,
+    ParentElement, Pixels, SharedString, StrikethroughStyle, Styled, StyledText, UnderlineStyle, Window, canvas, div, px,
 };
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd};
 
@@ -22,6 +22,36 @@ struct Inline {
     text: String,
     highlights: Vec<(Range<usize>, HighlightStyle)>,
     links: Vec<(Range<usize>, String)>,
+    /// Identifiants des blocs du texte (` ^id` en fin de ligne), retirés de l’affichage.
+    ids: Vec<String>,
+    /// Début de la ligne en cours et fin du dernier code en ligne.
+    line: usize,
+    code: usize,
+}
+
+/// Marque ` ^identifiant` en fin de ligne : longueur du texte qui la précède, identifiant.
+fn block_marker(line: &str) -> Option<(usize, &str)> {
+    let bare = line.trim_end_matches([' ', '\t']);
+    let at = bare.rfind('^')?;
+    let id = &bare[at + 1..];
+    let before = bare[..at].trim_end_matches([' ', '\t']);
+    let valid = (1..=72).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    (valid && before.len() < at).then_some((before.len(), id))
+}
+
+impl Inline {
+    /// Fin de ligne : la marque de bloc quitte le texte et rejoint `ids`.
+    fn end_line(&mut self) {
+        if (self.code < self.text.len() || self.code == 0)
+            && let Some((end, id)) = block_marker(&self.text[self.line..]).map(|(end, id)| (self.line + end, id.to_owned()))
+        {
+            self.text.truncate(end);
+            self.ids.push(id);
+            for range in self.highlights.iter_mut().map(|h| &mut h.0).chain(self.links.iter_mut().map(|l| &mut l.0)) {
+                *range = range.start.min(end)..range.end.min(end);
+            }
+        }
+    }
 }
 
 enum Block {
@@ -56,6 +86,7 @@ fn parse(source: &str) -> Vec<Block> {
     let mut code: Option<String> = None;
 
     let flush = |inline: &mut Inline, blocks: &mut Vec<Block>, heading: &mut Option<u8>, item: &mut Option<Marker>, depth: usize, quote: usize| {
+        inline.end_line();
         let taken = std::mem::take(inline);
         if taken.text.trim().is_empty() && item.is_none() {
             return;
@@ -156,9 +187,16 @@ fn parse(source: &str) -> Vec<Block> {
                 let start = inline.text.len();
                 inline.text.push_str(&t);
                 inline.highlights.push((start..inline.text.len(), HighlightStyle { font_weight: Some(FontWeight::MEDIUM), ..Default::default() }));
+                inline.code = inline.text.len();
             }
-            Event::SoftBreak => inline.text.push(' '),
-            Event::HardBreak => inline.text.push('\n'),
+            Event::SoftBreak | Event::HardBreak => {
+                // Un style ouvert sur la marque la laisse visible : ses positions restent justes.
+                if styles.last().is_none_or(|s| s.0 <= inline.line) && link.is_none() {
+                    inline.end_line();
+                }
+                inline.text.push(if matches!(event, Event::SoftBreak) { ' ' } else { '\n' });
+                inline.line = inline.text.len();
+            }
             _ => {}
         }
     }
@@ -181,7 +219,10 @@ pub fn sections(source: &str) -> Vec<Section> {
         match event {
             Event::Start(Tag::Heading { .. }) if depth == 0 => heading = Some((range.start, String::new())),
             Event::End(TagEnd::Heading(_)) => {
-                if let Some((start, text)) = heading.take() {
+                if let Some((start, mut text)) = heading.take() {
+                    if let Some((end, _)) = block_marker(&text) {
+                        text.truncate(end);
+                    }
                     match out.last_mut() {
                         Some(last) => last.range.end = start,
                         None if !source[..start].trim().is_empty() => out.push(Section { heading: None, range: 0..start }),
@@ -245,18 +286,59 @@ pub fn render(id: impl Into<SharedString>, source: &str, on_link: Option<LinkHan
     render_with(id, source, on_link, (font::UI, 15., 24.), cx)
 }
 
-/// Comme `render`, avec la police, la taille et l’interligne choisis pour la lecture.
-pub fn render_note(id: impl Into<SharedString>, source: &str, on_link: Option<LinkHandler>, cx: &App) -> Div {
-    let r = &cx.theme().look.reading;
-    render_with(id, source, on_link, (r.family, r.size, r.size * r.leading), cx)
+/// Endroit d’une note à montrer. `reach` reçoit sa place à l’écran à chaque dessin.
+pub struct Anchor {
+    pub target: Target,
+    pub reach: Reach,
 }
 
-fn render_with(id: impl Into<SharedString>, source: &str, on_link: Option<LinkHandler>, (family, size, line): (&'static str, f32, f32), cx: &App) -> Div {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// Visé par un lien : `^identifiant` d’un bloc ou texte d’un titre.
+    Named(String),
+    /// Bloc de ce rang, comme `readable` les compte.
+    Block(usize),
+}
+
+pub type Reach = Rc<dyn Fn(Bounds<Pixels>, &mut App)>;
+
+impl Anchor {
+    fn is(&self, rank: usize, block: &Block) -> bool {
+        let name = match &self.target {
+            Target::Named(name) => name,
+            Target::Block(at) => return *at == rank,
+        };
+        let (inline, title) = match block {
+            Block::Heading(_, i) => (i, true),
+            Block::Paragraph(i, _) | Block::Item { inline: i, .. } => (i, false),
+            Block::Code(_) | Block::Rule => return false,
+        };
+        match name.strip_prefix('^') {
+            Some(id) => inline.ids.iter().any(|i| i == id),
+            None => title && inline.text.trim().to_lowercase() == name.trim().to_lowercase(),
+        }
+    }
+}
+
+/// Comme `render`, avec la police, la taille et l’interligne choisis pour la lecture.
+/// Le bloc visé par `anchor` est mis en avant.
+pub fn render_note(id: impl Into<SharedString>, source: &str, on_link: Option<LinkHandler>, anchor: Option<&Anchor>, cx: &App) -> Div {
+    let r = &cx.theme().look.reading;
+    render_anchored(id, source, on_link, anchor, (r.family, r.size, r.size * r.leading), cx)
+}
+
+fn render_with(id: impl Into<SharedString>, source: &str, on_link: Option<LinkHandler>, face: (&'static str, f32, f32), cx: &App) -> Div {
+    render_anchored(id, source, on_link, None, face, cx)
+}
+
+fn render_anchored(id: impl Into<SharedString>, source: &str, on_link: Option<LinkHandler>, anchor: Option<&Anchor>, (family, size, line): (&'static str, f32, f32), cx: &App) -> Div {
     let t = cx.theme();
     let k = size / 15.;
     let id: SharedString = id.into();
     let mut column = div().w_full().min_w(px(0.)).flex().flex_col().gap(space::S3).font_family(family).text_size(px(size)).line_height(px(line)).text_color(t.text);
+    let mut anchor = anchor;
     for (i, block) in parse(source).into_iter().enumerate() {
+        let reach = anchor.filter(|a| a.is(i, &block)).map(|a| a.reach.clone());
         let eid = ElementId::Name(format!("{id}-{i}").into());
         let el: AnyElement = match block {
             Block::Heading(level, inline) => div()
@@ -310,7 +392,14 @@ fn render_with(id: impl Into<SharedString>, source: &str, on_link: Option<LinkHa
                 .into_any_element(),
             Block::Rule => div().h(px(1.)).bg(t.hairline_strong).into_any_element(),
         };
-        column = column.child(el);
+        column = column.child(match reach {
+            Some(reach) => {
+                anchor = None;
+                let place = canvas(move |b, _, cx| reach(b, cx), |_, _, _, _| {}).absolute().inset_0();
+                div().relative().mx(px(-12.)).px(space::S3).py(space::S1).rounded(radius::CONTROL).bg(t.raised).child(place).child(el).into_any_element()
+            }
+            None => el,
+        });
     }
     column
 }
@@ -325,6 +414,18 @@ impl WhenSomeChild for Div {
             None => self,
         }
     }
+}
+
+/// Titres, paragraphes et points de liste à lire à voix haute, avec leur rang, puis le nombre
+/// total de blocs. Le code et les séparateurs ne se lisent pas.
+pub fn readable(source: &str) -> (Vec<(usize, String)>, usize) {
+    let blocks = parse(source);
+    let total = blocks.len();
+    let texts = blocks.into_iter().enumerate().filter_map(|(i, b)| match b {
+        Block::Heading(_, t) | Block::Paragraph(t, _) | Block::Item { inline: t, .. } if !t.text.trim().is_empty() => Some((i, t.text)),
+        _ => None,
+    });
+    (texts.collect(), total)
 }
 
 /// Texte brut d’un Markdown (pour les extraits et le comptage).
@@ -355,6 +456,29 @@ mod tests {
     }
 
     #[test]
+    fn block_markers_are_hidden_and_kept_as_targets() {
+        let src = "## Titre ^haut\n\nUn **mot** ^un\nsuite `x ^non`\nfin [[Lien]] ^deux\n\n- point ^trois\n\na^2";
+        let blocks = parse(src);
+        assert!(matches!(&blocks[0], Block::Heading(2, i) if i.text == "Titre" && i.ids == ["haut"]));
+        match &blocks[1] {
+            Block::Paragraph(i, 0) => {
+                assert_eq!(i.text, "Un mot suite x ^non fin Lien");
+                assert_eq!(i.ids, ["un", "deux"]);
+                assert_eq!(&i.text[i.links[0].0.clone()], "Lien");
+            }
+            _ => panic!("paragraphe attendu"),
+        }
+        assert!(matches!(&blocks[2], Block::Item { inline, .. } if inline.text == "point" && inline.ids == ["trois"]));
+        assert!(matches!(&blocks[3], Block::Paragraph(i, 0) if i.text == "a^2" && i.ids.is_empty()));
+        assert_eq!(sections(src)[0].heading.as_deref(), Some("Titre"));
+        let at = |target: &str| {
+            let a = Anchor { target: Target::Named(target.into()), reach: Rc::new(|_, _| {}) };
+            blocks.iter().enumerate().position(|(i, b)| a.is(i, b))
+        };
+        assert_eq!((at("^deux"), at("titre"), at("^absent"), at("point")), (Some(1), Some(0), None, None));
+    }
+
+    #[test]
     fn parses_headings_lists_tasks_code_and_note_links() {
         let src = "# Titre\n\nUn **mot** et [[Optique]].\n\n- un\n- [x] fait\n- [ ] à faire\n\n1. premier\n2. second\n\n```\nlet x = 1;\n```\n";
         let blocks = parse(src);
@@ -371,6 +495,9 @@ mod tests {
         assert!(matches!(&blocks[4], Block::Item { marker: Marker::Task(false), .. }));
         assert!(matches!(&blocks[6], Block::Item { marker: Marker::Number(2), .. }));
         assert!(matches!(&blocks[7], Block::Code(c) if c == "let x = 1;"));
+        let (texts, total) = readable(src);
+        assert_eq!((total, texts.iter().map(|t| t.0).collect::<Vec<_>>()), (8, vec![0, 1, 2, 3, 4, 5, 6]), "le code ne se lit pas");
+        assert_eq!(texts[3].1, "fait");
         assert_eq!(plain_text("## Pistes\n\n- [[Interférences]]"), "Pistes\nInterférences");
     }
 }

@@ -3,6 +3,7 @@
 
 use asterelle_studios::game_story as gs;
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, radius, space};
@@ -262,7 +263,7 @@ impl Shell {
         warnings.extend(check.unreachable.iter().map(|x| ("Scène sans accès".to_owned(), s(x, "id").to_owned())));
         warnings.extend(check.blocked.iter().map(|x| ("Branche sans issue".to_owned(), s(x, "id").to_owned())));
         warnings.extend(check.broken.iter().map(|(sc, c)| (format!("Destination introuvable pour « {} »", s(c, "label")), s(sc, "id").to_owned())));
-        let mut speeds = div().id("rythme-lecture").flex().flex_wrap().gap(space::S2).aria_label("Rythme de lecture");
+        let mut speeds = div().id("rythme-lecture").flex().flex_wrap().gap(space::S2).aria_label(tr("Rythme de lecture", cx));
         for (i, (n, label)) in gs::SPEEDS.iter().enumerate() {
             let n = *n;
             let kind = if n == wpm { ButtonKind::Secondary } else { ButtonKind::Ghost };
@@ -309,10 +310,10 @@ impl Shell {
                 );
             let mut marks = div().flex().flex_wrap().items_center().gap(space::S3);
             if sc["ending"] == true {
-                marks = marks.child(div().text_size(px(13.)).text_color(t.accent_ink).child("Fin du récit"));
+                marks = marks.child(div().text_size(px(13.)).text_color(t.accent_ink).child(tr("Fin du récit", cx)));
             }
             if id == start {
-                marks = marks.child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child("Début du récit"));
+                marks = marks.child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(tr("Début du récit", cx)));
             } else {
                 let pick = id.clone();
                 marks = marks.child(
@@ -396,7 +397,7 @@ impl Shell {
                     .child(s(scene, "line").to_owned()),
             );
         if scene["ending"] == true {
-            current = current.child(div().text_size(px(13.)).text_color(t.accent_ink).child("Fin du récit"));
+            current = current.child(div().text_size(px(13.)).text_color(t.accent_ink).child(tr("Fin du récit", cx)));
         } else {
             let scenes = rows(book, "scenes");
             for (i, c) in rows(scene, "choices").iter().enumerate() {

@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use asterelle_studios::projects::Project;
 use asterelle_studios::study::{self, Card, CardForm, Deck, RATINGS, Rating};
 use asterelle_studios::study_tools::{self as tools, CONFIDENCE, MISTAKES, Media};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, meta};
 use asterelle_ui::editor::TextEditor;
@@ -575,6 +576,7 @@ impl Shell {
         let back = button("retour-projet", if at_home { "Revenir au projet" } else { "Revenir aux cartes" }, ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(move |this, _, _, cx| if at_home { this.close_study(cx) } else { this.close_study_panel(cx) }));
         let mut actions = div().flex().flex_wrap().justify_end().gap(space::S2);
         if readable && !in_session {
@@ -600,7 +602,7 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(space::S1)
-                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Révisions"))
+                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Révisions", cx)))
                     .child(meta(project.title.clone(), cx)),
             )
             .child(actions);
@@ -621,7 +623,7 @@ impl Shell {
             return page
                 .child(
                     section("cartes-illisibles", cx)
-                        .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Le fichier de cartes est illisible. Ouvre-le en Markdown pour vérifier son contenu."))
+                        .child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Le fichier de cartes est illisible. Ouvre-le en Markdown pour vérifier son contenu.", cx)))
                         .child(div().flex().child(
                             button("ouvrir-fichier", "Ouvrir le fichier", ButtonKind::Secondary, cx).on_click(cx.listener(move |this, _, w, cx| this.open_path(&path, w, cx))),
                         )),
@@ -681,7 +683,7 @@ impl Shell {
         let mut out = section("preparer-seance", cx)
             .w(px(300.))
             .flex_none()
-            .child(div().text_size(px(13.)).text_color(t.text_secondary).child("Chapitre"))
+            .child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Chapitre", cx)))
             .child(chapters)
             .when(!study::due_line(due, shown.len()).is_empty(), |d| d.child(div().text_size(px(15.)).text_color(t.text).child(study::due_line(due, shown.len()))))
             .child(start);
@@ -794,13 +796,13 @@ impl Shell {
         div()
             .flex()
             .flex_col()
-            .child(div().text_size(px(13.)).text_color(t.text_secondary).child("Options de séance"))
+            .child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Options de séance", cx)))
             .child(
                 div()
                     .h(px(40.))
                     .flex()
                     .items_center()
-                    .child(div().flex_1().text_size(px(14.)).text_color(t.text_secondary).child("Durée"))
+                    .child(div().flex_1().text_size(px(14.)).text_color(t.text_secondary).child(tr("Durée", cx)))
                     .child(step("duree-moins", "−", "Cinq minutes de moins", -5, cx))
                     .child(div().w(px(80.)).flex().justify_center().child(meta(length, cx)))
                     .child(step("duree-plus", "+", "Cinq minutes de plus", 5, cx)),
@@ -813,9 +815,9 @@ impl Shell {
     fn library_view(&self, deck: &Deck, _path: &str, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let t = cx.theme().clone();
         let s = self.projets.study.as_ref().expect("révisions ouvertes");
-        let mut list = section("cartes", cx).child(div().text_size(px(16.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child("Cartes"));
+        let mut list = section("cartes", cx).child(div().text_size(px(16.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(tr("Cartes", cx)));
         if deck.cards.is_empty() {
-            return list.child(div().text_size(px(14.)).text_color(t.text_muted).child("Crée une première carte pour commencer"));
+            return list.child(div().text_size(px(14.)).text_color(t.text_muted).child(tr("Crée une première carte pour commencer", cx)));
         }
         let hover = t.raised;
         for (i, card) in deck.cards.iter().filter(|c| s.chapter.is_empty() || c.chapter() == s.chapter).enumerate() {
@@ -896,12 +898,12 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(space::S2)
-            .child(div().text_size(px(13.)).text_color(t.text_secondary).child("Réponse de référence"))
+            .child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Réponse de référence", cx)))
             .child(div().text_size(px(17.)).text_color(t.text).child(f.solution));
         if !session.answer.is_empty() {
             let same = study::same_answer(&session.answer, &f.comparison);
             reference = reference
-                .child(div().pt(space::S2).text_size(px(13.)).text_color(t.text_secondary).child("Ta réponse"))
+                .child(div().pt(space::S2).text_size(px(13.)).text_color(t.text_secondary).child(tr("Ta réponse", cx)))
                 .child(div().text_size(px(15.)).text_color(t.text).child(session.answer.clone()))
                 .child(div().flex().items_center().gap(space::S2).children(same.then(|| icon(Icon::Check, 16., t.positive))).child(
                     div().text_size(px(13.)).text_color(if same { t.positive } else { t.text_secondary }).child(if same {
@@ -1030,7 +1032,7 @@ impl Shell {
         }
         view = view.child(field("Ta réponse (facultative)", s.response.clone(), cx));
         if study::cloze_parts(card.prompt()).iter().filter(|p| p.1).count() > 1 && card.is_cloze() {
-            view = view.child(div().text_size(px(13.)).text_color(t.text_muted).child("Sépare les mots dans l’ordre avec un point-virgule"));
+            view = view.child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Sépare les mots dans l’ordre avec un point-virgule", cx)));
         }
         let mut row = div().flex().gap(space::S2);
         if session.hints < hints.len() {
@@ -1077,7 +1079,7 @@ impl Shell {
                     .on_click(cx.listener(|this, _, _, cx| this.export_study_report(cx))),
             );
         }
-        base.child(div().font_family(font::DISPLAY).text_size(px(26.)).text_color(t.text).child("Bilan de séance"))
+        base.child(div().font_family(font::DISPLAY).text_size(px(26.)).text_color(t.text).child(tr("Bilan de séance", cx)))
             .child(div().text_size(px(14.)).text_color(t.text_secondary).child(summary))
             .child(list)
             .child(actions)

@@ -7,6 +7,7 @@ description = "Système de design d’Asterelle : jetons, composants, scène, é
 
 [dependencies]
 gpui.workspace = true
+serde_json.workspace = true
 anyhow.workspace = true
 tiny-skia.workspace = true
 image.workspace = true

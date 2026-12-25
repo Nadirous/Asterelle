@@ -4,17 +4,19 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, icon_button, meta};
-use asterelle_ui::markdown::{self, LinkHandler, Section};
+use asterelle_ui::markdown::{self, Anchor, LinkHandler, Section, Target};
 use asterelle_ui::theme::{ActiveTheme, radius, space};
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyElement, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, canvas, div, point, px,
-    relative,
+    AnyElement, Bounds, Context, Entity, InteractiveElement, IntoElement, ParentElement, Pixels, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, canvas, div,
+    point, px, relative,
 };
 use serde_json::json;
 
+use crate::voix::{self, Source, Voice};
 use crate::{Shell, View};
 
 /// Rythme et durée retenus (`reading-pace`).
@@ -34,6 +36,15 @@ pub struct LectureState {
     pub minutes: usize,
     note: String,
     pub(crate) scroll: ScrollHandle,
+    /// Bloc ou titre visé par le lien suivi, et défilement encore à faire jusqu’à lui.
+    mark: Option<String>,
+    reach: bool,
+    /// Commandes de lecture à voix haute montrées, et phrases lues : section, rang du bloc dans
+    /// la section et dans la note.
+    pub listening: bool,
+    lines: Vec<(usize, usize, usize)>,
+    pub(crate) spoken: Option<(usize, usize, usize)>,
+    follow: bool,
     places: Rc<RefCell<Vec<Bounds<Pixels>>>>,
 }
 
@@ -51,6 +62,12 @@ impl LectureState {
             minutes: read("minutes", 10, 1, 120),
             note: String::new(),
             scroll: ScrollHandle::new(),
+            mark: None,
+            reach: false,
+            listening: false,
+            lines: Vec::new(),
+            spoken: None,
+            follow: false,
             places: Rc::default(),
         }
     }
@@ -129,6 +146,83 @@ impl Shell {
         cx.notify();
     }
 
+    /// Montre ou range les commandes de lecture à voix haute.
+    pub fn listen(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.more_open = false;
+        self.lecture.listening = on;
+        if !on {
+            voix::shared(cx).update(cx, |v, cx| v.stop(cx));
+        }
+        cx.notify();
+    }
+
+    /// Lit la note ouverte depuis son début, ou depuis la section montrée.
+    pub fn read_aloud(&mut self, cx: &mut Context<Self>) {
+        let Some(note) = self.vault.notes().get(self.note.0).cloned() else { return };
+        let written = asterelle_core::Note::new(note.path.clone(), self.written_text(self.note), note.modified);
+        let body = written.body();
+        let first = if self.prefs.values["pages"] == json!("section") { self.lecture.page } else { 0 };
+        let (mut lines, mut texts, mut before) = (Vec::new(), Vec::new(), 0);
+        for (i, s) in markdown::sections(body).into_iter().enumerate() {
+            let (blocks, total) = markdown::readable(&body[s.range]);
+            for (rank, text) in blocks.into_iter().filter(|_| i >= first) {
+                for line in voix::sentences(&text) {
+                    lines.push((i, rank, before + rank));
+                    texts.push(line);
+                }
+            }
+            before += total;
+        }
+        self.lecture.lines = lines;
+        self.lecture.listening = true;
+        self.lecture.spoken = None;
+        let voice = voix::shared(cx);
+        voice.update(cx, |v, cx| v.start(Source::Note, texts, cx));
+        self.voice_moved(&voice, cx);
+    }
+
+    /// Suit la voix : le paragraphe lu est marqué et reste à l’écran.
+    pub(crate) fn voice_moved(&mut self, voice: &Entity<Voice>, cx: &mut Context<Self>) {
+        let at = voice.read(cx).line(Source::Note).and_then(|i| self.lecture.lines.get(i).copied());
+        if at != self.lecture.spoken {
+            self.lecture.spoken = at;
+            self.lecture.follow = at.is_some();
+            if let Some((section, ..)) = at
+                && section != self.lecture.page
+            {
+                self.lecture.page = section;
+                if self.prefs.values["pages"] == json!("section") {
+                    self.lecture.scroll.set_offset(point(px(0.), px(0.)));
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// La voix se tait dès que ce qu’elle lit quitte l’écran.
+    pub(crate) fn hush(&mut self, cx: &mut Context<Self>) {
+        let voice = voix::shared(cx);
+        let note_seen =
+            self.view == View::Notes && self.editor.is_none() && self.lecture.listening && self.vault.notes().get(self.note.0).is_some_and(|n| n.path == self.lecture.note);
+        let (note, answer) = voice.read_with(cx, |v, _| (v.reads(Source::Note), v.reads(Source::Answer)));
+        if note && !note_seen || answer && !self.assistant_open {
+            voice.update(cx, |v, cx| v.stop(cx));
+        }
+    }
+
+    fn follow_spoken(&mut self, at: Bounds<Pixels>, cx: &mut Context<Self>) {
+        if !std::mem::take(&mut self.lecture.follow) {
+            return;
+        }
+        let pane = self.lecture.scroll.bounds();
+        // La barre d’écoute couvre le bas du texte.
+        if at.top() < pane.top() + px(16.) || at.bottom() > pane.bottom() - px(96.) {
+            let y = self.lecture.scroll.offset().y - (at.top() - pane.top()) + px(96.);
+            self.lecture.scroll.set_offset(point(px(0.), y.min(px(0.))));
+            cx.notify();
+        }
+    }
+
     fn set_pace(&mut self, rate: usize, minutes: usize, cx: &mut Context<Self>) {
         self.lecture.rate = rate.clamp(80, 550);
         self.lecture.minutes = minutes.clamp(1, 120);
@@ -149,6 +243,27 @@ impl Shell {
         cx.notify();
     }
 
+    /// Retient l’endroit de la note ouverte à montrer : `^identifiant` d’un bloc ou titre.
+    pub fn reach_in_note(&mut self, target: Option<String>, cx: &mut Context<Self>) {
+        self.lecture.note = self.vault.note(self.note).path.clone();
+        self.lecture.page = 0;
+        self.lecture.scroll.set_offset(point(px(0.), px(0.)));
+        self.lecture.reach = target.is_some();
+        self.lecture.mark = target;
+        cx.notify();
+    }
+
+    /// Amène le bloc visé en haut de la note, une seule fois.
+    fn reached(&mut self, at: Bounds<Pixels>, cx: &mut Context<Self>) {
+        if !std::mem::take(&mut self.lecture.reach) {
+            return;
+        }
+        let pane = self.lecture.scroll.bounds();
+        let y = self.lecture.scroll.offset().y - (at.top() - pane.top()) + px(24.);
+        self.lecture.scroll.set_offset(point(px(0.), y.min(px(0.))));
+        cx.notify();
+    }
+
     /// Corps de la note ouverte : outils de lecture demandés, puis texte.
     pub(crate) fn render_reading(&mut self, body: &str, on_link: LinkHandler, cx: &mut Context<Self>) -> AnyElement {
         let v = &self.prefs.values;
@@ -159,12 +274,41 @@ impl Shell {
             self.lecture.note = path;
             self.lecture.page = 0;
             self.lecture.scroll.set_offset(point(px(0.), px(0.)));
+            self.lecture.mark = None;
+            self.lecture.reach = false;
         }
+        let shell = cx.entity();
+        let spoken = self.lecture.spoken.map(|at| {
+            let shell = cx.entity();
+            let reach = Rc::new(move |at, cx: &mut gpui::App| {
+                let shell = shell.clone();
+                cx.defer(move |cx| shell.update(cx, |this, cx| this.follow_spoken(at, cx)));
+            });
+            (at, reach)
+        });
+        let anchor = self.lecture.mark.clone().filter(|_| spoken.is_none()).map(|target| Anchor {
+            target: Target::Named(target),
+            reach: Rc::new(move |at, cx| {
+                let shell = shell.clone();
+                cx.defer(move |cx| shell.update(cx, |this, cx| this.reached(at, cx)));
+            }),
+        });
         if !by_page && !overview && !guide && !self.lecture.planning && !self.lecture.focus {
-            return markdown::render_note("note-texte", body, Some(on_link), cx).into_any_element();
+            let anchor = spoken.map(|((.., rank), reach)| Anchor { target: Target::Block(rank), reach }).or(anchor);
+            return markdown::render_note("note-texte", body, Some(on_link), anchor.as_ref(), cx).into_any_element();
         }
         let sections = markdown::sections(body);
         let last = sections.len().saturating_sub(1);
+        if by_page
+            && self.lecture.reach
+            && let Some(target) = &self.lecture.mark
+        {
+            let holds = |s: &Section| match target.strip_prefix('^') {
+                Some(id) => asterelle_core::blocks::note_blocks(&body[s.range.clone()]).iter().any(|b| b.id == id),
+                None => s.heading.as_ref().is_some_and(|h| h.trim().to_lowercase() == target.trim().to_lowercase()),
+            };
+            self.lecture.page = sections.iter().position(holds).unwrap_or(0);
+        }
         self.lecture.page = self.lecture.page.min(last);
         let page = self.lecture.page;
         let mut tools = div().flex().flex_col().gap(space::S3);
@@ -208,6 +352,7 @@ impl Shell {
         places.borrow_mut().resize(sections.len(), Bounds::default());
         let shown = sections.iter().enumerate().filter(|(i, _)| !by_page || *i == page).map(|(i, s)| {
             let cell = places.clone();
+            let heard = spoken.as_ref().filter(|((section, ..), _)| *section == i).map(|((_, rank, _), reach)| Anchor { target: Target::Block(*rank), reach: reach.clone() });
             div()
                 .relative()
                 .child(
@@ -222,7 +367,7 @@ impl Shell {
                     .absolute()
                     .inset_0(),
                 )
-                .child(markdown::render_note(format!("note-section-{i}"), &body[s.range.clone()], Some(on_link.clone()), cx))
+                .child(markdown::render_note(format!("note-section-{i}"), &body[s.range.clone()], Some(on_link.clone()), heard.as_ref().or(anchor.as_ref()), cx))
         });
         let shown = shown.collect::<Vec<_>>();
         div().flex().flex_col().gap(space::S5).when(any, |d| d.child(tools.pb(space::S5).border_b_1().border_color(cx.theme().hairline))).children(shown).into_any_element()
@@ -287,7 +432,7 @@ impl Shell {
             .when(on, |d| {
                 d.child(icon_button("ligne-guide-haut", Icon::ChevronUp, "Monter la ligne-guide", cx).on_click(cx.listener(step(-4.))))
                     .child(icon_button("ligne-guide-bas", Icon::ChevronDown, "Descendre la ligne-guide", cx).on_click(cx.listener(step(4.))))
-                    .child(div().text_size(px(13.)).text_color(t.text_muted).child("Elle suit la souris"))
+                    .child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Elle suit la souris", cx)))
             })
             .into_any_element()
     }
@@ -320,7 +465,7 @@ impl Shell {
         let mut out = div().flex().flex_col().gap(space::S3).child(controls);
         match plan(&counts, rate, minutes) {
             Err(e) => out = out.child(div().text_size(px(14.)).text_color(t.negative).child(e)),
-            Ok(slots) if slots.is_empty() => out = out.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Aucun texte à répartir")),
+            Ok(slots) if slots.is_empty() => out = out.child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Aucun texte à répartir", cx))),
             Ok(slots) => {
                 let mut list = div().flex().flex_col().gap(px(2.));
                 for (i, s) in slots.into_iter().enumerate() {
@@ -353,6 +498,51 @@ impl Shell {
             }
         }
         out.into_any_element()
+    }
+
+    /// Barre d’écoute posée en bas du texte : toujours à portée pendant que la note défile.
+    pub(crate) fn listening_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.lecture.listening || self.editor.is_some() {
+            return None;
+        }
+        let t = cx.theme().clone();
+        let voice = voix::shared(cx);
+        let (reads, paused, rate, status) = voice.read_with(cx, |v, _| (v.reads(Source::Note), v.paused(), v.rate(), v.status(Source::Note)));
+        let main = if !reads {
+            icon_button("ecoute-lire", Icon::Play, "Lire la note", cx).on_click(cx.listener(|this, _, _, cx| this.read_aloud(cx)))
+        } else {
+            let (glyph, label) = if paused { (Icon::Play, "Reprendre la lecture") } else { (Icon::Pause, "Mettre la lecture en pause") };
+            icon_button("ecoute-pause", glyph, label, cx).on_click(|_, _, cx| voix::shared(cx).update(cx, |v, cx| v.toggle_pause(cx)))
+        };
+        let step = |by: f32| move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| voix::shared(cx).update(cx, |v, cx| v.set_rate(v.rate() + by, cx));
+        let speed = div()
+            .flex()
+            .items_center()
+            .gap(space::S1)
+            .child(icon_button("ecoute-lent", Icon::Minus, "Lire moins vite", cx).when(rate <= voix::RATES.0, |b| b.opacity(0.5)).on_click(step(-0.1)))
+            .child(meta(format!("× {}", format!("{rate:.1}").replace('.', ",")), cx).w(px(40.)).text_center())
+            .child(icon_button("ecoute-vite", Icon::Plus, "Lire plus vite", cx).when(rate >= voix::RATES.1, |b| b.opacity(0.5)).on_click(step(0.1)));
+        let bar = div()
+            .id("ecoute")
+            .role(gpui::Role::Toolbar)
+            .aria_label(tr("Écouter la note", cx))
+            .occlude()
+            .flex()
+            .items_center()
+            .gap(space::S2)
+            .p(space::S2)
+            .rounded(radius::CARD)
+            .bg(t.raised)
+            .border_1()
+            .border_color(t.hairline_strong)
+            .shadow_lg()
+            .child(main)
+            .when(reads, |d| d.child(icon_button("ecoute-arreter", Icon::Stop, "Arrêter la lecture", cx).on_click(|_, _, cx| voix::shared(cx).update(cx, |v, cx| v.stop(cx)))))
+            .child(div().px(space::S2).text_size(px(14.)).text_color(t.text_secondary).child(if status.is_empty() { "Écouter la note" } else { status }))
+            .child(div().w(px(1.)).h(px(20.)).bg(t.hairline_strong))
+            .child(speed)
+            .child(icon_button("ecoute-fermer", Icon::X, "Fermer l’écoute", cx).on_click(cx.listener(|this, _, _, cx| this.listen(false, cx))));
+        Some(div().absolute().left_0().right_0().bottom(space::S4).flex().justify_center().child(bar).into_any_element())
     }
 
     /// Bande translucide posée sur le texte, à la hauteur de la souris.

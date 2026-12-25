@@ -6,6 +6,7 @@ use asterelle_studios::levels::{Facing, LAYERS, Layer, Level, TILES};
 use asterelle_studios::mechanics::{Piece, Pose};
 use asterelle_studios::play::{Balance, Play, Way};
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, list_row, meta};
 use asterelle_ui::theme::{ActiveTheme, Theme, font, radius, space};
@@ -81,6 +82,7 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, w, cx| this.close_levels(w, cx)));
         let mut actions = div().flex().gap(space::S2);
         if s.dirty {
@@ -105,11 +107,11 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(space::S1)
-                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Atelier 2D"))
+                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Atelier 2D", cx)))
                     .child(meta(project.title.clone(), cx)),
             )
             .child(actions);
-        let mut tabs = div().id("niveaux").role(Role::Group).aria_label("Niveaux du projet").flex().flex_wrap().gap(space::S1);
+        let mut tabs = div().id("niveaux").role(Role::Group).aria_label(tr("Niveaux du projet", cx)).flex().flex_wrap().gap(space::S1);
         for (i, (path, title)) in list.iter().enumerate() {
             let chosen = selected.as_deref() == Some(path.as_str());
             let path = path.clone();
@@ -139,7 +141,7 @@ impl Shell {
             return page
                 .child(tabs)
                 .child(
-                    div().text_size(px(14.)).text_color(t.text_secondary).child("Ce niveau n’est pas lisible : son bloc asterelle-level est abîmé. Ouvre la note pour le réparer."),
+                    div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Ce niveau n’est pas lisible : son bloc asterelle-level est abîmé. Ouvre la note pour le réparer.", cx)),
                 )
                 .into_any_element();
         }
@@ -176,12 +178,12 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(space::S3)
-            .child(div().text_size(px(16.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child("Aucun niveau pour l’instant"))
+            .child(div().text_size(px(16.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(tr("Aucun niveau pour l’instant", cx)))
             .child(
                 div()
                     .text_size(px(14.))
                     .text_color(t.text_secondary)
-                    .child("Commence par le parcours des cristaux, prêt à jouer, ou crée un terrain libre. Chaque niveau est une note du dossier Niveaux."),
+                    .child(tr("Commence par le parcours des cristaux, prêt à jouer, ou crée un terrain libre. Chaque niveau est une note du dossier Niveaux.", cx)),
             )
             .child(div().flex().gap(space::S2).child(
                 button("essayer-parcours", "Essayer le parcours des cristaux", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, w, cx| this.try_starter_level(w, cx))),
@@ -263,7 +265,7 @@ impl Shell {
         let s = self.levels();
         let level = &s.draft.as_ref().expect("niveau ouvert").2;
         let tool = s.tool;
-        let mut tools = div().id("outils").role(Role::Group).aria_label("Outil").flex().flex_wrap().gap(space::S1);
+        let mut tools = div().id("outils").role(Role::Group).aria_label(tr("Outil", cx)).flex().flex_wrap().gap(space::S1);
         for (i, (x, label)) in Tool::ALL.into_iter().enumerate() {
             let chosen = x == tool;
             tools = tools.child(button(("outil", i), label, if chosen { ButtonKind::Secondary } else { ButtonKind::Ghost }, cx).px(space::S3).aria_selected(chosen).on_click(
@@ -276,7 +278,7 @@ impl Shell {
                 }),
             ));
         }
-        let mut layers = div().id("calques").role(Role::Group).aria_label("Calque").flex().flex_wrap().gap(space::S1);
+        let mut layers = div().id("calques").role(Role::Group).aria_label(tr("Calque", cx)).flex().flex_wrap().gap(space::S1);
         for (i, l) in LAYERS.into_iter().enumerate() {
             let chosen = l == s.layer;
             layers =
@@ -293,7 +295,7 @@ impl Shell {
         let fold = asterelle_core::tags::fold;
         let query = fold(s.search.read(cx).text().trim());
         let found = TILES.iter().filter(|x| if query.is_empty() { x.layer == s.layer } else { fold(&format!("{} {}", x.label, x.group)).contains(&query) });
-        let mut palette = div().id("tuiles").role(Role::Group).aria_label("Tuiles").flex().flex_col().gap(px(2.));
+        let mut palette = div().id("tuiles").role(Role::Group).aria_label(tr("Tuiles", cx)).flex().flex_col().gap(px(2.));
         let mut none = true;
         for (i, tile) in found.enumerate() {
             none = false;
@@ -397,7 +399,7 @@ impl Shell {
                 div()
                     .id("collisions")
                     .role(Role::CheckBox)
-                    .aria_label("Afficher les collisions")
+                    .aria_label(tr("Afficher les collisions", cx))
                     .aria_selected(on)
                     .tab_index(0)
                     .h(px(32.))
@@ -521,7 +523,7 @@ impl Shell {
             return p.child(block(false, &t).child(meta(format!("Commande {} sur {}", r.index, r.trace.steps.len()), cx)).child(small("Vitesse", &t)).child(row));
         }
         if !play.shared.inventory.is_empty() {
-            let mut bag = div().id("sac").role(Role::Group).aria_label("Sac du personnage").flex().flex_wrap().gap(space::S1);
+            let mut bag = div().id("sac").role(Role::Group).aria_label(tr("Sac du personnage", cx)).flex().flex_wrap().gap(space::S1);
             for (i, item) in play.shared.inventory.iter().enumerate() {
                 let chosen = s.slot == Some(i);
                 let label = item.as_ref().map_or_else(|| format!("{} vide", i + 1), |x| x.label.clone());
@@ -542,7 +544,7 @@ impl Shell {
                 div()
                     .id("minicarte")
                     .role(Role::Image)
-                    .aria_label("Minicarte du parcours")
+                    .aria_label(tr("Minicarte du parcours", cx))
                     .w(px(w))
                     .h(px(h))
                     .rounded(px(4.))

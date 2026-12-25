@@ -4,6 +4,7 @@
 use asterelle_studios::portfolio::{self, Book};
 use asterelle_studios::projects::Project;
 use asterelle_studios::study::add_days;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -295,12 +296,13 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_portfolio(cx)));
         let header = div()
             .flex()
             .flex_col()
             .gap(space::S1)
-            .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Portefeuille de projets"))
+            .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Portefeuille de projets", cx)))
             .child(meta(project.title.clone(), cx));
         let mut tabs = div().id("vues-portefeuille").flex().flex_wrap().gap(space::S1);
         for (i, (_, label)) in portfolio::TABS.iter().enumerate() {
@@ -460,7 +462,7 @@ impl Shell {
                                     ),
                             ),
                     )
-                    .child(div().text_size(px(15.)).text_color(t.text).child("Six semaines de charge"));
+                    .child(div().text_size(px(15.)).text_color(t.text).child(tr("Six semaines de charge", cx)));
                 let head = |text: &'static str, cx: &mut Context<Self>| div().text_size(px(12.)).text_color(cx.theme().text_muted).child(text);
                 table = table.child(
                     div()

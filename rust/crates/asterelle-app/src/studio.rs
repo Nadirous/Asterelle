@@ -8,6 +8,7 @@ use asterelle_studios::bridge::{AUDIT_LABELS, Bridge, Scope};
 use asterelle_studios::game_tests;
 use asterelle_studios::projects::Project;
 use asterelle_studios::roblox::{self, Config, Place};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, meta};
 use asterelle_ui::editor::TextEditor;
@@ -564,6 +565,7 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_studio(cx)));
         let header = div()
             .flex()
@@ -586,7 +588,7 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(space::S1)
-                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Roblox Studio"))
+                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Roblox Studio", cx)))
                     .child(meta(project.title.clone(), cx)),
             );
         let scroll = self.projets.studio.as_ref().map(|st| st.scroll.clone()).unwrap_or_default();
@@ -743,7 +745,7 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(space::S3)
-                    .child(div().text_size(px(15.)).text_color(t.text).child("Essayer un premier parcours Roblox"))
+                    .child(div().text_size(px(15.)).text_color(t.text).child(tr("Essayer un premier parcours Roblox", cx)))
                     .child(small(
                         "Le parcours te donne un départ, deux balises et une arrivée. Tu peux modifier les pièces après les avoir ajoutées à ta place.".into(),
                         cx,
@@ -813,7 +815,7 @@ impl Shell {
                     .child(div().flex_1().min_w(px(200.)).child(field("Nom de la version", version, cx))),
             )
             .child(
-                div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Code Luau")).child(
+                div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Code Luau", cx))).child(
                     div()
                         .id("code-luau")
                         .h(px(300.))
@@ -844,7 +846,7 @@ impl Shell {
                         .flex_wrap()
                         .items_center()
                         .gap(space::S3)
-                        .child(div().text_size(px(13.)).text_color(t.negative).child("La note Studio a changé. Vérifie ton brouillon avant de le remplacer."))
+                        .child(div().text_size(px(13.)).text_color(t.negative).child(tr("La note Studio a changé. Vérifie ton brouillon avant de le remplacer.", cx)))
                         .child(
                             button("recharger-studio", "Recharger la note", ButtonKind::Ghost, cx)
                                 .on_click(cx.listener(|this, _, _, cx| this.reload_studio(cx))),
@@ -884,7 +886,7 @@ impl Shell {
                 );
             }
             place_card = place_card
-                .child(div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Type de place")).child(kinds));
+                .child(div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Type de place", cx))).child(kinds));
             if linked {
                 place_card = place_card.child(field("Lien ou identifiant Roblox", place_editor, cx));
             }
@@ -969,7 +971,7 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(space::S1)
-                    .child(div().text_size(px(13.)).text_color(t.text_secondary).child("Dernière version appliquée"))
+                    .child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Dernière version appliquée", cx)))
                     .child(div().text_size(px(14.)).text_color(t.text).child(format!("{} · {}", s(&last["title"]), when(&last["at"])))),
                 None => small("Aucune version appliquée à cette place.".into(), cx),
             })
@@ -1087,7 +1089,7 @@ impl Shell {
     fn audit_result(&mut self, snap: &Value, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let Some(report) = Some(&snap["audit"]).filter(|v| v.is_object()) else {
-            return div().text_size(px(13.)).text_color(t.text_secondary).child("Aucun contrôle enregistré pour cette place").into_any_element();
+            return div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Aucun contrôle enregistré pour cette place", cx)).into_any_element();
         };
         let stats = &report["stats"];
         let fmt = |v: &Value| v.as_f64().map_or("Indisponible".to_owned(), number_fr);
@@ -1118,7 +1120,7 @@ impl Shell {
         let findings = report["findings"].as_array().cloned().unwrap_or_default();
         let mut list = div().flex().flex_col().gap(space::S2);
         if findings.is_empty() {
-            list = list.child(div().text_size(px(14.)).text_color(t.text).child("Aucun problème repéré par les contrôles de cette carte"));
+            list = list.child(div().text_size(px(14.)).text_color(t.text).child(tr("Aucun problème repéré par les contrôles de cette carte", cx)));
         }
         for f in &findings {
             let kind = AUDIT_LABELS.iter().find(|(k, _)| f["kind"] == *k).map_or("", |(_, l)| l);
@@ -1167,7 +1169,7 @@ impl Shell {
                 d.child(div().text_size(px(12.)).text_color(t.text_muted).child(format!("Caméra dans Studio · {}", coords(&report["viewport"]))))
             })
             .when(report["partial"] == true, |d| {
-                d.child(div().text_size(px(12.)).text_color(t.text_muted).child("La carte dépasse le nombre d’objets examinés par contrôle"))
+                d.child(div().text_size(px(12.)).text_color(t.text_muted).child(tr("La carte dépasse le nombre d’objets examinés par contrôle", cx)))
             })
             .child(list)
             .into_any_element()
@@ -1176,7 +1178,7 @@ impl Shell {
     fn scenario_result(&mut self, snap: &Value, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.theme().clone();
         let Some(run) = Some(&snap["scenario"]).filter(|v| v.is_object()) else {
-            return div().text_size(px(13.)).text_color(t.text_secondary).child("Aucun scénario exécuté pour cette place").into_any_element();
+            return div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Aucun scénario exécuté pour cette place", cx)).into_any_element();
         };
         let verdict = |passed: bool| if passed { "Réussi" } else { "À corriger" };
         let mut steps = div().flex().flex_col().gap(space::S2);
@@ -1250,12 +1252,12 @@ impl Shell {
                 ));
             }
             body = body
-                .child(div().text_size(px(15.)).text_color(t.text).child("Commandes du joueur"))
+                .child(div().text_size(px(15.)).text_color(t.text).child(tr("Commandes du joueur", cx)))
                 .child(div().text_size(px(12.)).text_color(t.text_muted).child(format!("{platform} · {count} joueur{}", if count == 1 { "" } else { "s" })))
                 .child(cmds);
         }
         let logs = run["logs"].as_array().cloned().unwrap_or_default();
-        let mut console = div().flex().flex_col().gap(space::S1).child(div().text_size(px(15.)).text_color(t.text).child("Console du scénario"));
+        let mut console = div().flex().flex_col().gap(space::S1).child(div().text_size(px(15.)).text_color(t.text).child(tr("Console du scénario", cx)));
         if logs.is_empty() {
             console = console.child(div().text_size(px(13.)).text_color(t.text_secondary).child(if run["consoleReady"] == true {
                 "Aucune erreur ni aucun avertissement pendant les vérifications."

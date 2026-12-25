@@ -3,6 +3,7 @@
 
 use asterelle_core::agenda::{self as core, Event};
 use asterelle_studios::projects::{Task, tasks};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, icon_button, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -405,7 +406,7 @@ impl Shell {
         day_events.sort_by_key(|e| core::time_minutes(&e.time).unwrap_or(0));
         let mut list = div().flex().flex_col().gap(space::S2);
         if day_events.is_empty() {
-            list = list.child(div().py(space::S4).text_size(px(14.)).text_color(t.text_muted).child("Rien de prévu ce jour-là"));
+            list = list.child(div().py(space::S4).text_size(px(14.)).text_color(t.text_muted).child(tr("Rien de prévu ce jour-là", cx)));
         }
         for (i, e) in day_events.iter().enumerate() {
             let base = e.id.split('|').next().unwrap_or("").to_owned();
@@ -420,7 +421,7 @@ impl Shell {
         let day_tasks = self.due_tasks(&state.day, &state.day);
         let mut task_list = div().flex().flex_col().gap(space::S1);
         if day_tasks.is_empty() {
-            task_list = task_list.child(div().py(space::S2).text_size(px(14.)).text_color(t.text_muted).child("Aucune tâche à faire ce jour"));
+            task_list = task_list.child(div().py(space::S2).text_size(px(14.)).text_color(t.text_muted).child(tr("Aucune tâche à faire ce jour", cx)));
         }
         for (i, task) in day_tasks.iter().enumerate() {
             let path = task.path.clone();

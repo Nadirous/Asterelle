@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use asterelle_studios::business::{self, Operation};
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -238,6 +239,7 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_business(cx)));
         let header = div()
             .flex()
@@ -250,7 +252,7 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(space::S1)
-                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Cahier de tests"))
+                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Cahier de tests", cx)))
                     .child(meta(project.title.clone(), cx)),
             )
             .child(
@@ -372,7 +374,7 @@ impl Shell {
                                         .on_click(cx.listener(move |this, _, w, cx| this.edit_business(Some(Operation::Hypothesis), Some(&edit), w, cx))),
                                 ),
                         )
-                        .child(div().text_size(px(13.)).text_color(t.text_muted).child("Ce qui reste à prouver"))
+                        .child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Ce qui reste à prouver", cx)))
                         .child(div().text_size(px(14.)).text_color(t.text_secondary).child(s(&h["missing"]))),
                 );
 

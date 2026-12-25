@@ -18,6 +18,7 @@ sha2 = "0.10"
 hayro = "=0.10.0"
 uuid = { version = "1", features = ["v4"] }
 getrandom = "0.3"
+symphonia = { version = "0.6", default-features = false, features = ["aac", "flac", "id3v2", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav", "opt-simd"] }
 unicode-normalization.workspace = true
 chrono.workspace = true
 serde.workspace = true

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use asterelle_studios::drawing::{self, Drawing, Scene};
 use asterelle_studios::drawing_raster::{self as raster, HARMONIES};
 use asterelle_studios::{projects::Project, study_tools};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, icon_button, meta, segmented};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -528,7 +529,7 @@ impl Shell {
         let grip = div()
             .id("deplacer-reference")
             .role(Role::Button)
-            .aria_label("Déplacer la référence avec les flèches")
+            .aria_label(tr("Déplacer la référence avec les flèches", cx))
             .tab_index(0)
             .flex_1()
             .min_w(px(0.))
@@ -563,7 +564,7 @@ impl Shell {
         let card = div()
             .id("reference-flottante")
             .role(Role::Group)
-            .aria_label("Référence flottante")
+            .aria_label(tr("Référence flottante", cx))
             .absolute()
             .left(at.x)
             .top(at.y)

@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use asterelle_studios::study::{self, Card, Deck};
 use asterelle_studios::study_tools::{self as tools, MAX_ZONES};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, icon_button, meta};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -459,8 +460,8 @@ fn progress_view(deck: &Deck, cx: &mut Context<Shell>) -> Stateful<Div> {
             .flex()
             .items_center()
             .gap(space::S4)
-            .child(div().flex_1().text_size(px(13.)).text_color(t.text_secondary).child("Chapitre"))
-            .child(cell(180., div().text_size(px(13.)).text_color(t.text_secondary).child("Déjà révisées")))
+            .child(div().flex_1().text_size(px(13.)).text_color(t.text_secondary).child(tr("Chapitre", cx)))
+            .child(cell(180., div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Déjà révisées", cx))))
             .child(head("Oublis", 72.))
             .child(head("Confusions", 88.)),
     );
@@ -582,7 +583,7 @@ fn pairs_view(p: &Pairs, cx: &mut Context<Shell>) -> Stateful<Div> {
                 }))
                 .child(div().flex_1().min_w(px(0.)).flex().flex_col().child(div().text_size(px(14.)).text_color(t.text).child(card.prompt().to_owned())).child(match linked {
                     Some(a) => quiet(a, &t).text_size(px(13.)),
-                    None => div().text_size(px(13.)).text_color(t.text_muted).child("À associer"),
+                    None => div().text_size(px(13.)).text_color(t.text_muted).child(tr("À associer", cx)),
                 }))
                 .when(p.checked, |d| {
                     d.child(div().text_size(px(13.)).text_color(if right { t.positive } else { t.negative }).child(if right { "Bonne paire" } else { "À revoir" }))

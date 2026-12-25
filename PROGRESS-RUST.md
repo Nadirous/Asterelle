@@ -21,7 +21,7 @@ Demande de Nadir (15 décembre) : finir le développement, puis mettre l’aper�
 
 ```sh
 cd rust
-cargo test --workspace                                   # 369 tests
+cargo test --workspace                                   # 479 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run --release -p asterelle-captures -- captures/apres   # captures + mesures.json
 xvfb-run -a cargo run -p asterelle-app --example raccourci_x11   # raccourci global réel
@@ -206,7 +206,8 @@ Corrigé en route : GPUI ne lie pas Tab par défaut, donc aucun contrôle n’é
 - Captures : `ASTERELLE_CAPTURES=budget-,stocks-` ne refait que les images qui commencent ainsi, sans réécrire `mesures.json`.
 - Progression du jeu : le nombre d’essais se lit en entier (la 0.8.2 accepte une décimale tapée à la main).
 - Essais du jeu : les vérifications Studio et les commandes rejouées se saisissent en lignes de texte (une par ligne) au lieu de lignes de formulaire ; les cases des étapes d’un scénario ne sont pas proposées (la 0.8.2 ne les enregistrait pas).
-- Dans l’Assistant, restent les connecteurs Google et Notion et la lecture à voix haute.
+- Dans l’Assistant, restent les connecteurs Google et Notion.
+- La lecture à voix haute passe par les voix de Windows : compilée et testée avec une voix simulée, jamais écoutée sur un vrai poste.
 - Hors Windows, l’Assistant ne peut pas enregistrer de clé (même règle que les sauvegardes) ; Ollama local marche partout. Aucun vrai fournisseur n’a été appelé ici.
 - Les i/s de l’Atlas sur vrai GPU restent à mesurer sur une machine réelle : ni le conteneur ni les runners CI n’ont de GPU. Sous Windows, la CI prouve que l’exécutable démarre et tient 8 s (71 Mo au repos, 49,2 Mo sur disque, archive de 24,9 Mo).
 - Le moteur headless de GPUI ne tourne pas sous Windows : les captures sont faites sous Linux.

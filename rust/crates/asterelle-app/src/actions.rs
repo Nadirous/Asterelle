@@ -10,7 +10,7 @@ use asterelle_core::{Note, NoteId, Vault};
 use asterelle_ui::scene;
 use asterelle_ui::theme::{ActiveTheme, radius};
 use gpui::prelude::FluentBuilder;
-use gpui::{AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window, div, px};
+use gpui::{AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, px};
 
 use crate::forms::{self, Form, FormEvent, Kind, Submit};
 
@@ -124,15 +124,20 @@ impl Shell {
             Submit::Finance { base, data, active } => self.save_finance(*base, *data, active, window, cx),
             Submit::Venture { base, data, active, done } => self.save_venture(*base, *data, active, done, window, cx),
             Submit::Team { base, book, active, check } => self.save_team(*base, *book, active, check, window, cx),
+            Submit::Tables(edit) => self.change_tables(*edit, window, cx),
+            Submit::Article { title, text } => self.keep_article(&title, text, window, cx),
             Submit::Share { title, role, expires, host } => self.create_invitation(title, role, expires, host, cx),
             Submit::FinancePreview { base, entries, duplicates } => self.preview_finance(*base, entries, duplicates, window, cx),
             Submit::Version { name, kind } => self.create_version(&name, &kind, cx),
             Submit::VersionRestore => self.restore_versions(cx),
             Submit::Capture { text } => {
                 let stamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true).replace([':', '.'], "-");
-                let path = format!("{INBOX}/Capture {stamp}.md");
+                let rules = self.capture_rules();
+                let folder = asterelle_studios::inbox::folder(&rules, &text);
+                let path = format!("{folder}/Capture {stamp}.md");
                 let body = format!("# Capture rapide\n\n{text}\n");
-                self.apply_op(Op::Write { path, text: body, expected: None }, None, "Idée ajoutée à la boîte de réception", window, cx);
+                let done = if folder == INBOX { "Idée ajoutée à la boîte de réception".to_owned() } else { format!("Idée ajoutée à {folder}") };
+                self.apply_op(Op::Write { path, text: body, expected: None }, None, done, window, cx);
             }
             Submit::Event(event) => self.save_event(*event, cx),
             Submit::DeleteEvent(id) => {
@@ -177,19 +182,20 @@ impl Shell {
     }
 
     /// Exécute une opération ; à la fin, recharge le coffre et ouvre `open` s’il est donné.
-    pub(crate) fn apply_op(&mut self, op: Op, open: Option<String>, done: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn apply_op(&mut self, op: Op, open: Option<String>, done: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) {
         self.apply_op_then(op, open, done, None, window, cx);
     }
 
     /// Comme `apply_op`, puis `then(réussi)` une fois l’écriture finie (et le coffre relu).
-    pub(crate) fn apply_op_then(&mut self, op: Op, open: Option<String>, done: &'static str, then: Option<AfterOp>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn apply_op_then(&mut self, op: Op, open: Option<String>, done: impl Into<SharedString>, then: Option<AfterOp>, window: &mut Window, cx: &mut Context<Self>) {
+        let done: SharedString = done.into();
         let Some(store) = self.store.clone() else {
             let result = self.apply_in_memory(op);
             let ok = result.is_ok();
             match result {
                 Ok(()) => {
                     // Un enregistrement silencieux (`done` vide) n’affiche pas de bulle vide.
-                    self.notice = (!done.is_empty()).then(|| Notice { text: done.into(), problem: false });
+                    self.notice = (!done.is_empty()).then(|| Notice { text: done.clone(), problem: false });
                     if let Some(path) = open {
                         self.open_path(&path, window, cx);
                     }
@@ -229,7 +235,7 @@ impl Shell {
                         if let Some(path) = open {
                             this.open_path(&path, window, cx);
                         }
-                        (!done.is_empty()).then(|| Notice { text: done.into(), problem: false })
+                        (!done.is_empty()).then(|| Notice { text: done.clone(), problem: false })
                     }
                     Ok(Some(problem)) => Some(Notice { text: problem.into(), problem: true }),
                     Err(e) => Some(Notice { text: e.to_string().into(), problem: true }),
@@ -285,7 +291,7 @@ impl Shell {
     }
 
     /// Ouvre une note par son chemin et passe en édition si elle vient d’être créée vide.
-    pub(crate) fn open_path(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_path(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(i) = self.vault.notes().iter().position(|n| n.path == path) {
             self.open_note(NoteId(i), window, cx);
             if self.vault.note(NoteId(i)).body().trim().is_empty() {

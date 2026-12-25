@@ -7,6 +7,7 @@ use gpui::{
 };
 
 use crate::assets::Icon;
+use crate::langue::tr;
 use crate::theme::{ActiveTheme, Mark, State, font, radius, space};
 
 /// Icône Lucide en 16 ou 18 px, de la couleur du rôle de texte donné.
@@ -27,7 +28,7 @@ pub enum ButtonKind {
 /// Bouton de commande, 36 px (ou 32 en barre d’outils), rayon de contrôle.
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: ButtonKind, cx: &App) -> Stateful<Div> {
     let t = cx.theme();
-    let label: SharedString = label.into();
+    let label = tr(label, cx);
     let base = div()
         .id(id)
         .role(Role::Button)
@@ -69,7 +70,7 @@ pub fn icon_button(id: impl Into<ElementId>, ic: Icon, label: impl Into<SharedSt
     div()
         .id(id)
         .role(Role::Button)
-        .aria_label(label.into())
+        .aria_label(tr(label, cx))
         .tab_index(0)
         .size(t.look.square)
         .flex()
@@ -134,14 +135,17 @@ pub fn keycap(label: impl Into<SharedString>, cx: &App) -> Div {
 /// Métadonnée discrète en chiffres tabulaires (comptes, dates, versions).
 pub fn meta(text: impl Into<SharedString>, cx: &App) -> Div {
     let t = cx.theme();
-    div().font_family(font::MONO).text_size(px(12.)).text_color(t.text_muted).child(text.into())
+    let text: SharedString = text.into();
+    // Comptes, dates et versions ne sont pas des libellés.
+    let text = if text.contains(|c: char| c.is_ascii_digit()) { text } else { tr(text, cx) };
+    div().font_family(font::MONO).text_size(px(12.)).text_color(t.text_muted).child(text)
 }
 
 /// Pastille d’action (Bureau) : surface relevée, icône et libellé.
 pub fn chip(id: impl Into<ElementId>, ic: Icon, label: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
     let t = cx.theme();
     let hover = t.raised_hover;
-    let label: SharedString = label.into();
+    let label = tr(label, cx);
     div()
         .id(id)
         .role(Role::Button)
@@ -184,6 +188,7 @@ where
         .border_color(t.hairline)
         .children(items.into_iter().enumerate().map(move |(i, (label, item))| {
             let active = i == selected;
+            let label = tr(label, cx);
             item.h(px(28.))
                 .px(space::S3)
                 .flex()
@@ -223,7 +228,7 @@ pub fn card_title(ic: Icon, label: impl Into<SharedString>, cx: &App) -> Div {
         .items_center()
         .gap(space::S2)
         .child(icon(ic, 16., t.text_secondary))
-        .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(label.into()))
+        .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(tr(label, cx)))
 }
 
 /// Ligne de liste cliquable : 36 px, libellé et méta alignée à droite.
@@ -278,7 +283,7 @@ pub fn field(label: impl Into<SharedString>, input: impl gpui::IntoElement, cx: 
         .flex()
         .flex_col()
         .gap(space::S2)
-        .child(div().text_size(px(13.)).text_color(t.text_secondary).child(label.into()))
+        .child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr(label, cx)))
         .child(
             div()
                 .min_h(px(40.))
@@ -315,7 +320,7 @@ pub fn sheet_layout(
                 .text_size(px(20.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(t.text)
-                .child(title.into()),
+                .child(tr(title, cx)),
         )
         .child(div().id("feuille-contenu").flex_1().min_h(px(0.)).overflow_y_scroll().px(space::S6).pb(space::S4).child(body))
         .child(

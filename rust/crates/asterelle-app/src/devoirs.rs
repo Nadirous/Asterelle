@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use asterelle_studios::homework::{self as hw, Fields};
 use asterelle_studios::portfolio::day_month;
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, Theme, font, radius, space};
@@ -348,6 +349,7 @@ impl Shell {
         let back = button("retour-projet", if journal { "Revenir aux devoirs" } else { "Revenir au projet" }, ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(move |this, _, _, cx| if journal { this.close_school_journal(cx) } else { this.close_homework(cx) }));
         let scroll = self.projets.homework.as_ref().map(|st| st.scroll.clone()).unwrap_or_default();
         let page = div().id("devoirs").size_full().overflow_y_scroll().track_scroll(&scroll).pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
@@ -424,7 +426,7 @@ impl Shell {
                         .id("devoirs-illisible")
                         .text_size(px(15.))
                         .text_color(t.negative)
-                        .child("Ouvre Devoirs.md dans Notes pour récupérer le contenu du cahier"),
+                        .child(tr("Ouvre Devoirs.md dans Notes pour récupérer le contenu du cahier", cx)),
                 )
                 .child(
                     div().flex().child(
@@ -452,9 +454,9 @@ impl Shell {
             );
         }
         let mut rail =
-            card("devoirs-liste", &t).w(px(300.)).flex_none().child(div().text_size(px(13.)).text_color(t.text_secondary).child("Afficher")).child(filters);
+            card("devoirs-liste", &t).w(px(300.)).flex_none().child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Afficher", cx))).child(filters);
         if works.is_empty() {
-            rail = rail.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucun devoir dans cette liste"));
+            rail = rail.child(div().text_size(px(14.)).text_color(t.text_muted).child(tr("Aucun devoir dans cette liste", cx)));
         } else {
             let mut list = div().flex().flex_col().gap(space::S1);
             for (i, w) in works.iter().enumerate() {
@@ -488,7 +490,7 @@ impl Shell {
             div().flex().flex_col().gap(space::S2).child(panel_head("devoirs-charge", "Charge par semaine", open.contains("workload"), "workload", cx));
         if open.contains("workload") {
             if weeks.is_empty() {
-                load = load.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucun devoir à préparer"));
+                load = load.child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Aucun devoir à préparer", cx)));
             }
             let all = book["works"].as_array().cloned().unwrap_or_default();
             for (wi, week) in weeks.iter().enumerate() {
@@ -538,7 +540,7 @@ impl Shell {
                     "Aucun devoir à afficher"
                 }));
                 if empty {
-                    c = c.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Rassemble l’énoncé, les étapes et la remise au même endroit"));
+                    c = c.child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Rassemble l’énoncé, les étapes et la remise au même endroit", cx)));
                 }
                 c.into_any_element()
             }

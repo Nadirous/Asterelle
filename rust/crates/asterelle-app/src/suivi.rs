@@ -3,6 +3,7 @@
 
 use asterelle_studios::homework as hw;
 use asterelle_studios::school::{self, Input, Section};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -426,7 +427,7 @@ impl Shell {
         );
         let mut content = card("suivi-fiches", &t).flex_1().min_w(px(0.)).child(div().font_family(font::DISPLAY).text_size(px(24.)).text_color(t.text).child(sec.title)).child(bar);
         if entries.is_empty() {
-            content = content.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucune fiche dans cette rubrique"));
+            content = content.child(div().text_size(px(14.)).text_color(t.text_muted).child(tr("Aucune fiche dans cette rubrique", cx)));
         }
         match key {
             "timeline" if !entries.is_empty() => {

@@ -45,7 +45,7 @@ Reprises de `docs/INVENTAIRE-NATIF.md` (114 actions cliquées sur la 0.7.2 corri
 |---|---|---|---|---|---|
 | Création | nouvelle note, nouveau projet, créer un jeu, commencer un dessin, tester une idée, réviser un cours, noter une idée | core, ui | 3 | P0 | test d’intégration : fichier créé, révision 1, chemin valide |
 | Notes | enregistrer (Ctrl+S), déplacer, corbeille, restaurer, index, portée, ouvrir le dossier, lier, ouvrir dans l’Atlas, versions, lecture à voix haute, mode lecture | core, ui | 3 | P0 | coffre temporaire : conflit détecté, copie de récupération, corbeille Windows |
-| Outils des notes | organiseur, tables de données, garder un article, documents de référence (PDF, OCR) | core, studios | 3, 5 | P2 | extraction PDF (lopdf) et OCR (ocrs) comparées à un texte attendu |
+| Outils des notes | organiseur, tables de données, garder un article, documents de référence (PDF, OCR) | core, studios | 3, 5 | P2 | extraction PDF (`hayro`) comparée à un texte attendu ; OCR par Windows, vérifié au compilateur seulement |
 | Atlas | Galaxie, Univers, Cerveau, Réseau, mode cinéma (C), titres (T), rejouer (G), centrer (F), voisinage 1 ou 2 liens, trouver une étoile, loupe, zoom, recentrer, filtres par espace, une autre note | atlas | 1, 3 | P0 | test d’interaction GPUI (touches, focus) + mesure i/s |
 | Agenda | rendez-vous détaillé, emploi du temps, importer ICS, relier Google Agenda, mois précédent et suivant, choix du jour | core, ui | 3 | P1 | tests ICS et dates en fuseau Europe/Paris |
 | Projets | ouvrir, reprendre, fichiers, corbeille de projet, partage d’équipe (local, invitation, révocation, rejoindre), activité, focus et étapes | core, studios | 3, 5 | P1 | test d’intégration sur projet temporaire |
@@ -139,8 +139,8 @@ Ordre proposé pour le Lot 5, à confirmer par Nadir. Chaque atelier n’emploie
 | Rendu 3D de l’Atlas (Univers, Cerveau) et des scènes de jeu | Three.js | Atlas : projection 3D calculée sur CPU, rendu instancié GPUI ; scènes de jeu : surface `wgpu` intégrée au Lot 5 |
 | Flou d’arrière-plan | `backdrop-filter` CSS | GPUI 0.3.0 n’a pas de flou d’arrière-plan ; la scène étant une image pré-calculée, on peint sous le dock et les feuilles la même scène floutée hors fil (démontré au Lot 1) |
 | Éditeur Markdown riche | `contenteditable` et CodeMirror-like | éditeur GPUI maison sur `EntityInputHandler` (IME, sélection), coloration par `pulldown-cmark` |
-| OCR | tesseract.js | `ocrs` (modèles à embarquer, taille à mesurer contre le budget de 40 Mo) |
-| PDF | pdf.js | `lopdf` pour le texte ; l’aperçu de page demande un rendu raster (`pdfium` exclu car binaire C++ ; à trancher au Lot 5) |
+| OCR | tesseract.js | moteur OCR de Windows (`Windows.Media.Ocr`) : hors ligne, aucun modèle à embarquer. Jamais essayé sur un vrai scan |
+| PDF | pdf.js | `hayro` 0.10.0 (Rust pur) pour le texte et le rendu des pages |
 | Transcription vocale | `speech.mjs` (moteur externe) | à garder externe ; décision au Lot 4 |
 | Lecture audio des liens musicaux | lecteurs web intégrés | ouverture dans le navigateur par défaut ; lecture locale `symphonia` + `cpal` |
 | Export vidéo du montage | MediaRecorder | muxeur WebM pur Rust ; encodage VP8/VP9 à évaluer (taille et licence) |

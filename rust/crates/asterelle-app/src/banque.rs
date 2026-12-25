@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use asterelle_studios::budget::{self as bd, Book};
 use asterelle_studios::finance::{self as fi, Import};
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, meta};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -383,6 +384,7 @@ impl Shell {
         let back = button("retour-budget", "Revenir au budget", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_finance(cx)));
         let page = div()
             .id("banque")
@@ -401,13 +403,13 @@ impl Shell {
         let project = Project::from_path(&st.project).map(|p| p.title).unwrap_or_default();
         let Some((book, data)) = self.finance_data() else {
             return page
-                .child(div().text_size(px(15.)).text_color(t.negative).child("Ouvre Budget.md dans Notes pour récupérer le contenu du budget"))
+                .child(div().text_size(px(15.)).text_color(t.negative).child(tr("Ouvre Budget.md dans Notes pour récupérer le contenu du budget", cx)))
                 .into_any_element();
         };
         let currency = book.currency.clone();
         let money = |c: i64, cur: &str| bd::money(c, cur);
-        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Banque et administration");
-        let mut tabs = div().id("banque-rubriques").role(gpui::Role::TabList).aria_label("Banque et administration").flex().flex_wrap().gap(space::S2);
+        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Banque et administration", cx));
+        let mut tabs = div().id("banque-rubriques").role(gpui::Role::TabList).aria_label(tr("Banque et administration", cx)).flex().flex_wrap().gap(space::S2);
         for (i, (key, label)) in fi::TABS.iter().enumerate() {
             let on = *key == tab;
             tabs = tabs.child(
@@ -434,7 +436,7 @@ impl Shell {
         let mono = |s: String, t: &Theme| div().font_family(font::MONO).text_size(px(14.)).text_color(t.text).child(s);
         let mut list = div().id("banque-fiches").flex().flex_col().gap(space::S3);
         if shown.is_empty() {
-            list = list.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucune fiche à afficher"));
+            list = list.child(div().text_size(px(14.)).text_color(t.text_muted).child(tr("Aucune fiche à afficher", cx)));
         }
         if tab == "fx" && !shown.is_empty() {
             let owned: Vec<Value> = shown.iter().map(|v| (*v).clone()).collect();
@@ -444,7 +446,7 @@ impl Shell {
                 .rounded(radius::CONTROL)
                 .border_1()
                 .border_color(t.hairline)
-                .child(div().px(space::S3).py(space::S2).text_size(px(13.)).text_color(t.text_secondary).child("Totaux par devise"))
+                .child(div().px(space::S3).py(space::S2).text_size(px(13.)).text_color(t.text_secondary).child(tr("Totaux par devise", cx)))
                 .child(
                     div()
                         .flex()
@@ -453,8 +455,8 @@ impl Shell {
                         .bg(t.raised)
                         .text_size(px(12.))
                         .text_color(t.text_muted)
-                        .child(div().flex_1().child("Devise"))
-                        .child(div().flex_1().child("Montant d’origine"))
+                        .child(div().flex_1().child(tr("Devise", cx)))
+                        .child(div().flex_1().child(tr("Montant d’origine", cx)))
                         .child(div().flex_1().child(format!("Converti en {currency}"))),
                 );
             for (cur, original, converted) in fi::totals(&owned) {
@@ -531,7 +533,7 @@ impl Shell {
                     }
                     let parts = item["parts"].as_array().cloned().unwrap_or_default();
                     if !parts.is_empty() {
-                        body = body.child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child("Montants répartis"));
+                        body = body.child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(tr("Montants répartis", cx)));
                         for p in &parts {
                             let project = fi::js_string(p.get("project"));
                             let extra = if project.is_empty() { String::new() } else { format!(" · {project}") };

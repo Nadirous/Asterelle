@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use asterelle_core::agenda as core_agenda;
 use asterelle_core::journal::{QUESTIONS, day_path, get_journal, write_journal};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon_button, meta};
 use asterelle_ui::editor::TextEditor;
@@ -284,7 +285,7 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(space::S1)
-                    .child(div().text_size(px(13.)).text_color(t.text_muted).child("Mon journal"))
+                    .child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Mon journal", cx)))
                     .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(day_title(&day)))
                     .child(meta(path.clone(), cx)),
             )
@@ -328,7 +329,7 @@ impl Shell {
                     .flex_col()
                     .gap(space::S6)
                     .child(div().flex().child(segmented))
-                    .child(div().flex().flex_col().gap(space::S2).child(div().text_size(px(15.)).text_color(t.text).child("Comment te sens-tu ?")).child(moods))
+                    .child(div().flex().flex_col().gap(space::S2).child(div().text_size(px(15.)).text_color(t.text).child(tr("Comment te sens-tu ?", cx))).child(moods))
                     .child(questions),
             )
             .child(
@@ -384,11 +385,11 @@ impl Shell {
             .gap(space::S4)
             .child(
                 card()
-                    .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Jours consécutifs"))
+                    .child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Jours consécutifs", cx)))
                     .child(div().font_family(font::MONO).text_size(px(40.)).line_height(px(44.)).text_color(t.text).child(n.to_string()))
-                    .child(div().text_size(px(13.)).text_color(t.text_muted).child("Une réponse ou une humeur compte comme un jour")),
+                    .child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Une réponse ou une humeur compte comme un jour", cx))),
             )
-            .child(card().child(div().text_size(px(14.)).text_color(t.text_secondary).child("Humeur · 30 derniers jours")).child(strip));
+            .child(card().child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Humeur · 30 derniers jours", cx))).child(strip));
 
         let body = div().flex_1().min_h(px(0.)).flex().gap(space::S4).child(sheet).when(!focus, |d| d.child(aside));
         let column = div().w_full().max_w(px(if focus { 790. } else { 1120. })).h_full().flex().flex_col().gap(space::S5).child(header).child(body);

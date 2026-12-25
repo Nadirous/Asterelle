@@ -40,6 +40,12 @@ opt-level = 2
 [profile.dev.package.asterelle-studios]
 opt-level = 2
 
+# Captures d’écran : mêmes optimisations, sans l’édition de liens globale qui prend des minutes.
+[profile.captures]
+inherits = "release"
+lto = false
+codegen-units = 16
+
 [profile.release]
 lto = "thin"
 codegen-units = 4

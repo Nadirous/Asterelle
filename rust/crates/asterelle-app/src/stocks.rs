@@ -3,6 +3,7 @@
 
 use asterelle_studios::inventory::{self as inv, Book};
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, field, icon, meta};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -180,12 +181,13 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_stocks(cx)));
         let page = div().id("stocks").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some(st) = self.projets.stocks.as_ref() else { return div().into_any_element() };
         let (place, search) = (st.place.clone(), st.search.clone());
         let Some(project) = Project::from_path(&st.project) else { return page.child(div().flex().child(back)).into_any_element() };
-        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Stocks");
+        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Stocks", cx));
         let page = page.child(div().flex().child(back));
         let book = match self.stock_book() {
             Some(Ok(b)) => b,
@@ -193,7 +195,7 @@ impl Shell {
                 let path = inv::path(&project.folder);
                 return page
                     .child(title)
-                    .child(div().id("stock-erreur").aria_label("Erreur de stock").text_size(px(15.)).text_color(t.negative).child(e))
+                    .child(div().id("stock-erreur").aria_label(tr("Erreur de stock", cx)).text_size(px(15.)).text_color(t.negative).child(e))
                     .child(
                         div().flex().child(
                             button("ouvrir-stocks", "Ouvrir la note", ButtonKind::Secondary, cx)
@@ -249,10 +251,10 @@ impl Shell {
         let mono = |s: String, t: &Theme| div().font_family(font::MONO).text_size(px(14.)).text_color(t.text).child(s).into_any_element();
         let mut items = card("stock-articles")
             .child(card_title(Icon::Archive, "Articles", cx))
-            .child(div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Emplacement")).child(places))
+            .child(div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Emplacement", cx))).child(places))
             .child(div().max_w(px(420.)).child(field("Rechercher un article", search.clone(), cx)));
         if shown.is_empty() {
-            items = items.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucun article à afficher"));
+            items = items.child(div().text_size(px(14.)).text_color(t.text_muted).child(tr("Aucun article à afficher", cx)));
         } else {
             let rows = shown
                 .iter()
@@ -264,7 +266,7 @@ impl Shell {
                         name = name.child(div().text_size(px(12.)).text_color(t.text_muted).child(i.reference.clone()));
                     }
                     if total < i.minimum {
-                        name = name.child(div().text_size(px(12.)).font_weight(FontWeight::MEDIUM).text_color(t.negative).child("Stock bas"));
+                        name = name.child(div().text_size(px(12.)).font_weight(FontWeight::MEDIUM).text_color(t.negative).child(tr("Stock bas", cx)));
                     }
                     let (a, b) = (i.id.clone(), i.id.clone());
                     vec![
@@ -294,7 +296,7 @@ impl Shell {
             book.moves.iter().filter(|m| shown.iter().any(|i| i.id == m.item) && place.as_ref().is_none_or(|p| m.from == *p || m.to == *p)).collect();
         let mut journal = card("stock-journal").child(card_title(Icon::History, "Journal des mouvements", cx));
         if journal_moves.is_empty() {
-            journal = journal.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucun mouvement enregistré pour cette vue"));
+            journal = journal.child(div().text_size(px(14.)).text_color(t.text_muted).child(tr("Aucun mouvement enregistré pour cette vue", cx)));
         } else {
             let rows = journal_moves
                 .iter()

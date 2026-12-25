@@ -6,6 +6,7 @@
 pub mod assets;
 pub mod components;
 pub mod editor;
+pub mod langue;
 pub mod markdown;
 pub mod scene;
 pub mod sky;

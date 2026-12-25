@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use asterelle_core::share::{self, Invite, Joined, Remote, Summary};
 use asterelle_core::store::Store;
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, meta};
 use asterelle_ui::editor::TextEditor;
@@ -354,6 +355,7 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_share(cx)));
         let page = div().id("partage").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some(st) = self.projets.share.as_ref() else { return div().into_any_element() };
@@ -421,6 +423,7 @@ impl Shell {
         let back = button("retour-partage", "Fermer le partage", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_guest(cx)));
         let page = div().id("partage-invite").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some(g) = self.projets.guest.as_ref() else { return div().into_any_element() };
@@ -439,7 +442,7 @@ impl Shell {
             );
         }
         if g.joined.notes.is_empty() {
-            notes = notes.child(div().text_size(px(13.)).text_color(t.text_muted).child("Aucune note dans ce dossier"));
+            notes = notes.child(div().text_size(px(13.)).text_color(t.text_muted).child(tr("Aucune note dans ce dossier", cx)));
         }
         let mut body = div().flex_1().min_w(px(320.)).flex().flex_col().gap(space::S3);
         if let (Some(note), Some(editor)) = (&g.note, &g.editor) {

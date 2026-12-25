@@ -6,6 +6,7 @@
 use std::rc::Rc;
 
 use asterelle_core::NoteId;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, icon_button, list_row, meta};
 use asterelle_ui::editor::TextEditor;
@@ -84,10 +85,7 @@ impl Shell {
         let editing = self.editor.clone();
         let entity = cx.entity();
         let on_link: LinkHandler = Rc::new(move |target: &str, window, cx| {
-            if let Some(title) = target.strip_prefix("note:") {
-                let title = title.to_owned();
-                entity.update(cx, |this, cx| this.open_note_titled(&title, window, cx));
-            }
+            entity.update(cx, |this, cx| this.follow_link(target, window, cx));
         });
         let links = vault.links(current).len();
         let backlinks = vault.backlinks(current).to_vec();
@@ -223,7 +221,8 @@ impl Shell {
                     .pb(space::S10)
                     .child(probe(&self.probe, |p, b| p.note_body = b))
                     .child(div().max_w(measure).when(alone, |d| d.mx_auto()).children(banner).child(body).children(back)))
-                    .children(self.guide_band(cx)),
+                    .children(self.guide_band(cx))
+                    .children(self.listening_bar(cx)),
             );
 
         div()
@@ -251,7 +250,7 @@ impl Shell {
             .items_center()
             .justify_center()
             .gap(space::S4)
-            .child(div().font_family(font::DISPLAY).text_size(px(28.)).text_color(t.text).child("Ton coffre est vide"))
+            .child(div().font_family(font::DISPLAY).text_size(px(28.)).text_color(t.text).child(tr("Ton coffre est vide", cx)))
             .child(div().text_size(px(15.)).text_color(t.text_secondary).child(format!("{} ne contient encore aucune note Markdown", self.vault_name)))
             .child(button("vide-nouvelle", "Nouvelle note", ButtonKind::Primary, cx).on_click(cx.listener(|this, _, w, cx| {
                 this.open_form(crate::forms::Kind::NewNote, w, cx)
@@ -297,6 +296,7 @@ impl Shell {
                 let excerpt = this.picked_text(cx);
                 this.open_new_task(&excerpt, w, cx)
             })))
+            .child(entry("plus-ecouter", Icon::Play, "Écouter la note").on_click(cx.listener(|this, _, _, cx| this.listen(true, cx))))
             .child(entry("plus-plan", Icon::Clock, "Planifier la lecture").on_click(cx.listener(|this, _, _, cx| this.plan_reading(true, cx))))
             .child({
                 let open = self.library_open();
@@ -322,6 +322,14 @@ impl Shell {
                 let note = this.note;
                 let path = this.vault.note(note).path.clone();
                 this.open_form(crate::forms::Kind::Rename { note, path }, w, cx);
+            })))
+            .child(entry("plus-outils", Icon::SlidersHorizontal, "Outils de cette note").on_click(cx.listener(|this, _, w, cx| {
+                this.more_open = false;
+                this.open_note_tools(None, w, cx);
+            })))
+            .child(entry("plus-manuscrit", Icon::Pencil, "Atelier du manuscrit").on_click(cx.listener(|this, _, w, cx| {
+                this.more_open = false;
+                this.open_manuscript(w, cx);
             })))
             .child(entry("plus-documents", Icon::BookOpen, "Documents de référence").on_click(cx.listener(|this, _, w, cx| {
                 this.more_open = false;

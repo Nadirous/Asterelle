@@ -3,6 +3,7 @@
 
 use asterelle_studios::montage::{self, Book, Kind as Lane};
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -224,12 +225,13 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_montage(cx)));
         let header = div()
             .flex()
             .flex_col()
             .gap(space::S1)
-            .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Montage"))
+            .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Montage", cx)))
             .child(meta(project.title.clone(), cx));
         let page = div()
             .id("montage")
@@ -349,7 +351,7 @@ impl Shell {
                     .gap(space::S2)
                     .text_size(px(14.))
                     .text_color(t.text_secondary)
-                    .child("Durée cible totale")
+                    .child(tr("Durée cible totale", cx))
                     .child(div().font_family(font::MONO).text_color(t.text).child(montage::clock(total))),
             );
             let mut places: Vec<(String, Vec<&montage::Shot>)> = Vec::new();
@@ -381,7 +383,7 @@ impl Shell {
         let cuts = book.list(Lane::Cuts);
         let current: Vec<&montage::Span> = cuts.iter().filter(|c| c.variant == variant).collect();
         let mut versions =
-            div().flex().items_center().gap(space::S1).child(div().pr(space::S1).text_size(px(13.)).text_color(t.text_secondary).child("Version du montage"));
+            div().flex().items_center().gap(space::S1).child(div().pr(space::S1).text_size(px(13.)).text_color(t.text_secondary).child(tr("Version du montage", cx)));
         for (i, v) in ["A", "B"].into_iter().enumerate() {
             let chosen = v == variant;
             versions = versions.child(
@@ -473,7 +475,7 @@ impl Shell {
             }
         }
         let subs = book.list(Lane::Subtitles);
-        track = track.child(div().pt(space::S3).text_size(px(15.)).text_color(t.text).child("Sous-titres")).child(
+        track = track.child(div().pt(space::S3).text_size(px(15.)).text_color(t.text).child(tr("Sous-titres", cx))).child(
             div()
                 .flex()
                 .flex_wrap()

@@ -1,5 +1,6 @@
 //! Barre du haut, dock et lien d’évitement : les mêmes dans toutes les vues.
 
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{icon, icon_button, keycap};
 use asterelle_ui::scene;
@@ -21,7 +22,7 @@ impl Shell {
         div()
             .id("aller-au-contenu")
             .role(Role::Link)
-            .aria_label("Aller au contenu")
+            .aria_label(tr("Aller au contenu", cx))
             .tab_index(0)
             .absolute()
             .top(px(8.))
@@ -49,7 +50,7 @@ impl Shell {
                     cx.notify();
                 }
             }))
-            .child("Aller au contenu")
+            .child(tr("Aller au contenu", cx))
     }
 
     /// Message sous la barre du haut. Un problème reste jusqu’à ce qu’on le ferme.
@@ -122,7 +123,7 @@ impl Shell {
                 div()
                     .id("barre-recherche")
                     .role(gpui::Role::Button)
-                    .aria_label("Rechercher")
+                    .aria_label(tr("Rechercher", cx))
                     .tab_index(0)
                     .w(px(300.))
                     .h(px(36.))
@@ -139,7 +140,7 @@ impl Shell {
                     .focus_visible(|s| s.border_color(t.accent))
                     .on_click(cx.listener(|this, _, w, cx| this.open_palette("", w, cx)))
                     .child(icon(Icon::Search, 16., t.text_muted))
-                    .child(div().flex_1().text_size(px(14.)).text_color(t.text_muted).child("Rechercher"))
+                    .child(div().flex_1().text_size(px(14.)).text_color(t.text_muted).child(tr("Rechercher", cx)))
                     .child(div().flex().gap(px(4.)).child(keycap("Ctrl", cx)).child(keycap("K", cx))),
             )
             .child(div().flex_1())
@@ -175,7 +176,7 @@ impl Shell {
                     .id("musique-bouton")
                     .debug_selector(|| "musique-bouton".into())
                     .role(Role::Button)
-                    .aria_label("Musique")
+                    .aria_label(tr("Musique", cx))
                     .tab_index(0)
                     .size(px(32.))
                     .flex()
@@ -216,7 +217,7 @@ impl Shell {
                 div()
                     .id("reglages-bouton")
                     .role(Role::Button)
-                    .aria_label("Réglages")
+                    .aria_label(tr("Réglages", cx))
                     .tab_index(0)
                     .size(px(32.))
                     .flex()
@@ -273,7 +274,7 @@ impl Shell {
                         .text_size(px(11.))
                         .font_weight(if active { FontWeight::MEDIUM } else { FontWeight::NORMAL })
                         .text_color(if active { t.text } else { t.text_secondary })
-                        .child(label),
+                        .child(tr(label, cx)),
                 ))
         };
         let mut row = div().flex().items_center().gap(px(4.));
@@ -300,7 +301,7 @@ impl Shell {
             row = row.child(item(key, ic, label, active).on_click(cx.listener(move |this, _, w, cx| match view {
                 Some(v) => {
                     (this.assistant_open, this.coworking_open) = (false, false);
-                    this.go(v, w, cx)
+                    this.go_back_to(v, w, cx)
                 }
                 None if key == "Coworking" => this.open_coworking(cx),
                 None => this.open_assistant(cx),

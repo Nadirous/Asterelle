@@ -1,6 +1,7 @@
 //! « Réviser ce cours » : cartes mémoire d’une note, depuis la note ou l’agenda.
 
 use asterelle_studios::course::{self, Flash, PROGRESS_KEY, Progress};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon_button, meta};
 use asterelle_ui::markdown;
@@ -144,12 +145,12 @@ impl Shell {
                                 .rounded(px(2.))
                                 .bg(t.raised)
                                 .role(Role::ProgressIndicator)
-                                .aria_label("Progression des révisions")
+                                .aria_label(tr("Progression des révisions", cx))
                                 .child(div().h_full().rounded(px(2.)).bg(t.accent).w(relative(c.index as f32 / total.max(1) as f32))),
                         ),
                 )
                 .when(c.practice, |d| {
-                    d.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Entraînement libre, les rappels programmés sont conservés"))
+                    d.child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Entraînement libre, les rappels programmés sont conservés", cx)))
                 })
                 .child(div().font_family(font::DISPLAY).text_size(px(24.)).line_height(px(32.)).text_color(t.text).child(card.label.clone()))
                 .map(|d| {
@@ -164,7 +165,7 @@ impl Shell {
                                 .bg(t.card)
                                 .border_1()
                                 .border_color(t.hairline)
-                                .child(markdown::render_note("cours-reponse-texte", &card.answer, None, cx)),
+                                .child(markdown::render_note("cours-reponse-texte", &card.answer, None, None, cx)),
                         )
                         .child(
                             div()

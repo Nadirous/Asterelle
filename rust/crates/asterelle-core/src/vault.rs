@@ -1,6 +1,6 @@
-use std::collections::HashMap;
-
 use unicode_normalization::UnicodeNormalization;
+
+use crate::links::{LinkIndex, links_in};
 
 /// Indice d’une note dans son coffre.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -65,15 +65,7 @@ pub struct Vault {
     notes: Vec<Note>,
     outgoing: Vec<Vec<NoteId>>,
     incoming: Vec<Vec<NoteId>>,
-}
-
-/// Cibles des liens `[[cible]]` et `[[cible|libellé]]` d’un texte.
-pub fn wiki_links(text: &str) -> impl Iterator<Item = &str> {
-    text.split("[[").skip(1).filter_map(|chunk| {
-        let inner = chunk.split_once("]]")?.0;
-        let target = inner.split('|').next()?.split('#').next()?.trim();
-        (!target.is_empty() && !target.contains('\n')).then_some(target)
-    })
+    index: LinkIndex,
 }
 
 fn fold(value: &str) -> String {
@@ -82,18 +74,15 @@ fn fold(value: &str) -> String {
 
 impl Vault {
     pub fn new(notes: Vec<Note>) -> Self {
-        let mut by_title: HashMap<String, NoteId> = HashMap::with_capacity(notes.len());
-        for (i, note) in notes.iter().enumerate() {
-            by_title.entry(fold(&note.title)).or_insert(NoteId(i));
-            by_title.entry(fold(note.path.trim_end_matches(".md"))).or_insert(NoteId(i));
-        }
+        let index = LinkIndex::new(&notes);
         let mut incoming = vec![Vec::new(); notes.len()];
         let outgoing: Vec<Vec<NoteId>> = notes
             .iter()
             .enumerate()
             .map(|(i, note)| {
-                let mut out: Vec<NoteId> = wiki_links(&note.text)
-                    .filter_map(|t| by_title.get(&fold(t)).copied())
+                let mut out: Vec<NoteId> = links_in(&note.text)
+                    .into_iter()
+                    .filter_map(|l| index.resolve(l.target, &note.path, l.wiki))
                     .filter(|t| t.0 != i)
                     .collect();
                 out.sort();
@@ -104,7 +93,12 @@ impl Vault {
                 out
             })
             .collect();
-        Self { notes, outgoing, incoming }
+        Self { notes, outgoing, incoming, index }
+    }
+
+    /// Note visée par un lien écrit dans la note `source` (chemin).
+    pub fn resolve(&self, target: &str, source: &str, wiki: bool) -> Option<NoteId> {
+        self.index.resolve(target, source, wiki)
     }
 
     pub fn len(&self) -> usize {

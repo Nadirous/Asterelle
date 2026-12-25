@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use asterelle_core::preferences::{self as prefs, NAV, VIEWS};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, icon_button, keycap, meta, segmented};
 use asterelle_ui::theme::{ActiveTheme, Mark, Surface, font, radius, space};
@@ -216,7 +217,7 @@ impl Shell {
         let action = self.prefs.values["shortcuts"][self.space_key()].as_object().and_then(|m| m.iter().find(|(_, v)| v.as_str() == Some(typed.as_str())).map(|(k, _)| k.clone()));
         match action.as_deref() {
             Some("search") => self.open_palette("", window, cx),
-            Some("capture") => self.open_form(Kind::Capture, window, cx),
+            Some("capture") => self.open_capture(window, cx),
             Some("new") => self.open_form(Kind::NewNote, window, cx),
             Some("preferences") => {
                 self.go(View::Reglages, window, cx);
@@ -607,7 +608,7 @@ impl Shell {
                 .flex()
                 .flex_col()
                 .gap(space::S3)
-                .child(div().text_size(px(14.)).text_color(cx.theme().text).child("Repères d’état"))
+                .child(div().text_size(px(14.)).text_color(cx.theme().text).child(tr("Repères d’état", cx)))
                 .child(self.marks_sample(cx))
                 .child(self.pref_choice("workMark", "En cours", own(&prefs::MARKS), cx))
                 .child(self.pref_choice("waitMark", "En attente", own(&prefs::MARKS), cx))
@@ -684,7 +685,7 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(space::S2)
-            .child(div().text_size(px(14.)).text_color(t.text).child("Raccourcis dans cet espace"))
+            .child(div().text_size(px(14.)).text_color(t.text).child(tr("Raccourcis dans cet espace", cx)))
             .child(meta("Utilise deux modificateurs et une lettre, par exemple Alt+Shift+J. Vide le champ pour retirer le raccourci.", cx));
         for (id, label) in prefs::SHORTCUTS {
             let combo = v["shortcuts"][space][id].as_str().unwrap_or("").to_owned();
@@ -705,7 +706,7 @@ impl Shell {
         start.extend(NAV.iter().map(|n| (*n, self.preference_title(n))));
         out.push(self.pref_choice("start", "Espace à l’ouverture", start, cx));
         let order: Vec<String> = v["order"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default();
-        let mut list = div().flex().flex_col().gap(px(2.)).child(div().text_size(px(14.)).text_color(t.text).child("Ordre et visibilité du menu"));
+        let mut list = div().flex().flex_col().gap(px(2.)).child(div().text_size(px(14.)).text_color(t.text).child(tr("Ordre et visibilité du menu", cx)));
         for (i, id) in order.iter().enumerate() {
             let Some(id): Option<&'static str> = NAV.iter().copied().find(|n| n == id) else { continue };
             let title = self.preference_title(id);
@@ -822,7 +823,7 @@ impl Shell {
                 .flex()
                 .flex_col()
                 .gap(space::S2)
-                .child(div().text_size(px(14.)).text_color(t.text).child("Horaires silencieux chaque jour"))
+                .child(div().text_size(px(14.)).text_color(t.text).child(tr("Horaires silencieux chaque jour", cx)))
                 .child(time_button("pref-silence-debut", "Début", "quietFrom", from, cx))
                 .child(time_button("pref-silence-fin", "Fin", "quietTo", to, cx))
                 .child(div().flex().child(button("pref-silence-effacer", "Effacer les horaires", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, _, cx| {
@@ -911,7 +912,7 @@ impl Shell {
             .flex_col()
             .gap(space::S4)
             .child(card_title(Icon::SlidersHorizontal, "Personnaliser Asterelle", cx))
-            .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Les changements s’appliquent au fur et à mesure"))
+            .child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Les changements s’appliquent au fur et à mesure", cx)))
             .child(div().flex().child(segmented("pref-onglets", tabs, selected, cx).flex_wrap()))
             .child(div().flex().flex_col().gap(space::S5).children(body))
     }

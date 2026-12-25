@@ -5,6 +5,7 @@ use std::rc::Rc;
 use asterelle_studios::drawing::{self, BLENDS, BRUSHES, Layer, Scene};
 use asterelle_studios::drawing_raster as raster;
 use asterelle_studios::projects::Project;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, icon_button, meta, segmented};
 use asterelle_ui::theme::{ActiveTheme, Theme, font, radius, space};
@@ -362,6 +363,7 @@ impl Shell {
         let back = button("retour-projet", if beside { "Revenir à la toile" } else { "Revenir au projet" }, ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| match this.projets.drawing.as_mut() {
                 Some(s) if !matches!(s.board, Board::Canvas) => {
                     s.board = Board::Canvas;
@@ -935,7 +937,7 @@ impl Shell {
         div()
             .id("toile")
             .role(Role::Group)
-            .aria_label("Toile, dessine avec la souris ou le stylet")
+            .aria_label(tr("Toile, dessine avec la souris ou le stylet", cx))
             .track_focus(&focus)
             .w(px(w))
             .h(px(h))

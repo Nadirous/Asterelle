@@ -132,3 +132,10 @@ La 0.8.3 jouait les favoris dans un lecteur web (iframe Spotify, Apple Music ou 
 - « Forest » de nuit reçoit sa teinte verte et un accent vert doux. Dans la 0.8.2 elle était identique à Signature.
 - GPUI n’a ni filtre de couleur ni zoom par vue. La perception des couleurs transforme donc les jetons (mêmes matrices que la 0.8.2) et la taille n’agit que sur le texte des notes.
 - Un brouillon de note suit le format de la 0.8.2 : passer d’une version à l’autre garde le texte. En cas de conflit, rien n’est écrasé et une copie part dans « Recupérations ».
+
+## D-22 — Voix, langues et son dans l’aperçu Rust
+
+- La lecture à voix haute utilise les voix installées dans Windows (`SpeechSynthesizer`), sans service en ligne. Un trait `Speaker` la remplace dans les tests.
+- Chaque libellé de l’interface passe par `tr(…)`. Le contenu du coffre n’est jamais traduit. Un fichier de langue garde le format de la 0.8.2.
+- Le son du montage est décodé par `symphonia` (MPL-2.0, utilisé sans modification) ; le mixage et les exports WAV sont calculés dans l’app.
+- Le profil Cargo `captures` évite l’édition de liens globale : les captures se construisent bien plus vite, la version livrée garde `lto`.

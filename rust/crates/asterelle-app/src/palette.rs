@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use asterelle_core::NoteId;
 use asterelle_search::{Entry, fold, search_top};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{icon, keycap};
 use asterelle_ui::editor::{self, Changed, TextEditor};
@@ -36,6 +37,11 @@ pub enum Command {
     Guide,
     Invitation,
     Library,
+    NoteTools,
+    Manuscript,
+    Sorting,
+    Tables,
+    Article,
     FocusClock,
     Note(NoteId),
     Ask(String),
@@ -95,6 +101,7 @@ fn commands(paper: bool) -> Vec<Item> {
         item(Icon::FilePlus, "Nouvelle note", Command::NewNote),
         item(Icon::Plus, "Nouveau projet", Command::NewProject),
         item(Icon::Inbox, "Capture rapide", Command::Capture),
+        item(Icon::FolderInput, "Tri des captures", Command::Sorting),
         item(Icon::Settings, "Ouvrir les réglages", Command::Go(View::Reglages)),
         item(Icon::Compare, "Mode Duo", Command::Duo),
         item(Icon::Messages, "Assistant", Command::Assistant),
@@ -104,6 +111,10 @@ fn commands(paper: bool) -> Vec<Item> {
         item(Icon::Network, "Correspondances", Command::Memoire(crate::memoire::Tab::Correspondances)),
         item(Icon::Link, "Ouvrir une invitation", Command::Invitation),
         item(Icon::BookOpen, "Documents de référence", Command::Library),
+        item(Icon::SlidersHorizontal, "Outils des notes", Command::NoteTools),
+        item(Icon::BookOpen, "Atelier du manuscrit", Command::Manuscript),
+        item(Icon::Panels, "Tables de données", Command::Tables),
+        item(Icon::Archive, "Garder un article", Command::Article),
         item(Icon::Clock, "Démarrer un minuteur", Command::FocusClock),
         item(Icon::Music, "Musique", Command::Music),
         item(Icon::BookOpen, "Premiers pas", Command::Guide),
@@ -285,9 +296,9 @@ impl Render for Palette {
                     .border_color(t.hairline)
                     .text_size(px(12.))
                     .text_color(t.text_muted)
-                    .child(div().flex().items_center().gap(space::S1).child(keycap("↑", cx)).child(keycap("↓", cx)).child("choisir"))
-                    .child(div().flex().items_center().gap(space::S1).child(keycap("Entrée", cx)).child("ouvrir"))
-                    .child(div().flex().items_center().gap(space::S1).child(keycap("Échap", cx)).child("fermer")),
+                    .child(div().flex().items_center().gap(space::S1).child(keycap("↑", cx)).child(keycap("↓", cx)).child(tr("choisir", cx)))
+                    .child(div().flex().items_center().gap(space::S1).child(keycap("Entrée", cx)).child(tr("ouvrir", cx)))
+                    .child(div().flex().items_center().gap(space::S1).child(keycap("Échap", cx)).child(tr("fermer", cx))),
             )
     }
 }

@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use asterelle_studios::carnet::fr_number;
 use asterelle_studios::projects::Project;
 use asterelle_studios::snapshots::{self as sn, Meta, Row, Scope, Snapshots, Transfer, Version};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -363,11 +364,12 @@ impl Shell {
         let back = button("retour-projet", "Revenir au projet", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_versions(cx)));
         let page = div().id("versions").size_full().overflow_y_scroll().pt(px(TOP_BAR + 16.)).pb(px(DOCK_ZONE)).px(space::S6).flex().flex_col().gap(space::S4);
         let Some(st) = self.projets.versions.as_ref() else { return div().into_any_element() };
         let Some(project) = Project::from_path(&st.project) else { return page.child(div().flex().child(back)).into_any_element() };
-        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Versions du projet");
+        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Versions du projet", cx));
         let mut header = div()
             .flex()
             .flex_wrap()
@@ -383,7 +385,7 @@ impl Shell {
                     div()
                         .text_size(px(15.))
                         .text_color(t.text_secondary)
-                        .child("La sauvegarde des versions de code et de médias est disponible pour un coffre ouvert sur le disque"),
+                        .child(tr("La sauvegarde des versions de code et de médias est disponible pour un coffre ouvert sur le disque", cx)),
                 )
                 .into_any_element();
         }
@@ -411,10 +413,10 @@ impl Shell {
 
     fn versions_list(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let t = cx.theme().clone();
-        let mut out = card("versions-liste", "Versions", cx).w(px(340.)).flex_none().aria_label("Points de retour");
+        let mut out = card("versions-liste", "Versions", cx).w(px(340.)).flex_none().aria_label(tr("Points de retour", cx));
         let Some(st) = self.projets.versions.as_ref() else { return out };
         if st.versions.is_empty() {
-            return out.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Aucun point de retour pour ce projet"));
+            return out.child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Aucun point de retour pour ce projet", cx)));
         }
         for (i, v) in st.versions.iter().enumerate() {
             let on = v.id == st.selected;
@@ -453,11 +455,11 @@ impl Shell {
             return card("versions-comparaison", "Comparaison", cx)
                 .flex_1()
                 .min_w(px(420.))
-                .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Enregistre une version du projet pour comparer ses fichiers"));
+                .child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Enregistre une version du projet pour comparer ses fichiers", cx)));
         };
         let short = |file: &str| file.get(folder.len() + 1..).unwrap_or(file).to_owned();
         let current = st.reference == "current";
-        let mut out = card("versions-comparaison", &version.name, cx).flex_1().min_w(px(420.)).aria_label("Comparaison des versions");
+        let mut out = card("versions-comparaison", &version.name, cx).flex_1().min_w(px(420.)).aria_label(tr("Comparaison des versions", cx));
         out = out.child(
             div()
                 .flex()
@@ -485,7 +487,7 @@ impl Shell {
                         ),
                 ),
         );
-        let mut refs = div().id("comparer-avec").flex().flex_wrap().gap(space::S2).aria_label("Comparer avec");
+        let mut refs = div().id("comparer-avec").flex().flex_wrap().gap(space::S2).aria_label(tr("Comparer avec", cx));
         let others = st.versions.iter().filter(|v| v.id != version.id);
         for (i, (id, label)) in
             std::iter::once(("current".to_owned(), "Fichiers actuels".to_owned())).chain(others.map(|v| (v.id.clone(), v.name.clone()))).enumerate()
@@ -497,7 +499,7 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, _, cx| this.set_version_reference(&id, cx))),
             );
         }
-        out = out.child(div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child("Comparer avec")).child(refs));
+        out = out.child(div().flex().flex_col().gap(space::S2).child(div().text_size(px(13.)).text_color(t.text_secondary).child(tr("Comparer avec", cx))).child(refs));
         let any = !st.checked.is_empty();
         out = out.child(
             div()
@@ -515,7 +517,7 @@ impl Shell {
                 }),
         );
         let Some(rows) = st.rows.as_ref() else {
-            return out.child(div().text_size(px(14.)).text_color(t.text_secondary).child("Comparaison des fichiers…"));
+            return out.child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Comparaison des fichiers…", cx)));
         };
         let different = rows.iter().filter(|r| r.state != "same").count();
         out = out.child(meta(format!("{different} fichiers différents sur {}", rows.len()), cx));

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use asterelle_core::backup;
 use asterelle_core::store::Store;
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, card_title, keycap, meta, segmented};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
@@ -92,6 +93,7 @@ impl Shell {
                         this.store = Some(store.clone());
                         *this.projets.live.lock().unwrap() = Some(store.clone());
                         this.editor = None;
+                        this.atlas.map = None;
                         this.journal.reset();
                         Self::watch(store, cx);
                         this.apply(loaded, catalog, cx);
@@ -304,11 +306,11 @@ impl Shell {
                 .gap(space::S4)
                 .child(card_title(ic, title, cx))
         };
-        let line = |label: &'static str, value: String| {
+        let line = |label: &'static str, value: String, cx: &gpui::App| {
             div()
                 .flex()
                 .gap(space::S4)
-                .child(div().w(px(180.)).flex_none().text_size(px(14.)).text_color(t.text_secondary).child(label))
+                .child(div().w(px(180.)).flex_none().text_size(px(14.)).text_color(t.text_secondary).child(tr(label, cx)))
                 .child(div().flex_1().min_w(px(0.)).text_size(px(14.)).text_color(t.text).child(value))
         };
 
@@ -316,9 +318,9 @@ impl Shell {
         let demo = self.store.as_ref().is_some_and(|s| s.is_demo());
         let has_profile = self.profile.is_some();
         let coffre = section("reglage-coffre", Icon::FolderOpen, "Coffre")
-            .child(line("Ouvert", self.vault_name.to_string()))
-            .child(line("Dossier", root))
-            .child(line("Notes", self.vault.len().to_string()))
+            .child(line("Ouvert", self.vault_name.to_string(), cx))
+            .child(line("Dossier", root, cx))
+            .child(line("Notes", self.vault.len().to_string(), cx))
             .when(has_profile, |d| {
                 d.child(
                     div()
@@ -352,13 +354,13 @@ impl Shell {
         match config.as_ref().filter(|c| c.enabled) {
             Some(c) => {
                 sauvegardes = sauvegardes
-                    .child(line("Dossier", c.folder.display().to_string()))
+                    .child(line("Dossier", c.folder.display().to_string(), cx))
                     .child(line("Fréquence", match c.hours as u32 {
                         1 => "Toutes les heures".into(),
                         24 => "Chaque jour".into(),
                         h => format!("Toutes les {h} heures"),
-                    }))
-                    .child(line("Dernière copie", if c.last > 0.0 { ms_label(c.last) } else { "Aucune pour l’instant".into() }))
+                    }, cx))
+                    .child(line("Dernière copie", if c.last > 0.0 { ms_label(c.last) } else { "Aucune pour l’instant".into() }, cx))
                     .when_some(c.failure.as_ref(), |d, f| {
                         d.child(div().text_size(px(13.)).text_color(t.negative).child(format!("Dernier échec le {} : {}", ms_label(f.at), f.message)))
                     })
@@ -392,13 +394,13 @@ impl Shell {
         let keys: Vec<String> = shortcut.split('+').map(|k| if k == "CommandOrControl" { "Ctrl".into() } else { k.to_owned() }).collect();
         let capture = section("reglage-capture", Icon::Inbox, "Capture rapide")
             .child(div().flex().gap(px(4.)).children(keys.into_iter().map(|k| keycap(k, cx))))
-            .child(div().text_size(px(14.)).text_color(t.text_secondary).child("Note une idée sans quitter ce que tu fais : elle part dans Boîte de réception"));
+            .child(div().text_size(px(14.)).text_color(t.text_secondary).child(tr("Note une idée sans quitter ce que tu fais : elle part dans Boîte de réception", cx)));
 
         let profile = self.profile.as_ref().map(|(dir, _)| dir.display().to_string()).unwrap_or_else(|| "Aucun (démonstration en mémoire)".into());
         let apropos = section("reglage-profil", Icon::Info, "Profil")
-            .child(line("Version", format!("Asterelle Rust Aperçu {}", env!("CARGO_PKG_VERSION"))))
-            .child(line("Dossier du profil", profile))
-            .child(line("Récupérations", self.recovery_dir().map(|p| p.display().to_string()).unwrap_or_default()))
+            .child(line("Version", format!("Asterelle Rust Aperçu {}", env!("CARGO_PKG_VERSION")), cx))
+            .child(line("Dossier du profil", profile, cx))
+            .child(line("Récupérations", self.recovery_dir().map(|p| p.display().to_string()).unwrap_or_default(), cx))
             .child(meta("La 0.8.3 garde son propre profil : l’aperçu ne le modifie jamais", cx));
 
         div()
@@ -420,10 +422,11 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .gap(space::S4)
-                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Réglages"))
+                    .child(div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Réglages", cx)))
                     .child(coffre)
                     .child(apparence)
                     .child(self.render_personnaliser(cx))
+                    .child(self.render_language(cx))
                     .child(sauvegardes)
                     .child(capture)
                     .child(apropos),

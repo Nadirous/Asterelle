@@ -85,17 +85,7 @@ fn mask(text: &str) -> String {
     while let Some(i) = rest.find(['`', '~', '<', '[', '!']) {
         out.push_str(&rest[..i]);
         rest = &rest[i..];
-        let closing = |open: &str, close: &str, rest: &str| -> Option<usize> {
-            rest.strip_prefix(open).map(|after| after.find(close).map_or(rest.len(), |j| open.len() + j + close.len()))
-        };
-        let skip = closing("```", "```", rest)
-            .or_else(|| closing("~~~", "~~~", rest))
-            .or_else(|| closing("<!--", "-->", rest))
-            .or_else(|| {
-                let after = rest.strip_prefix('`')?;
-                let j = after.find(['`', '\n'])?;
-                after[j..].starts_with('`').then_some(j + 2)
-            })
+        let skip = crate::links::hidden(rest)
             .or_else(|| {
                 let r = rest.strip_prefix('!').unwrap_or(rest);
                 let lead = rest.len() - r.len();

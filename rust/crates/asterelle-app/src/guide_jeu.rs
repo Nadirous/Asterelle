@@ -5,6 +5,7 @@
 use asterelle_studios::carnet::Fields;
 use asterelle_studios::game_guide as gg;
 use asterelle_studios::projects::{Project, Template};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, icon, meta};
 use asterelle_ui::markdown;
@@ -209,16 +210,16 @@ impl Shell {
             body = body.child(
                 div()
                     .id("guide-conflit")
-                    .aria_label("Alerte")
+                    .aria_label(tr("Alerte", cx))
                     .text_size(px(15.))
                     .text_color(t.negative)
-                    .child("La note Guide du jeu a changé dans le coffre. Copie ton brouillon avant de rouvrir le guide."),
+                    .child(tr("La note Guide du jeu a changé dans le coffre. Copie ton brouillon avant de rouvrir le guide.", cx)),
             );
         }
         let draft_card = sheet("brouillon-guide", "Brouillon", cx).flex_1().min_w(px(0.)).child(
             div()
                 .id("guide-brouillon")
-                .aria_label("Brouillon")
+                .aria_label(tr("Brouillon", cx))
                 .min_h(px(360.))
                 .px(space::S3)
                 .py(space::S2)

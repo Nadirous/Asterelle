@@ -9,6 +9,7 @@ use asterelle_studios::finance::js_string;
 use asterelle_studios::layout::js;
 use asterelle_studios::projects::Project;
 use asterelle_studios::venture::{self as ve, Field};
+use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
 use asterelle_ui::components::{ButtonKind, button, field, icon, meta};
 use asterelle_ui::editor::{Changed, TextEditor};
@@ -400,6 +401,7 @@ impl Shell {
         let back = button("retour-cahier", "Revenir au cahier de tests", ButtonKind::Ghost, cx)
             .child(icon(Icon::ChevronLeft, 16., t.text_secondary))
             .flex_row_reverse()
+            .ml(px(-16.))
             .on_click(cx.listener(|this, _, _, cx| this.close_venture(cx)));
         let page = div()
             .id("activite")
@@ -418,12 +420,12 @@ impl Shell {
         let project = Project::from_path(&st.project).map(|p| p.title).unwrap_or_default();
         let Some((book, data)) = self.venture_data() else {
             return page
-                .child(div().text_size(px(15.)).text_color(t.negative).child("Le cahier ne peut pas être lu. Consulte sa note pour récupérer le contenu."))
+                .child(div().text_size(px(15.)).text_color(t.negative).child(tr("Le cahier ne peut pas être lu. Consulte sa note pour récupérer le contenu.", cx)))
                 .into_any_element();
         };
         let sheet = ve::sheet(tool).unwrap_or(&ve::SHEETS[0]);
-        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child("Développer mon activité");
-        let mut groups = div().id("activite-groupes").role(gpui::Role::TabList).aria_label("Activité").flex().flex_wrap().gap(space::S2);
+        let title = div().font_family(font::DISPLAY).text_size(px(32.)).line_height(px(38.)).text_color(t.text).child(tr("Développer mon activité", cx));
+        let mut groups = div().id("activite-groupes").role(gpui::Role::TabList).aria_label(tr("Activité", cx)).flex().flex_wrap().gap(space::S2);
         for (i, (key, label)) in ve::GROUPS.iter().enumerate() {
             let on = *key == group;
             groups = groups.child(
@@ -433,7 +435,7 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, _, cx| this.set_venture_group(key, cx))),
             );
         }
-        let mut tools = div().id("activite-outils").role(gpui::Role::TabList).aria_label("Outils de cette rubrique").flex().flex_wrap().gap(space::S2);
+        let mut tools = div().id("activite-outils").role(gpui::Role::TabList).aria_label(tr("Outils de cette rubrique", cx)).flex().flex_wrap().gap(space::S2);
         for (i, s) in ve::SHEETS.iter().filter(|s| s.group == group).enumerate() {
             let on = s.kind == tool;
             let kind = s.kind;
@@ -506,7 +508,7 @@ impl Shell {
             }
             list = list.child(lanes);
         } else if shown.is_empty() {
-            list = list.child(div().text_size(px(14.)).text_color(t.text_muted).child("Aucune fiche à afficher"));
+            list = list.child(div().text_size(px(14.)).text_color(t.text_muted).child(tr("Aucune fiche à afficher", cx)));
         } else {
             let table = |caption: &str, heads: &[&str], rows: Vec<Vec<String>>, t: &Theme| {
                 let cell = |s: String, first: bool| div().flex_1().min_w(px(90.)).when(first, |d| d.flex_grow(1.4)).child(s);
@@ -582,7 +584,7 @@ impl Shell {
                         names.sort();
                         names.dedup();
                         if names.len() == 1 {
-                            section = section.child(div().text_size(px(13.)).text_color(t.accent_ink).child("Un seul fournisseur déclaré"));
+                            section = section.child(div().text_size(px(13.)).text_color(t.accent_ink).child(tr("Un seul fournisseur déclaré", cx)));
                         }
                     }
                 }
@@ -685,7 +687,7 @@ impl Shell {
             "quotes" => {
                 let totals = ve::totals(item);
                 let money = |v: f64| ve::money(v, &currency);
-                let mut q = div().flex().flex_col().gap(space::S2).child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child("Lignes du devis"));
+                let mut q = div().flex().flex_col().gap(space::S2).child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).text_color(t.text).child(tr("Lignes du devis", cx)));
                 for (li, l) in item["lines"].as_array().cloned().unwrap_or_default().iter().enumerate() {
                     let label = js_string(l.get("label"));
                     let (quote, line) = (id.clone(), js_string(l.get("id")));
