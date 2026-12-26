@@ -31,8 +31,8 @@ image.workspace = true
 ttf-parser = "0.25"
 
 [target.'cfg(windows)'.dependencies]
-# Texte d’un scan et lecture à voix haute par les outils intégrés à Windows.
-windows = { version = "0.61", features = ["Foundation", "Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Core", "Media_Ocr", "Media_Playback", "Media_SpeechSynthesis", "Storage_Streams"] }
+# Texte d’un scan, lecture à voix haute, son et micros par les outils intégrés à Windows.
+windows = { version = "0.61", features = ["Devices_Enumeration", "Foundation", "Foundation_Collections", "Globalization", "Graphics_Imaging", "Media_Capture", "Media_Capture_Frames", "Media_Core", "Media_Devices", "Media_MediaProperties", "Media_Ocr", "Media_Playback", "Media_SpeechSynthesis", "Storage_Streams"] }
 
 [build-dependencies]
 embed-resource = "3"

@@ -157,6 +157,7 @@ impl Shell {
             Submit::NewLevel { title, width, height, starter } => self.create_level(&title, width, height, starter, window, cx),
             Submit::NewDrawing { title, width, height, dpi } => self.create_drawing(&title, width, height, dpi, window, cx),
             Submit::Montage { track, id, item, remove } => self.save_montage_item(track, id, item, remove, window, cx),
+            Submit::Shoot { part, id, sheet } => self.save_shoot_item(part, id, sheet.map(|s| *s), window, cx),
             Submit::MontageExport { chapters, duration } => self.run_montage_export(chapters, duration, cx),
             Submit::GameTest { sheet, fields } => self.save_game_test(sheet, fields, window, cx),
             Submit::Carnet { collection, fields } => self.save_carnet(collection, fields, window, cx),

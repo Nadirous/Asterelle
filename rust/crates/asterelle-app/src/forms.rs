@@ -218,6 +218,12 @@ pub enum Submit {
         dpi: i64,
     },
     /// Élément du carnet de montage, validé comme la 0.8.2 (`remove` : « Retirer »).
+    /// Fiche du carnet de tournage ; sans fiche, elle est retirée.
+    Shoot {
+        part: asterelle_studios::montage_shoot::Part,
+        id: Option<String>,
+        sheet: Option<Box<Value>>,
+    },
     Montage {
         track: Track,
         id: Option<String>,
@@ -276,6 +282,7 @@ pub enum Track {
     Markers,
     Shots,
     Cuts,
+    Titles,
     Subtitles,
 }
 
@@ -664,7 +671,7 @@ impl Form {
                         make("Mots-clés ou annotation", &v(3), "Facultatif"),
                     ],
                     Track::Cuts => vec![make("Titre", &v(0), "Ouverture"), make("Début (s)", &v(1), "0"), make("Fin (s)", &v(2), "5")],
-                    Track::Subtitles => {
+                    Track::Titles | Track::Subtitles => {
                         vec![make("Texte à lire", &v(0), "Ce qui est dit à l’écran"), make("Début (s)", &v(1), "0"), make("Fin (s)", &v(2), "3")]
                     }
                 }
@@ -1217,7 +1224,7 @@ impl Form {
                         montage::shot(&item)?;
                         item
                     }
-                    Track::Cuts | Track::Subtitles => {
+                    Track::Cuts | Track::Titles | Track::Subtitles => {
                         let mut item = json!({ "id": fresh(), "title": self.text(0, cx), "start": secs(1)?, "end": secs(2)? });
                         let kind = if *track == Track::Cuts {
                             item["variant"] = if self.repeat == 1 { "B" } else { "A" }.into();
@@ -1598,6 +1605,12 @@ impl Form {
         if op.starts_with("table-") || *op == "article" {
             return crate::donnees::build(op, id, base, &fields, remove, today);
         }
+        if op.starts_with("tournage-") {
+            return crate::tournage::build(op, id, base, &fields, remove);
+        }
+        if *op == "montage-titre" {
+            return crate::montage::build_title(id, base, &fields, remove);
+        }
         crate::activite::build(op, tool, id, base, &fields, remove, today, &mut asterelle_studios::levels::fresh_id)
     }
 
@@ -1696,6 +1709,7 @@ impl Form {
                 (Track::Shots, false) => "Nouveau plan",
                 (Track::Shots, true) => "Modifier le plan",
                 (Track::Cuts, _) => "Extrait",
+                (Track::Titles, _) => "Titre à incruster",
                 (Track::Subtitles, _) => "Sous-titre",
             }
             .into(),

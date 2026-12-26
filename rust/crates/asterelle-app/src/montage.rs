@@ -1,18 +1,25 @@
-//! « Ouvrir le montage » d’un projet vidéo : repères et chapitres, liste de plans, timeline des
-//! extraits A/B et sous-titres, tous gardés dans `Montage.md` au format de la 0.8.2.
+//! « Ouvrir le montage » d’un projet vidéo : repères et chapitres, timeline des extraits A/B, titres,
+//! sous-titres et coupe depuis les paroles, tous gardés dans `Montage.md` au format de la 0.8.2.
 
-use asterelle_studios::montage::{self, Book, Kind as Lane};
+use std::collections::HashSet;
+use std::path::Path;
+
+use asterelle_studios::montage::{self, Book, Kind as Lane, Segment, Span};
+use asterelle_studios::{levels, montage_shoot};
 use asterelle_studios::projects::Project;
 use asterelle_ui::langue::tr;
 use asterelle_ui::assets::Icon;
-use asterelle_ui::components::{ButtonKind, button, icon, meta};
+use asterelle_ui::components::{ButtonKind, button, icon, meta, segmented};
 use asterelle_ui::theme::{ActiveTheme, font, radius, space};
 use gpui::prelude::FluentBuilder;
-use gpui::{AnyElement, Context, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window, div, px};
-use serde_json::Value;
+use gpui::{AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, PathPromptOptions, Role, Stateful, StatefulInteractiveElement, Styled, Window, div, px};
+use serde_json::{Value, json};
 
 use crate::actions::{AfterOp, Op};
-use crate::forms::{Kind, Track};
+use crate::forms::{Choice, Kind, Submit, Track};
+use crate::album::AlbumState;
+use crate::studio_son::SoundState;
+use crate::tournage::ShootState;
 use crate::{DOCK_ZONE, Notice, Shell, TOP_BAR};
 
 pub(crate) struct MontageState {
@@ -21,6 +28,84 @@ pub(crate) struct MontageState {
     pub variant: &'static str,
     /// Une écriture du carnet est en cours.
     pub busy: bool,
+    pub tab: Tab,
+    pub shoot: ShootState,
+    pub album: AlbumState,
+    pub sound: SoundState,
+    /// « Couper depuis les paroles » ouvert.
+    pub words: Option<Words>,
+}
+
+/// Onglets du montage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tab {
+    Cut,
+    Shoot,
+    Photos,
+    Sound,
+}
+
+impl Tab {
+    pub const ALL: [(Tab, &'static str); 4] = [(Tab::Cut, "Montage"), (Tab::Shoot, "Tournage"), (Tab::Photos, "Photos"), (Tab::Sound, "Son")];
+}
+
+/// Passages d’une transcription à retirer de la version affichée.
+#[derive(Default)]
+pub(crate) struct Words {
+    pub cues: Vec<Span>,
+    pub picked: HashSet<String>,
+    /// Accord pour remplacer les extraits de l’autre version.
+    pub replace: bool,
+    pub error: Option<String>,
+}
+
+const ANCHORS: [(&str, &str); 3] = [("center", "Centre"), ("lower", "Bas de l’image"), ("upper", "Haut de l’image")];
+const STYLES: [(&str, &str); 3] = [("dark", "Clair sur fond sombre"), ("light", "Sombre sur fond clair"), ("color", "Bandeau de couleur")];
+const IMAGE_BYTES: u64 = 400_000;
+const BAD_IMAGE: &str = "Choisis un visuel PNG, JPEG ou WebP de 400 Ko maximum.";
+const FULL: &str = "La timeline contient déjà trop d’extraits pour ajouter cette version.";
+
+/// Autre version du montage, où va la coupe faite depuis les paroles.
+fn other(variant: &str) -> &'static str {
+    if variant == "A" { "B" } else { "A" }
+}
+
+fn choice(title: &str, list: &[(&str, &str)], selected: &str) -> Choice {
+    Choice {
+        title: title.into(),
+        options: list.iter().map(|(k, l)| ((*k).to_owned(), (*l).to_owned())).collect(),
+        selected: list.iter().position(|(k, _)| *k == selected).unwrap_or(0),
+    }
+}
+
+/// Fiche remplie d’un titre à incruster.
+pub(crate) fn build_title(id: &str, base: &Value, fields: &[(String, String)], remove: bool) -> Result<Submit, String> {
+    let old = (!id.is_empty()).then(|| id.to_owned());
+    if remove {
+        return Ok(Submit::Montage { track: Track::Titles, id: old, item: Value::Null, remove: true });
+    }
+    let mut item = json!({ "id": old.clone().unwrap_or_else(levels::fresh_id), "image": base["image"].as_str().unwrap_or("") });
+    for (k, v) in fields {
+        item[k] = if matches!(k.as_str(), "start" | "end") { montage::seconds(v)?.into() } else { v.clone().into() };
+    }
+    montage::span(&item, Lane::Titles)?;
+    Ok(Submit::Montage { track: Track::Titles, id: old, item, remove: false })
+}
+
+/// Carte de l’atelier : titre à gauche, action à droite.
+pub(crate) fn section(id: &'static str, title: &'static str, action: Option<AnyElement>, cx: &gpui::App) -> Stateful<Div> {
+    let t = cx.theme();
+    div().id(id).p(space::S5).rounded(radius::CARD).bg(t.card).border_1().border_color(t.hairline).flex().flex_col().gap(space::S3).child(
+        div()
+            .min_h(px(40.))
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap(space::S2)
+            .child(div().text_size(px(18.)).text_color(t.text).child(tr(title, cx)))
+            .children(action),
+    )
 }
 
 fn seconds_text(ms: i64) -> String {
@@ -31,11 +116,12 @@ fn seconds_text(ms: i64) -> String {
 impl Shell {
     pub fn open_montage(&mut self, project: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.projets.open = Some(project.to_owned());
-        self.projets.montage = Some(MontageState { project: project.to_owned(), variant: "A", busy: false });
+        self.projets.montage = Some(MontageState { project: project.to_owned(), variant: "A", busy: false, tab: Tab::Cut, shoot: ShootState::new(cx), album: AlbumState::default(), sound: SoundState::new(cx), words: None });
         self.go(crate::View::Projets, window, cx);
     }
 
     pub fn close_montage(&mut self, cx: &mut Context<Self>) {
+        self.leave_sound(cx);
         self.projets.montage = None;
         cx.notify();
     }
@@ -57,23 +143,219 @@ impl Shell {
         cx.notify();
     }
 
+    pub fn show_montage_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        self.leave_sound(cx);
+        if let Some(s) = self.projets.montage.as_mut() {
+            s.tab = tab;
+        }
+        cx.notify();
+    }
+
+    /// Fiche d’un titre à incruster, neuf ou existant.
+    fn edit_title(&mut self, book: &Book, id: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+        let old = id.and_then(|id| book.list(Lane::Titles).iter().find(|s| s.id == id));
+        if id.is_some() && old.is_none() {
+            return;
+        }
+        let extra = |key: &str| old.and_then(|s| s.extra.get(key)).and_then(Value::as_str).unwrap_or("").to_owned();
+        let values = [
+            ("title", "Titre", old.map(|s| s.title.clone()).unwrap_or_default()),
+            ("start", "Début (s)", seconds_text(old.map_or(0, |s| s.start))),
+            ("end", "Fin (s)", seconds_text(old.map_or(3000, |s| s.end))),
+            ("secondary", "Nom ou complément", extra("secondary")),
+            ("date", "Date affichée", extra("date")),
+        ];
+        let kind = Kind::Venture {
+            op: "montage-titre",
+            tool: "",
+            id: old.map(|s| s.id.clone()).unwrap_or_default(),
+            title: "Titre à incruster".into(),
+            values: values.into_iter().map(|(k, l, v)| (k.to_owned(), l.to_owned(), v, false)).collect(),
+            choices: vec![("anchor".into(), choice("Placement", &ANCHORS, &extra("anchor"))), ("style".into(), choice("Apparence", &STYLES, &extra("style")))],
+            notes: vec![],
+            confirm: "Enregistrer".into(),
+            removable: old.is_some(),
+            base: Box::new(json!({ "image": extra("image") })),
+            today: String::new(),
+        };
+        self.open_form(kind, window, cx);
+    }
+
+    /// Visuel d’un titre, gardé dans le carnet ; `None` le retire.
+    pub fn set_title_image(&mut self, id: &str, path: Option<&Path>, window: &mut Window, cx: &mut Context<Self>) {
+        let image = match path {
+            None => String::new(),
+            Some(p) => {
+                let small = std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() <= IMAGE_BYTES);
+                match small.then(|| std::fs::read(p).ok()).flatten().ok_or(BAD_IMAGE).and_then(|b| montage_shoot::data_url(&b).ok_or(BAD_IMAGE)) {
+                    Ok(i) => i,
+                    Err(e) => return self.tell(e, true, cx),
+                }
+            }
+        };
+        let id = id.to_owned();
+        self.commit_montage(
+            move |book| {
+                let title = book.titles.as_mut().and_then(|l| l.iter_mut().find(|s| s.id == id)).ok_or("Ce titre a déjà été retiré.")?;
+                match image.is_empty() {
+                    true => title.extra.remove("image"),
+                    false => title.extra.insert("image".into(), image.into()),
+                };
+                Ok(())
+            },
+            "Carnet de montage enregistré",
+            window,
+            cx,
+        );
+    }
+
+    fn pick_title_image(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        let answer = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = answer.await else { return };
+            let Some(path) = paths.into_iter().next() else { return };
+            let _ = this.update_in(cx, |this, w, cx| this.set_title_image(&id, Some(&path), w, cx));
+        })
+        .detach();
+    }
+
+    /// Durée de la vidéo, ou la fin la plus tardive connue tant qu’aucune vidéo n’est ouverte.
+    fn montage_length(&self, book: &Book) -> i64 {
+        let words = self.projets.montage.as_ref().and_then(|s| s.words.as_ref()).and_then(|w| w.cues.iter().map(|c| c.end).max()).unwrap_or(0);
+        book.known_end().max(words).max(1)
+    }
+
+    /// Ouvre « Couper depuis les paroles », ou le referme.
+    pub fn toggle_words(&mut self, cx: &mut Context<Self>) {
+        if let Some(s) = self.projets.montage.as_mut() {
+            s.words = if s.words.is_some() { None } else { Some(Words::default()) };
+        }
+        cx.notify();
+    }
+
+    fn show_cues(&mut self, cues: Result<Vec<Span>, String>, cx: &mut Context<Self>) {
+        if let Some(w) = self.projets.montage.as_mut().and_then(|s| s.words.as_mut()) {
+            w.picked.clear();
+            (w.cues, w.error) = match cues {
+                Ok(c) => (c, None),
+                Err(e) => (vec![], Some(e)),
+            };
+        }
+        cx.notify();
+    }
+
+    /// Transcription SRT ou VTT choisie sur le disque.
+    pub fn load_transcript(&mut self, path: &Path, cx: &mut Context<Self>) {
+        let small = std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() <= 500_000);
+        let cues = if small {
+            std::fs::read(path).map_err(|_| montage::BAD_TRANSCRIPT.to_owned()).and_then(|b| montage::transcript(&String::from_utf8_lossy(&b)).map_err(str::to_owned))
+        } else {
+            Err("Choisis un fichier SRT ou VTT de 500 Ko maximum.".to_owned())
+        };
+        self.show_cues(cues, cx);
+    }
+
+    pub fn use_subtitles_as_words(&mut self, cx: &mut Context<Self>) {
+        if let Some((_, _, Ok(book))) = self.montage_book() {
+            let mut cues = book.list(Lane::Subtitles).to_vec();
+            cues.sort_by_key(|c| c.start);
+            self.show_cues(Ok(cues), cx);
+        }
+    }
+
+    fn pick_transcript(&mut self, cx: &mut Context<Self>) {
+        let answer = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = answer.await else { return };
+            let Some(path) = paths.into_iter().next() else { return };
+            let _ = this.update(cx, |this, cx| this.load_transcript(&path, cx));
+        })
+        .detach();
+    }
+
+    pub fn toggle_word(&mut self, id: &str, cx: &mut Context<Self>) {
+        if let Some(w) = self.projets.montage.as_mut().and_then(|s| s.words.as_mut())
+            && !w.picked.remove(id)
+        {
+            w.picked.insert(id.to_owned());
+        }
+        cx.notify();
+    }
+
+    pub fn allow_words_replace(&mut self, cx: &mut Context<Self>) {
+        if let Some(w) = self.projets.montage.as_mut().and_then(|s| s.words.as_mut()) {
+            w.replace = !w.replace;
+        }
+        cx.notify();
+    }
+
+    /// Coupe obtenue en retirant les passages cochés de la version affichée.
+    pub fn words_cut(&self, book: &Book) -> Result<Vec<Span>, String> {
+        let s = self.projets.montage.as_ref().ok_or("Rouvre le carnet de montage.")?;
+        let w = s.words.as_ref().ok_or("Rouvre la transcription.")?;
+        let segments = montage::segments(book, s.variant, self.montage_length(book))?;
+        let picked: Vec<(i64, i64)> = w.cues.iter().filter(|c| w.picked.contains(&c.id)).map(|c| (c.start, c.end)).collect();
+        Ok(montage::cut_words(&segments, &picked, other(s.variant), levels::fresh_id)?)
+    }
+
+    /// Écrit la coupe dans l’autre version ; la version de départ est gardée telle quelle.
+    pub fn create_words_cut(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((_, _, Ok(book))) = self.montage_book() else { return };
+        let (Some(s), next) = (self.projets.montage.as_ref(), self.words_cut(&book)) else { return };
+        let (variant, target) = (s.variant, other(s.variant));
+        let next = match next {
+            Ok(n) => n,
+            Err(e) => return self.tell(e, true, cx),
+        };
+        if book.list(Lane::Cuts).iter().any(|c| c.variant == target) && !s.words.as_ref().is_some_and(|w| w.replace) {
+            return self.tell(format!("Accepte de remplacer les extraits de la version {target}."), true, cx);
+        }
+        let length = self.montage_length(&book);
+        self.commit_montage(
+            move |book| {
+                let kept = match book.list(Lane::Cuts).is_empty() {
+                    true => montage::segments(book, variant, length)?
+                        .into_iter()
+                        .map(|Segment { start, end, title }| montage::span(&json!({ "id": levels::fresh_id(), "title": title, "start": start, "end": end, "variant": variant }), Lane::Cuts))
+                        .collect::<Result<Vec<_>, _>>()?,
+                    false => book.list(Lane::Cuts).iter().filter(|c| c.variant != target).cloned().collect(),
+                };
+                if kept.len() + next.len() > 120 {
+                    return Err(FULL.into());
+                }
+                book.cuts = Some(kept.into_iter().chain(next).collect());
+                Ok(())
+            },
+            "Coupe créée depuis les paroles",
+            window,
+            cx,
+        );
+        if let Some(s) = self.projets.montage.as_mut() {
+            s.variant = target;
+            s.words = None;
+        }
+    }
+
     /// Ouvre le formulaire d’un élément, neuf ou existant (`id`).
     pub fn edit_montage_item(&mut self, track: Track, id: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
         let Some((_, _, Ok(book))) = self.montage_book() else { return };
+        if track == Track::Titles {
+            return self.edit_title(&book, id, window, cx);
+        }
         let variant_b = self.projets.montage.as_ref().is_some_and(|s| s.variant == "B");
         let values = match (track, id) {
             (Track::Markers, Some(id)) => book.markers.iter().find(|m| m.id == id).map(|m| vec![m.title.clone(), seconds_text(m.at)]),
             (Track::Shots, Some(id)) => {
                 book.shots.iter().find(|s| s.id == id).map(|s| vec![s.title.clone(), seconds_text(s.length), s.place.clone(), s.keywords.clone()])
             }
-            (Track::Cuts | Track::Subtitles, Some(id)) => {
+            (Track::Cuts | Track::Subtitles | Track::Titles, Some(id)) => {
                 let lane = if track == Track::Cuts { Lane::Cuts } else { Lane::Subtitles };
                 book.list(lane).iter().find(|s| s.id == id).map(|s| vec![s.title.clone(), seconds_text(s.start), seconds_text(s.end)])
             }
             (Track::Markers, None) => Some(vec![String::new(), "0".into()]),
             (Track::Shots, None) => Some(vec![String::new(), "5".into()]),
             (Track::Cuts, None) => Some(vec![String::new(), "0".into(), "5".into()]),
-            (Track::Subtitles, None) => Some(vec![String::new(), "0".into(), "3".into()]),
+            (Track::Subtitles | Track::Titles, None) => Some(vec![String::new(), "0".into(), "3".into()]),
         };
         let Some(values) = values else { return };
         let variant_b = match (track, id) {
@@ -84,7 +366,7 @@ impl Shell {
     }
 
     /// Écrit le carnet modifié par `change`, jamais par-dessus une version plus récente.
-    fn commit_montage(&mut self, change: impl FnOnce(&mut Book) -> Result<(), String>, done: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn commit_montage(&mut self, change: impl FnOnce(&mut Book) -> Result<(), String>, done: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         if self.projets.montage.as_ref().is_none_or(|s| s.busy) {
             self.notice = Some(Notice { text: "Attends l’enregistrement du carnet de montage.".into(), problem: true });
             cx.notify();
@@ -141,8 +423,12 @@ impl Shell {
                         let at = book.shots.iter().position(|k| Some(&k.id) == id.as_ref());
                         upsert(&mut book.shots, at, s, 250)?;
                     }
-                    Track::Cuts | Track::Subtitles => {
-                        let lane = if track == Track::Cuts { Lane::Cuts } else { Lane::Subtitles };
+                    Track::Cuts | Track::Subtitles | Track::Titles => {
+                        let lane = match track {
+                            Track::Cuts => Lane::Cuts,
+                            Track::Titles => Lane::Titles,
+                            _ => Lane::Subtitles,
+                        };
                         let s = montage::span(&item, lane)?;
                         let list = book.list_mut(lane).get_or_insert_with(Vec::new);
                         let at = list.iter().position(|k| Some(&k.id) == id.as_ref());
@@ -245,6 +531,9 @@ impl Shell {
             .gap(space::S4)
             .child(div().flex().child(back))
             .child(header);
+        let tab = self.projets.montage.as_ref().map_or(Tab::Cut, |s| s.tab);
+        let tabs = Tab::ALL.into_iter().enumerate().map(|(i, (tab, label))| (label.into(), div().id(("onglet-montage", i)).on_click(cx.listener(move |this, _, _, cx| this.show_montage_tab(tab, cx))))).collect::<Vec<_>>();
+        let page = page.child(div().flex().child(segmented("onglets-montage", tabs, Tab::ALL.iter().position(|t| t.0 == tab).unwrap_or(0), cx)));
         let Some((path, _, book)) = self.montage_book() else { return page.into_any_element() };
         let book = match book {
             Ok(b) => b,
@@ -260,20 +549,19 @@ impl Shell {
                     .into_any_element();
             }
         };
-        let card = |id: &'static str, title: &'static str, cx: &mut Context<Self>| {
-            let t = cx.theme().clone();
-            div()
-                .id(id)
-                .p(space::S5)
-                .rounded(radius::CARD)
-                .bg(t.card)
-                .border_1()
-                .border_color(t.hairline)
-                .flex()
-                .flex_col()
-                .gap(space::S3)
-                .child(div().text_size(px(18.)).text_color(t.text).child(title))
-        };
+        let wide = f32::from(window.viewport_size().width) >= 1180.;
+        if tab == Tab::Shoot {
+            let cards = self.render_shoot(&book, wide, cx);
+            return page.children(cards).into_any_element();
+        }
+        if tab == Tab::Photos {
+            let cards = self.render_album(&book, wide, window, cx);
+            return page.children(cards).into_any_element();
+        }
+        if tab == Tab::Sound {
+            let cards = self.render_sound(wide, cx);
+            return page.children(cards).into_any_element();
+        }
         let small = |text: &str, cx: &mut Context<Self>| div().text_size(px(13.)).text_color(cx.theme().text_secondary).child(text.to_owned());
         let row = |id: (&'static str, usize), time: String, title: String, extra: Option<String>, cx: &mut Context<Self>| {
             let t = cx.theme().clone();
@@ -298,7 +586,8 @@ impl Shell {
         // Vidéo et repères.
         let mut markers = book.markers.clone();
         markers.sort_by_key(|m| m.at);
-        let mut video = card("video-reperes", "Vidéo et repères", cx)
+        let ready = !markers.is_empty();
+        let mut video = section("video-reperes", "Vidéo et repères", None, cx)
             .child(small("La lecture de la vidéo arrive dans une prochaine version. Place tes repères en secondes : ils servent aux chapitres.", cx))
             .child(
                 div()
@@ -309,19 +598,12 @@ impl Shell {
                         button("ajouter-repere", "Ajouter un repère", ButtonKind::Primary, cx)
                             .on_click(cx.listener(|this, _, w, cx| this.edit_montage_item(Track::Markers, None, w, cx))),
                     )
-                    .child(
-                        button("exporter-chapitres", "Exporter les chapitres", ButtonKind::Secondary, cx).when(markers.is_empty(), |b| b.opacity(0.5)).when(
-                            !markers.is_empty(),
-                            |b| {
-                                let guess = seconds_text(book.known_end() + 1000);
-                                b.on_click(
-                                    cx.listener(move |this, _, w, cx| this.open_form(Kind::MontageExport { chapters: true, duration: guess.clone() }, w, cx)),
-                                )
-                            },
-                        ),
-                    ),
+                    .child(button("exporter-chapitres", "Exporter les chapitres", ButtonKind::Secondary, cx).when(!ready, |b| b.opacity(0.5)).when(ready, |b| {
+                        let guess = seconds_text(book.known_end() + 1000);
+                        b.on_click(cx.listener(move |this, _, w, cx| this.open_form(Kind::MontageExport { chapters: true, duration: guess.clone() }, w, cx)))
+                    })),
             );
-        if markers.is_empty() {
+        if !ready {
             video = video.child(small("Ajoute un repère pour retrouver un passage ou préparer les chapitres.", cx));
         }
         for (i, m) in markers.iter().enumerate() {
@@ -332,51 +614,6 @@ impl Shell {
                         .on_click(cx.listener(move |this, _, w, cx| this.edit_montage_item(Track::Markers, Some(&id), w, cx))),
                 ),
             );
-        }
-
-        // Liste de plans, groupée par lieu.
-        let mut shots = card("liste-plans", "Liste de plans", cx).child(
-            div().flex().child(
-                button("ajouter-plan", "Ajouter un plan", ButtonKind::Secondary, cx)
-                    .on_click(cx.listener(|this, _, w, cx| this.edit_montage_item(Track::Shots, None, w, cx))),
-            ),
-        );
-        if book.shots.is_empty() {
-            shots = shots.child(small("Note les plans à tourner et la durée prévue de chacun.", cx));
-        } else {
-            let total: i64 = book.shots.iter().map(|s| s.length).sum();
-            shots = shots.child(
-                div()
-                    .flex()
-                    .gap(space::S2)
-                    .text_size(px(14.))
-                    .text_color(t.text_secondary)
-                    .child(tr("Durée cible totale", cx))
-                    .child(div().font_family(font::MONO).text_color(t.text).child(montage::clock(total))),
-            );
-            let mut places: Vec<(String, Vec<&montage::Shot>)> = Vec::new();
-            for s in &book.shots {
-                let place = if s.place.is_empty() { "Lieu à préciser".to_owned() } else { s.place.clone() };
-                match places.iter_mut().find(|p| p.0 == place) {
-                    Some(p) => p.1.push(s),
-                    None => places.push((place, vec![s])),
-                }
-            }
-            let mut n = 0;
-            for (place, list) in places {
-                shots = shots.child(div().pt(space::S2).text_size(px(13.)).text_color(t.text_muted).child(place));
-                for s in list {
-                    let id = s.id.clone();
-                    let extra = (!s.keywords.is_empty()).then(|| s.keywords.clone());
-                    shots = shots.child(
-                        row(("plan", n), montage::clock(s.length), s.title.clone(), extra, cx).child(
-                            button(("modifier-plan", n), "Modifier", ButtonKind::Ghost, cx)
-                                .on_click(cx.listener(move |this, _, w, cx| this.edit_montage_item(Track::Shots, Some(&id), w, cx))),
-                        ),
-                    );
-                    n += 1;
-                }
-            }
         }
 
         // Timeline du montage.
@@ -404,7 +641,8 @@ impl Shell {
                 .collect::<Vec<_>>()
                 .join("  /  ")
         };
-        let mut track = card("timeline", "Timeline du montage", cx).child(
+        let paroles = button("paroles", "Couper depuis les paroles", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, _, cx| this.toggle_words(cx)));
+        let mut track = section("timeline", "Timeline du montage", Some(paroles.into_any_element()), cx).child(
             div()
                 .flex()
                 .flex_wrap()
@@ -474,49 +712,159 @@ impl Shell {
                 );
             }
         }
+        // Titres et sous-titres.
         let subs = book.list(Lane::Subtitles);
-        track = track.child(div().pt(space::S3).text_size(px(15.)).text_color(t.text).child(tr("Sous-titres", cx))).child(
+        let has_subs = !subs.is_empty();
+        let mut texts = section("titres-sous-titres", "Titres et sous-titres", None, cx).child(
             div()
                 .flex()
                 .flex_wrap()
                 .gap(space::S2)
                 .child(
+                    button("ajouter-titre", "Ajouter un titre", ButtonKind::Secondary, cx)
+                        .on_click(cx.listener(|this, _, w, cx| this.edit_montage_item(Track::Titles, None, w, cx))),
+                )
+                .child(
                     button("ajouter-sous-titre", "Ajouter un sous-titre", ButtonKind::Secondary, cx)
                         .on_click(cx.listener(|this, _, w, cx| this.edit_montage_item(Track::Subtitles, None, w, cx))),
                 )
-                .child(
-                    button("exporter-sous-titres", "Exporter les sous-titres VTT", ButtonKind::Secondary, cx).when(subs.is_empty(), |b| b.opacity(0.5)).when(
-                        !subs.is_empty(),
-                        |b| {
-                            let guess = seconds_text(book.known_end() + 1000);
-                            b.on_click(
-                                cx.listener(move |this, _, w, cx| this.open_form(Kind::MontageExport { chapters: false, duration: guess.clone() }, w, cx)),
-                            )
-                        },
-                    ),
-                ),
+                .child(button("exporter-sous-titres", "Exporter les sous-titres VTT", ButtonKind::Ghost, cx).when(!has_subs, |b| b.opacity(0.5)).when(has_subs, |b| {
+                    let guess = seconds_text(book.known_end() + 1000);
+                    b.on_click(cx.listener(move |this, _, w, cx| this.open_form(Kind::MontageExport { chapters: false, duration: guess.clone() }, w, cx)))
+                })),
         );
-        let mut sorted: Vec<&montage::Span> = subs.iter().collect();
+        let mut titles: Vec<&Span> = book.list(Lane::Titles).iter().collect();
+        titles.sort_by_key(|s| s.start);
+        for (i, s) in titles.iter().enumerate() {
+            let (edit, image) = (s.id.clone(), s.id.clone());
+            let extra = |key: &str| s.extra.get(key).and_then(Value::as_str).unwrap_or("").to_owned();
+            let has_image = !extra("image").is_empty();
+            let place = ANCHORS.iter().find(|a| a.0 == extra("anchor")).map_or("", |a| a.1);
+            let detail = [extra("secondary"), extra("date"), place.to_owned()].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(", ");
+            texts = texts.child(
+                row(("titre", i), format!("{} – {}", montage::short(s.start), montage::short(s.end)), s.title.clone(), Some(detail), cx)
+                    .child(if has_image {
+                        button(("visuel-titre", i), "Retirer le visuel", ButtonKind::Ghost, cx)
+                            .on_click(cx.listener(move |this, _, w, cx| this.set_title_image(&image, None, w, cx)))
+                    } else {
+                        button(("visuel-titre", i), "Choisir un visuel", ButtonKind::Ghost, cx)
+                            .on_click(cx.listener(move |this, _, w, cx| this.pick_title_image(image.clone(), w, cx)))
+                    })
+                    .child(
+                        button(("modifier-titre", i), "Modifier", ButtonKind::Ghost, cx)
+                            .aria_label(format!("Modifier {}", s.title))
+                            .on_click(cx.listener(move |this, _, w, cx| this.edit_montage_item(Track::Titles, Some(&edit), w, cx))),
+                    ),
+            );
+        }
+        let mut sorted: Vec<&Span> = subs.iter().collect();
         sorted.sort_by_key(|s| s.start);
         for (i, s) in sorted.iter().enumerate() {
             let id = s.id.clone();
             let rate = s.title.encode_utf16().count() as f64 * 1000. / (s.end - s.start) as f64;
             let rate = format!("{} car./s", format!("{:.1}", rate).trim_end_matches(".0").replace('.', ","));
-            track = track.child(
+            texts = texts.child(
                 row(("sous-titre", i), format!("{} – {}", montage::short(s.start), montage::short(s.end)), s.title.clone(), Some(rate), cx).child(
                     button(("modifier-sous-titre", i), "Modifier", ButtonKind::Ghost, cx)
+                        .aria_label(format!("Modifier {}", s.title))
                         .on_click(cx.listener(move |this, _, w, cx| this.edit_montage_item(Track::Subtitles, Some(&id), w, cx))),
                 ),
             );
         }
+        if titles.is_empty() && !has_subs {
+            texts = texts.child(small("Un titre s’incruste dans l’image, un sous-titre suit les paroles", cx));
+        }
 
-        let wide = f32::from(window.viewport_size().width) >= 1180.;
+        let words = self.words_card(&book, cx);
         let top = if wide {
-            div().flex().items_start().gap(space::S4).child(div().flex_1().child(video)).child(div().flex_1().child(shots))
+            div().flex().items_start().gap(space::S4).child(div().flex_1().min_w(px(0.)).child(video)).child(div().flex_1().min_w(px(0.)).child(texts))
         } else {
-            div().flex().flex_col().gap(space::S4).child(video).child(shots)
+            div().flex().flex_col().gap(space::S4).child(video).child(texts)
         };
-        page.child(top).child(track).into_any_element()
+        page.child(top).child(track).children(words).into_any_element()
+    }
+
+    /// « Couper depuis les paroles » : passages à cocher, aperçu de la coupe, création.
+    fn words_card(&self, book: &Book, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let t = cx.theme().clone();
+        let s = self.projets.montage.as_ref()?;
+        let w = s.words.as_ref()?;
+        let target = other(s.variant);
+        let close = button("fermer-paroles", "Fermer", ButtonKind::Ghost, cx).on_click(cx.listener(|this, _, _, cx| this.toggle_words(cx)));
+        let mut card = section("couper-paroles", "Couper depuis les paroles", Some(close.into_any_element()), cx)
+            .child(self.quiet(format!("Coche les passages à retirer de la version {}. La coupe obtenue sera dans la version {target}.", s.variant), cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(space::S2)
+                    .child(button("choisir-transcription", "Choisir une transcription", ButtonKind::Secondary, cx).on_click(cx.listener(|this, _, _, cx| this.pick_transcript(cx))))
+                    .when(!book.list(Lane::Subtitles).is_empty(), |d| {
+                        d.child(
+                            button("paroles-sous-titres", "Utiliser les sous-titres du carnet", ButtonKind::Secondary, cx)
+                                .on_click(cx.listener(|this, _, _, cx| this.use_subtitles_as_words(cx))),
+                        )
+                    }),
+            );
+        if let Some(e) = &w.error {
+            return Some(card.child(div().text_size(px(14.)).text_color(t.negative).child(e.clone())));
+        }
+        if w.cues.is_empty() {
+            return Some(card.child(self.quiet(tr("Fichier SRT ou VTT, 500 Ko au plus", cx), cx)));
+        }
+        let rows: Vec<_> = w
+            .cues
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let id = c.id.clone();
+                let on = w.picked.contains(&c.id);
+                let hover = t.raised;
+                div()
+                    .id(("passage", i))
+                    .role(Role::CheckBox)
+                    .aria_label(c.title.clone())
+                    .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
+                    .tab_index(0)
+                    .focus_visible(|s| s.bg(hover))
+                    .px(space::S2)
+                    .min_h(px(36.))
+                    .flex()
+                    .items_center()
+                    .gap(space::S3)
+                    .rounded(radius::ROW)
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(hover))
+                    .child(icon(if on { Icon::SquareCheck } else { Icon::Square }, 16., if on { t.accent_ink } else { t.text_muted }))
+                    .child(div().w(px(56.)).flex_none().font_family(font::MONO).text_size(px(12.)).text_color(t.text_muted).child(montage::short(c.start)))
+                    .child(div().flex_1().min_w(px(0.)).text_size(px(14.)).text_color(if on { t.text_muted } else { t.text }).when(on, |d| d.line_through()).child(c.title.clone()))
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_word(&id, cx)))
+            })
+            .collect();
+        card = card.child(div().id("liste-passages").max_h(px(320.)).overflow_y_scroll().flex().flex_col().children(rows));
+        let occupied = book.list(Lane::Cuts).iter().any(|c| c.variant == target);
+        if occupied {
+            card = card.child(
+                button("remplacer-version", format!("Remplacer les extraits de la version {target}"), ButtonKind::Ghost, cx)
+                    .child(icon(if w.replace { Icon::SquareCheck } else { Icon::Square }, 16., if w.replace { t.accent_ink } else { t.text_muted }))
+                    .flex_row_reverse()
+                    .justify_end()
+                    .ml(px(-16.))
+                    .on_click(cx.listener(|this, _, _, cx| this.allow_words_replace(cx))),
+            );
+        }
+        let preview = if w.picked.is_empty() { Err(format!("{} passages chargés", w.cues.len())) } else { self.words_cut(book) };
+        let ready = preview.is_ok() && (!occupied || w.replace);
+        let status = match &preview {
+            Ok(p) => {
+                let total: i64 = p.iter().map(|c| c.end - c.start).sum();
+                format!("{} extraits conservés, {}", p.len(), montage::clock(total))
+            }
+            Err(e) => e.clone(),
+        };
+        let create = button("creer-coupe", format!("Créer la coupe {target}"), ButtonKind::Primary, cx);
+        let create = if ready { create.on_click(cx.listener(|this, _, w, cx| this.create_words_cut(w, cx))) } else { create.opacity(0.5) };
+        Some(card.child(div().flex().flex_wrap().items_center().gap(space::S3).child(create).child(div().text_size(px(13.)).text_color(t.text_secondary).child(status))))
     }
 }
 

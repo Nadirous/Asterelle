@@ -144,6 +144,30 @@ pub struct Frame {
     pub h: f64,
 }
 
+/// Photo lue dans le bon sens, au plus de `max` pixels de côté.
+pub fn open(bytes: &[u8], max: u32) -> Option<RgbaImage> {
+    use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
+    let reader = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
+    if !matches!(reader.format()?, ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP) {
+        return None;
+    }
+    let mut decoder = reader.into_decoder().ok()?;
+    let turn = decoder.orientation().ok()?;
+    let mut image = DynamicImage::from_decoder(decoder).ok()?;
+    if image.width().max(image.height()) > max {
+        image = image.thumbnail(max, max);
+    }
+    image.apply_orientation(turn);
+    Some(image.into_rgba8())
+}
+
+/// Fichier PNG d’une image.
+pub fn png(image: &RgbaImage) -> Option<Vec<u8>> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image.write_to(&mut out, image::ImageFormat::Png).ok()?;
+    Some(out.into_inner())
+}
+
 /// `photoCrop`
 pub fn crop(width: u32, height: u32, s: &Settings) -> Frame {
     let (width, height) = (f64::from(width), f64::from(height));

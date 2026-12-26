@@ -241,20 +241,25 @@ pub fn call_sheet(title: &str, date: &str, book: &Value) -> Result<String, &'sta
     Ok(out.join("\n"))
 }
 
+/// Adresse `data:` d’une image PNG, JPEG ou WebP lisible.
+pub fn data_url(bytes: &[u8]) -> Option<String> {
+    use base64::Engine;
+    let kind = match image::guess_format(bytes).ok()? {
+        image::ImageFormat::Png => "png",
+        image::ImageFormat::Jpeg => "jpeg",
+        image::ImageFormat::WebP => "webp",
+        _ => return None,
+    };
+    image::load_from_memory(bytes).ok()?;
+    Some(format!("data:image/{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
 /// Une photo choisie sur le disque, vérifiée puis rangée dans la fiche.
 pub fn photo(bytes: &[u8]) -> Result<String, &'static str> {
-    use base64::Engine;
-    let kind = match image::guess_format(bytes) {
-        Ok(image::ImageFormat::Png) => "png",
-        Ok(image::ImageFormat::Jpeg) => "jpeg",
-        Ok(image::ImageFormat::WebP) => "webp",
-        _ => return Err(BAD_PHOTO),
-    };
     if bytes.len() > PHOTO_BYTES {
         return Err(BAD_PHOTO);
     }
-    image::load_from_memory(bytes).map_err(|_| "Cette photo est illisible.")?;
-    Ok(format!("data:image/{kind};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+    data_url(bytes).ok_or(BAD_PHOTO)
 }
 
 /// Image d’une adresse `data:` gardée dans un carnet, dont le plus grand côté fait au plus `max` pixels.

@@ -688,58 +688,9 @@ impl Shell {
     }
 
     fn scene_slider(&self, slot: usize, label: &'static str, value: f64, (min, max): (f64, f64), set: fn(&mut Self, f64, &mut Context<Self>), cx: &mut Context<Self>) -> AnyElement {
-        let t = cx.theme().clone();
         let Some(st) = self.projets.scene.as_ref() else { return div().into_any_element() };
-        let ratio = ((value - min) / (max - min)).clamp(0., 1.) as f32;
-        let (cell, read) = (st.tracks[slot].clone(), st.tracks[slot].clone());
-        let seek = move |this: &mut Self, x: Pixels, cx: &mut Context<Self>| {
-            if let Some(b) = read.get() {
-                let f = (f64::from(x - b.origin.x) / f64::from(b.size.width).max(1.)).clamp(0., 1.);
-                set(this, min + f * (max - min), cx);
-            }
-        };
-        let drag = seek.clone();
-        let step = (max - min) / 60.;
-        div()
-            .id(("curseur-scene", slot))
-            .role(Role::Slider)
-            .aria_label(label)
-            .tab_index(0)
-            .flex_1()
-            .min_w(px(120.))
-            .h(px(24.))
-            .flex()
-            .items_center()
-            .cursor_pointer()
-            .rounded(px(4.))
-            .focus_visible(|d| d.bg(t.raised))
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .h(px(4.))
-                    .rounded(px(2.))
-                    .bg(t.hairline_strong)
-                    .child(canvas(move |b, _, _| cell.set(Some(b)), |_, _, _, _| {}).absolute().size_full())
-                    .child(div().absolute().left_0().top_0().h_full().w(gpui::relative(ratio)).rounded(px(2.)).bg(t.accent))
-                    .child(div().absolute().top(px(-4.)).left(gpui::relative(ratio)).ml(px(-6.)).size(px(12.)).rounded_full().bg(t.accent)),
-            )
-            .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| seek(this, e.position.x, cx)))
-            .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
-                if e.dragging() {
-                    drag(this, e.position.x, cx);
-                }
-            }))
-            .on_key_down(cx.listener(move |this, e: &gpui::KeyDownEvent, _, cx| {
-                let k = match e.keystroke.key.as_str() {
-                    "left" | "down" => -step,
-                    "right" | "up" => step,
-                    _ => return,
-                };
-                set(this, (value + k).clamp(min, max), cx);
-                cx.stop_propagation();
-            }))
-            .into_any_element()
+        let range = crate::curseur::Range { min, max, step: (max - min) / 60. };
+        crate::curseur::slider(("curseur-scene", slot), label, value, range, &st.tracks[slot], set, cx).into_any_element()
     }
 
     /// Bouton qui déplie une section (`<details>`).
